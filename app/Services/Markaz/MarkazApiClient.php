@@ -64,7 +64,7 @@ class MarkazApiClient
         return $body;
     }
 
-    /** Raw range data: per-day record validation will be added with Downloader Sync. @return array<string, mixed> */
+    /** Raw range data: DownloaderSyncService validates each day and range completeness. @return array<string, mixed> */
     public function downloaderRange(string $platform, string $from, string $to): array
     {
         $this->platform($platform);

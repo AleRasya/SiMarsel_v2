@@ -40,7 +40,7 @@ API key diambil dari baris terbaru `markaz_api_tokens`. Jika tidak ada atau keda
 
 - `transactionPage(platform, from, to, page=1, perPage=1000)`: satu halaman transaksi berdasarkan tanggal dibuat, seluruh status. Mengembalikan envelope dengan data dan meta; belum memvalidasi/memetakan setiap field transaksi atau menyimpan record.
 - `downloader(platform, date, candidateToken=null)`: satu tanggal. Memastikan total integer nonnegatif, tanggal sesuai, dan is_final boolean. Nol pada hari berjalan tetap nilai sah dengan is_final=false; bukan final sehari penuh.
-- `downloaderRange(platform, from, to)`: envelope rentang; bentuk per hari divalidasi pada tahap Downloader Sync setelah contoh response terbaru dikonfirmasi.
+- `downloaderRange(platform, from, to)`: envelope rentang; bentuk per hari dan kelengkapan tanggal divalidasi oleh [Downloader Sync tahap 3](markaz-downloader-sync.md). Bentuk response terbaru tetap perlu dikonfirmasi sebelum live request.
 - `dailyMetrics(platforms, from, to)`: envelope agregat; parsing metrik dan pencocokan definisinya dikerjakan pada tahap rekonsiliasi.
 
 Satu pemanggilan menghasilkan satu request. Client tidak otomatis mengambil halaman selanjutnya atau mengulang request; service sync nanti mengatur retry terbatas dan partial. Ini memungkinkan halaman valid disimpan bertahap dan unit diulang dari halaman pertama.
