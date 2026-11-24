@@ -1,5 +1,6 @@
 <?php
 
+use App\Services\Markaz\MarkazHistoryDispatcher;
 use App\Services\Markaz\MarkazSyncDispatcher;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -15,4 +16,8 @@ Schedule::call(fn () => app(MarkazSyncDispatcher::class)->hourly())
 
 Schedule::call(fn () => app(MarkazSyncDispatcher::class)->finalize())
     ->name('markaz-finalize')->dailyAt('03:00')->timezone('Asia/Jakarta')
+    ->when(fn () => config('markaz.enabled'))->onOneServer()->withoutOverlapping();
+
+Schedule::call(fn () => app(MarkazHistoryDispatcher::class)->reconcile())
+    ->name('markaz-reconcile')->weeklyOn(1, '01:00')->timezone('Asia/Jakarta')
     ->when(fn () => config('markaz.enabled'))->onOneServer()->withoutOverlapping();

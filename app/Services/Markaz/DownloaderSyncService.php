@@ -27,7 +27,7 @@ class DownloaderSyncService
     private function syncUnlocked(Platform $platform, string $from, ?string $to, string $trigger, ?Closure $onStarted, ?Closure $onCompleted): DownloaderSyncResult
     {
         $to ??= $from;
-        if (! $platform->exists || ! in_array($trigger, ['manual', 'scheduler'], true)
+        if (! $platform->exists || ! in_array($trigger, ['manual', 'scheduler', 'reconciliation', 'backfill'], true)
             || Validator::make(['from' => $from, 'to' => $to], [
                 'from' => ['required', 'date_format:Y-m-d'],
                 'to' => ['required', 'date_format:Y-m-d', 'after_or_equal:from'],

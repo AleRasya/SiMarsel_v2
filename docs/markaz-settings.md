@@ -19,12 +19,12 @@ Tab **Integrasi Markaz** berada di Manajemen Organisasi (`/settings?tab=markaz`)
 - Antrean `markaz-manual` lebih rendah dari `markaz-sync`. Jalankan satu worker dengan urutan berikut:
 
 ```bash
-php artisan queue:work markaz --queue=markaz-sync,markaz-manual --timeout=900
+php artisan queue:work markaz --queue=markaz-sync,markaz-manual,markaz-reconcile,markaz-backfill --timeout=900
 ```
 
 - Unique reservation acquired sebelum dispatch; dilepas jika dispatch gagal. Request ulang tidak menduplikasi unit queued/running yang identik. Pengantrean banyak unit bukan satu transaksi global: bila infrastruktur gagal di tengah, unit yang sudah queued tetap ada; request boleh diulang setelah memeriksa monitoring.
 - Manual resync memperbarui data operasional, tidak menerbitkan ulang snapshot historis. Cycle routine dan snapshot lengkap lama tetap mengikuti tahap 5.
-- Deadline unit tetap enam jam. Form bukan mekanisme backfill besar sejak 2024; command backfill dan rekonsiliasi malam menjadi tahap 7.
+- Deadline unit manual tetap enam jam. Form bukan mekanisme backfill besar sejak 2024; [command backfill dan rekonsiliasi malam](markaz-history.md) tersedia pada tahap 7.
 
 ## Monitoring dan batas verifikasi
 

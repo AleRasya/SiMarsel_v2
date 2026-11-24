@@ -32,7 +32,7 @@ class TransactionSyncService
 
     private function syncUnlocked(Platform $platform, string $from, string $to, string $trigger, int $perPage, ?Closure $onStarted, ?Closure $onCompleted): SyncLog
     {
-        if (! $platform->exists || ! in_array($trigger, ['manual', 'scheduler'], true)) {
+        if (! $platform->exists || ! in_array($trigger, ['manual', 'scheduler', 'reconciliation', 'backfill'], true)) {
             throw new InvalidArgumentException('Invalid transaction sync unit.');
         }
 

@@ -86,7 +86,7 @@ class SyncMarkazUnit implements ShouldBeUnique, ShouldQueue
             $platform = Platform::findOrFail($this->platformId);
             $started = function (SyncLog $log) use ($cache, $prefix) {
                 $this->closeInterruptedLog($cache->get($prefix.':log'));
-                $cache->put($prefix.':log', $log->id, 86400);
+                $cache->put($prefix.':log', $log->id, $this->executionCacheTtl());
             };
             if ($this->dataset === 'transaction') {
                 $completed = $this->publishSnapshots
@@ -107,7 +107,7 @@ class SyncMarkazUnit implements ShouldBeUnique, ShouldQueue
             }
             $failures = 0;
             if (! in_array($exception->reason, ['unit_busy', 'request_busy', 'local_rate_limit'], true)) {
-                $cache->add($prefix.':failures', 0, 86400);
+                $cache->add($prefix.':failures', 0, $this->executionCacheTtl());
                 $failures = $cache->increment($prefix.':failures');
                 if ($failures >= 3) {
                     $this->fail($exception);
@@ -137,6 +137,11 @@ class SyncMarkazUnit implements ShouldBeUnique, ShouldQueue
         $this->closeInterruptedLog($logId);
         $cache->forget($prefix.':log');
         $cache->forget($prefix.':failures');
+    }
+
+    protected function executionCacheTtl(): ?int
+    {
+        return 86400;
     }
 
     private function closeInterruptedLog(?int $logId): void

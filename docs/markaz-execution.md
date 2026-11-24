@@ -21,7 +21,7 @@ Job `SyncMarkazUnit` menggunakan koneksi database queue khusus `markaz`, tabel j
 Deployment berikutnya memerlukan satu worker Markaz yang dikelola process supervisor. Perintah worker yang sesuai:
 
 ```bash
-php artisan queue:work markaz --queue=markaz-sync,markaz-manual --timeout=900
+php artisan queue:work markaz --queue=markaz-sync,markaz-manual,markaz-reconcile,markaz-backfill --timeout=900
 ```
 
 Scheduler Laravel tetap memerlukan cron `schedule:run` setiap menit. Jangan mengaktifkan integrasi sebelum URL, token, kontrak response, serta akses cache/database diverifikasi. Tidak ada perintah worker/scheduler yang dijalankan terhadap database aplikasi selama pengembangan ini.
@@ -67,7 +67,7 @@ Jika proses mati mendadak sebelum callback failure, saat job yang sama mulai att
 
 ## Batas tahap ini
 
-Rekonsiliasi mingguan dan backfill berjendela 01.00–04.00, prioritas queue lanjutan, resume histori sejak 2024, dan command backfill dikerjakan pada tahap 7. Job rutin tahap ini memakai deadline singkat 6 jam; jangan menggunakannya untuk memesan pekerjaan backfill yang baru boleh berjalan beberapa malam kemudian.
+Rekonsiliasi mingguan dan backfill berjendela 01.00–04.00 tersedia pada [tahap 7](markaz-history.md), termasuk prioritas queue, resume histori sejak 2024, dan command backfill. Job rutin tetap memakai deadline enam jam. Histori memakai `SyncMarkazHistoryUnit` dengan deadline lebih panjang, pemeriksaan jendela setiap attempt, serta counter retry yang bertahan lintas malam; tidak mengubah aturan sync rutin.
 
 Penerbitan snapshot tersedia pada tahap 5. Tidak ada hasil partial atau job failed yang diterbitkan sebagai cycle lengkap. UI pengelolaan dan manual resync tersedia pada tahap 6; lihat `docs/markaz-settings.md` untuk akses, validasi, dan monitoring.
 

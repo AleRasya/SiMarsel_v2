@@ -122,7 +122,7 @@ class MarkazIntegrationService
     public function queueStatus(): array
     {
         $last = SyncLog::where('status', 'success')->whereIn('sync_type', ['transaction', 'downloader'])->orderByDesc('finished_at')->first();
-        $queue = DB::connection(config('queue.connections.markaz.connection'))->table('jobs')->whereIn('queue', ['markaz-sync', 'markaz-manual']);
+        $queue = DB::connection(config('queue.connections.markaz.connection'))->table('jobs')->whereIn('queue', ['markaz-sync', 'markaz-manual', 'markaz-reconcile', 'markaz-backfill']);
 
         return ['pending' => (clone $queue)->whereNull('reserved_at')->count(),
             'processing' => (clone $queue)->whereNotNull('reserved_at')->count(),
