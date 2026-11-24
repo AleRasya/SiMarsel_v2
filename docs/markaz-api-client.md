@@ -1,6 +1,6 @@
 # Markaz API Client — Tahap 1
 
-Branch ini menyediakan transport HTTP dan validasi dasar kontrak. Belum ada scheduler, job, import data, perubahan schema, atau perubahan Dashboard.
+Client tahap 1 menyediakan transport HTTP dan validasi dasar kontrak. Pengembangan penyimpanan transaksi dilanjutkan pada branch yang sama; lihat [Transaction Sync tahap 2](markaz-transaction-sync.md). Scheduler, job, dan integrasi Dashboard dikerjakan pada tahap berikutnya.
 
 ## Sumber dan hasil pencocokan
 
