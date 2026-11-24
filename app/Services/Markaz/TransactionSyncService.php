@@ -24,13 +24,13 @@ class TransactionSyncService
     ) {}
 
     /** One platform/date unit. A job rerun always starts at page 1; request retries stay on the same page. */
-    public function sync(Platform $platform, string $from, string $to, string $trigger = 'manual', int $perPage = 1000, ?Closure $onStarted = null): SyncLog
+    public function sync(Platform $platform, string $from, string $to, string $trigger = 'manual', int $perPage = 1000, ?Closure $onStarted = null, ?Closure $onCompleted = null): SyncLog
     {
         return app(MarkazExecutionGuard::class)->unit((int) $platform->id, 'transaction',
-            fn () => $this->syncUnlocked($platform, $from, $to, $trigger, $perPage, $onStarted));
+            fn () => $this->syncUnlocked($platform, $from, $to, $trigger, $perPage, $onStarted, $onCompleted));
     }
 
-    private function syncUnlocked(Platform $platform, string $from, string $to, string $trigger, int $perPage, ?Closure $onStarted): SyncLog
+    private function syncUnlocked(Platform $platform, string $from, string $to, string $trigger, int $perPage, ?Closure $onStarted, ?Closure $onCompleted): SyncLog
     {
         if (! $platform->exists || ! in_array($trigger, ['manual', 'scheduler'], true)) {
             throw new InvalidArgumentException('Invalid transaction sync unit.');
@@ -114,7 +114,11 @@ class TransactionSyncService
                     break;
                 }
             }
-            $log->update(['status' => 'success', 'finished_at' => now()]);
+            DB::transaction(function () use ($log, $onCompleted) {
+                $log->update(['status' => 'success', 'finished_at' => now()]);
+                $onCompleted?->__invoke($log->refresh());
+                $log->update(['finished_at' => now()]);
+            });
         } catch (Throwable $exception) {
             // Persist failure state without converting infrastructure errors into a successful sync.
             $reason = match (true) {

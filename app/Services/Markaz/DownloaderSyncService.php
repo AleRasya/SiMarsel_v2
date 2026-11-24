@@ -18,13 +18,13 @@ class DownloaderSyncService
     public function __construct(private readonly MarkazApiClient $client) {}
 
     /** One bounded dataset response with atomic persistence, protected by shared execution locks. */
-    public function sync(Platform $platform, string $from, ?string $to = null, string $trigger = 'manual', ?Closure $onStarted = null): DownloaderSyncResult
+    public function sync(Platform $platform, string $from, ?string $to = null, string $trigger = 'manual', ?Closure $onStarted = null, ?Closure $onCompleted = null): DownloaderSyncResult
     {
         return app(MarkazExecutionGuard::class)->unit((int) $platform->id, 'downloader',
-            fn () => $this->syncUnlocked($platform, $from, $to, $trigger, $onStarted));
+            fn () => $this->syncUnlocked($platform, $from, $to, $trigger, $onStarted, $onCompleted));
     }
 
-    private function syncUnlocked(Platform $platform, string $from, ?string $to, string $trigger, ?Closure $onStarted): DownloaderSyncResult
+    private function syncUnlocked(Platform $platform, string $from, ?string $to, string $trigger, ?Closure $onStarted, ?Closure $onCompleted): DownloaderSyncResult
     {
         $to ??= $from;
         if (! $platform->exists || ! in_array($trigger, ['manual', 'scheduler'], true)
@@ -78,10 +78,14 @@ class DownloaderSyncService
                 return [$created, $updated];
             });
             $committed = true;
-            $log->update([
-                'status' => 'success', 'records_fetched' => $fetched, 'records_created' => $created,
-                'records_updated' => $updated, 'finished_at' => now(),
-            ]);
+            DB::transaction(function () use ($log, $fetched, $created, $updated, $days, $onCompleted) {
+                $log->update([
+                    'status' => 'success', 'records_fetched' => $fetched, 'records_created' => $created,
+                    'records_updated' => $updated, 'finished_at' => now(),
+                ]);
+                $onCompleted?->__invoke(new DownloaderSyncResult($log->refresh(), $days));
+                $log->update(['finished_at' => now()]);
+            });
         } catch (Throwable $exception) {
             $reason = match (true) {
                 $exception instanceof MarkazApiException => $exception->reason,

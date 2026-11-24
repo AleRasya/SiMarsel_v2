@@ -4,6 +4,8 @@ Tahap ini melanjutkan client API dan Transaction Sync pada branch yang sama. Acu
 
 Pembaruan: [tahap 4](markaz-execution.md) sudah menambahkan lock service, retry request/job, dan scheduler. Batas tahap di bawah mencatat cakupan ketika tahap 3 diserahkan. Callback opsional onStarted kini membantu job menghubungkan log attempt dan menangani timeout.
 
+[Tahap 5](markaz-snapshots.md) menambahkan callback onCompleted. Hasil hari/total/is_final diteruskan ke publisher dalam lock unit; status success dan publikasi di-finalisasi atomik.
+
 ## Unit dan hasil sync
 
 `DownloaderSyncService::sync(Platform $platform, string $from, ?string $to = null, string $trigger = 'manual')` menjalankan satu unit platform dan rentang tanggal. Jika to tidak diisi atau sama dengan from, client meminta satu tanggal melalui parameter date. Rentang berbeda menggunakan start_date/end_date dengan batas maksimal 366 hari inklusif.

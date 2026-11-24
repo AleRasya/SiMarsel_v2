@@ -41,7 +41,7 @@ class TransactionAggregationService
     {
         return array_values(array_filter(
             $this->records($rows),
-            fn (TransactionRecord $record) => $record->platformId === $buyer->platformId
+            fn (TransactionRecord $record) => $record->isGroupMember() && $record->platformId === $buyer->platformId
                 && $record->markazRefId === $buyer->markazTransactionId,
         ));
     }

@@ -2,6 +2,8 @@
 
 Implementasi melanjutkan tahap 1–3 pada branch yang sama, mengikuti rancangan v2.2. Tidak ada live request, aktivasi scheduler, atau perubahan schema. Referensi kontrak yang sudah tidak tersedia di dev tetap dicatat dalam dokumen client tahap 1.
 
+Pembaruan tahap 5: job rutin/finalisasi kini mengaktifkan [penerbitan snapshot](markaz-snapshots.md) melalui callback success di dalam lock unit. Job manual/backfill default tidak menerbitkannya. Batas tahap 4 di bawah mencatat kondisi saat tahap tersebut diserahkan.
+
 ## Scheduler dan rollout
 
 - `markaz-hourly`: setiap awal jam WIB. Transaksi mengambil kemarin–hari ini berdasarkan tanggal dibuat, seluruh status. Downloader mengambil hari ini.

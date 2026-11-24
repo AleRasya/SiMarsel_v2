@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * Values of one platform and dataset recorded at cutoff_at (events before that moment, WIB).
+ * Values observed during one platform/dataset cycle. cutoff_at labels the cycle, in WIB.
  * The payload is a copy taken when recorded, so later changes to the stored transactions or
  * downloaders do not change it. Only is_complete = true snapshots may serve as a comparison.
  */
@@ -56,6 +56,11 @@ class DashboardSnapshot extends Model
     {
         static::creating(function (DashboardSnapshot $snapshot) {
             $snapshot->recorded_at ??= CarbonImmutable::now();
+        });
+        static::updating(function (DashboardSnapshot $snapshot) {
+            if ($snapshot->getRawOriginal('is_complete') && $snapshot->isDirty()) {
+                throw new \LogicException('A complete dashboard snapshot is immutable.');
+            }
         });
     }
 

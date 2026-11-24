@@ -4,6 +4,8 @@ Implementasi tahap ini melanjutkan client tahap 1 pada branch yang sama, sesuai 
 
 Pembaruan: [tahap 4](markaz-execution.md) sudah menambahkan lock service, retry request/job, dan scheduler. Bagian batas tahap di bawah menjelaskan cakupan saat tahap 2 diserahkan; ketentuan eksekusi terkini mengikuti dokumen tahap 4. Callback opsional onStarted dipakai job untuk menghubungkan log attempt dan menangani timeout.
 
+[Tahap 5](markaz-snapshots.md) menambahkan callback onCompleted untuk menerbitkan snapshot sebelum lock unit dilepas. Status success dan penerbitan di-finalisasi atomik; kegagalan callback menghasilkan partial dan tidak meninggalkan snapshot lengkap baru.
+
 ## Cara menggunakan service
 
 `TransactionSyncService::sync(Platform $platform, string $from, string $to, string $trigger = 'manual', int $perPage = 1000)` menjalankan satu unit platform dan rentang tanggal dibuat, maksimal 31 hari inklusif. Platform harus model master yang tersimpan. Trigger hanya manual/scheduler. Service ini dipanggil oleh job pada tahap berikutnya, belum diekspos melalui form/command.

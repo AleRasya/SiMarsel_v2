@@ -6,6 +6,8 @@ use App\Exceptions\InvalidMarkazTransactionException;
 use App\Exceptions\MarkazApiException;
 use App\Models\Platform;
 use App\Models\SyncLog;
+use App\Services\Markaz\DashboardSnapshotPublisher;
+use App\Services\Markaz\DownloaderSyncResult;
 use App\Services\Markaz\DownloaderSyncService;
 use App\Services\Markaz\MarkazExecutionGuard;
 use App\Services\Markaz\TransactionSyncService;
@@ -44,6 +46,7 @@ class SyncMarkazUnit implements ShouldBeUnique, ShouldQueue
         public string $to,
         public string $cycleAt,
         public string $trigger = 'scheduler',
+        public bool $publishSnapshots = false,
     ) {
         if (! in_array($dataset, ['transaction', 'downloader'], true)) {
             throw new InvalidArgumentException('Invalid Markaz dataset.');
@@ -86,9 +89,13 @@ class SyncMarkazUnit implements ShouldBeUnique, ShouldQueue
                 $cache->put($prefix.':log', $log->id, 86400);
             };
             if ($this->dataset === 'transaction') {
-                $transactions->sync($platform, $this->from, $this->to, $this->trigger, onStarted: $started);
+                $completed = $this->publishSnapshots
+                    ? fn (SyncLog $log) => app(DashboardSnapshotPublisher::class)->transactions($log, $this->cycleAt) : null;
+                $transactions->sync($platform, $this->from, $this->to, $this->trigger, onStarted: $started, onCompleted: $completed);
             } else {
-                $downloaders->sync($platform, $this->from, $this->to, $this->trigger, onStarted: $started);
+                $completed = $this->publishSnapshots
+                    ? fn (DownloaderSyncResult $result) => app(DashboardSnapshotPublisher::class)->downloaders($result, $this->cycleAt) : null;
+                $downloaders->sync($platform, $this->from, $this->to, $this->trigger, onStarted: $started, onCompleted: $completed);
             }
             $cache->forget($prefix.':log');
             $cache->forget($prefix.':failures');
