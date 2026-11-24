@@ -97,7 +97,7 @@ class MarkazApiClient
     /** @param array<string, int|string> $query @return array<string, mixed> */
     private function request(string $endpoint, array $query, #[\SensitiveParameter] ?string $candidateToken = null): array
     {
-        $attempts = max(1, min(3, (int) config('markaz.request_attempts', 3)));
+        $attempts = $candidateToken !== null ? 1 : max(1, min(3, (int) config('markaz.request_attempts', 3)));
         for ($attempt = 1; ; $attempt++) {
             try {
                 return $this->requestOnce($endpoint, $query, $candidateToken);

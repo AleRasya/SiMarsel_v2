@@ -3,6 +3,7 @@
 use App\Http\Controllers\Account\AccountController;
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\Division\DivisionController;
+use App\Http\Controllers\Markaz\MarkazIntegrationController;
 use App\Http\Controllers\Performance\PaymentMethodDistributionController;
 use App\Http\Controllers\Performance\PerformanceExportController;
 use App\Http\Controllers\Performance\PerformanceSalesTrendController;
@@ -36,6 +37,11 @@ Route::post('/login', [AuthController::class, 'login'])
     ->name('api.login');
 
 Route::middleware('auth')->group(function () {
+    Route::prefix('markaz')->name('api.markaz.')->middleware('can:manage-markaz-integration')->group(function () {
+        Route::get('/', [MarkazIntegrationController::class, 'index'])->name('index');
+        Route::post('/token', [MarkazIntegrationController::class, 'token'])->name('token');
+        Route::post('/resync', [MarkazIntegrationController::class, 'resync'])->name('resync');
+    });
     Route::post('/logout', [AuthController::class, 'logout'])->name('api.logout');
 
     Route::prefix('accounts')->name('api.accounts.')->group(function () {

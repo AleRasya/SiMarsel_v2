@@ -21,7 +21,7 @@ Job `SyncMarkazUnit` menggunakan koneksi database queue khusus `markaz`, tabel j
 Deployment berikutnya memerlukan satu worker Markaz yang dikelola process supervisor. Perintah worker yang sesuai:
 
 ```bash
-php artisan queue:work markaz --queue=markaz-sync --timeout=900
+php artisan queue:work markaz --queue=markaz-sync,markaz-manual --timeout=900
 ```
 
 Scheduler Laravel tetap memerlukan cron `schedule:run` setiap menit. Jangan mengaktifkan integrasi sebelum URL, token, kontrak response, serta akses cache/database diverifikasi. Tidak ada perintah worker/scheduler yang dijalankan terhadap database aplikasi selama pengembangan ini.
@@ -32,7 +32,7 @@ Angka timeout/TTL/retry adalah batas teknis awal, bukan hasil capacity test. Jik
 
 ## Pencegahan duplikasi dan overlap
 
-1. `ShouldBeUnique` memakai identitas platform + dataset + from + to. Trigger dan cycle tidak membedakan job yang sedang queued/running/released. Gunakan static `SyncMarkazUnit::dispatch(...)`, yang menjalankan reservasi unique Laravel; jangan melewati jalur ini dengan raw push ke queue.
+1. `ShouldBeUnique` memakai identitas platform + dataset + from + to. Trigger dan cycle tidak membedakan job yang sedang queued/running/released. Dispatcher rutin memakai static `SyncMarkazUnit::dispatch(...)`. Form manual memakai `UniqueLock` sebelum `Bus::dispatch` agar jumlah unit yang benar-benar queued dapat dilaporkan; lock dilepas bila dispatch gagal. Jangan raw push tanpa unique reservation.
 2. Reservasi unique dilepas oleh handler Laravel setelah success/failed dan dipertahankan selama release/retry. Batas unique reservation 24 jam mencegah lock tertinggal selamanya.
 3. Lock service memakai platform + dataset, tanpa trigger/rentang. Semua rentang dataset/platform yang sama diserialkan, termasuk rentang berbeda yang beririsan. Ini lebih konservatif daripada lock per rentang dan melindungi pemanggilan service di luar job juga.
 4. Lock HTTP global memastikan hanya satu request Markaz aktif dalam satu waktu, bahkan jika worker tambahan salah dijalankan. Lock dilepas melalui finally; owner lock mencegah pelepasan lock milik proses lain.
@@ -69,7 +69,7 @@ Jika proses mati mendadak sebelum callback failure, saat job yang sama mulai att
 
 Rekonsiliasi mingguan dan backfill berjendela 01.00–04.00, prioritas queue lanjutan, resume histori sejak 2024, dan command backfill dikerjakan pada tahap 7. Job rutin tahap ini memakai deadline singkat 6 jam; jangan menggunakannya untuk memesan pekerjaan backfill yang baru boleh berjalan beberapa malam kemudian.
 
-Penerbitan snapshot tetap tahap 5. Tidak ada hasil partial atau job failed yang diterbitkan sebagai cycle lengkap oleh kode tahap ini. UI pengelolaan dan manual resync menjadi tahap 6.
+Penerbitan snapshot tersedia pada tahap 5. Tidak ada hasil partial atau job failed yang diterbitkan sebagai cycle lengkap. UI pengelolaan dan manual resync tersedia pada tahap 6; lihat `docs/markaz-settings.md` untuk akses, validasi, dan monitoring.
 
 ## Verifikasi
 

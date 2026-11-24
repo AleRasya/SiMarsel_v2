@@ -1,10 +1,13 @@
 import Alpine from 'alpinejs';
 import './accounts';
 import './divisions';
+import { markazIntegration } from './markaz';
 
-const TABS = ['accounts', 'divisions'];
+Alpine.data('markazIntegration', markazIntegration);
 
-Alpine.data('organizationManagement', (initialTab = 'accounts') => ({
+Alpine.data('organizationManagement', (initialTab = 'accounts', canManageMarkaz = false) => {
+const TABS = canManageMarkaz ? ['accounts', 'divisions', 'markaz'] : ['accounts', 'divisions'];
+return ({
     tab: TABS.includes(initialTab) ? initialTab : TABS[0],
 
     select(tab) {
@@ -24,4 +27,5 @@ Alpine.data('organizationManagement', (initialTab = 'accounts') => ({
         this.select(TABS[index]);
         this.$nextTick(() => document.getElementById(`tab-${this.tab}`)?.focus());
     },
-}));
+});
+});

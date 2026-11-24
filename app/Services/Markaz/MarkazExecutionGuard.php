@@ -9,10 +9,10 @@ use Illuminate\Support\Facades\Cache;
 
 class MarkazExecutionGuard
 {
-    public function assertSharedConfiguration(): void
+    public function assertSharedConfiguration(bool $requireWorker = true): void
     {
         $store = config('markaz.cache_store') ?: config('cache.default');
-        if (! extension_loaded('pcntl')
+        if (($requireWorker && ! extension_loaded('pcntl'))
             || ! in_array(config("cache.stores.{$store}.driver"), ['database', 'redis'], true)
             || config('queue.connections.markaz.driver') !== 'database'
             || (int) config('queue.connections.markaz.retry_after') <= 930) {
