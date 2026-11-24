@@ -25,7 +25,7 @@ class DownloaderSyncServiceTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config(['markaz.base_url' => 'https://markaz.test']);
+        config(['markaz.base_url' => 'https://markaz.test', 'markaz.request_attempts' => 1, 'markaz.cache_store' => 'array']);
         Http::preventStrayRequests();
         MarkazApiToken::create(['token' => 'test-key', 'expires_at' => now()->addDay()]);
         $this->platform = Platform::factory()->create();

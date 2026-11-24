@@ -1,8 +1,18 @@
 <?php
 
+use App\Services\Markaz\MarkazSyncDispatcher;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Schedule;
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
+
+Schedule::call(fn () => app(MarkazSyncDispatcher::class)->hourly())
+    ->name('markaz-hourly')->hourly()->timezone('Asia/Jakarta')
+    ->when(fn () => config('markaz.enabled'))->onOneServer()->withoutOverlapping();
+
+Schedule::call(fn () => app(MarkazSyncDispatcher::class)->finalize())
+    ->name('markaz-finalize')->dailyAt('03:00')->timezone('Asia/Jakarta')
+    ->when(fn () => config('markaz.enabled'))->onOneServer()->withoutOverlapping();

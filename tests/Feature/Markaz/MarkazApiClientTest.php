@@ -19,7 +19,8 @@ class MarkazApiClientTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config(['markaz.base_url' => 'https://markaz.test', 'markaz.timeout' => 30, 'markaz.connect_timeout' => 10]);
+        config(['markaz.base_url' => 'https://markaz.test', 'markaz.timeout' => 30, 'markaz.connect_timeout' => 10,
+            'markaz.request_attempts' => 1, 'markaz.cache_store' => 'array']);
         Http::preventStrayRequests();
         MarkazApiToken::create(['token' => 'test-key', 'expires_at' => now()->addDay()]);
     }

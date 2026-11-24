@@ -9,6 +9,7 @@ use App\Models\SyncLog;
 use App\Models\Transaction;
 use App\Services\PromoCodeUsageService;
 use Carbon\CarbonImmutable;
+use Closure;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use InvalidArgumentException;
@@ -22,8 +23,14 @@ class TransactionSyncService
         private readonly PromoCodeUsageService $promo,
     ) {}
 
-    /** One platform/date unit. A rerun always starts at page 1. Retry/queue scheduling is added later. */
-    public function sync(Platform $platform, string $from, string $to, string $trigger = 'manual', int $perPage = 1000): SyncLog
+    /** One platform/date unit. A job rerun always starts at page 1; request retries stay on the same page. */
+    public function sync(Platform $platform, string $from, string $to, string $trigger = 'manual', int $perPage = 1000, ?Closure $onStarted = null): SyncLog
+    {
+        return app(MarkazExecutionGuard::class)->unit((int) $platform->id, 'transaction',
+            fn () => $this->syncUnlocked($platform, $from, $to, $trigger, $perPage, $onStarted));
+    }
+
+    private function syncUnlocked(Platform $platform, string $from, string $to, string $trigger, int $perPage, ?Closure $onStarted): SyncLog
     {
         if (! $platform->exists || ! in_array($trigger, ['manual', 'scheduler'], true)) {
             throw new InvalidArgumentException('Invalid transaction sync unit.');
@@ -49,8 +56,10 @@ class TransactionSyncService
         $fetched = $created = $updated = $committedPages = 0;
         $seen = [];
         $meta = null;
+        $page = 1;
 
         try {
+            $onStarted?->__invoke($log);
             for ($page = 1; ; $page++) {
                 $body = $this->client->transactionPage($platform->slug, $from, $to, $page, $perPage);
                 $fetched += count($body['data']);

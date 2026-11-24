@@ -2,6 +2,8 @@
 
 Tahap ini melanjutkan client API dan Transaction Sync pada branch yang sama. Acuan: rancangan penarikan v2.2, jawaban IT Markaz per 12 November 2026, serta schema/model Downloader dan SyncLog existing. `docs/transaction-dates-coverage.md` masih tidak tersedia pada dev; keterbatasan referensi ini tercatat pada dokumen client tahap 1.
 
+Pembaruan: [tahap 4](markaz-execution.md) sudah menambahkan lock service, retry request/job, dan scheduler. Batas tahap di bawah mencatat cakupan ketika tahap 3 diserahkan. Callback opsional onStarted kini membantu job menghubungkan log attempt dan menangani timeout.
+
 ## Unit dan hasil sync
 
 `DownloaderSyncService::sync(Platform $platform, string $from, ?string $to = null, string $trigger = 'manual')` menjalankan satu unit platform dan rentang tanggal. Jika to tidak diisi atau sama dengan from, client meminta satu tanggal melalui parameter date. Rentang berbeda menggunakan start_date/end_date dengan batas maksimal 366 hari inklusif.

@@ -2,6 +2,8 @@
 
 Client tahap 1 menyediakan transport HTTP dan validasi dasar kontrak. Pengembangan penyimpanan transaksi dilanjutkan pada branch yang sama; lihat [Transaction Sync tahap 2](markaz-transaction-sync.md). Scheduler, job, dan integrasi Dashboard dikerjakan pada tahap berikutnya.
 
+Pembaruan tahap 4: [eksekusi Markaz](markaz-execution.md) kini menyediakan queue, scheduler nonaktif secara default, shared request gate/rate limit, dan retry. Ketentuan operasional terbaru ada pada dokumen tersebut; Dashboard tetap pekerjaan berikutnya.
+
 ## Sumber dan hasil pencocokan
 
 - Rancangan Final Penarikan Data Markaz ke SiMarsel v2.2, keputusan 24 November 2026.
@@ -43,7 +45,7 @@ API key diambil dari baris terbaru `markaz_api_tokens`. Jika tidak ada atau keda
 - `downloaderRange(platform, from, to)`: envelope rentang; bentuk per hari dan kelengkapan tanggal divalidasi oleh [Downloader Sync tahap 3](markaz-downloader-sync.md). Bentuk response terbaru tetap perlu dikonfirmasi sebelum live request.
 - `dailyMetrics(platforms, from, to)`: envelope agregat; parsing metrik dan pencocokan definisinya dikerjakan pada tahap rekonsiliasi.
 
-Satu pemanggilan menghasilkan satu request. Client tidak otomatis mengambil halaman selanjutnya atau mengulang request; service sync nanti mengatur retry terbatas dan partial. Ini memungkinkan halaman valid disimpan bertahap dan unit diulang dari halaman pertama.
+Satu pemanggilan mengambil satu halaman atau satu response dataset, tanpa otomatis mengambil halaman berikutnya. Sejak tahap 4, satu request yang transient boleh dicoba maksimal 3 kali melalui shared request gate. Pengulangan unit tetap dimulai dari halaman pertama; detail batas retry, timeout 1–60 detik, dan Retry-After ada di dokumen eksekusi.
 
 ## Penanganan kegagalan
 

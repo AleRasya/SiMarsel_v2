@@ -7,11 +7,14 @@ use App\Models\MarkazApiToken;
 use DateTimeImmutable;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Sleep;
 use InvalidArgumentException;
 
-/** One bounded request per call. Queue scheduling, retry, and persistence belong to the sync layer. */
+/** One page/dataset per call, with bounded transport retries through the shared request guard. */
 class MarkazApiClient
 {
+    public function __construct(private readonly MarkazExecutionGuard $guard) {}
+
     /** @return array<string, mixed> */
     public function transactionPage(string $platform, string $from, string $to, int $page = 1, int $perPage = 1000): array
     {
@@ -94,6 +97,23 @@ class MarkazApiClient
     /** @param array<string, int|string> $query @return array<string, mixed> */
     private function request(string $endpoint, array $query, #[\SensitiveParameter] ?string $candidateToken = null): array
     {
+        $attempts = max(1, min(3, (int) config('markaz.request_attempts', 3)));
+        for ($attempt = 1; ; $attempt++) {
+            try {
+                return $this->requestOnce($endpoint, $query, $candidateToken);
+            } catch (MarkazApiException $exception) {
+                $delay = $exception->retryAfterSeconds ?? ($attempt * 5);
+                if (! $exception->isRetryable() || $attempt >= $attempts || $delay > 60) {
+                    throw $exception;
+                }
+                Sleep::for(max(1, $delay))->seconds();
+            }
+        }
+    }
+
+    /** @param array<string, int|string> $query @return array<string, mixed> */
+    private function requestOnce(string $endpoint, array $query, #[\SensitiveParameter] ?string $candidateToken = null): array
+    {
         $baseUrl = (string) config('markaz.base_url');
         $parts = parse_url($baseUrl);
 
@@ -106,7 +126,7 @@ class MarkazApiClient
         $timeout = (int) config('markaz.timeout');
         $connectTimeout = (int) config('markaz.connect_timeout');
 
-        if ($timeout < 1 || $connectTimeout < 1 || $connectTimeout > $timeout) {
+        if ($timeout < 1 || $timeout > 60 || $connectTimeout < 1 || $connectTimeout > $timeout) {
             throw new MarkazApiException('invalid_timeout_configuration');
         }
 
@@ -127,46 +147,48 @@ class MarkazApiClient
             throw new MarkazApiException('invalid_token');
         }
 
-        try {
-            $response = Http::acceptJson()->withHeaders(['Authorization' => $token])
-                ->connectTimeout($connectTimeout)->timeout($timeout)->withoutRedirecting()
-                ->get(rtrim($baseUrl, '/').$endpoint, $query);
-        } catch (ConnectionException) {
-            // The original exception can contain request details; do not chain it.
-            throw new MarkazApiException('connection_failed');
-        }
-
-        if (! $response->successful()) {
-            $retryAfter = $response->header('Retry-After');
-            $seconds = null;
-
-            if ($response->status() === 429 && $retryAfter !== '') {
-                if (ctype_digit($retryAfter)) {
-                    $seconds = (int) $retryAfter;
-                } else {
-                    $timestamp = strtotime($retryAfter);
-                    $seconds = $timestamp === false ? null : max(0, $timestamp - now()->timestamp);
-                }
+        return $this->guard->request($token, function () use ($baseUrl, $endpoint, $query, $token, $timeout, $connectTimeout) {
+            try {
+                $response = Http::acceptJson()->withHeaders(['Authorization' => $token])
+                    ->connectTimeout($connectTimeout)->timeout($timeout)->withoutRedirecting()
+                    ->get(rtrim($baseUrl, '/').$endpoint, $query);
+            } catch (ConnectionException) {
+                // The original exception can contain request details; do not chain it.
+                throw new MarkazApiException('connection_failed');
             }
 
-            throw new MarkazApiException('http_error', $response->status(), $seconds);
-        }
+            if (! $response->successful()) {
+                $retryAfter = $response->header('Retry-After');
+                $seconds = null;
 
-        $body = $response->json();
+                if ($response->status() === 429 && $retryAfter !== '') {
+                    if (ctype_digit($retryAfter)) {
+                        $seconds = (int) $retryAfter;
+                    } else {
+                        $timestamp = strtotime($retryAfter);
+                        $seconds = $timestamp === false ? null : max(0, $timestamp - now()->timestamp);
+                    }
+                }
 
-        if (! is_array($body)) {
-            throw new MarkazApiException('invalid_json');
-        }
+                throw new MarkazApiException('http_error', $response->status(), $seconds);
+            }
 
-        if (in_array($body['code'] ?? null, [404, '404'], true)) {
-            throw new MarkazApiException('unknown_platform', $response->status());
-        }
+            $body = $response->json();
 
-        if (($body['status'] ?? null) !== true || ! is_array($body['data'] ?? null)) {
-            throw new MarkazApiException('invalid_envelope');
-        }
+            if (! is_array($body)) {
+                throw new MarkazApiException('invalid_json');
+            }
 
-        return $body;
+            if (in_array($body['code'] ?? null, [404, '404'], true)) {
+                throw new MarkazApiException('unknown_platform', $response->status());
+            }
+
+            if (($body['status'] ?? null) !== true || ! is_array($body['data'] ?? null)) {
+                throw new MarkazApiException('invalid_envelope');
+            }
+
+            return $body;
+        });
     }
 
     private function platform(string $platform): void

@@ -27,7 +27,7 @@ class TransactionSyncServiceTest extends TestCase
     {
         parent::setUp();
         $this->travelTo(now()->setDate(2026, 11, 24)->setTime(14, 0));
-        config(['markaz.base_url' => 'https://markaz.test']);
+        config(['markaz.base_url' => 'https://markaz.test', 'markaz.request_attempts' => 1, 'markaz.cache_store' => 'array']);
         Http::preventStrayRequests();
         MarkazApiToken::create(['token' => 'test-key', 'expires_at' => now()->addDay()]);
         $this->platform = Platform::factory()->create(['slug' => 'jadiasn']);
@@ -140,6 +140,7 @@ class TransactionSyncServiceTest extends TestCase
         $this->assertSame(1, SyncLog::sole()->records_created);
         $this->assertDatabaseCount('transactions', 1);
         $this->assertDatabaseCount('dashboard_snapshots', 0);
+        $this->travel(61)->seconds();
         $this->assertSame('success', $this->sync(1)->status);
         $requests = Http::recorded();
         $this->assertSame(1, $requests[2][0]['page']);

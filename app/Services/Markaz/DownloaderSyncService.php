@@ -7,6 +7,7 @@ use App\Models\Downloader;
 use App\Models\Platform;
 use App\Models\SyncLog;
 use Carbon\CarbonImmutable;
+use Closure;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use InvalidArgumentException;
@@ -16,8 +17,14 @@ class DownloaderSyncService
 {
     public function __construct(private readonly MarkazApiClient $client) {}
 
-    /** One bounded request, atomic persistence. Future jobs own retry, rate limiting, and scheduling. */
-    public function sync(Platform $platform, string $from, ?string $to = null, string $trigger = 'manual'): DownloaderSyncResult
+    /** One bounded dataset response with atomic persistence, protected by shared execution locks. */
+    public function sync(Platform $platform, string $from, ?string $to = null, string $trigger = 'manual', ?Closure $onStarted = null): DownloaderSyncResult
+    {
+        return app(MarkazExecutionGuard::class)->unit((int) $platform->id, 'downloader',
+            fn () => $this->syncUnlocked($platform, $from, $to, $trigger, $onStarted));
+    }
+
+    private function syncUnlocked(Platform $platform, string $from, ?string $to, string $trigger, ?Closure $onStarted): DownloaderSyncResult
     {
         $to ??= $from;
         if (! $platform->exists || ! in_array($trigger, ['manual', 'scheduler'], true)
@@ -43,6 +50,7 @@ class DownloaderSyncService
         $committed = false;
 
         try {
+            $onStarted?->__invoke($log);
             if ($from === $to) {
                 $body = $this->client->downloader($platform->slug, $from);
                 $rows = [$body['data']];
