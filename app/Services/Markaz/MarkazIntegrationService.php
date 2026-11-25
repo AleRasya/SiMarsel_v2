@@ -3,17 +3,13 @@
 namespace App\Services\Markaz;
 
 use App\Exceptions\MarkazApiException;
-use App\Jobs\Markaz\SyncMarkazUnit;
 use App\Models\MarkazApiToken;
 use App\Models\Platform;
 use App\Models\SyncLog;
 use Carbon\CarbonImmutable;
-use Illuminate\Bus\UniqueLock;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
-use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
-use Throwable;
 
 class MarkazIntegrationService
 {
@@ -74,40 +70,11 @@ class MarkazIntegrationService
         ], now()->addDays(30));
     }
 
-    public function enqueueResync(int $platformId, string $dataset, string $from, string $to): array
+    public function enqueueResync(int $platformId, string $dataset, string $from, string $to, int $accountId): array
     {
-        $this->guard->assertSharedConfiguration(requireWorker: false);
-        $token = MarkazApiToken::latest('id')->first();
-        if ($token === null || $token->expires_at->isPast()) {
-            throw ValidationException::withMessages(['integration' => 'Simpan token aktif sebelum menarik ulang data.']);
-        }
-        Platform::findOrFail($platformId);
-        $cycle = CarbonImmutable::now('Asia/Jakarta')->startOfHour()->toIso8601String();
-        $queued = $skipped = 0;
-        foreach ($dataset === 'both' ? ['transaction', 'downloader'] : [$dataset] as $type) {
-            $end = CarbonImmutable::parse($to, 'Asia/Jakarta');
-            for ($start = CarbonImmutable::parse($from, 'Asia/Jakarta'); $start <= $end; $start = $unitEnd->addDay()) {
-                $unitEnd = $type === 'transaction' ? $start : $start->addDays(365)->min($end);
-                $job = new SyncMarkazUnit($platformId, $type, $start->toDateString(), $unitEnd->toDateString(), $cycle, 'manual');
-                $job->onQueue('markaz-manual');
-                $unique = app(UniqueLock::class);
-                if (! $unique->acquire($job)) {
-                    $skipped++;
+        $request = app(MarkazManualRequestService::class)->create($platformId, $accountId, $dataset, $from, $to);
 
-                    continue;
-                }
-                try {
-                    // Unique reservation is acquired explicitly before Bus::dispatch.
-                    Bus::dispatch($job);
-                } catch (Throwable $exception) {
-                    $unique->release($job);
-                    throw $exception;
-                }
-                $queued++;
-            }
-        }
-
-        return ['queued' => $queued, 'already_queued' => $skipped];
+        return ['request_id' => $request->id, 'queued' => $request->units()->count(), 'already_queued' => 0];
     }
 
     public function monitoring(array $filters): LengthAwarePaginator

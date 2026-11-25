@@ -13,22 +13,23 @@ Tab **Integrasi Markaz** berada di Manajemen Organisasi (`/settings?tab=markaz`)
 
 ## Manual resync
 
-- Form menerima satu platform, Transaksi/Downloader/keduanya, dan rentang tanggal inklusif sejak 1 Januari 2024 sampai hari ini. Tidak perlu mengisi setiap hari.
-- Transaksi dipecah per hari; downloader dipecah maksimal 366 hari per unit sesuai batas kontrak. Semua menggunakan service/job tahap sebelumnya.
-- Respons 202 menyatakan jumlah pekerjaan yang masuk antrean dan yang sudah queued/running. Tidak berarti data sudah tersimpan. Tidak ada HTTP Markaz dalam request resync.
+- Form menerima satu platform, Transaksi/Downloader/keduanya, dan maksimal 7 hari kalender inklusif sejak 1 Januari 2024 sampai hari ini. Maksimal satu permintaan aktif per platform berlaku lintas pengguna.
+- Transaksi dipecah per hari; Downloader menjadi satu unit rentang maksimal tujuh hari. Request, unit, dan log attempt dihubungkan sesuai [keputusan 25 November](markaz-manual-requests.md).
+- Respons 202 menyatakan request tersimpan dan unit terdaftar, bukan transaksi sumber sudah tersimpan. Jika pengantrean gagal setelah request tersimpan, API mengembalikan 503 yang menjelaskan kondisi tersebut. Tidak ada HTTP Markaz dalam request resync.
 - Antrean `markaz-manual` lebih rendah dari `markaz-sync`. Jalankan satu worker dengan urutan berikut:
 
 ```bash
 php artisan queue:work markaz --queue=markaz-sync,markaz-manual,markaz-reconcile,markaz-backfill --timeout=900
 ```
 
-- Unique reservation acquired sebelum dispatch; dilepas jika dispatch gagal. Request ulang tidak menduplikasi unit queued/running yang identik. Pengantrean banyak unit bukan satu transaksi global: bila infrastruktur gagal di tengah, unit yang sudah queued tetap ada; request boleh diulang setelah memeriksa monitoring.
+- Request baru ditolak selama platform masih memiliki request aktif. Dispatcher manual memakai lock row unit dan transaksi bersama database queue; outbox dicoba kembali scheduler setiap menit. Jangan mengajukan ulang request yang masih aktif.
 - Manual resync memperbarui data operasional, tidak menerbitkan ulang snapshot historis. Cycle routine dan snapshot lengkap lama tetap mengikuti tahap 5.
 - Deadline unit manual tetap enam jam. Form bukan mekanisme backfill besar sejak 2024; [command backfill dan rekonsiliasi malam](markaz-history.md) tersedia pada tahap 7.
 
 ## Monitoring dan batas verifikasi
 
 - Ringkasan menampilkan token, konfigurasi scheduler, jumlah antrean seluruh platform, dan waktu sync terakhir yang berhasil.
+- Daftar permintaan manual menampilkan status/progres per pengajuan; rincian menghubungkan unit dengan log retry. Riwayat teknis tetap tersedia dalam bagian yang dapat dibuka.
 - Riwayat dapat difilter platform, dataset, status, dengan pagination 20 baris. Log baru muncul saat worker mulai, bukan saat request queued. Angka antrean menunjukkan queued/reserved, bukan jaminan worker hidup.
 - Status running/success/partial/failed dan counter diambil dari sync_logs. Error yang ditampilkan adalah pesan aman; raw error, token, dan data customer tidak dikirim.
 - Refresh otomatis 30 detik hanya ketika tab aktif dan dokumen terlihat. Error refresh mempertahankan riwayat sebelumnya dan menampilkan pesan.

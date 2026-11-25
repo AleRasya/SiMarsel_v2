@@ -49,6 +49,7 @@ class MarkazIntegrationSettingsTest extends TestCase
     {
         $this->actingAs($this->account($role));
         $this->getJson('/api/markaz')->assertOk()->assertJsonPath('integration.state', 'missing');
+        $this->getJson('/api/markaz/requests')->assertOk();
         $this->get('/settings?tab=markaz')->assertOk()->assertSee('Token koneksi');
         $this->postJson('/api/markaz/token', [])->assertUnprocessable();
         $this->postJson('/api/markaz/resync', [])->assertUnprocessable();
@@ -114,7 +115,7 @@ class MarkazIntegrationSettingsTest extends TestCase
         $this->actingAs($this->account());
         $body = ['platform_id' => $platform->id, 'dataset' => 'both', 'date_from' => '2026-11-22', 'date_to' => '2026-11-24'];
         $this->postJson('/api/markaz/resync', $body)->assertAccepted()->assertJsonPath('queued', 4)->assertJsonPath('already_queued', 0);
-        $this->postJson('/api/markaz/resync', $body)->assertAccepted()->assertJsonPath('queued', 0)->assertJsonPath('already_queued', 4);
+        $this->postJson('/api/markaz/resync', $body)->assertUnprocessable()->assertJsonValidationErrors('platform_id');
         Queue::assertPushed(SyncMarkazUnit::class, 4);
         Queue::assertPushed(SyncMarkazUnit::class, fn ($job) => $job->queue === 'markaz-manual' && $job->trigger === 'manual' && ! $job->publishSnapshots);
         Http::assertNothingSent();

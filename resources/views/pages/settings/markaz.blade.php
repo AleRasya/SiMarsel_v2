@@ -4,7 +4,7 @@
     $button = 'min-h-11 rounded-lg bg-primary-hover px-4 py-2 text-sm font-semibold text-white hover:bg-navy focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50';
     $today = now('Asia/Jakarta')->toDateString();
 @endphp
-<div x-data="markazIntegration(tab === 'markaz')" @organization-tab-changed.window="activate($event.detail)" class="mt-6 space-y-5 min-w-0">
+<div x-data="markazIntegration(tab === 'markaz', @js($today))" @organization-tab-changed.window="activate($event.detail)" class="mt-6 space-y-5 min-w-0">
     <section class="{{ $card }}" aria-labelledby="markaz-title" :aria-busy="loading">
         <div class="flex flex-wrap items-start justify-between gap-4">
             <div>
@@ -41,17 +41,21 @@
         </section>
         <section class="{{ $card }}" aria-labelledby="markaz-resync-title">
             <h2 id="markaz-resync-title" class="text-lg font-semibold text-ink">Tarik ulang data</h2>
-            <p class="mt-1 text-sm text-muted">Pilih platform dan rentang tanggal. Pekerjaan masuk antrean setelah sync rutin dan tidak mengganti snapshot historis. Backfill besar dijalankan melalui command developer.</p>
+            <p class="mt-1 text-sm text-muted">Maksimal 7 hari kalender dan satu permintaan aktif per platform, berlaku untuk semua pengguna. Sync rutin tetap prioritas. Backfill besar melalui command developer pada 01.00–04.00 WIB.</p>
+            <div x-show="activeRequest" class="mt-4 rounded-lg bg-soft p-3 text-sm text-ink" role="status">
+                <p x-text="activeRequest ? 'Permintaan #' + activeRequest.id + ' masih aktif, diajukan oleh ' + activeRequest.requested_by + ' untuk ' + activeRequest.date_from + ' — ' + activeRequest.date_to + '.' : ''"></p>
+                <button type="button" class="mt-2 min-h-11 font-semibold text-primary-hover underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-primary" @click="openRequest(activeRequest.id)">Lihat Permintaan</button>
+            </div>
             <form class="mt-5 space-y-4" @submit.prevent="submitResync()">
                 <fieldset :disabled="savingResync || !loaded || !platforms.length" class="space-y-4">
                     <div><label for="markaz-resync-platform_id" class="text-sm font-medium text-ink">Platform</label><select id="markaz-resync-platform_id" required x-model="resync.platform_id" class="{{ $input }}" :aria-invalid="!!resyncErrors.platform_id" aria-describedby="markaz-resync-platform_id-error"><option value="">Pilih platform</option><template x-for="platform in platforms" :key="platform.id"><option :value="platform.id" x-text="platform.name"></option></template></select><p id="markaz-resync-platform_id-error" class="mt-1 text-sm text-red-700" x-text="resyncErrors.platform_id"></p></div>
                     <div><label for="markaz-resync-dataset" class="text-sm font-medium text-ink">Data</label><select id="markaz-resync-dataset" x-model="resync.dataset" class="{{ $input }}" :aria-invalid="!!resyncErrors.dataset" aria-describedby="markaz-resync-dataset-error"><option value="both">Transaksi dan Downloader</option><option value="transaction">Transaksi</option><option value="downloader">Downloader</option></select><p id="markaz-resync-dataset-error" class="mt-1 text-sm text-red-700" x-text="resyncErrors.dataset"></p></div>
                     <div class="grid gap-4 sm:grid-cols-2">
                         @foreach (['date_from' => 'Tanggal mulai', 'date_to' => 'Tanggal akhir'] as $field => $label)
-                            <div><label for="markaz-resync-{{ $field }}" class="text-sm font-medium text-ink">{{ $label }}</label><input id="markaz-resync-{{ $field }}" type="date" required min="2024-01-01" max="{{ $today }}" x-model="resync.{{ $field }}" class="{{ $input }}" :aria-invalid="!!resyncErrors.{{ $field }}" aria-describedby="markaz-resync-{{ $field }}-error"><p id="markaz-resync-{{ $field }}-error" class="mt-1 text-sm text-red-700" x-text="resyncErrors.{{ $field }}"></p></div>
+                            <div><label for="markaz-resync-{{ $field }}" class="text-sm font-medium text-ink">{{ $label }}</label><input id="markaz-resync-{{ $field }}" type="date" required min="2024-01-01" max="{{ $today }}" @if($field === 'date_to') :max="resyncMaxDate" @endif x-model="resync.{{ $field }}" class="{{ $input }}" :aria-invalid="!!resyncErrors.{{ $field }}" aria-describedby="markaz-resync-{{ $field }}-error"><p id="markaz-resync-{{ $field }}-error" class="mt-1 text-sm text-red-700" x-text="resyncErrors.{{ $field }}"></p></div>
                         @endforeach
                     </div>
-                    <button class="{{ $button }}" type="submit" x-text="savingResync ? 'Menambahkan ke antrean…' : 'Tarik Ulang Data'">Tarik Ulang Data</button>
+                    <button class="{{ $button }}" type="submit" :disabled="!!activeRequest || !requestsLoaded || !!requestsError" x-text="savingResync ? 'Menyimpan permintaan…' : 'Tarik Ulang Data'">Tarik Ulang Data</button>
                 </fieldset>
                 <p role="status" class="text-sm text-ink" x-text="resyncMessage"></p>
                 <p role="alert" class="text-sm text-red-700" x-text="resyncErrors.integration"></p>
@@ -59,7 +63,11 @@
         </section>
     </div>
 
-    <section class="{{ $card }} min-w-0" aria-labelledby="markaz-history-title">
+    @include('pages.settings.components.markaz-requests')
+
+    <details class="{{ $card }} min-w-0">
+        <summary class="min-h-11 cursor-pointer text-lg font-semibold text-ink focus-visible:outline-2 focus-visible:outline-primary">Riwayat teknis sinkronisasi</summary>
+        <section class="mt-4" aria-labelledby="markaz-history-title">
         <h2 id="markaz-history-title" class="text-lg font-semibold text-ink">Riwayat sinkronisasi</h2>
         <p class="mt-1 text-sm text-muted">Refresh otomatis setiap 30 detik saat tab ini aktif. Riwayat muncul setelah worker memulai pekerjaan. Waktu ditampilkan dalam WIB.</p>
         <div class="mt-4 grid gap-3 sm:grid-cols-3">
@@ -80,4 +88,5 @@
             <div class="flex gap-2"><button type="button" class="{{ $button }}" @click="changePage(-1)" :disabled="loading || !meta || page <= 1">Sebelumnya</button><button type="button" class="{{ $button }}" @click="changePage(1)" :disabled="loading || !meta || page >= meta.last_page">Berikutnya</button></div>
         </div>
     </section>
+    </details>
 </div>

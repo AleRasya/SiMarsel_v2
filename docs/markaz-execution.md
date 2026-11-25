@@ -32,7 +32,7 @@ Angka timeout/TTL/retry adalah batas teknis awal, bukan hasil capacity test. Jik
 
 ## Pencegahan duplikasi dan overlap
 
-1. `ShouldBeUnique` memakai identitas platform + dataset + from + to. Trigger dan cycle tidak membedakan job yang sedang queued/running/released. Dispatcher rutin memakai static `SyncMarkazUnit::dispatch(...)`. Form manual memakai `UniqueLock` sebelum `Bus::dispatch` agar jumlah unit yang benar-benar queued dapat dilaporkan; lock dilepas bila dispatch gagal. Jangan raw push tanpa unique reservation.
+1. Job rutin memakai `ShouldBeUnique` dengan identitas platform + dataset + from + to; trigger/cycle tidak melewati reservasi queued/running/released. Dispatcher rutin memakai static `SyncMarkazUnit::dispatch(...)`. Permintaan manual yang tercatat memakai identity unit, lock row, dan transaksi bersama database queue sebagaimana [manual requests](markaz-manual-requests.md). Job histori mempertahankan reservasi dan prioritas tahap 7. Jangan melewati pengaman masing-masing jalur saat dispatch.
 2. Reservasi unique dilepas oleh handler Laravel setelah success/failed dan dipertahankan selama release/retry. Batas unique reservation 24 jam mencegah lock tertinggal selamanya.
 3. Lock service memakai platform + dataset, tanpa trigger/rentang. Semua rentang dataset/platform yang sama diserialkan, termasuk rentang berbeda yang beririsan. Ini lebih konservatif daripada lock per rentang dan melindungi pemanggilan service di luar job juga.
 4. Lock HTTP global memastikan hanya satu request Markaz aktif dalam satu waktu, bahkan jika worker tambahan salah dijalankan. Lock dilepas melalui finally; owner lock mencegah pelepasan lock milik proses lain.

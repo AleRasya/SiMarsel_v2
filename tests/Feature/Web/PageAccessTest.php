@@ -180,13 +180,13 @@ class PageAccessTest extends TestCase
             ->assertDontSee('id="create-user-title"', false)
             ->assertDontSee('id="panel-create"', false)
             ->assertSee('role="tablist"', false)
-            ->assertDontSee('>Aksi</th>', false)
             ->assertDontSee('openEdit(user)', false)
             ->assertDontSee('openDelete(user)', false)
             ->assertDontSee('id="edit-user-title"', false)
             ->assertDontSee('id="delete-user-title"', false);
 
         $this->assertStringNotContainsString('>Status</th>', Str::between($response->getContent(), 'id="panel-accounts"', 'id="panel-divisions"'));
+        $this->assertStringNotContainsString('>Aksi</th>', Str::between($response->getContent(), 'id="panel-accounts"', 'id="panel-divisions"'));
     }
 
     public function test_divisions_query_opens_divisions_tab_with_management_controls(): void

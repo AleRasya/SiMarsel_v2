@@ -41,6 +41,8 @@ Route::middleware('auth')->group(function () {
         Route::get('/', [MarkazIntegrationController::class, 'index'])->name('index');
         Route::post('/token', [MarkazIntegrationController::class, 'token'])->name('token');
         Route::post('/resync', [MarkazIntegrationController::class, 'resync'])->name('resync');
+        Route::get('/requests', [MarkazIntegrationController::class, 'requests'])->name('requests');
+        Route::get('/requests/{syncRequest}', [MarkazIntegrationController::class, 'requestDetails'])->name('requests.show');
     });
     Route::post('/logout', [AuthController::class, 'logout'])->name('api.logout');
 

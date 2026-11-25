@@ -65,7 +65,7 @@ Job histori tidak menerbitkan snapshot. Snapshot lengkap lama tetap utuh; hasil 
 
 ### Batas Daily Metrics
 
-Rancangan juga menyebut pencocokan agregat melalui `/api/transaction/daily-metrics`. Client request tahap 1 tersedia, tetapi dokumen IT yang tersedia belum memberi contoh JSON lengkap beserta nesting dan tipe seluruh metrik. **Pencocokan agregat otomatis belum diimplementasikan/diaktifkan pada tahap ini** agar tidak menganggap dua definisi metrik yang berbeda sebagai angka setara. Tahap 7 menjalankan penarikan ulang detail transaksi dan Downloader; tidak mengklaim angka telah lolos pencocokan Daily Metrics. Penyambungan comparator memerlukan kontrak response yang terkonfirmasi dan kesetaraan definisi klaim/grup/tanggal.
+Keputusan 25 November 2026: **Daily Metrics ditunda**, termasuk otomatisasi backend, GUI dan penyimpanan hasilnya. Client request tahap 1 tetap tersedia. Rekonsiliasi menarik ulang detail transaksi dan Downloader; verifikasi sampel manual tetap diperlukan sebelum rollout. Comparator bukan syarat aktivasi tahap awal. Jika kelak dikerjakan, format respons dan kesetaraan definisi klaim/grup/tanggal harus dikonfirmasi dahulu. Lihat [keputusan terbaru](markaz-manual-requests.md).
 
 ## Verifikasi
 

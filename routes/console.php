@@ -1,6 +1,7 @@
 <?php
 
 use App\Services\Markaz\MarkazHistoryDispatcher;
+use App\Services\Markaz\MarkazManualRequestService;
 use App\Services\Markaz\MarkazSyncDispatcher;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -9,6 +10,9 @@ use Illuminate\Support\Facades\Schedule;
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
+
+Schedule::call(fn () => app(MarkazManualRequestService::class)->dispatchPending())
+    ->name('markaz-manual-requests')->everyMinute()->onOneServer()->withoutOverlapping();
 
 Schedule::call(fn () => app(MarkazSyncDispatcher::class)->hourly())
     ->name('markaz-hourly')->hourly()->timezone('Asia/Jakarta')

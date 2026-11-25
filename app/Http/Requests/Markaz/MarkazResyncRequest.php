@@ -2,8 +2,10 @@
 
 namespace App\Http\Requests\Markaz;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
 class MarkazResyncRequest extends FormRequest
 {
@@ -34,5 +36,18 @@ class MarkazResyncRequest extends FormRequest
             '*.before_or_equal' => 'Tanggal tidak boleh melewati hari ini.',
             'date_to.after_or_equal' => 'Tanggal akhir tidak boleh sebelum tanggal mulai.',
         ];
+    }
+
+    public function after(): array
+    {
+        return [function (Validator $validator) {
+            if (! $validator->errors()->has('date_from') && ! $validator->errors()->has('date_to')) {
+                $from = CarbonImmutable::parse($this->input('date_from'));
+                $to = CarbonImmutable::parse($this->input('date_to'));
+                if ($from->diffInDays($to) >= 7) {
+                    $validator->errors()->add('date_to', 'Manual resync maksimal 7 hari kalender, termasuk tanggal mulai dan akhir. Backfill besar melalui command developer pada 01.00–04.00 WIB.');
+                }
+            }
+        }];
     }
 }

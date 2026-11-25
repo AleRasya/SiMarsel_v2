@@ -50,6 +50,10 @@ class PromoCodeUsageService
 
     private function normalizeLocked(Transaction $transaction, ?array $sourceCodes = null): bool
     {
+        if ($transaction->isGroupMember()) {
+            // Source rows stay available in group details; member promo values are not purchases.
+            return true;
+        }
         if (! $transaction->isSuccessful()) {
             return true;
         }
