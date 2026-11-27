@@ -1,102 +1,105 @@
 import { errorMessage } from '../../http';
-import { fetchPlatformContribution } from './api';
-import { formatValue } from '../../format';
-import { contributionRows } from './table';
-
-const EMPTY_MESSAGE = 'Tidak ada data kontribusi platform untuk filter yang dipilih.';
-
-// Keeps the fixed tooltip inside the viewport (half of its max width plus a gutter).
-const TIP_EDGE = 136;
+import { resolveContribution } from './contribution-source';
+import {
+    CONTRIBUTION_MODES,
+    RATIO_NOTE,
+    TRANSACTION_MODE,
+    contributionColumns,
+    contributionRows,
+    isContributionMode,
+} from './contribution-table';
+import { createRequestTracker } from './filter';
 
 /**
- * Platform contribution ranking. Uses the same filter as the Performance Summary and the
- * trend analysis: it reloads whenever the main filter dispatches `performance-filter`.
+ * Kontribusi Platform (FIX-07-FE-01): Transaksi/Downloader modes, the Omzet comparison and Tampilkan Rincian Status.
+ * Reloads whenever the global filter dispatches `performance-filter`. The mode and the status details are local
+ * state: switching them never changes the filter nor reloads the data.
+ *
+ * `resolve(query)` returns the contribution response (fixtures until the backend is integrated).
  */
-export default () => ({
-    contribution: null,
-    contributionLoading: true,
-    contributionError: '',
-    contributionRequestId: 0,
-    contributionQuery: null,
-    tip: null,
+export default function performanceContribution({ resolve = resolveContribution } = {}) {
+    const track = createRequestTracker();
 
-    get contributionPlatforms() {
-        return this.contribution?.platforms ?? [];
-    },
+    return {
+        contributionModes: CONTRIBUTION_MODES,
 
-    get contributionEmpty() {
-        return this.contribution?.is_empty === true || this.contributionPlatforms.length === 0;
-    },
+        contributionQuery: null,
+        contribution: null,
+        contributionLoading: true,
+        contributionError: '',
+        contributionMode: TRANSACTION_MODE,
+        statusDetailsOpen: false,
 
-    get showContribution() {
-        return this.contribution !== null && !this.contributionEmpty && !this.contributionError;
-    },
+        get contributionColumns() {
+            return contributionColumns(this.contributionMode);
+        },
 
-    get contributionState() {
-        if (this.showContribution) return 'ready';
-        if (this.contributionLoading) return 'loading';
+        get contributionRows() {
+            return contributionRows(this.contribution?.platforms ?? [], this.contributionMode);
+        },
 
-        return this.contributionError ? 'error' : 'empty';
-    },
+        get contributionState() {
+            if (this.contributionError) return 'error';
 
-    get contributionMessage() {
-        return this.contributionError || EMPTY_MESSAGE;
-    },
+            return this.contributionLoading && this.contribution === null ? 'loading' : 'ready';
+        },
 
-    get contributionRevenue() {
-        return formatValue(this.contribution?.totals?.revenue, 'currency');
-    },
+        /** Status details belong to the Transaksi mode only. */
+        get canShowStatusDetails() {
+            return this.contributionMode === TRANSACTION_MODE;
+        },
 
-    get contributionPlatformCount() {
-        return formatValue(this.contributionPlatforms.length, 'number');
-    },
+        get statusDetailsShown() {
+            return this.canShowStatusDetails && this.statusDetailsOpen;
+        },
 
-    get contributionTableRows() {
-        return contributionRows(this.contributionPlatforms, this.contribution?.totals?.revenue);
-    },
+        get ratioNote() {
+            return this.contributionMode === TRANSACTION_MODE ? '' : RATIO_NOTE;
+        },
 
-    async loadContribution(query) {
-        const requestId = ++this.contributionRequestId;
-        this.contributionQuery = query;
-        this.contributionLoading = true;
-        this.contributionError = '';
-        this.hideTip();
+        isContributionMode(value) {
+            return this.contributionMode === value;
+        },
 
-        try {
-            const { data } = await fetchPlatformContribution(query);
-            if (requestId !== this.contributionRequestId) return;
+        setContributionMode(value) {
+            if (!isContributionMode(value) || this.isContributionMode(value)) return;
 
-            this.contribution = data;
-        } catch (error) {
-            if (requestId !== this.contributionRequestId) return;
+            this.contributionMode = value;
+            if (!this.canShowStatusDetails) this.statusDetailsOpen = false;
+        },
 
-            this.contribution = null;
-            this.contributionError = errorMessage(error, 'Gagal memuat kontribusi platform.');
-        } finally {
-            if (requestId === this.contributionRequestId) this.contributionLoading = false;
-        }
-    },
+        toggleStatusDetails() {
+            if (!this.canShowStatusDetails) return;
 
-    retryContribution() {
-        if (this.contributionQuery !== null) this.loadContribution(this.contributionQuery);
-    },
+            this.statusDetailsOpen = !this.statusDetailsOpen;
+        },
 
-    /**
-     * Tooltip for a progress bar, positioned above it. It is teleported to <body> with fixed
-     * positioning so the table's horizontal scroll container cannot clip it.
-     */
-    showTip(row, event) {
-        const rect = event.currentTarget.getBoundingClientRect();
-        const center = rect.left + rect.width / 2;
+        applyContributionFilter(query) {
+            this.contributionQuery = query;
+            this.loadContribution();
+        },
 
-        this.tip = {
-            ...row,
-            x: Math.min(Math.max(center, TIP_EDGE), window.innerWidth - TIP_EDGE),
-            y: rect.top,
-        };
-    },
+        async loadContribution() {
+            if (this.contributionQuery === null) return;
 
-    hideTip() {
-        this.tip = null;
-    },
-});
+            const isCurrent = track();
+            this.contributionLoading = true;
+            this.contributionError = '';
+
+            try {
+                const data = await resolve(this.contributionQuery);
+                if (!isCurrent()) return;
+
+                this.contribution = data;
+            } catch (error) {
+                if (!isCurrent()) return;
+
+                // Drop the previous filter's rows so they are not read as this filter's result.
+                this.contribution = null;
+                this.contributionError = errorMessage(error, 'Gagal memuat kontribusi platform.');
+            } finally {
+                if (isCurrent()) this.contributionLoading = false;
+            }
+        },
+    };
+}

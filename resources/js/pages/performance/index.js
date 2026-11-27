@@ -110,6 +110,6 @@ Alpine.data('performanceSummary', () => ({
 Alpine.data('dashboardFilter', dashboardFilter);
 Alpine.data('dashboardShell', dashboardShell);
 Alpine.data('performanceTrend', () => performanceTrend({ render: renderChart }));
-Alpine.data('performanceContribution', performanceContribution);
+Alpine.data('performanceContribution', () => performanceContribution());
 Alpine.data('performancePaymentMethod', performancePaymentMethod);
 Alpine.data('performancePurchaseTime', performancePurchaseTime);
