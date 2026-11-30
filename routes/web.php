@@ -20,6 +20,9 @@ Route::middleware('auth')->group(function () {
     Route::get('/settings', AccountPageController::class)
         ->can('viewAny', Account::class)
         ->name('settings.index');
+    Route::view('/markaz', 'pages.settings.markaz-page')
+        ->can('manage-markaz-integration')
+        ->name('markaz.index');
     Route::redirect('/divisions', '/settings?tab=divisions')
         ->can('viewAny', Division::class)
         ->name('divisions.index');

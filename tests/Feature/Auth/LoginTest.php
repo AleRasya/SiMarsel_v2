@@ -19,22 +19,22 @@ class LoginTest extends TestCase
         $this->seed(DatabaseSeeder::class);
     }
 
-    public function test_seeder_creates_default_manager_account(): void
+    public function test_seeder_creates_default_admin_account(): void
     {
-        $account = Account::where('username', 'manager')->first();
+        $account = Account::where('username', 'admin')->first();
 
         $this->assertNotNull($account);
         $this->assertSame('MGR', $account->role->code_role);
         $this->assertNull($account->division_id);
-        $this->assertTrue(Hash::check('Manager123!', $account->password));
+        $this->assertTrue(Hash::check('admin123', $account->password));
     }
 
     public function test_an_inactive_account_cannot_log_in(): void
     {
-        $account = Account::where('username', 'manager')->first();
+        $account = Account::where('username', 'admin')->first();
         $account->update(['password' => 'Rahasia123!', 'is_active' => false]);
 
-        $this->postJson('/api/login', ['username' => 'manager', 'password' => 'Rahasia123!'])
+        $this->postJson('/api/login', ['username' => 'admin', 'password' => 'Rahasia123!'])
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['username' => 'Akun Anda nonaktif. Hubungi Admin.']);
 
@@ -54,29 +54,29 @@ class LoginTest extends TestCase
         $oldSessionId = session()->getId();
 
         $this->postJson('/api/login', [
-            'username' => 'manager',
-            'password' => 'Manager123!',
+            'username' => 'admin',
+            'password' => 'admin123',
         ])
             ->assertOk()
             ->assertJson([
                 'message' => 'Login berhasil.',
                 'data' => [
-                    'fullname' => 'Default Manager',
-                    'username' => 'manager',
+                    'fullname' => 'Admin',
+                    'username' => 'admin',
                     'role' => ['code_role' => 'MGR', 'name' => 'Manager'],
                     'division' => null,
                 ],
             ])
             ->assertJsonMissingPath('data.password');
 
-        $this->assertAuthenticatedAs(Account::where('username', 'manager')->first());
+        $this->assertAuthenticatedAs(Account::where('username', 'admin')->first());
         $this->assertNotSame($oldSessionId, session()->getId());
     }
 
     public function test_wrong_password_returns_error_message(): void
     {
         $this->postJson('/api/login', [
-            'username' => 'manager',
+            'username' => 'admin',
             'password' => 'wrong-password',
         ])
             ->assertUnprocessable()
@@ -89,7 +89,7 @@ class LoginTest extends TestCase
     {
         $this->postJson('/api/login', [
             'username' => 'nobody',
-            'password' => 'Manager123!',
+            'password' => 'admin123',
         ])->assertJsonValidationErrors(['username' => 'Username atau password salah.']);
 
         $this->assertGuest();
@@ -99,12 +99,12 @@ class LoginTest extends TestCase
     {
         $this->postJson('/api/login', [
             'username' => 'ab',
-            'password' => 'Manager123!',
+            'password' => 'admin123',
         ])->assertJsonValidationErrors('username');
 
         $this->postJson('/api/login', [
             'username' => 'man ager!',
-            'password' => 'Manager123!',
+            'password' => 'admin123',
         ])->assertJsonValidationErrors('username');
 
         $this->assertGuest();
@@ -119,16 +119,16 @@ class LoginTest extends TestCase
     public function test_login_is_throttled_after_too_many_attempts(): void
     {
         for ($i = 0; $i < 5; $i++) {
-            $this->postJson('/api/login', ['username' => 'manager', 'password' => 'wrong-password']);
+            $this->postJson('/api/login', ['username' => 'admin', 'password' => 'wrong-password']);
         }
 
-        $this->postJson('/api/login', ['username' => 'manager', 'password' => 'Manager123!'])
+        $this->postJson('/api/login', ['username' => 'admin', 'password' => 'admin123'])
             ->assertTooManyRequests();
     }
 
     public function test_authenticated_account_can_logout(): void
     {
-        $account = Account::where('username', 'manager')->first();
+        $account = Account::where('username', 'admin')->first();
 
         $this->actingAs($account)
             ->postJson('/api/logout')

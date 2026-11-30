@@ -27,7 +27,7 @@ trait AppliesPerformanceFilter
 
     /**
      * Keep rows whose date falls in any of the filter's ranges; several years can be non-consecutive.
-     * Full-day bounds so date columns compare correctly on every database driver.
+     * The lower bound is a bare date: SQLite compares as text, where "Y-m-d" sorts before "Y-m-d 00:00:00".
      *
      * @template TBuilder of Builder
      *
@@ -39,7 +39,7 @@ trait AppliesPerformanceFilter
         return $query->where(function (Builder $query) use ($filter, $dateColumn) {
             foreach ($filter->ranges as [$from, $to]) {
                 $query->orWhereBetween($dateColumn, [
-                    $from->startOfDay()->toDateTimeString(),
+                    $from->toDateString(),
                     $to->endOfDay()->toDateTimeString(),
                 ]);
             }

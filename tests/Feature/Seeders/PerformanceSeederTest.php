@@ -20,7 +20,7 @@ class PerformanceSeederTest extends TestCase
     {
         $this->seed(DatabaseSeeder::class);
 
-        $this->assertDatabaseHas('accounts', ['username' => 'manager']);
+        $this->assertDatabaseHas('accounts', ['username' => 'admin']);
         $this->assertSame(0, Platform::count());
         $this->assertSame(0, Downloader::count());
         $this->assertSame(0, Transaction::count());
@@ -28,6 +28,8 @@ class PerformanceSeederTest extends TestCase
 
     public function test_database_seeder_fills_markaz_like_demo_data_in_local(): void
     {
+        // The first of a month makes the queried period a single day, the case that once came back empty.
+        $this->travelTo('2026-12-01 12:00:00');
         $this->app['env'] = 'local';
 
         $this->seed(DatabaseSeeder::class);
@@ -52,7 +54,7 @@ class PerformanceSeederTest extends TestCase
         });
 
         $query = '?date_from='.today()->startOfMonth()->toDateString().'&date_to='.today()->toDateString();
-        $this->actingAs(Account::where('username', 'manager')->first());
+        $this->actingAs(Account::where('username', 'admin')->first());
 
         $this->getJson('/api/performance/summary'.$query)->assertOk()->assertJsonPath('data.is_empty', false);
         $this->getJson('/api/performance/payment-methods'.$query)->assertOk()->assertJsonPath('data.is_empty', false);

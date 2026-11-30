@@ -5,7 +5,6 @@ namespace Tests\Feature\Web;
 use App\Models\Account;
 use App\Models\Platform;
 use App\Models\Role;
-use App\Models\Transaction;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -36,25 +35,59 @@ class PerformancePageTest extends TestCase
         $this->get('/dashboard')->assertRedirect(route('login'));
     }
 
-    public function test_performance_page_shows_every_kpi_in_order(): void
+    public function test_sales_summary_shows_seven_metrics_in_two_blocks_and_a_supporting_row(): void
     {
         $this->actingAs($this->employee)
             ->get('/dashboard')
             ->assertOk()
-            ->assertSee('Ringkasan Sales')
-            ->assertSee('performanceSummary', false)
+            ->assertSeeInOrder(['x-data="performanceSummary" @performance-filter.window="loadSummary($event.detail)"', 'x-data="performanceSalesSummary"'], false)
+            ->assertDontSee('applySalesSummaryFilter', false)
             ->assertSeeInOrder([
-                'Filter',
-                'Total Revenue',
+                'Ringkasan Sales',
+                'Hasil Penjualan',
+                'Berdasarkan tanggal pembayaran',
+                'Omzet',
+                'Transaksi Berhasil',
+                'Aktivitas Transaksi',
+                'Berdasarkan tanggal transaksi dibuat',
                 'Total Transaksi',
-                'Total Downloader',
-                'Pengguna Baru',
+                'Konversi Transaksi',
+                'Rata-rata Nilai Order',
                 'Pembeli Unik',
-                'AOV',
-                'Repeat Order',
-                'Konversi',
+                'Downloader',
             ])
+            ->assertDontSee('Pengguna Baru')
+            ->assertDontSee('Repeat Order')
             ->assertDontSee('Period Comparison');
+    }
+
+    public function test_each_sales_summary_card_shows_its_comparison_and_labelled_change_under_the_active_value(): void
+    {
+        $response = $this->actingAs($this->employee)->get('/dashboard')->assertOk();
+
+        $response->assertSeeInOrder([
+            'data-sales-summary-metric="revenue"',
+            'x-text="salesCards.revenue.value"',
+            'Pembanding:',
+            'x-text="salesCards.revenue.comparison"',
+            'Perubahan:',
+            'aria-hidden="true" x-text="salesCards.revenue.change.symbol"',
+            'class="sr-only" x-text="salesCards.revenue.change.label"',
+            'x-text="salesCards.revenue.note"',
+            'x-text="salesCards.revenue.detail"',
+        ], false);
+
+        $this->assertSame(7, substr_count($response->getContent(), 'data-sales-summary-metric='));
+    }
+
+    public function test_sales_summary_error_offers_coba_lagi_for_the_same_filter(): void
+    {
+        $this->actingAs($this->employee)
+            ->get('/dashboard')
+            ->assertOk()
+            ->assertSee('x-text="salesSummaryError"', false)
+            ->assertSee('@click="retrySalesSummary()"', false)
+            ->assertSeeInOrder(['x-text="salesSummaryError"', 'Coba Lagi'], false);
     }
 
     public function test_dashboard_has_global_platform_period_and_comparison_filters(): void
@@ -99,7 +132,7 @@ class PerformancePageTest extends TestCase
             ->assertSee('x-text="!filterPanelOpen ? filterStatus : \'\'"', false)
             ->assertSeeInOrder(['Rentang aktif', 'periodInfo?.provisionalLabel', 'Rentang pembanding', 'Batas lengkap', 'Catatan pembanding', 'Rentang yang dipakai untuk perubahan', 'Durasi'], false)
             ->assertSee('x-show="emptyMessage"', false)
-            ->assertSeeInOrder(['data-dashboard-section="filter"', 'Rentang aktif', 'x-text="emptyMessage"', 'Total Revenue'], false);
+            ->assertSeeInOrder(['data-dashboard-section="filter"', 'Rentang aktif', 'x-text="emptyMessage"', 'data-dashboard-section="sales-summary"'], false);
     }
 
     public function test_cards_shimmer_and_tables_show_a_spinner_while_loading(): void
@@ -107,31 +140,33 @@ class PerformancePageTest extends TestCase
         $response = $this->actingAs($this->employee)->get('/dashboard')->assertOk();
         $html = $response->getContent();
 
-        $this->assertSame(8, substr_count($html, 'x-show="loading"'), 'Every KPI value turns into shimmer bars.');
-        $this->assertSame(8, substr_count($html, 'x-show="!loading"'));
+        $this->assertSame(7, substr_count($html, 'x-show="salesSummaryLoading"'), 'Every Ringkasan Sales value turns into shimmer bars.');
+        $this->assertSame(7, substr_count($html, 'x-show="!salesSummaryLoading"'));
         $this->assertSame(3, substr_count($html, 'x-show="contributionLoading"'), 'Two contribution tile values shimmer, its table shows a spinner.');
-        $this->assertSame(20, substr_count($html, 'animate-shimmer'));
+        $this->assertSame(18, substr_count($html, 'animate-shimmer'));
         $response->assertDontSee('blur-[2px]', false);
 
-        foreach (['contributionLoading', 'paymentLoading', 'purchaseTimeLoading'] as $state) {
+        foreach (['contributionLoading', 'paymentLoading'] as $state) {
             $response->assertSee('x-show="'.$state.'"', false);
         }
         $response->assertSee('x-show="trendLoading && !hasPoints"', false);
-        $this->assertSame(8, substr_count($html, 'size-8 animate-spin'), 'Three tables, three first-load table placeholders, the transaction list and its detail panel.');
+        $response->assertSee('x-show="hourlyLoading && !hasSlots"', false);
         $response->assertSee('x-show="listLoading"', false);
+        $this->assertSame(6, substr_count($html, 'size-8 animate-spin'), 'Two tables and their first-load placeholders, the transaction list and its detail panel.');
         $response->assertDontSee('Loading && contributionState', false);
     }
 
-    public function test_export_buttons_link_to_the_export_endpoint_with_the_filter_query(): void
+    public function test_the_header_has_one_dashboard_report_export_that_follows_the_screen_choices(): void
     {
         $this->actingAs($this->employee)
             ->get('/dashboard')
             ->assertOk()
-            ->assertSee(":href=\"exportLink('xlsx')\"", false)
-            ->assertSee(":href=\"exportLink('csv')\"", false)
-            ->assertSee('href="'.route('api.performance.export', ['format' => 'xlsx']).'"', false)
-            ->assertSee('href="'.route('api.performance.export', ['format' => 'csv']).'"', false)
-            ->assertSeeInOrder(['Ekspor Excel', 'Ekspor CSV']);
+            ->assertSee('x-data="dashboardReportExport"', false)
+            ->assertSee('@performance-trend-granularity.window="rememberGranularity($event.detail)"', false)
+            ->assertSee('@performance-purchase-day.window="rememberDay($event.detail)"', false)
+            ->assertSee('@click="exportReport()"', false)
+            ->assertSee('Ekspor Laporan Dashboard')
+            ->assertDontSee('Ekspor CSV');
     }
 
     public function test_platform_filter_lists_platforms_from_database(): void
@@ -162,6 +197,20 @@ class PerformancePageTest extends TestCase
             ->assertSee('@keydown.arrow-left.prevent="movePoint(-1)"', false)
             ->assertDontSee('aria-label="Metrik"', false)
             ->assertDontSee('id="trend-chart"', false);
+    }
+
+    public function test_downloader_section_has_a_chart_and_an_expandable_five_column_table(): void
+    {
+        $this->actingAs($this->employee)
+            ->get('/dashboard')
+            ->assertOk()
+            ->assertSee('x-data="performanceDownloader"', false)
+            ->assertSee('@performance-filter.window="applyDownloaderFilter($event.detail)"', false)
+            ->assertSeeInOrder(['data-dashboard-section="downloader"', 'aria-label="Legenda grafik Downloader"', 'x-ref="downloaderCanvas"', 'Lihat Rincian', 'id="downloader-details"'], false)
+            ->assertSee('aria-controls="downloader-details"', false)
+            ->assertSee(':aria-expanded="detailsOpen.toString()"', false)
+            ->assertSee('@click.outside="closeDownloaderPoint()"', false)
+            ->assertSeeInOrder(['>Periode Aktif</th>', '>Downloader</th>', '>Periode Pembanding</th>', '>Downloader Pembanding</th>', '>Perubahan</th>'], false);
     }
 
     public function test_performance_page_has_platform_contribution_section(): void
@@ -224,32 +273,34 @@ class PerformancePageTest extends TestCase
             ->assertSee('@click="retryPayment()"', false);
     }
 
-    public function test_performance_page_has_purchase_time_section_after_payment_methods(): void
+    public function test_performance_page_has_peak_purchase_hours_after_product_performance(): void
     {
         $this->actingAs($this->employee)
             ->get('/dashboard')
             ->assertOk()
-            ->assertSee('Waktu Pembelian')
-            ->assertSee('x-data="performancePurchaseTime(', false)
-            ->assertSee('@performance-filter.window="loadPurchaseTime($event.detail)"', false)
-            ->assertSeeInOrder(['Dini Hari', 'Pagi', 'Siang', 'Sore', 'Malam', 'Tidak Diketahui'])
-            ->assertSeeInOrder(['Metode Pembayaran', 'Waktu Pembelian'], false);
+            ->assertSee('Jam Ramai Pembelian')
+            ->assertSee('x-data="performancePurchaseTime"', false)
+            ->assertSee('@performance-filter.window="applyFilter($event.detail)"', false)
+            ->assertSeeInOrder(['Metode Pembayaran', 'Performa Produk', 'Jam Ramai Pembelian'], false)
+            ->assertDontSee('Waktu Pembelian');
     }
 
-    public function test_purchase_time_section_shows_pie_chart_legend_and_states(): void
+    public function test_peak_purchase_hours_has_day_choice_comparison_switch_chart_and_states(): void
     {
         $this->actingAs($this->employee)
             ->get('/dashboard')
             ->assertOk()
-            ->assertSee('x-ref="purchaseTimeCanvas"', false)
-            ->assertSee(':aria-label="purchaseTimeChartLabel"', false)
-            ->assertSeeInOrder(['>Rentang Waktu</th>', '>Jam</th>', '>Transaksi</th>', '>Porsi (%)</th>'], false)
-            ->assertSee('@mouseenter="highlightPurchaseTime(index)"', false)
-            ->assertSee('x-text="purchaseTimeTotal"', false)
-            ->assertSee("purchaseTimeState === 'loading'", false)
-            ->assertSee("purchaseTimeState === 'empty'", false)
-            ->assertSee("purchaseTimeState === 'error'", false)
-            ->assertSee('@click="retryPurchaseTime()"', false);
+            ->assertSee('x-show="daySelectable"', false)
+            ->assertSee('@change="setDay($event.target.value)"', false)
+            ->assertSee('Tampilkan Pembanding')
+            ->assertSee(':aria-checked="comparisonShown.toString()"', false)
+            ->assertSee(':disabled="!comparisonAvailable"', false)
+            ->assertSee('x-ref="canvas"', false)
+            ->assertSee(':aria-label="chartLabel"', false)
+            ->assertSee('@keydown.arrow-right.prevent="moveSlot(1)"', false)
+            ->assertSee('x-text="unavailableNote"', false)
+            ->assertSee('Lihat tabel per jam')
+            ->assertSee('@click="retry()"', false);
     }
 
     public function test_sidebar_links_performance_page_and_marks_it_active(): void
@@ -290,7 +341,7 @@ class PerformancePageTest extends TestCase
                 'data-dashboard-section="purchase-time"',
                 'data-dashboard-section="transactions"',
             ], false)
-            ->assertSeeInOrder(['Ringkasan Sales', 'Downloader', 'Status Transaksi', 'Perdana vs Perpanjangan', 'Metode Pembayaran', 'Performa Produk', 'Waktu Pembelian', 'Daftar Transaksi']);
+            ->assertSeeInOrder(['Ringkasan Sales', 'Downloader', 'Status Transaksi', 'Perdana vs Perpanjangan', 'Metode Pembayaran', 'Performa Produk', 'Jam Ramai Pembelian', 'Daftar Transaksi']);
     }
 
     public function test_paired_blocks_stack_on_phones_and_sit_side_by_side_on_wide_screens(): void
@@ -298,7 +349,7 @@ class PerformancePageTest extends TestCase
         $this->actingAs($this->employee)
             ->get('/dashboard')
             ->assertOk()
-            ->assertSeeInOrder(['data-dashboard-section="sales-summary"', 'class="mt-3 grid gap-4 xl:grid-cols-2"', 'class="grid gap-4 sm:grid-cols-2"', 'Total Revenue', 'class="grid gap-4 sm:grid-cols-2"', 'Pembeli Unik'], false)
+            ->assertSeeInOrder(['data-dashboard-section="sales-summary"', 'class="mt-3 grid gap-4 lg:grid-cols-2"', 'data-sales-summary-block="sales-result"', 'class="mt-3 grid gap-3 sm:grid-cols-2"', 'data-sales-summary-block="transaction-activity"', 'class="mt-3 grid gap-3 sm:grid-cols-2"', 'data-sales-summary-block="supporting"'], false)
             ->assertSeeInOrder(['class="mt-4 grid gap-4 lg:grid-cols-2"', 'data-dashboard-section="transaction-status"', 'data-dashboard-section="product-type"'], false);
     }
 

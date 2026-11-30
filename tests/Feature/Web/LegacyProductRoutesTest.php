@@ -39,7 +39,7 @@ class LegacyProductRoutesTest extends TestCase
         $this->seed(DatabaseSeeder::class);
 
         $this->accounts = [
-            Account::where('username', 'manager')->first(),
+            Account::where('username', 'admin')->first(),
             Account::create([
                 'role_id' => Role::where('code_role', Role::EMPLOYEE)->value('id'),
                 'fullname' => 'Siti Employee',
