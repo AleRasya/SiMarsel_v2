@@ -29,7 +29,7 @@
         </div>
 
         {{-- Ekspor Daftar Transaksi (FIX-14): every row of the list filter, not only the page shown. --}}
-        <div x-data="transactionExport" @performance-transaction-filter.window="clearExportStatus()" data-dashboard-slot="transactions-export" class="flex flex-col items-start gap-1 sm:items-end">
+        <div x-data="transactionExport" x-init="$watch('exportQuery', () => clearExportStatus())" data-dashboard-slot="transactions-export" class="flex flex-col items-start gap-1 sm:items-end">
             <div class="flex flex-wrap items-center gap-2">
                 <label class="inline-flex items-center gap-2 text-sm text-muted">
                     <span>Format</span>
