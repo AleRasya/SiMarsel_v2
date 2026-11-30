@@ -9,6 +9,17 @@ final class PromoCodePayload
     /** @return array<int, string>|null Codes keyed by their original, one-based position. */
     public static function codesByPosition(mixed $value): ?array
     {
+        if (is_string($value) && trim($value) === 'null') {
+            return [];
+        }
+        if (is_string($value) && in_array(substr(ltrim($value), 0, 1), ['[', '{'], true)) {
+            $decoded = json_decode($value, true);
+            if (json_last_error() !== JSON_ERROR_NONE || ! is_array($decoded) || ! array_is_list($decoded)) {
+                return null;
+            }
+            $value = $decoded;
+        }
+
         if ($value === null || $value === '' || $value === []) {
             return [];
         }

@@ -10,6 +10,7 @@ import { http } from '../http';
  * GET    /api/tasks/monitoring?scope&search&division&priority&status&pic_id&<periode> → { data: { scope, as_of, metrics, by_priority, by_division } }
  * POST   /api/tasks                            → { data: Task, message }
  * GET    /api/tasks/{id}                       → { data: TaskDetail }
+ * GET    /api/tasks/{id}/preview               → { data: TaskPreview }                 (pop-up Calendar, selalu data terbaru)
  * PATCH  /api/tasks/{id}                       → { data: TaskDetail, message }         (kirim version)
  * DELETE /api/tasks/{id}                       → { message }                           (kirim version)
  * PATCH  /api/tasks/{id}/status                → { data: TaskDetail, message }         (kirim status, version)
@@ -20,6 +21,8 @@ import { http } from '../http';
  * DELETE /api/tasks/{id}/evidences/{evidence}  → { message }                           (hanya evidence dengan can_delete)
  * POST   /api/tasks/{id}/reviews               → { data: TaskDetail, message }         (kirim decision, note, version)
  * GET    /api/tasks/{id}/activities            → { data: [Activity] }                  (terbaru lebih dulu)
+ * GET    /api/tasks/{id}/comments              → { data: [Comment] }                   (terlama lebih dulu)
+ * POST   /api/tasks/{id}/comments              → { data: Comment, message }            (kirim content, client_request_id, parent_comment_id opsional)
  * GET    /api/tasks/schedule?from&to&division  → { data: [ScheduleItem] }
  * GET    /api/tasks/calendar?month&division    → { data: { events: [Event], deadlines: [Task] } }
  */
@@ -48,6 +51,9 @@ export const createTask = (body) => http('/api/tasks', { method: 'POST', body })
 
 export const fetchTask = (id) => http(`/api/tasks/${id}`);
 
+// Ringkasan pop-up Calendar (TASK-15): dibaca ulang dari backend setiap kali dibuka.
+export const fetchTaskPreview = (id) => http(`/api/tasks/${id}/preview`);
+
 export const updateTask = (id, body) => http(`/api/tasks/${id}`, { method: 'PATCH', body });
 
 export const deleteTask = (id, body) => http(`/api/tasks/${id}`, { method: 'DELETE', body });
@@ -69,6 +75,11 @@ export const reviewTask = (id, body) => http(`/api/tasks/${id}/reviews`, { metho
 
 // Histori aktivitas tidak bergantung pada VITE_TASK_API_READY: API-nya sudah tersedia.
 export const fetchActivities = (id) => http(`/api/tasks/${id}/activities`);
+
+// Komentar dan balasan (TASK-16) tidak bergantung pada VITE_TASK_API_READY: API-nya sudah tersedia.
+export const fetchComments = (id) => http(`/api/tasks/${id}/comments`);
+
+export const postComment = (id, body) => http(`/api/tasks/${id}/comments`, { method: 'POST', body });
 
 // Jadwal Timeline tidak bergantung pada VITE_TASK_API_READY: API-nya sudah tersedia.
 export const fetchSchedule = (params) => http(`/api/tasks/schedule${query(params)}`);
