@@ -35,7 +35,7 @@ class PeakPurchaseHourTest extends TestCase
 
         $this->seed(DatabaseSeeder::class);
 
-        $this->manager = Account::where('username', 'manager')->first();
+        $this->manager = Account::where('username', 'admin')->first();
         $this->platform = Platform::factory()->create(['slug' => 'app-a', 'name' => 'App A']);
 
         $this->travelTo(CarbonImmutable::parse(self::NOW));

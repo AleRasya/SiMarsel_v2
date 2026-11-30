@@ -35,7 +35,7 @@ class PerformancePeriodContractTest extends TestCase
         $this->travelTo(CarbonImmutable::parse('2026-11-11T14:00:00+07:00'));
         $this->seed(DatabaseSeeder::class);
 
-        $this->manager = Account::where('username', 'manager')->first();
+        $this->manager = Account::where('username', 'admin')->first();
         Platform::factory()->create(['slug' => 'app-a', 'name' => 'App A']);
 
         $this->app->instance(PeriodCoverageSource::class, (new InMemoryPeriodCoverage)

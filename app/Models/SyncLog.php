@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 #[Fillable([
     'platform_id',
+    'request_unit_id',
     'sync_type',
     'trigger_type',
     'date_from',
@@ -43,5 +44,10 @@ class SyncLog extends Model
     public function platform(): BelongsTo
     {
         return $this->belongsTo(Platform::class);
+    }
+
+    public function requestUnit(): BelongsTo
+    {
+        return $this->belongsTo(MarkazSyncRequestUnit::class, 'request_unit_id');
     }
 }

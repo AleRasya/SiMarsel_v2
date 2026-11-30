@@ -44,7 +44,7 @@ class TaskRoleCompatibilityTest extends TestCase
         $this->finance = Division::create(['code_division' => 'FIN', 'name' => 'Finance']);
 
         $this->accounts = [
-            'admin' => $this->account(Role::ADMIN, 'admin', null),
+            'admin' => $this->account(Role::ADMIN, 'task.admin', null),
             'manager' => $this->account(Role::MANAGER, 'manager', $this->marketing),
             'supervisor' => $this->account(Role::SUPERVISOR, 'supervisor', $this->marketing),
             'staff' => $this->account(Role::EMPLOYEE, 'staff', $this->marketing),

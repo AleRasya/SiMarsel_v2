@@ -24,9 +24,35 @@ class AccountRepository
         'calendar_events' => ['creator_id'],
     ];
 
+    /**
+     * Columns that tie an account to Create Konten data (enforced with ON DELETE RESTRICT).
+     *
+     * @var array<string, array<int, string>>
+     */
+    private const CREATE_KONTEN_REFERENCES = [
+        'contents' => ['marketing_user_id', 'editor_account_id', 'published_by'],
+        'events' => ['user_id'],
+        'footage' => ['uploaded_by'],
+        'kpis' => ['user_id'],
+        'user_apps' => ['user_id'],
+    ];
+
     public function hasTaskHistory(Account $account): bool
     {
-        foreach (self::TASK_HISTORY_REFERENCES as $table => $columns) {
+        return $this->hasReferences($account, self::TASK_HISTORY_REFERENCES);
+    }
+
+    public function hasCreateKontenReferences(Account $account): bool
+    {
+        return $this->hasReferences($account, self::CREATE_KONTEN_REFERENCES);
+    }
+
+    /**
+     * @param  array<string, array<int, string>>  $references
+     */
+    private function hasReferences(Account $account, array $references): bool
+    {
+        foreach ($references as $table => $columns) {
             $referenced = DB::table($table)
                 ->where(function ($query) use ($columns, $account) {
                     foreach ($columns as $column) {

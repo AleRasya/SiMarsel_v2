@@ -62,7 +62,7 @@ final class TransactionRecord
      */
     public function isGroupMember(): bool
     {
-        return $this->markazRefId !== null;
+        return $this->markazRefId !== null && $this->markazRefId !== $this->markazTransactionId;
     }
 
     public function isSuccess(): bool

@@ -20,7 +20,7 @@ class PerformanceSeederTest extends TestCase
     {
         $this->seed(DatabaseSeeder::class);
 
-        $this->assertDatabaseHas('accounts', ['username' => 'manager']);
+        $this->assertDatabaseHas('accounts', ['username' => 'admin']);
         $this->assertSame(0, Platform::count());
         $this->assertSame(0, Downloader::count());
         $this->assertSame(0, Transaction::count());
@@ -52,7 +52,7 @@ class PerformanceSeederTest extends TestCase
         });
 
         $query = '?date_from='.today()->startOfMonth()->toDateString().'&date_to='.today()->toDateString();
-        $this->actingAs(Account::where('username', 'manager')->first());
+        $this->actingAs(Account::where('username', 'admin')->first());
 
         $this->getJson('/api/performance/summary'.$query)->assertOk()->assertJsonPath('data.is_empty', false);
         $this->getJson('/api/performance/payment-methods'.$query)->assertOk()->assertJsonPath('data.is_empty', false);
