@@ -44,7 +44,7 @@ class TaskCommentTest extends TestCase
         $this->finance = Division::create(['code_division' => 'FIN', 'name' => 'Finance']);
 
         $this->accounts = [
-            'admin' => $this->account(Role::ADMIN, 'admin', null),
+            'admin' => $this->account(Role::ADMIN, 'task.admin', null),
             'manager' => $this->account(Role::MANAGER, 'manager', $this->finance),
             'supervisor' => $this->account(Role::SUPERVISOR, 'supervisor', $this->marketing),
             'other_supervisor' => $this->account(Role::SUPERVISOR, 'other_supervisor', $this->finance),

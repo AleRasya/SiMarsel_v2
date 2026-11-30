@@ -7,7 +7,7 @@
         "transactions": {
             "platform_id": { "type": "integer", "nullable": false, "meaning": "Platform pemilik transaksi. Bagian dari key transaksi." },
             "markaz_transaction_id": { "type": "string", "nullable": false, "meaning": "ID transaksi dari Markaz. Key transaksi adalah (platform_id, markaz_transaction_id)." },
-            "markaz_ref_id": { "type": "string", "nullable": true, "meaning": "ref_id dari API. Terisi berarti baris anggota grup; nilainya markaz_transaction_id baris pembeli pada platform_id yang sama." },
+            "markaz_ref_id": { "type": "string", "nullable": true, "meaning": "ref_id dari API. Sama dengan markaz_transaction_id sendiri berarti baris pembeli biasa; berbeda berarti merujuk baris pembeli grup pada platform yang sama." },
             "markaz_customer_id": { "type": "integer", "nullable": false, "meaning": "ID akun pembayar di Markaz. Identitas Pembeli Unik adalah (platform_id, markaz_customer_id)." },
             "markaz_created_at": { "type": "datetime", "nullable": false, "meaning": "Waktu transaksi dibuat di Markaz. Dasar tanggal untuk Total, Konversi, dan rincian status." },
             "markaz_paid_at": { "type": "datetime", "nullable": true, "meaning": "Nilai paid_date terbaru dari API apa adanya. Kosong jika Markaz belum mengirim tanggal bayar." },
@@ -37,7 +37,7 @@
             "dataset": { "type": "dataset", "nullable": false, "meaning": "Dataset yang direkap." },
             "date_from": { "type": "date", "nullable": false, "meaning": "Awal periode rekap." },
             "date_to": { "type": "date", "nullable": false, "meaning": "Akhir periode rekap (inklusif)." },
-            "cutoff_at": { "type": "datetime", "nullable": false, "meaning": "Jam rekap. Data yang direkap adalah kejadian sebelum jam ini." },
+            "cutoff_at": { "type": "datetime", "nullable": false, "meaning": "Label jam cycle pengambilan dalam WIB; bukan jaminan keadaan tepat pada detik itu. Waktu penyimpanan terpisah di recorded_at." },
             "is_complete": { "type": "boolean", "nullable": false, "meaning": "true jika data platform dan dataset ini lengkap sampai cutoff_at saat direkam." },
             "payload": { "type": "object", "nullable": false, "meaning": "Angka hasil rekap pada cutoff_at." },
             "recorded_at": { "type": "datetime", "nullable": false, "meaning": "Waktu catatan disimpan. Bukan jam rekap." }

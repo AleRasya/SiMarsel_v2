@@ -41,7 +41,7 @@ class TaskActivityTest extends TestCase
         $this->marketing = Division::create(['code_division' => 'MKT', 'name' => 'Marketing']);
         $this->finance = Division::create(['code_division' => 'FIN', 'name' => 'Finance']);
 
-        $this->admin = $this->account(Role::ADMIN, 'admin', null);
+        $this->admin = $this->account(Role::ADMIN, 'task.admin', null);
         $this->manager = $this->account(Role::MANAGER, 'mkt.manager', $this->marketing);
         $this->financeManager = $this->account(Role::MANAGER, 'fin.manager', $this->finance);
         $this->staff = $this->account(Role::EMPLOYEE, 'mkt.staff', $this->marketing);

@@ -2,6 +2,8 @@
 
 namespace App\Support;
 
+use OpenSpout\Common\Entity\Cell;
+use OpenSpout\Common\Entity\Cell\StringCell;
 use OpenSpout\Common\Entity\Row;
 use OpenSpout\Writer\CSV\Writer as CsvWriter;
 use OpenSpout\Writer\XLSX\Writer as XlsxWriter;
@@ -26,8 +28,31 @@ class SpreadsheetWriter
             $sheet->setName($title);
 
             foreach ($sections[$title] as $row) {
-                $writer->addRow(Row::fromValues($row));
+                $writer->addRow($this->row($row));
             }
+        }
+
+        $writer->close();
+    }
+
+    /**
+     * One table without a title: the first row is the header, and it is the first row of the file (CSV) or of the
+     * sheet (XLSX). The rows are streamed, so a long list never sits in memory as a whole.
+     *
+     * @param  iterable<list<string|int|float|null>>  $rows
+     * @param  'xlsx'|'csv'  $format
+     */
+    public function table(iterable $rows, string $format, string $path, string $sheetName): void
+    {
+        $writer = $format === 'xlsx' ? new XlsxWriter : new CsvWriter;
+        $writer->openToFile($path);
+
+        if ($format === 'xlsx') {
+            $writer->getCurrentSheet()->setName($sheetName);
+        }
+
+        foreach ($rows as $row) {
+            $writer->addRow($this->row($row));
         }
 
         $writer->close();
@@ -45,12 +70,25 @@ class SpreadsheetWriter
             $writer->addRow(Row::fromValues([$title]));
 
             foreach ($rows as $row) {
-                $writer->addRow(Row::fromValues($row));
+                $writer->addRow($this->row($row));
             }
 
             $writer->addRow(Row::fromValues([]));
         }
 
         $writer->close();
+    }
+
+    /**
+     * OpenSpout turns a string starting with "=" into a formula, so such text is forced into a string cell.
+     *
+     * @param  list<string|int|float|null>  $values
+     */
+    private function row(array $values): Row
+    {
+        return new Row(array_map(
+            fn (mixed $value) => is_string($value) && str_starts_with($value, '=') ? new StringCell($value) : Cell::fromValue($value),
+            array_values($values),
+        ));
     }
 }

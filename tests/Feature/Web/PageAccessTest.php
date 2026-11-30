@@ -7,6 +7,7 @@ use App\Models\Division;
 use App\Models\Role;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class PageAccessTest extends TestCase
@@ -24,7 +25,7 @@ class PageAccessTest extends TestCase
         $this->withoutVite();
         $this->seed(DatabaseSeeder::class);
 
-        $this->manager = Account::where('username', 'manager')->first();
+        $this->manager = Account::where('username', 'admin')->first();
         $this->employee = Account::create([
             'role_id' => Role::where('code_role', Role::EMPLOYEE)->value('id'),
             'fullname' => 'Siti Employee',
@@ -112,7 +113,7 @@ class PageAccessTest extends TestCase
     {
         Division::create(['code_division' => 'OPS', 'name' => 'Operasional']);
 
-        $this->actingAs($this->manager)
+        $response = $this->actingAs($this->manager)
             ->get('/settings')
             ->assertOk()
             ->assertViewHas('initialTab', 'accounts')
@@ -131,8 +132,9 @@ class PageAccessTest extends TestCase
             ->assertSee('Operasional')
             ->assertSee('>Aksi</th>', false)
             ->assertSee('openEdit(user)', false)
-            ->assertSee('id="edit-user-title"', false)
-            ->assertDontSee('>Status</th>', false);
+            ->assertSee('id="edit-user-title"', false);
+
+        $this->assertStringNotContainsString('>Status</th>', Str::between($response->getContent(), 'id="panel-accounts"', 'id="panel-divisions"'));
     }
 
     public function test_sidebar_has_one_organization_management_link_for_manager(): void
@@ -166,7 +168,7 @@ class PageAccessTest extends TestCase
 
     public function test_employee_can_open_settings_page_as_read_only(): void
     {
-        $this->actingAs($this->employee)
+        $response = $this->actingAs($this->employee)
             ->get('/settings')
             ->assertOk()
             ->assertSee('Daftar Akun')
@@ -178,12 +180,13 @@ class PageAccessTest extends TestCase
             ->assertDontSee('id="create-user-title"', false)
             ->assertDontSee('id="panel-create"', false)
             ->assertSee('role="tablist"', false)
-            ->assertDontSee('>Aksi</th>', false)
             ->assertDontSee('openEdit(user)', false)
             ->assertDontSee('openDelete(user)', false)
             ->assertDontSee('id="edit-user-title"', false)
-            ->assertDontSee('id="delete-user-title"', false)
-            ->assertDontSee('>Status</th>', false);
+            ->assertDontSee('id="delete-user-title"', false);
+
+        $this->assertStringNotContainsString('>Status</th>', Str::between($response->getContent(), 'id="panel-accounts"', 'id="panel-divisions"'));
+        $this->assertStringNotContainsString('>Aksi</th>', Str::between($response->getContent(), 'id="panel-accounts"', 'id="panel-divisions"'));
     }
 
     public function test_divisions_query_opens_divisions_tab_with_management_controls(): void

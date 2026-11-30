@@ -71,3 +71,83 @@ Jika tidak ada transaksi `Success` di periode yang dipilih, respons tetap **200*
 ### 422 Validasi gagal
 
 Sama dengan [filter Ringkasan Performa](performance-filter.md#422-validasi-gagal), misalnya lebih dari satu mode periode, format tanggal salah, atau slug platform tidak ditemukan.
+
+## Tabel pembanding per metode (`method_comparison`)
+
+Hanya diisi jika request memakai `preset` (resolver periode bersama, lihat [performance-filter.md](performance-filter.md)). Tanpa `preset`, nilainya `null` dan bagian respons lain tidak berubah.
+
+Contoh: `GET /api/performance/payment-methods?platforms[]=jadiasn&preset=last_7_days`
+
+### Aturan
+
+Semua nilai berasal dari agregasi transaksi bersama (FIX-02-BE-02). Agregasi tanggal dibuat dan tanggal bayar dihitung terpisah, lalu digabung per metode.
+
+| Kolom (`columns[].key`) | Label | Dasar tanggal | Rumus | Unit perubahan |
+|---|---|---|---|---|
+| `total_transactions` | Total Transaksi | dibuat (`markaz_created_at`) | Pembelian semua status (termasuk tanpa status) + klaim kupon. Paket grup dihitung sekali, baris anggota grup tidak dihitung. | `percent` |
+| `success_purchases` | Transaksi Berhasil | dibuat | Pembelian Success, tanpa klaim | `percent` |
+| `pending_purchases` | Pending | dibuat | Pembelian Pending | `percent` |
+| `unsuccessful_purchases` | Tidak Berhasil | dibuat | Pembelian Expired + Canceled + Failed | `percent` |
+| `conversion` | Konversi Transaksi | dibuat | Pembelian Success ÷ semua percobaan pembelian × 100. Klaim kupon tidak masuk kedua sisi. `null` jika tidak ada percobaan pembelian, misalnya metode yang hanya berisi klaim. | `percentage_point` |
+| `revenue` | Omzet | bayar (tanggal bayar valid dari Success) | Jumlah `net_nominal`, tanpa klaim dan anggota grup | `percent` |
+
+- **Normalisasi metode:** huruf besar/kecil dan spasi diabaikan (`QRIS`, ` qris `, `Qris` jadi satu baris, `key: "qris"`). Label yang ditampilkan adalah penulisan yang paling sering dipakai. Jika jumlahnya sama, dipilih urutan pertama, sehingga `QRIS` menang atas `qris`.
+- **Metode kosong:** `null` atau berisi spasi saja masuk ke baris **`Belum Ada Metode Pembayaran`** (`key: null`, `is_unassigned: true`). Baris ini selalu berada paling bawah.
+- **Urutan baris:** Omzet aktif terbesar, Total Transaksi aktif terbesar, lalu nama A-Z.
+- **Perubahan (`changes.<kolom>`):** `value` dalam persen relatif, kecuali Konversi dalam poin persentase (60% dibanding 50% menghasilkan `10`, unit `percentage_point`). `value` bernilai `null` jika pembanding 0 atau tidak diketahui. `trend` (`up`/`down`/`same`) adalah arah perubahan nilai. Untuk Pending dan Tidak Berhasil, `trend` menunjukkan arah perubahan jumlah. Saat `change_basis.is_trimmed` bernilai `true`, perubahan dihitung dari tanggal yang punya padanan saja, sementara nilai `active` tetap mencakup seluruh periode aktif.
+- **Konversi Sementara:** jika `unknown_status_count > 0`, `conversion_is_provisional: true` dan `conversion_label: "Sementara"`. Pembelian tanpa status tetap masuk penyebut.
+
+### Bentuk respons
+
+```json
+"method_comparison": {
+    "period": { "...": "ResolvedPeriod, lihat performance-filter.md" },
+    "is_empty": false,
+    "message": null,
+    "active": { "availability": "complete", "as_of": "2026-11-11T00:00:00+07:00" },
+    "comparison": { "availability": "complete", "as_of": "2026-11-04T00:00:00+07:00", "source": "latest", "is_available": true, "message": null },
+    "change_basis": { "is_trimmed": false },
+    "columns": [
+        { "key": "payment_method", "label": "Metode Pembayaran", "unit": null, "date_basis": null, "change_unit": null },
+        { "key": "total_transactions", "label": "Total Transaksi", "unit": "count", "date_basis": "created", "change_unit": "percent" },
+        "... urutan sesuai tabel di atas"
+    ],
+    "rows": [
+        {
+            "key": "qris",
+            "name": "QRIS",
+            "is_unassigned": false,
+            "active": {
+                "total_transactions": 3, "success_purchases": 1, "pending_purchases": 1, "unsuccessful_purchases": 0,
+                "conversion": 50, "revenue": 180000,
+                "purchase_attempts": 2, "claim_checkouts": 1, "unknown_status_count": 0,
+                "conversion_is_provisional": false, "conversion_label": null,
+                "unsuccessful_breakdown": { "expired": 0, "canceled": 0, "failed": 0 },
+                "success_payments": 1
+            },
+            "comparison": { "...": "bentuk sama dengan active, atau null" },
+            "changes": {
+                "total_transactions": { "value": 50, "unit": "percent", "trend": "up" },
+                "conversion": { "value": 10, "unit": "percentage_point", "trend": "up" },
+                "...": "success_purchases, pending_purchases, unsuccessful_purchases, revenue"
+            }
+        }
+    ]
+}
+```
+
+- Rincian Total Transaksi memakai `purchase_attempts` dan `claim_checkouts`. Rincian Tidak Berhasil memakai `unsuccessful_breakdown`, yang jumlahnya selalu sama dengan `unsuccessful_purchases`.
+
+### Keadaan khusus
+
+| Keadaan | Respons |
+|---|---|
+| Periode aktif tidak berisi transaksi | `is_empty: true`, `message: "Tidak ada data metode pembayaran untuk filter yang dipilih."`, `rows: []` |
+| Data periode aktif belum tersedia (tidak ada coverage) | `is_empty: false`, `message: "Data periode aktif belum tersedia."`, `rows: []` |
+| Pembanding kosong saja | Nilai `active` tetap ada. `rows[].comparison` bernilai `null`, `changes.*.value` dan `trend` bernilai `null`, dan `comparison.message` berisi keterangan untuk ditampilkan di tempat pembanding: `Periode ini tidak memiliki tanggal pembanding.`, `Data periode pembanding belum tersedia.`, atau `Pembanding jam setara per metode pembayaran belum tercatat.` |
+| Metode tidak ada di periode pembanding, tetapi data pembanding lengkap | `comparison` berisi angka 0 (bukan `null`). Perubahan persennya `null` dan `trend` tetap terisi. |
+| Data aktif parsial (cutoff) | `active.availability: "partial"` dan `active.as_of` berisi batas data |
+
+Pembanding jam setara (`comparison.source: "snapshot"`) membaca snapshot dataset `payment_methods` untuk setiap platform terpilih pada hari dan cutoff pembanding yang sama. `DashboardSnapshotPublisher` memanggil `PaymentMethodSnapshotRecorder::recordCompleteDay()` **hanya setelah unit sync transaksi Markaz berhasil dan snapshot transaksi lengkap diterbitkan**. Request Dashboard tidak membuat snapshot. Snapshot jam yang sudah tersimpan tidak ditimpa ketika status transaksi berubah kemudian.
+
+Jika salah satu platform belum punya snapshot lengkap pada jam itu, seluruh pembanding per metode tidak tersedia. Periode beberapa hari menggabungkan snapshot hari cutoff dengan hari penuh sebelumnya mengikuti aturan pembanding Dashboard yang memakai state terbaru untuk hari penuh. Angka historis tidak dibangun ulang dari state terbaru untuk hari cutoff.
