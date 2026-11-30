@@ -5,6 +5,7 @@ namespace Tests\Feature\Account;
 use App\Models\Account;
 use App\Models\Division;
 use App\Models\Role;
+use App\Models\Task;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -318,6 +319,47 @@ class AccountCrudTest extends TestCase
             ->assertUnprocessable()
             ->assertExactJson([
                 'message' => 'Akun ini masih direferensikan oleh data Create Konten dan tidak dapat dihapus. Nonaktifkan akun ini sebagai gantinya.',
+            ]);
+
+        $this->assertDatabaseHas('accounts', ['id' => $this->employee->id]);
+    }
+
+    public function test_manager_can_delete_account_without_create_konten_references(): void
+    {
+        $referencedAccount = Account::create([
+            'role_id' => $this->employeeRole->id,
+            'fullname' => 'Referenced Employee',
+            'username' => 'referenced.employee',
+            'password' => 'Employee123!',
+        ]);
+
+        $this->seedCreateKontenReference('contents.editor_account_id', $referencedAccount->id);
+        $this->seedCreateKontenReference('kpis.user_id', $referencedAccount->id);
+
+        $this->actingAs($this->manager)
+            ->deleteJson("/api/accounts/{$this->employee->id}")
+            ->assertOk()
+            ->assertJson(['message' => 'Akun berhasil dihapus.']);
+
+        $this->assertDatabaseMissing('accounts', ['id' => $this->employee->id]);
+        $this->assertDatabaseHas('contents', ['editor_account_id' => $referencedAccount->id]);
+        $this->assertDatabaseHas('kpis', ['user_id' => $referencedAccount->id]);
+    }
+
+    public function test_task_history_takes_precedence_over_create_konten_references(): void
+    {
+        $division = Division::create(['code_division' => 'MKT', 'name' => 'Marketing']);
+        Task::factory()->withPics($this->employee)->create([
+            'division_id' => $division->id,
+            'creator_id' => $this->manager->id,
+        ]);
+        $this->seedCreateKontenReference('contents.editor_account_id', $this->employee->id);
+
+        $this->actingAs($this->manager)
+            ->deleteJson("/api/accounts/{$this->employee->id}")
+            ->assertUnprocessable()
+            ->assertExactJson([
+                'message' => 'Akun ini memiliki riwayat tugas dan tidak dapat dihapus. Nonaktifkan akun ini sebagai gantinya.',
             ]);
 
         $this->assertDatabaseHas('accounts', ['id' => $this->employee->id]);
