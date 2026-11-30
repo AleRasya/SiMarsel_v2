@@ -35,7 +35,7 @@ class TransactionExportTest extends TestCase
 
         $this->seed(DatabaseSeeder::class);
 
-        $this->manager = Account::where('username', 'manager')->first();
+        $this->manager = Account::where('username', 'admin')->first();
         $this->platformA = Platform::factory()->create(['slug' => 'app-a', 'name' => 'App A']);
     }
 
@@ -120,15 +120,15 @@ class TransactionExportTest extends TestCase
         $this->assertCount(1, $sheets);
 
         $rows = [];
-        foreach ($sheets[0]->getRowIterator() as $row) {
-            $rows[] = array_map(fn ($cell) => $cell->getValue(), $row->getCells());
+        foreach (array_values($sheets)[0]->getRowIterator() as $row) {
+            $rows[] = $row->toArray();
         }
         $reader->close();
         unlink($path);
 
         $this->assertSame(TransactionListExportService::HEADERS, array_slice($rows[0], 0, 13));
         $this->assertCount(3, $rows);
-        $this->assertSame('=SUM(1,1)', $rows[1][4], 'In XLSX the text stays text and is not changed.');
+        $this->assertSame('=SUM(1,1)', collect($rows)->firstWhere(0, 'XLSX-1')[4], 'In XLSX the text stays text and is not changed.');
     }
 
     public function test_be03_the_detail_and_the_csv_show_the_same_financial_details_and_report_statuses(): void

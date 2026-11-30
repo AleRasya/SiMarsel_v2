@@ -18,6 +18,7 @@ use App\Services\ProductPerformanceService;
 use App\Services\TransactionCompositionService;
 use App\Support\PerformanceFilter;
 use App\Support\Period\PeriodSelection;
+use App\Support\SpreadsheetWriter;
 use Carbon\CarbonImmutable;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -47,7 +48,7 @@ class DashboardReportTest extends TestCase
 
         $this->seed(DatabaseSeeder::class);
 
-        $this->manager = Account::where('username', 'manager')->first();
+        $this->manager = Account::where('username', 'admin')->first();
         $this->platform = Platform::factory()->create(['slug' => 'app-a', 'name' => 'App A']);
 
         $this->travelTo(CarbonImmutable::parse(self::NOW));
@@ -228,6 +229,25 @@ class DashboardReportTest extends TestCase
 
         $this->app['auth']->forgetGuards();
         $this->getJson(self::URL.'?preset=today')->assertUnauthorized();
+    }
+
+    public function test_text_starting_with_an_equals_sign_stays_text_in_the_workbook(): void
+    {
+        if (! class_exists(\ZipArchive::class)) {
+            $this->markTestSkipped('Ekstensi PHP zip tidak aktif: file XLSX tidak bisa dibuat di lingkungan ini.');
+        }
+
+        $path = tempnam(sys_get_temp_dir(), 'xlsx-test-');
+        app(SpreadsheetWriter::class)->xlsx(['Performa Produk' => [['=HYPERLINK("http://example.test","klik")', 5]]], $path);
+
+        $zip = new \ZipArchive;
+        $zip->open($path);
+        $xml = (string) $zip->getFromName('xl/worksheets/sheet1.xml');
+        $zip->close();
+        unlink($path);
+
+        $this->assertStringNotContainsString('<f>', $xml);
+        $this->assertStringContainsString('=HYPERLINK(', $xml);
     }
 
     public function test_the_downloaded_excel_has_the_nine_sheets_in_order(): void
