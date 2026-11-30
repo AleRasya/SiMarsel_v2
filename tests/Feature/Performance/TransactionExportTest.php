@@ -13,7 +13,7 @@ use OpenSpout\Reader\XLSX\Reader as XlsxReader;
 use Tests\TestCase;
 
 /**
- * FIX-14-BE-02: Ekspor Daftar Transaksi in Excel and CSV, with the list filter, 13 columns, and every row.
+ * FIX-14-BE-02: Ekspor Daftar Transaksi in Excel, with the list filter, 13 columns, and every row.
  */
 class TransactionExportTest extends TestCase
 {
@@ -39,14 +39,14 @@ class TransactionExportTest extends TestCase
         $this->platformA = Platform::factory()->create(['slug' => 'app-a', 'name' => 'App A']);
     }
 
-    public function test_the_csv_has_the_13_headers_in_order_and_every_row_of_the_list_filter_in_the_list_order(): void
+    public function test_the_file_has_the_13_headers_in_order_and_every_row_of_the_list_filter_in_the_list_order(): void
     {
         foreach (range(1, 100) as $i) {
             $this->trx('T-'.$i, ['markaz_created_at' => '2026-11-'.str_pad((string) (($i % 4) + 1), 2, '0', STR_PAD_LEFT).' 10:00:00']);
         }
 
         $query = self::RANGE.'&statuses[]=success&search=T-';
-        $rows = $this->csv($this->download('csv', $query));
+        $rows = $this->sheetRows($this->download($query));
 
         $this->assertSame(TransactionListExportService::HEADERS, $rows[0]);
         $this->assertCount(13, $rows[0]);
@@ -57,13 +57,13 @@ class TransactionExportTest extends TestCase
         $this->assertSame($listed, array_column(array_slice($rows, 1), 0), 'The file and the list read the same rows in the same order.');
     }
 
-    public function test_the_csv_money_and_status_cells_match_the_detail_and_pending_has_no_revenue_contribution(): void
+    public function test_the_money_and_status_cells_match_the_detail_and_pending_has_no_revenue_contribution(): void
     {
         $money = ['product_price' => 200000, 'voucher_discount' => 20000, 'admin_fee' => 3000, 'nominal' => 183000, 'net_nominal' => 180000];
         $this->trx('SUCCESS', ['trx_id' => 'SUCCESS', ...$money]);
         $this->trx('PENDING', ['trx_id' => 'PENDING', ...$money, ...$this->statuses(MarkazTransactionStatus::Pending), 'paid_date' => null, 'paid_time' => null]);
 
-        $rows = collect($this->csv($this->download('csv', self::RANGE)))->keyBy(0);
+        $rows = collect($this->sheetRows($this->download(self::RANGE)))->keyBy(0);
         $header = TransactionListExportService::HEADERS;
         $success = array_combine($header, $rows['SUCCESS']);
         $pending = array_combine($header, $rows['PENDING']);
@@ -88,50 +88,34 @@ class TransactionExportTest extends TestCase
         $this->trx('CLAIM-1', ['markaz_transaction_id' => 5004, 'is_claim_coupon' => true, 'nominal' => 0, 'net_nominal' => 0]);
         $this->trx('FORMULA', ['product' => '=HYPERLINK("http://example.test","x")', 'customer_name' => '+62 Rina']);
 
-        $rows = $this->csv($this->download('csv', self::RANGE));
+        $rows = $this->sheetRows($this->download(self::RANGE));
         $trxIds = array_column(array_slice($rows, 1), 0);
 
         $this->assertEqualsCanonicalizing(['GRP-1', 'CLAIM-1', 'FORMULA'], $trxIds);
         $this->assertNotContains('GRP-1-M1', $trxIds);
 
         $formula = collect($rows)->firstWhere(0, 'FORMULA');
-        $this->assertSame("'=HYPERLINK(\"http://example.test\",\"x\")", $formula[4]);
-        $this->assertSame("'+62 Rina", $formula[5]);
+        $this->assertSame('=HYPERLINK("http://example.test","x")', $formula[4]);
+        $this->assertSame('+62 Rina', $formula[5]);
 
         $claim = collect($rows)->firstWhere(0, 'CLAIM-1');
         $this->assertSame('', $claim[11], 'A claim adds no revenue.');
     }
 
-    public function test_the_xlsx_has_one_sheet_with_the_same_13_headers_and_rows(): void
+    public function test_the_workbook_has_one_sheet_and_formula_like_text_stays_text(): void
     {
-        if (! class_exists(\ZipArchive::class)) {
-            $this->markTestSkipped('Ekstensi PHP zip tidak aktif: file XLSX tidak bisa dibuat di lingkungan ini.');
-        }
-
         $this->trx('XLSX-1', ['product' => '=SUM(1,1)']);
         $this->trx('XLSX-2');
 
-        $path = tempnam(sys_get_temp_dir(), 'xlsx-test-');
-        file_put_contents($path, $this->download('xlsx', self::RANGE));
+        $sheets = $this->sheets($this->download(self::RANGE));
 
-        $reader = new XlsxReader;
-        $reader->open($path);
-        $sheets = iterator_to_array($reader->getSheetIterator());
-        $this->assertCount(1, $sheets);
-
-        $rows = [];
-        foreach (array_values($sheets)[0]->getRowIterator() as $row) {
-            $rows[] = $row->toArray();
-        }
-        $reader->close();
-        unlink($path);
-
-        $this->assertSame(TransactionListExportService::HEADERS, array_slice($rows[0], 0, 13));
+        $this->assertSame([TransactionListExportService::SHEET], array_keys($sheets));
+        $rows = $sheets[TransactionListExportService::SHEET];
         $this->assertCount(3, $rows);
-        $this->assertSame('=SUM(1,1)', collect($rows)->firstWhere(0, 'XLSX-1')[4], 'In XLSX the text stays text and is not changed.');
+        $this->assertSame('=SUM(1,1)', collect($rows)->firstWhere(0, 'XLSX-1')[4]);
     }
 
-    public function test_be03_the_detail_and_the_csv_show_the_same_financial_details_and_report_statuses(): void
+    public function test_be03_the_detail_and_the_file_show_the_same_financial_details_and_report_statuses(): void
     {
         $money = ['product_price' => 200000, 'voucher_discount' => 20000, 'admin_fee' => 3000, 'nominal' => 183000, 'net_nominal' => 180000];
         $rows = [
@@ -143,13 +127,13 @@ class TransactionExportTest extends TestCase
             'UNKNOWN' => $this->trx('UNKNOWN', [...$money, 'source_status' => null, 'effective_status' => null, 'paid_date' => null]),
         ];
 
-        $csv = collect($this->csv($this->download('csv', self::RANGE)))->keyBy(0);
+        $file = collect($this->sheetRows($this->download(self::RANGE)))->keyBy(0);
         $header = TransactionListExportService::HEADERS;
         $expected = ['SUCCESS' => 'Success', 'PENDING-ZERO' => 'Pending', 'EXPIRED' => 'Expired', 'FAILED' => 'Failed', 'CANCELED' => 'Canceled', 'UNKNOWN' => 'Status belum tersedia'];
 
         foreach ($rows as $trxId => $transaction) {
             $detail = $this->actingAs($this->manager)->getJson(self::LIST_URL.'/'.$transaction->id)->assertOk()->json('data');
-            $cells = array_combine($header, $csv[$trxId]);
+            $cells = array_combine($header, $file[$trxId]);
 
             $this->assertSame($expected[$trxId], $detail['status']['label'], $trxId);
             $this->assertSame($detail['status']['label'], $cells['Status'], $trxId);
@@ -162,22 +146,20 @@ class TransactionExportTest extends TestCase
             $this->assertSame($contribution === null ? '' : (string) (int) $contribution, $cells['Kontribusi Omzet'], $trxId);
         }
 
-        $this->assertSame('180000', array_combine($header, $csv['SUCCESS'])['Kontribusi Omzet']);
-        $this->assertSame('', array_combine($header, $csv['FAILED'])['Kontribusi Omzet'], 'A Failed payment leaves Omzet.');
+        $this->assertSame('180000', array_combine($header, $file['SUCCESS'])['Kontribusi Omzet']);
+        $this->assertSame('', array_combine($header, $file['FAILED'])['Kontribusi Omzet'], 'A Failed payment leaves Omzet.');
     }
 
-    public function test_an_unknown_format_is_rejected_and_a_guest_gets_no_file(): void
+    public function test_only_excel_is_offered_and_a_guest_gets_no_file(): void
     {
-        $this->actingAs($this->manager)->getJson(self::EXPORT_URL.'?'.self::RANGE.'&format=pdf')
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors('format');
-
-        $this->actingAs($this->manager)->getJson(self::EXPORT_URL.'?'.self::RANGE)
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors('format');
+        foreach (['csv', 'pdf'] as $format) {
+            $this->actingAs($this->manager)->getJson(self::EXPORT_URL.'?'.self::RANGE.'&format='.$format)
+                ->assertUnprocessable()
+                ->assertJsonValidationErrors('format');
+        }
 
         $this->app['auth']->forgetGuards();
-        $this->getJson(self::EXPORT_URL.'?'.self::RANGE.'&format=csv')->assertUnauthorized();
+        $this->getJson(self::EXPORT_URL.'?'.self::RANGE)->assertUnauthorized();
     }
 
     /**
@@ -188,10 +170,10 @@ class TransactionExportTest extends TestCase
         return array_column($this->actingAs($this->manager)->getJson(self::LIST_URL.'?'.$query)->json('data'), 'trx_id');
     }
 
-    private function download(string $format, string $query): string
+    private function download(string $query): string
     {
         $response = $this->actingAs($this->manager)
-            ->get(self::EXPORT_URL.'?'.$query.'&format='.$format)
+            ->get(self::EXPORT_URL.'?'.$query)
             ->assertOk()
             ->assertHeader('content-disposition');
 
@@ -199,13 +181,40 @@ class TransactionExportTest extends TestCase
     }
 
     /**
+     * @return array<string, list<list<string>>>
+     */
+    private function sheets(string $content): array
+    {
+        $path = tempnam(sys_get_temp_dir(), 'xlsx-test-');
+        file_put_contents($path, $content);
+
+        $reader = new XlsxReader;
+        $reader->open($path);
+        $sheets = [];
+
+        foreach ($reader->getSheetIterator() as $sheet) {
+            foreach ($sheet->getRowIterator() as $row) {
+                $sheets[$sheet->getName()][] = array_map(fn (mixed $cell) => (string) $cell, $row->toArray());
+            }
+        }
+
+        $reader->close();
+        unlink($path);
+
+        return $sheets;
+    }
+
+    /**
+     * The rows of the one sheet, every cell as text and padded to the header width.
+     *
      * @return list<list<string>>
      */
-    private function csv(string $content): array
+    private function sheetRows(string $content): array
     {
-        $content = preg_replace('/^\xEF\xBB\xBF/', '', $content);
-
-        return array_map('str_getcsv', array_values(array_filter(preg_split('/\R/', $content), fn (string $line) => $line !== '')));
+        return array_map(
+            fn (array $row) => array_pad($row, count(TransactionListExportService::HEADERS), ''),
+            $this->sheets($content)[TransactionListExportService::SHEET],
+        );
     }
 
     /**

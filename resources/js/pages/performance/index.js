@@ -9,6 +9,8 @@ import performancePaymentMethod from './payment-method';
 import performancePurchaseTime from './purchase-time';
 import dashboardReportExport from './report-export';
 import performanceSalesSummary from './sales-summary';
+import transactionExport from './transaction-export';
+import performanceTransactions from './transactions';
 import performanceTrend from './trend';
 import dashboardShell from './shell';
 
@@ -22,3 +24,5 @@ Alpine.data('performancePaymentMethod', performancePaymentMethod);
 Alpine.data('performancePurchaseTime', () => performancePurchaseTime({ render: renderChart }));
 Alpine.data('performanceSalesSummary', () => performanceSalesSummary());
 Alpine.data('dashboardReportExport', () => dashboardReportExport());
+Alpine.data('performanceTransactions', performanceTransactions);
+Alpine.data('transactionExport', () => transactionExport());

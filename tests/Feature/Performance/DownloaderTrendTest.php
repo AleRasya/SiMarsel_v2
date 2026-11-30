@@ -9,6 +9,8 @@ use App\Models\Platform;
 use Carbon\CarbonImmutable;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use OpenSpout\Reader\XLSX\Options;
+use OpenSpout\Reader\XLSX\Reader;
 use Tests\TestCase;
 
 /**
@@ -216,7 +218,7 @@ class DownloaderTrendTest extends TestCase
         $this->assertEquals($trend['totals']['change']['change_percentage'], $summary['change_percentage']);
         $this->assertSame('up', $summary['trend']);
 
-        $sheet = $this->exportedSection('platforms[]=app-a&preset=last_7_days', 'Downloader', 'Metode Pembayaran');
+        $sheet = $this->exportedSection('platforms[]=app-a&preset=last_7_days', 'Downloader');
 
         $this->assertSame(['Periode Aktif', 'Downloader', 'Periode Pembanding', 'Downloader Pembanding', 'Perubahan (%)'], $sheet[0]);
         $this->assertSame(['04 Nov 2026', '10', '28 Okt 2026', '0', ''], $sheet[1]);
@@ -464,25 +466,30 @@ class DownloaderTrendTest extends TestCase
     }
 
     /**
-     * The rows of one section of the CSV export, up to the title of the next section.
+     * The rows of one sheet of the Excel export, every cell as text and a blank row as [].
      *
      * @return list<list<string>>
      */
-    private function exportedSection(string $query, string $title, string $nextTitle): array
+    private function exportedSection(string $query, string $title): array
     {
-        $response = $this->actingAs($this->manager)->get('/api/performance/export?format=csv&'.$query)->assertOk();
-        $handle = fopen($response->baseResponse->getFile()->getPathname(), 'r');
+        $response = $this->actingAs($this->manager)->get('/api/performance/export?format=xlsx&'.$query)->assertOk();
+        $reader = new Reader(new Options(SHOULD_PRESERVE_EMPTY_ROWS: true));
+        $reader->open($response->baseResponse->getFile()->getPathname());
         $rows = [];
 
-        while (($row = fgetcsv($handle, escape: '\\')) !== false) {
-            $rows[] = array_map(fn (?string $cell) => (string) $cell, $row);
+        foreach ($reader->getSheetIterator() as $sheet) {
+            if ($sheet->getName() !== $title) {
+                continue;
+            }
+
+            foreach ($sheet->getRowIterator() as $row) {
+                $cells = array_map(fn (mixed $cell) => (string) $cell, $row->toArray());
+                $rows[] = implode('', $cells) === '' ? [] : $cells;
+            }
         }
 
-        fclose($handle);
+        $reader->close();
 
-        $start = array_search([$title], $rows, true) + 1;
-        $section = array_slice($rows, $start, array_search([$nextTitle], $rows, true) - $start - 1);
-
-        return array_map(fn (array $row) => $row === [''] ? [] : $row, $section);
+        return $rows;
     }
 }

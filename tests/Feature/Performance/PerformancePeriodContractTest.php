@@ -164,9 +164,9 @@ class PerformancePeriodContractTest extends TestCase
     public function test_export_endpoint_accepts_the_period_contract(): void
     {
         $this->actingAs($this->manager)
-            ->get('/api/performance/export?format=csv&preset=today')
+            ->get('/api/performance/export?format=xlsx&preset=today')
             ->assertOk()
-            ->assertDownload('performa_2026-11-11_2026-11-11.csv');
+            ->assertDownload('performa_2026-11-11_2026-11-11.xlsx');
     }
 
     public function test_ac02_server_rejects_a_reversed_range_on_the_end_field(): void
@@ -197,7 +197,7 @@ class PerformancePeriodContractTest extends TestCase
             ->assertJsonValidationErrors(['filter' => 'Preset periode tidak dapat digabung dengan filter periode lain.']);
         $this->getJson(self::SUMMARY.'?preset=today&year=2026&month=11')->assertJsonValidationErrors(['filter']);
         $this->getJson(self::SUMMARY.'?preset=today&dataset=unknown')->assertJsonValidationErrors(['dataset' => 'Dataset tidak valid.']);
-        $this->getJson('/api/performance/export?format=csv&preset=today&dataset=unknown')->assertJsonValidationErrors(['dataset' => 'Dataset tidak valid.']);
+        $this->getJson('/api/performance/export?format=xlsx&preset=today&dataset=unknown')->assertJsonValidationErrors(['dataset' => 'Dataset tidak valid.']);
     }
 
     public function test_older_period_parameters_keep_their_contract(): void
