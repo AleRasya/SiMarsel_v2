@@ -449,20 +449,20 @@ class CreativeDeskDashboardDataValidator
             return $this->result('events_reason', $check, self::FAIL, 'events.reason ditemukan tetapi bukan nullable');
         }
 
-        $pending = [];
+        $missing = [];
         if ($reasonColumn === null) {
-            $pending[] = 'kolom events.reason nullable';
+            $missing[] = 'kolom events.reason nullable';
         }
         if (! $hasFieldIndex) {
-            $pending[] = 'index events(content_id, field)';
+            $missing[] = 'index events(content_id, field)';
         }
 
-        if ($pending !== []) {
+        if ($missing !== []) {
             return $this->result(
                 'events_reason',
                 $check,
-                self::WARN,
-                'Gap terbuka SAV-13 / SAV-42: '.implode(' dan ', $pending).' belum diterapkan; tidak memblokir fondasi Dashboard SAV-15 / SAV-16',
+                self::FAIL,
+                'Belum tersedia pada events: '.implode(' dan ', $missing),
             );
         }
 
@@ -762,7 +762,7 @@ class CreativeDeskDashboardDataValidator
 
     private function kpiCalendarPlanOverlap(ConnectionInterface $db, SchemaBuilder $schema): array
     {
-        $check = 'Sinkronisasi target calendar_plans vs SUM KPI Marketing';
+        $check = 'Sinkronisasi target calendar_plans vs SUM KPI Marketing (asumsi DECISION-01)';
 
         if (! $this->hasColumns($schema, 'calendar_plans', ['app', 'type', 'date', 'amount'])
             || ! $this->hasColumns($schema, 'kpis', ['user_id', 'app', 'type', 'work_date', 'amount'])
@@ -782,7 +782,7 @@ class CreativeDeskDashboardDataValidator
                 'kpi_plan_overlap',
                 $check,
                 self::SKIP,
-                'Divisi Marketing (code_division=MKT atau name=Marketing) belum tersedia di divisions; pemeriksaan selisih calendar_plans vs KPI Marketing dilewati',
+                'Divisi Marketing (code_division=MKT atau name=Marketing) belum tersedia di divisions; pemeriksaan selisih calendar_plans vs KPI Marketing (asumsi DECISION-01) dilewati',
             );
         }
 
@@ -832,7 +832,7 @@ class CreativeDeskDashboardDataValidator
                 'kpi_plan_overlap',
                 $check,
                 self::WARN,
-                count($drifted)." dari {$slots->count()} slot KPI Marketing berbeda dari calendar_plans.amount; contoh: {$examples}{$suffix}",
+                count($drifted)." dari {$slots->count()} slot KPI Marketing berbeda dari calendar_plans.amount (asumsi DECISION-01); contoh: {$examples}{$suffix}",
             );
         }
 
@@ -840,7 +840,7 @@ class CreativeDeskDashboardDataValidator
             'kpi_plan_overlap',
             $check,
             self::PASS,
-            "{$slots->count()} slot KPI Marketing selaras dengan calendar_plans.amount (0 selisih)",
+            "{$slots->count()} slot KPI Marketing selaras dengan calendar_plans.amount (0 selisih, asumsi DECISION-01)",
         );
     }
 

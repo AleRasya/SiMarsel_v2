@@ -57,7 +57,7 @@ class CreativeDeskDashboardDataValidatorTest extends TestCase
         ]);
     }
 
-    public function test_validator_passes_on_healthy_schema_flags_pending_events_reason_and_stays_read_only(): void
+    public function test_validator_passes_on_healthy_schema_and_stays_read_only(): void
     {
         $contentId = $this->insertContent();
 
@@ -92,6 +92,7 @@ class CreativeDeskDashboardDataValidatorTest extends TestCase
         $validator = app(CreativeDeskDashboardDataValidator::class);
         $results = $validator->validate();
 
+        $this->assertCount(16, $results);
         $this->assertTrue($validator->passed($results));
         $this->assertSame($beforeCounts, $this->tableRowCounts());
 
@@ -101,7 +102,7 @@ class CreativeDeskDashboardDataValidatorTest extends TestCase
         $this->assertSame(CreativeDeskDashboardDataValidator::PASS, $byKey['columns']['status']);
         $this->assertSame(CreativeDeskDashboardDataValidator::PASS, $byKey['indexes']['status']);
         $this->assertSame(CreativeDeskDashboardDataValidator::PASS, $byKey['foreign_keys']['status']);
-        $this->assertSame(CreativeDeskDashboardDataValidator::WARN, $byKey['events_reason']['status']);
+        $this->assertSame(CreativeDeskDashboardDataValidator::PASS, $byKey['events_reason']['status']);
         $this->assertSame(CreativeDeskDashboardDataValidator::PASS, $byKey['master_options']['status']);
         $this->assertSame(CreativeDeskDashboardDataValidator::PASS, $byKey['accounts_divisions']['status']);
         $this->assertSame(CreativeDeskDashboardDataValidator::PASS, $byKey['contents_domain']['status']);
@@ -112,15 +113,6 @@ class CreativeDeskDashboardDataValidatorTest extends TestCase
         $this->assertSame(CreativeDeskDashboardDataValidator::PASS, $byKey['inactive_history']['status']);
         $this->assertSame(CreativeDeskDashboardDataValidator::PASS, $byKey['nullable_impact']['status']);
         $this->assertSame(CreativeDeskDashboardDataValidator::PASS, $byKey['row_counts']['status']);
-
-        // Simulate SAV-42 applied and confirm events_reason transitions to PASS.
-        Schema::table('events', function (Blueprint $table) {
-            $table->text('reason')->nullable();
-            $table->index(['content_id', 'field'], 'events_content_field_index');
-        });
-
-        $afterReason = collect($validator->validate())->keyBy('key');
-        $this->assertSame(CreativeDeskDashboardDataValidator::PASS, $afterReason['events_reason']['status']);
     }
 
     public function test_validator_detects_missing_tables_and_skips_dependent_checks_safely(): void
@@ -424,18 +416,7 @@ class CreativeDeskDashboardDataValidatorTest extends TestCase
 
     public function test_validator_fails_when_events_reason_or_upload_date_is_not_nullable(): void
     {
-        Schema::table('events', function (Blueprint $table) {
-            $table->text('reason')->default('');
-        });
-
         $validator = app(CreativeDeskDashboardDataValidator::class);
-        $results = $validator->validate();
-        $byKey = collect($results)->keyBy('key');
-
-        $this->assertFalse($validator->passed($results));
-        $this->assertSame(CreativeDeskDashboardDataValidator::FAIL, $byKey['events_reason']['status']);
-        $this->assertStringContainsString('nullable', $byKey['events_reason']['detail']);
-
         $conn = 'validator_nullability';
         config(["database.connections.{$conn}" => [
             'driver' => 'sqlite',
@@ -445,17 +426,64 @@ class CreativeDeskDashboardDataValidatorTest extends TestCase
         ]]);
 
         try {
+            Schema::connection($conn)->create('events', function (Blueprint $table) {
+                $table->id();
+                $table->unsignedBigInteger('content_id');
+                $table->unsignedBigInteger('user_id')->nullable();
+                $table->string('field', 255);
+                $table->longText('from_value')->nullable();
+                $table->longText('to_value')->nullable();
+                $table->text('reason')->default('');
+                $table->dateTime('at');
+                $table->index(['content_id', 'field'], 'events_content_field_index');
+            });
+
             Schema::connection($conn)->create('contents', function (Blueprint $table) {
                 $table->id();
                 $table->date('upload_date');
             });
 
-            $nullabilityResults = collect($validator->validate($conn))->keyBy('key');
+            $results = $validator->validate($conn);
+            $nullabilityResults = collect($results)->keyBy('key');
+
+            $this->assertFalse($validator->passed($results));
+            $this->assertSame(CreativeDeskDashboardDataValidator::FAIL, $nullabilityResults['events_reason']['status']);
+            $this->assertStringContainsString('nullable', $nullabilityResults['events_reason']['detail']);
             $this->assertSame(CreativeDeskDashboardDataValidator::FAIL, $nullabilityResults['columns']['status']);
             $this->assertStringContainsString('contents.upload_date harus nullable', $nullabilityResults['columns']['detail']);
         } finally {
             DB::purge($conn);
         }
+    }
+
+    public function test_validator_fails_when_events_reason_index_is_missing(): void
+    {
+        Schema::table('events', function (Blueprint $table) {
+            $table->dropIndex('events_content_field_index');
+        });
+
+        $validator = app(CreativeDeskDashboardDataValidator::class);
+        $results = $validator->validate();
+        $byKey = collect($results)->keyBy('key');
+
+        $this->assertFalse($validator->passed($results));
+        $this->assertSame(CreativeDeskDashboardDataValidator::FAIL, $byKey['events_reason']['status']);
+        $this->assertStringContainsString('events(content_id, field)', $byKey['events_reason']['detail']);
+    }
+
+    public function test_validator_fails_when_events_reason_column_is_missing(): void
+    {
+        Schema::table('events', function (Blueprint $table) {
+            $table->dropColumn('reason');
+        });
+
+        $validator = app(CreativeDeskDashboardDataValidator::class);
+        $results = $validator->validate();
+        $byKey = collect($results)->keyBy('key');
+
+        $this->assertFalse($validator->passed($results));
+        $this->assertSame(CreativeDeskDashboardDataValidator::FAIL, $byKey['events_reason']['status']);
+        $this->assertStringContainsString('events.reason', $byKey['events_reason']['detail']);
     }
 
     public function test_kpi_calendar_plan_sync_passes_when_multiple_marketing_kpis_match_plan_and_ignores_creative_kpis(): void
@@ -510,7 +538,9 @@ class CreativeDeskDashboardDataValidatorTest extends TestCase
 
         $this->assertTrue($validator->passed($results));
         $this->assertSame(CreativeDeskDashboardDataValidator::PASS, $byKey['kpi_plan_overlap']['status']);
+        $this->assertStringContainsString('asumsi DECISION-01', $byKey['kpi_plan_overlap']['check']);
         $this->assertStringContainsString('1 slot KPI Marketing selaras', $byKey['kpi_plan_overlap']['detail']);
+        $this->assertStringContainsString('asumsi DECISION-01', $byKey['kpi_plan_overlap']['detail']);
     }
 
     public function test_kpi_calendar_plan_sync_warns_on_drift_and_shows_example_slots(): void
@@ -574,6 +604,7 @@ class CreativeDeskDashboardDataValidatorTest extends TestCase
         $this->assertTrue($validator->passed($results));
         $this->assertSame(CreativeDeskDashboardDataValidator::WARN, $byKey['kpi_plan_overlap']['status']);
         $this->assertStringContainsString('2 dari 2 slot', $byKey['kpi_plan_overlap']['detail']);
+        $this->assertStringContainsString('asumsi DECISION-01', $byKey['kpi_plan_overlap']['detail']);
         $this->assertStringContainsString('app:1/Video/2026-11-30 (plan=4, kpi_mkt=5)', $byKey['kpi_plan_overlap']['detail']);
         $this->assertStringContainsString('app:2/Carousel/2026-12-01 (plan=tidak ada, kpi_mkt=3)', $byKey['kpi_plan_overlap']['detail']);
     }
