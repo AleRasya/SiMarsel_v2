@@ -28,7 +28,7 @@ class PerformanceExportTest extends TestCase
         $this->travelTo(CarbonImmutable::create(2026, 10, 16, 13, 45));
         $this->seed(DatabaseSeeder::class);
 
-        $this->manager = Account::where('username', 'manager')->first();
+        $this->manager = Account::where('username', 'admin')->first();
         $platformA = Platform::factory()->create(['slug' => 'app-a', 'name' => 'App A']);
         $platformB = Platform::factory()->create(['slug' => 'app-b', 'name' => 'App B']);
 

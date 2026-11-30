@@ -29,7 +29,7 @@ class AccountCrudTest extends TestCase
 
         $this->seed(DatabaseSeeder::class);
 
-        $this->manager = Account::where('username', 'manager')->first();
+        $this->manager = Account::where('username', 'admin')->first();
         $this->employeeRole = Role::where('code_role', Role::EMPLOYEE)->first();
         $this->employee = Account::create([
             'role_id' => $this->employeeRole->id,
@@ -96,7 +96,7 @@ class AccountCrudTest extends TestCase
             ->getJson('/api/accounts')
             ->assertOk()
             ->assertJsonCount(2, 'data')
-            ->assertJsonPath('data.0.username', 'manager')
+            ->assertJsonPath('data.0.username', 'admin')
             ->assertJsonPath('data.1.username', 'employee');
     }
 
@@ -121,7 +121,7 @@ class AccountCrudTest extends TestCase
             ->getJson('/api/accounts')
             ->assertOk()
             ->assertJsonCount(2, 'data')
-            ->assertJsonPath('data.0.username', 'manager')
+            ->assertJsonPath('data.0.username', 'admin')
             ->assertJsonPath('data.0.role.code_role', Role::MANAGER)
             ->assertJsonPath('data.1.username', 'employee')
             ->assertJsonMissingPath('data.0.password');
@@ -221,7 +221,7 @@ class AccountCrudTest extends TestCase
         $this->putJson("/api/accounts/{$this->employee->id}", ['username' => 'employee'])
             ->assertOk();
 
-        $this->putJson("/api/accounts/{$this->employee->id}", ['username' => 'manager'])
+        $this->putJson("/api/accounts/{$this->employee->id}", ['username' => 'admin'])
             ->assertJsonValidationErrors(['username' => 'Username sudah digunakan.']);
     }
 

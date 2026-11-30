@@ -36,7 +36,7 @@ class PerformanceSalesTrendTest extends TestCase
 
         $this->seed(DatabaseSeeder::class);
 
-        $this->manager = Account::where('username', 'manager')->first();
+        $this->manager = Account::where('username', 'admin')->first();
         $this->platform = Platform::factory()->create(['slug' => 'app-a']);
     }
 

@@ -31,7 +31,7 @@ class PerformanceFilterApiTest extends TestCase
         $this->travelTo(CarbonImmutable::create(2026, 10, 16, 13, 45));
         $this->seed(DatabaseSeeder::class);
 
-        $this->manager = Account::where('username', 'manager')->first();
+        $this->manager = Account::where('username', 'admin')->first();
         $this->platformA = Platform::factory()->create(['slug' => 'app-a', 'name' => 'App A']);
         $this->platformB = Platform::factory()->create(['slug' => 'app-b', 'name' => 'App B']);
         $this->platformC = Platform::factory()->create(['slug' => 'app-c', 'name' => 'App C']);
