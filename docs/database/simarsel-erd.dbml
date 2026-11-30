@@ -75,6 +75,7 @@ Table transactions {
   markaz_transaction_id bigint [null]
   markaz_customer_id bigint [null]
   markaz_ref_id bigint [null]
+  markaz_package_id bigint [null]
   trx_id varchar(255) [not null]
   markaz_created_at datetime [null]
   markaz_paid_at datetime [null]

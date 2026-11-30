@@ -21,6 +21,7 @@ class MarkazTransactionMapper
             'id' => ['required', 'integer', 'min:1', 'max:'.PHP_INT_MAX],
             'customer_id' => ['present', 'nullable', 'integer', 'min:1', 'max:'.PHP_INT_MAX],
             'ref_id' => ['present', 'nullable', 'integer', 'min:1', 'max:'.PHP_INT_MAX],
+            'package_id' => ['nullable', 'integer', 'min:1', 'max:'.PHP_INT_MAX],
             'trx_id' => ['required', 'string', 'max:255'],
             'created_at' => ['required', 'string'],
             'paid_date' => ['present', 'nullable', 'string'],
@@ -64,6 +65,10 @@ class MarkazTransactionMapper
             'is_claim_coupon' => (bool) $row['is_claim_coupon'],
             'promo_code' => $row['promo_code'],
         ];
+
+        if (isset($row['package_id'])) {
+            $attributes['markaz_package_id'] = (int) $row['package_id'];
+        }
 
         foreach (['nominal', 'net_nominal', 'product_price', 'admin_fee', 'voucher_discount', 'product', 'product_type', 'payment_method', 'customer_name', 'customer_email', 'customer_phone'] as $field) {
             $attributes[$field] = $row[$field] ?? null;
