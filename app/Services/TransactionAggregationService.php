@@ -43,9 +43,25 @@ class TransactionAggregationService
     {
         return array_values(array_filter(
             $this->records($rows),
-            fn (TransactionRecord $record) => $record->platformId === $buyer->platformId
+            fn (TransactionRecord $record) => $record->isGroupMember() && $record->platformId === $buyer->platformId
                 && $record->markazRefId === $buyer->markazTransactionId,
         ));
+    }
+
+    /**
+     * The buyer rows inside the filter's platforms, date basis, and data cutoff, for a component that groups them
+     * itself (for example by status or product type). Null when coverage is not known, so it is never read as 0.
+     *
+     * @param  iterable<TransactionRecord|array<string, mixed>>  $rows
+     * @return list<TransactionRecord>|null
+     */
+    public function scopedRecords(iterable $rows, AggregationFilter $filter): ?array
+    {
+        if ($filter->availability() === DataAvailability::Unavailable) {
+            return null;
+        }
+
+        return $this->inScope($this->buyerRows($rows), $filter);
     }
 
     /**

@@ -23,7 +23,7 @@ class TaskPageTest extends TestCase
         $this->withoutVite();
         $this->seed(DatabaseSeeder::class);
 
-        $this->manager = Account::where('username', 'manager')->first();
+        $this->manager = Account::where('username', 'admin')->first();
         $this->employee = Account::create([
             'role_id' => Role::where('code_role', Role::EMPLOYEE)->value('id'),
             'fullname' => 'Siti Employee',
@@ -72,6 +72,9 @@ class TaskPageTest extends TestCase
                 ->assertSee('x-show="evidence.can_delete === true && confirmingEvidenceId !== evidence.id"', false)
                 ->assertSee('@click="removeEvidence(evidence)"', false)
                 ->assertSee('Hapus evidence ini?')
+                ->assertSee('data-task-comments', false)
+                ->assertSee('x-text="comment.content"', false)
+                ->assertSee('Belum ada komentar.')
                 ->assertSee('x-show="confirmingEvidenceId === evidence.id && evidence.can_delete === true"', false)
                 ->assertSee('x-text="calendarScopeLabel"', false)
                 ->assertSee('canOpenEventTask(picked.item)', false)
