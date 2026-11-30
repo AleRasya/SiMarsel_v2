@@ -1,11 +1,6 @@
 import { download } from '../../export';
 import { errorMessage, httpBlob, validationErrors } from '../../http';
 
-export const FORMATS = Object.freeze([
-    { value: 'xlsx', label: 'Excel' },
-    { value: 'csv', label: 'CSV' },
-]);
-
 export const LIST_EXPORT_STATUS = Object.freeze({
     loading: 'Menyiapkan file Daftar Transaksi…',
     done: 'Daftar Transaksi berhasil diunduh.',
@@ -16,12 +11,10 @@ const downloadTransactions = (query) => httpBlob(`/api/performance/transactions/
 
 /**
  * Ekspor Daftar Transaksi (FIX-14): every row of the list filter shown (`exportQuery` of the enclosing
- * performanceTransactions, which has no page), as Excel or CSV.
+ * performanceTransactions, which has no page), as Excel.
  */
 export default function transactionExport({ fetchFile = downloadTransactions, save = download } = {}) {
     return {
-        formats: FORMATS,
-        format: FORMATS[0].value,
         exporting: false,
         exportMessage: '',
         exportFailed: false,
@@ -33,16 +26,15 @@ export default function transactionExport({ fetchFile = downloadTransactions, sa
         async exportList() {
             if (this.exporting || this.mainQuery === null) return;
 
-            const params = new URLSearchParams(this.exportQuery);
-            params.set('format', this.format);
+            const query = this.exportQuery;
 
             this.exporting = true;
             this.exportFailed = false;
             this.exportMessage = LIST_EXPORT_STATUS.loading;
 
             try {
-                const { blob, fileName } = await fetchFile(params.toString());
-                save(blob, fileName ?? `daftar_transaksi.${params.get('format')}`);
+                const { blob, fileName } = await fetchFile(query);
+                save(blob, fileName ?? 'daftar_transaksi.xlsx');
                 this.exportMessage = LIST_EXPORT_STATUS.done;
             } catch (error) {
                 this.exportFailed = true;

@@ -8,7 +8,7 @@ Satu filter utama yang dipakai **semua** endpoint performa:
 - `GET /api/performance/platform-contribution` (Kontribusi Platform)
 - `GET /api/performance/products` (Performa Produk, wajib `preset`)
 - `GET /api/performance/purchase-times` (Waktu Pembelian)
-- `GET /api/performance/export` (Export Excel / CSV)
+- `GET /api/performance/export` (Export Excel)
 
 Kirim query parameter yang **sama** ke setiap endpoint, supaya semua card menampilkan data dari filter yang sama.
 

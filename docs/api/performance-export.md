@@ -1,6 +1,6 @@
 # API Export Ringkasan Performa
 
-Mengunduh data Ringkasan Performa sesuai filter yang sedang aktif, dalam bentuk Excel atau CSV. Angkanya diambil dari service yang sama dengan dashboard, jadi selalu sama dengan yang tampil di layar.
+Mengunduh data Ringkasan Performa sesuai filter yang sedang aktif, dalam bentuk Excel. Angkanya diambil dari service yang sama dengan dashboard, jadi selalu sama dengan yang tampil di layar.
 
 Wajib login. Semua role (Manager dan Employee) boleh mengakses. Aturan header dan kode error umum ada di [authentication.md](authentication.md).
 
@@ -10,7 +10,7 @@ Wajib login. Semua role (Manager dan Employee) boleh mengakses. Aturan header da
 
 | Parameter | Wajib | Nilai |
 |---|---|---|
-| `format` | Ya | `xlsx` (Excel) atau `csv` |
+| `format` | Ya | `xlsx` (Excel) |
 | Filter platform dan periode | Tidak | Sama persis dengan [filter Ringkasan Performa](performance-filter.md) |
 
 Contoh: `GET /api/performance/export?format=xlsx&years[]=2025&years[]=2026&platforms[]=jadiasn`
@@ -19,12 +19,11 @@ Di frontend, cukup arahkan browser ke URL tersebut (misalnya `window.location.hr
 
 ### 200 OK
 
-File langsung diunduh dengan nama `performa_{date_from}_{date_to}.xlsx` atau `.csv`, contohnya `performa_2026-09-01_2026-09-30.xlsx`.
+File langsung diunduh dengan nama `performa_{date_from}_{date_to}.xlsx`, contohnya `performa_2026-09-01_2026-09-30.xlsx`.
 
 | Format | Isi |
 |---|---|
 | `xlsx` | Satu file, 5 sheet, atau 6 sheet dengan `preset` (lihat tabel di bawah) |
-| `csv` | Satu file berisi kelima bagian secara berurutan. Setiap bagian diawali judulnya dan dipisah satu baris kosong. Memakai UTF-8 dengan BOM, supaya langsung terbaca benar di Excel. |
 
 | Sheet / bagian | Kolom | Sumber |
 |---|---|---|
@@ -48,7 +47,7 @@ Respons JSON seperti endpoint lain:
 | Kondisi | Pesan |
 |---|---|
 | `format` kosong | `Format wajib diisi.` |
-| `format` selain `xlsx` / `csv` | `Format harus xlsx atau csv.` |
+| `format` selain `xlsx` | `Format harus xlsx.` |
 | Filter tidak valid | Sama dengan [filter Ringkasan Performa](performance-filter.md#422-validasi-gagal) |
 
 ## `GET /api/performance/export/dashboard` (Ekspor Laporan Dashboard, FIX-14)

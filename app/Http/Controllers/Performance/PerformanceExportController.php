@@ -13,13 +13,12 @@ class PerformanceExportController extends Controller
     public function __construct(private PerformanceExportService $performanceExportService) {}
 
     /**
-     * Download the Ringkasan Performa data for the active filter as Excel or CSV.
+     * Download the Ringkasan Performa data for the active filter as Excel.
      */
     public function __invoke(PerformanceExportRequest $request): BinaryFileResponse
     {
         $export = $this->performanceExportService->export(
             $request->filter(),
-            $request->validated('format'),
             $request->filterForDataset(PeriodSelection::DATASET_DOWNLOADERS),
         );
 

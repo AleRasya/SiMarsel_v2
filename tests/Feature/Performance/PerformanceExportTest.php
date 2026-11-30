@@ -88,8 +88,11 @@ class PerformanceExportTest extends TestCase
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['format' => 'Format wajib diisi.']);
 
+        $this->getJson(self::URL.'?format=csv')
+            ->assertJsonValidationErrors(['format' => 'Format harus xlsx.']);
+
         $this->getJson(self::URL.'?format=pdf')
-            ->assertJsonValidationErrors(['format' => 'Format harus xlsx atau csv.']);
+            ->assertJsonValidationErrors(['format' => 'Format harus xlsx.']);
 
         $this->getJson(self::URL.'?format=xlsx&year=2026&month=9&years[]=2026')
             ->assertJsonValidationErrors(['filter']);
@@ -135,28 +138,6 @@ class PerformanceExportTest extends TestCase
         ], $sheets['Kontribusi Platform']);
 
         $this->assertEquals(['Pagi', '06:00', '10:59', 1, 33.3], $sheets['Waktu Pembelian'][2]);
-    }
-
-    public function test_csv_export_lists_every_widget_one_after_another(): void
-    {
-        $response = $this->actingAs($this->manager)
-            ->get(self::URL.'?format=csv&year=2026&month=9&platforms[]=app-b')
-            ->assertOk()
-            ->assertDownload('performa_2026-09-01_2026-09-30.csv');
-
-        $path = $this->exportedFile($response);
-        $csv = file_get_contents($path);
-        unlink($path);
-
-        // Text with spaces is quoted, as usual in CSV.
-        $this->assertStringStartsWith("\u{FEFF}\"Ringkasan KPI\"\n", $csv);
-        $this->assertStringContainsString("Platform,app-b\n", $csv);
-        $this->assertStringContainsString("\"Total Revenue\",100000,0,,Naik\n", $csv);
-        $this->assertStringContainsString("\"Metode Pembayaran\"\n", $csv);
-        $this->assertStringContainsString("BNI,1,100000,100,100\n", $csv);
-        $this->assertStringContainsString("1,\"App B\",100000,1,1,100\n", $csv);
-        $this->assertStringContainsString("\"Waktu Pembelian\"\n", $csv);
-        $this->assertStringContainsString("Siang,11:00,14:59,1,100\n", $csv);
     }
 
     public function test_empty_period_still_exports_every_section(): void

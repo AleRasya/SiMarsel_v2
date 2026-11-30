@@ -21,13 +21,11 @@ function setup(fetchFile = async () => ({ blob: 'file', fileName: 'daftar.xlsx' 
     return { component, queries, saved };
 }
 
-test('the file follows the list filter in the chosen format', async () => {
+test('the Excel file follows the list filter', async () => {
     const { component, queries, saved } = setup();
-    component.format = 'csv';
-
     await component.exportList();
 
-    assert.equal(queries[0], 'preset=today&search=budi&statuses%5B%5D=pending&format=csv');
+    assert.equal(queries[0], 'preset=today&search=budi&statuses%5B%5D=pending');
     assert.deepEqual(saved, ['daftar.xlsx']);
     assert.equal(component.exportMessage, LIST_EXPORT_STATUS.done);
 });

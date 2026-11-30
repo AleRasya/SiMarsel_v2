@@ -166,7 +166,7 @@ class PerformancePageTest extends TestCase
             ->assertSee('@performance-purchase-day.window="rememberDay($event.detail)"', false)
             ->assertSee('@click="exportReport()"', false)
             ->assertSee('Ekspor Laporan Dashboard')
-            ->assertDontSee('Ekspor CSV');
+            ->assertDontSee('CSV');
     }
 
     public function test_platform_filter_lists_platforms_from_database(): void

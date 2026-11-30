@@ -7,7 +7,7 @@ use Illuminate\Validation\Rule;
 
 class PerformanceExportRequest extends PerformanceFilterRequest
 {
-    public const FORMATS = ['xlsx', 'csv'];
+    public const FORMATS = ['xlsx'];
 
     /**
      * Uses the performance filters plus the file format.
@@ -32,7 +32,7 @@ class PerformanceExportRequest extends PerformanceFilterRequest
         return [
             ...parent::messages(),
             'required' => ':attribute wajib diisi.',
-            'in' => ':attribute harus xlsx atau csv.',
+            'in' => ':attribute harus xlsx.',
         ];
     }
 

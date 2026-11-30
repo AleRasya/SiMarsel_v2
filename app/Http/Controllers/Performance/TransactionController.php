@@ -14,7 +14,7 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /**
  * Daftar Transaksi (FIX-13-BE-01): the paginated list, its Filter Lainnya options, and the detail of one transaction.
- * Ekspor Daftar Transaksi (FIX-14-BE-02) writes the same filtered rows as Excel or CSV.
+ * Ekspor Daftar Transaksi (FIX-14-BE-02) writes the same filtered rows as Excel.
  */
 class TransactionController extends Controller
 {
@@ -60,20 +60,15 @@ class TransactionController extends Controller
     }
 
     /**
-     * Every row of the list filter as Excel or CSV (FIX-14-BE-02), without pagination.
+     * Every row of the list filter as Excel (FIX-14-BE-02), without pagination.
      */
     public function export(TransactionExportRequest $request): BinaryFileResponse
     {
         $filter = $this->transactionListService->filter($request->filter(), $request->localFilters());
         $from = $request->filter()->from()->toDateString();
         $to = $request->filter()->to()->toDateString();
-        $format = $request->exportFormat();
 
-        $export = $this->transactionListExportService->export(
-            $filter,
-            $format,
-            "daftar_transaksi_{$from}_{$to}.{$format}",
-        );
+        $export = $this->transactionListExportService->export($filter, "daftar_transaksi_{$from}_{$to}.xlsx");
 
         return response()->download($export['path'], $export['filename'])->deleteFileAfterSend();
     }
