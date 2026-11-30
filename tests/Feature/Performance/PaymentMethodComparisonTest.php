@@ -36,7 +36,7 @@ class PaymentMethodComparisonTest extends TestCase
 
         $this->seed(DatabaseSeeder::class);
 
-        $this->manager = Account::where('username', 'manager')->first();
+        $this->manager = Account::where('username', 'admin')->firstOrFail();
         $this->platform = Platform::factory()->create(['slug' => 'app-a', 'name' => 'App A']);
 
         $this->travelTo(CarbonImmutable::parse(self::NOW));
@@ -284,12 +284,14 @@ class PaymentMethodComparisonTest extends TestCase
         $this->snapshot('2026-11-10', '2026-11-10', '2026-11-10 14:00:00');
         $this->transaction('QRIS', '2026-11-11 09:00:00', '2026-11-11 09:10:00', 150000);
         $this->transaction('QRIS', '2026-11-10 09:00:00', '2026-11-10 09:10:00', 100000);
-        $snapshot = app(PaymentMethodSnapshotRecorder::class)->recordCompleteDay(
-            $this->platform->id,
-            CarbonImmutable::parse('2026-11-10', 'Asia/Jakarta'),
-            CarbonImmutable::parse('2026-11-10 14:00:00', 'Asia/Jakarta'),
-        );
-        $snapshot->update(['is_complete' => false]);
+        DashboardSnapshot::factory()->for($this->platform)->create([
+            'dataset' => DashboardDataset::PaymentMethods,
+            'date_from' => '2026-11-10',
+            'date_to' => '2026-11-10',
+            'cutoff_at' => '2026-11-10 14:00:00',
+            'is_complete' => false,
+            'payload' => ['methods' => []],
+        ]);
 
         $table = $this->table('today');
         $this->assertFalse($table['comparison']['is_available']);

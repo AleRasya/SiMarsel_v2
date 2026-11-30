@@ -49,7 +49,9 @@ class PaymentMethodSnapshotRecorder
             return DashboardSnapshot::query()->create([
                 ...$identity,
                 'is_complete' => true,
-                'payload' => ['methods' => $this->comparison->captureDay($platformId, $day, $cutoffAt)],
+                // Match the transaction publisher: the cycle labels collection time, while the payload
+                // includes the complete observed day after the successful sync unit.
+                'payload' => ['methods' => $this->comparison->captureDay($platformId, $day, $day->addDay())],
                 'recorded_at' => CarbonImmutable::now('Asia/Jakarta'),
             ]);
         } catch (QueryException $exception) {
