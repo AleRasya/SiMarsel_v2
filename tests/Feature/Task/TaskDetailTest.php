@@ -44,7 +44,7 @@ class TaskDetailTest extends TestCase
         $this->marketing = Division::create(['code_division' => 'MKT', 'name' => 'Marketing']);
         $this->finance = Division::create(['code_division' => 'FIN', 'name' => 'Finance']);
 
-        $this->admin = $this->account(Role::ADMIN, 'admin', null);
+        $this->admin = $this->account(Role::ADMIN, 'task.admin', null);
         $this->manager = $this->account(Role::MANAGER, 'mkt.manager', $this->marketing);
         $this->staff = $this->account(Role::EMPLOYEE, 'mkt.staff', $this->marketing);
         $this->otherStaff = $this->account(Role::EMPLOYEE, 'mkt.other', $this->marketing);
@@ -129,7 +129,7 @@ class TaskDetailTest extends TestCase
             ->assertOk()
             ->assertJsonCount(2, 'data.history')
             ->assertJsonPath('data.history.0.action', 'updated')
-            ->assertJsonPath('data.history.0.actor', ['id' => $this->admin->id, 'fullname' => 'admin'])
+            ->assertJsonPath('data.history.0.actor', ['id' => $this->admin->id, 'fullname' => 'task.admin'])
             ->assertJsonPath('data.history.0.changes.priority', ['old' => 'medium', 'new' => 'high'])
             ->assertJsonPath('data.history.1.action', 'created');
     }

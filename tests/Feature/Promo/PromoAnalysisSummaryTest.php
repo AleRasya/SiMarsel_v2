@@ -31,7 +31,7 @@ class PromoAnalysisSummaryTest extends TestCase
         $this->travelTo(CarbonImmutable::create(2026, 10, 15, 8));
         $this->seed(DatabaseSeeder::class);
 
-        $this->manager = Account::where('username', 'manager')->first();
+        $this->manager = Account::where('username', 'admin')->first();
         $this->jadiasn = Platform::factory()->create(['slug' => 'jadiasn', 'name' => 'JADIASN']);
         $this->cerebrum = Platform::factory()->create(['slug' => 'cerebrum', 'name' => 'CEREBRUM']);
     }

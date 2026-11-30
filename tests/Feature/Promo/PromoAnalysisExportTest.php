@@ -47,7 +47,7 @@ class PromoAnalysisExportTest extends TestCase
         $this->travelTo(CarbonImmutable::create(2026, 8, 1, 8));
         $this->seed(DatabaseSeeder::class);
 
-        $this->manager = Account::where('username', 'manager')->first();
+        $this->manager = Account::where('username', 'admin')->first();
         $this->jadiasn = Platform::factory()->create(['slug' => 'jadiasn', 'name' => 'JADIASN']);
         $this->cerebrum = Platform::factory()->create(['slug' => 'cerebrum', 'name' => 'CEREBRUM']);
         app(PromoCodeService::class)->register($this->jadiasn->id, 'APP26', Funnel::where('name', 'Aplikasi')->value('id'), PromoSource::where('name', 'Instagram')->value('id'));
