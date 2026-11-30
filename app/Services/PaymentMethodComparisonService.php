@@ -2,9 +2,11 @@
 
 namespace App\Services;
 
+use App\Enums\DashboardDataset;
 use App\Enums\DataAvailability;
 use App\Enums\PeriodStateBasis;
 use App\Enums\TransactionDateBasis;
+use App\Models\DashboardSnapshot;
 use App\Repositories\DashboardTransactionRepository;
 use App\Services\Concerns\ComparesWithPreviousValue;
 use App\Support\Period\PeriodWindow;
@@ -63,19 +65,42 @@ class PaymentMethodComparisonService
         $platformIds = $this->dashboardTransactions->platformIds($period->platforms);
         $activeRows = $this->rows($platformIds, $period->active);
         $comparisonMessage = $this->comparisonUnavailableMessage($period, $platformIds);
-        $comparisonRows = $comparisonMessage === null ? $this->rows($platformIds, $period->comparison) : [];
+        $snapshotValues = $comparisonMessage === null && $period->comparison?->stateBasis === PeriodStateBasis::AtCutoff
+            ? $this->recordedComparison($platformIds, $period->comparison)
+            : null;
+        if ($comparisonMessage === null && $period->comparison?->stateBasis === PeriodStateBasis::AtCutoff && $snapshotValues === null) {
+            $comparisonMessage = 'Pembanding jam setara per metode pembayaran belum tercatat.';
+        }
+        $comparisonRows = $comparisonMessage === null && $snapshotValues === null ? $this->rows($platformIds, $period->comparison) : [];
 
         $activeGroups = $this->groupByMethod($activeRows);
         $comparisonGroups = $this->groupByMethod($comparisonRows);
-        $keys = array_keys($activeGroups + $comparisonGroups);
+        $keys = array_keys($activeGroups + $comparisonGroups + ($snapshotValues ?? []));
+        if ($snapshotValues !== null) {
+            foreach ($keys as $key) {
+                $snapshotValues[$key] ??= $this->emptyMetrics();
+            }
+        }
 
         $active = $this->sideValues($activeGroups, $keys, $platformIds, $period->active);
-        $comparison = $comparisonMessage === null ? $this->sideValues($comparisonGroups, $keys, $platformIds, $period->comparison) : null;
-        [$activeChange, $comparisonChange] = $this->changeValues($period, $platformIds, $activeGroups, $comparisonGroups, $keys, $active, $comparison);
+        $comparison = $comparisonMessage === null
+            ? ($snapshotValues ?? $this->sideValues($comparisonGroups, $keys, $platformIds, $period->comparison))
+            : null;
+        [$activeChange, $comparisonChange] = $snapshotValues !== null
+            ? [
+                $period->changeBasis?->isTrimmed
+                    ? $this->rangeValues($activeGroups, $keys, $platformIds, $period->changeBasis->activeRanges, $period->active)
+                    : $active,
+                $comparison,
+            ]
+            : $this->changeValues($period, $platformIds, $activeGroups, $comparisonGroups, $keys, $active, $comparison);
 
         $activeAvailability = $this->availability($platformIds, $period->active);
         $isEmpty = $active !== null && ! $this->hasActivity($active);
         $labels = $this->labels([...$activeRows, ...$comparisonRows]);
+        foreach ($this->recordedLabels($platformIds, $period->comparison) as $key => $label) {
+            $labels[$key] ??= $label;
+        }
 
         $rows = $active === null || $isEmpty ? [] : array_values(array_filter(array_map(
             fn (string $key) => $this->row(
@@ -127,6 +152,140 @@ class PaymentMethodComparisonService
         return mb_strtolower(self::displayName($method));
     }
 
+    /**
+     * Values to freeze for one platform and day. Call only after that platform's sync unit is complete.
+     *
+     * @return list<array{key: string, name: string, metrics: array<string, mixed>}>
+     */
+    public function captureDay(int $platformId, CarbonImmutable $day, CarbonImmutable $cutoffAt): array
+    {
+        $rows = $this->dashboardTransactions->contractRows([$platformId], $day, $day->addDay(), ['payment_method']);
+        $groups = $this->groupByMethod($rows);
+        $window = new PeriodWindow($day, $day, $day, $day->addDay(), DataAvailability::Partial, $cutoffAt, PeriodStateBasis::AtCutoff);
+        $values = $this->sideValues($groups, array_keys($groups), [$platformId], $window) ?? [];
+        $labels = $this->labels($rows);
+
+        $recorded = [];
+        foreach ($values as $key => $metrics) {
+            if ($this->isActive($metrics)) {
+                $recorded[] = ['key' => (string) $key, 'name' => $labels[$key] ?? self::UNASSIGNED_METHOD, 'metrics' => $metrics];
+            }
+        }
+
+        return $recorded;
+    }
+
+    /** @return array<string, array<string, mixed>>|null */
+    private function recordedComparison(array $platformIds, PeriodWindow $window): ?array
+    {
+        $cutoff = $window->cutoffAt;
+        if ($cutoff === null || $platformIds === []) {
+            return null;
+        }
+
+        $snapshots = $this->snapshotRows($platformIds, $window);
+        if (count($snapshots) !== count($platformIds)) {
+            return null;
+        }
+
+        $values = [];
+        foreach ($snapshots as $snapshot) {
+            if (! $snapshot->is_complete || ! is_array($snapshot->payload['methods'] ?? null)) {
+                return null;
+            }
+            foreach ($snapshot->payload['methods'] as $method) {
+                if (! isset($method['key'], $method['metrics']) || ! is_array($method['metrics'])) {
+                    return null;
+                }
+                $key = (string) $method['key'];
+                $values[$key] = isset($values[$key])
+                    ? $this->sumMetrics($values[$key], $method['metrics'])
+                    : $method['metrics'];
+            }
+        }
+
+        // Whole days before the cutoff day follow the existing latest-state comparison contract.
+        $cutoffDay = $cutoff->startOfDay();
+        if ($window->dateFrom->lt($cutoffDay)) {
+            $priorRows = $this->dashboardTransactions->contractRows($platformIds, $window->dateFrom, $cutoffDay, ['payment_method']);
+            $groups = $this->groupByMethod($priorRows);
+            $prior = $this->rangeValues($groups, array_keys($groups), $platformIds,
+                [[$window->dateFrom, $cutoffDay]], $window) ?? [];
+            foreach ($prior as $key => $metrics) {
+                $values[$key] = isset($values[$key]) ? $this->sumMetrics($values[$key], $metrics) : $metrics;
+            }
+        }
+
+        return $values;
+    }
+
+    /** @return array<string, string> */
+    private function recordedLabels(array $platformIds, ?PeriodWindow $window): array
+    {
+        if ($window?->stateBasis !== PeriodStateBasis::AtCutoff || $window->cutoffAt === null) {
+            return [];
+        }
+        $labels = [];
+        foreach ($this->snapshotRows($platformIds, $window) as $snapshot) {
+            foreach ($snapshot->payload['methods'] ?? [] as $method) {
+                if (isset($method['key'], $method['name'])) {
+                    $labels[(string) $method['key']] ??= (string) $method['name'];
+                }
+            }
+        }
+
+        return $labels;
+    }
+
+    /** @return list<DashboardSnapshot> */
+    private function snapshotRows(array $platformIds, PeriodWindow $window): array
+    {
+        $cutoff = $window->cutoffAt;
+        if ($cutoff === null || $platformIds === []) {
+            return [];
+        }
+        $day = $cutoff->toDateString();
+
+        return DashboardSnapshot::query()
+            ->where('dataset', DashboardDataset::PaymentMethods->value)
+            ->whereIn('platform_id', $platformIds)
+            ->whereDate('date_from', $day)
+            ->whereDate('date_to', $day)
+            ->where('cutoff_at', $cutoff->format('Y-m-d H:i:s'))
+            ->get()->all();
+    }
+
+    /** @param array<string, mixed> $left @param array<string, mixed> $right @return array<string, mixed> */
+    private function sumMetrics(array $left, array $right): array
+    {
+        foreach (['total_transactions', 'success_purchases', 'pending_purchases', 'unsuccessful_purchases',
+            'revenue', 'purchase_attempts', 'claim_checkouts', 'unknown_status_count', 'success_payments'] as $key) {
+            $left[$key] = ($left[$key] ?? 0) + ($right[$key] ?? 0);
+        }
+        foreach (['expired', 'canceled', 'failed'] as $key) {
+            $left['unsuccessful_breakdown'][$key] = ($left['unsuccessful_breakdown'][$key] ?? 0)
+                + ($right['unsuccessful_breakdown'][$key] ?? 0);
+        }
+        $left['conversion'] = Ratio::percentage($left['success_purchases'], $left['purchase_attempts']);
+        $left['conversion_is_provisional'] = $left['unknown_status_count'] > 0;
+        $left['conversion_label'] = $left['conversion_is_provisional'] ? self::PROVISIONAL_LABEL : null;
+
+        return $left;
+    }
+
+    /** @return array<string, mixed> */
+    private function emptyMetrics(): array
+    {
+        return [
+            'total_transactions' => 0, 'success_purchases' => 0, 'pending_purchases' => 0,
+            'unsuccessful_purchases' => 0, 'conversion' => null, 'revenue' => 0.0,
+            'purchase_attempts' => 0, 'claim_checkouts' => 0, 'unknown_status_count' => 0,
+            'conversion_is_provisional' => false, 'conversion_label' => null,
+            'unsuccessful_breakdown' => ['expired' => 0, 'canceled' => 0, 'failed' => 0],
+            'success_payments' => 0,
+        ];
+    }
+
     private static function displayName(mixed $method): string
     {
         return trim((string) preg_replace('/\s+/u', ' ', (string) $method));
@@ -144,8 +303,6 @@ class PaymentMethodComparisonService
         return match (true) {
             $comparison === null => 'Periode ini tidak memiliki tanggal pembanding.',
             $platformIds === [], $comparison->availability === DataAvailability::Unavailable => 'Data periode pembanding belum tersedia.',
-            // Recorded snapshots hold platform totals only, and a missing recorded value is never rebuilt from the latest state.
-            $comparison->stateBasis === PeriodStateBasis::AtCutoff => 'Pembanding jam setara per metode pembayaran belum tercatat.',
             default => null,
         };
     }

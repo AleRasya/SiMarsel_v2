@@ -148,4 +148,6 @@ Semua nilai berasal dari agregasi transaksi bersama (FIX-02-BE-02). Agregasi tan
 | Metode tidak ada di periode pembanding, tetapi data pembanding lengkap | `comparison` berisi angka 0 (bukan `null`). Perubahan persennya `null` dan `trend` tetap terisi. |
 | Data aktif parsial (cutoff) | `active.availability: "partial"` dan `active.as_of` berisi batas data |
 
-Pembanding jam setara (`comparison.source: "snapshot"`) belum punya nilai per metode karena snapshot hanya mencatat total per platform. Nilai ini tidak dibangun ulang dari state transaksi terbaru.
+Pembanding jam setara (`comparison.source: "snapshot"`) membaca snapshot dataset `payment_methods` untuk setiap platform terpilih pada hari dan cutoff pembanding yang sama. Snapshot dibuat oleh `PaymentMethodSnapshotRecorder::recordCompleteDay()` **hanya setelah unit sync transaksi Markaz untuk platform dan cutoff tersebut dinyatakan lengkap**. Pemanggilan recorder dari alur sync Markaz disambungkan pada pekerjaan integrasi sync, bukan dari request Dashboard. Snapshot jam yang sudah tersimpan tidak ditimpa ketika status transaksi berubah kemudian.
+
+Jika salah satu platform belum punya snapshot lengkap pada jam itu, seluruh pembanding per metode tidak tersedia. Periode beberapa hari menggabungkan snapshot hari cutoff dengan hari penuh sebelumnya mengikuti aturan pembanding Dashboard yang memakai state terbaru untuk hari penuh. Angka historis tidak dibangun ulang dari state terbaru untuk hari cutoff.
