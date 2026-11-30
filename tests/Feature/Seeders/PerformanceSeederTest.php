@@ -28,6 +28,8 @@ class PerformanceSeederTest extends TestCase
 
     public function test_database_seeder_fills_markaz_like_demo_data_in_local(): void
     {
+        // The first of a month makes the queried period a single day, the case that once came back empty.
+        $this->travelTo('2026-12-01 12:00:00');
         $this->app['env'] = 'local';
 
         $this->seed(DatabaseSeeder::class);
