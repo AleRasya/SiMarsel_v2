@@ -7,7 +7,9 @@ use App\Models\Division;
 use App\Models\Role;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class AccountCrudTest extends TestCase
@@ -288,5 +290,87 @@ class AccountCrudTest extends TestCase
             ->assertJson(['message' => 'Anda tidak dapat menghapus akun Anda sendiri.']);
 
         $this->assertDatabaseHas('accounts', ['id' => $this->manager->id]);
+    }
+
+    /**
+     * @return array<string, array{0: string}>
+     */
+    public static function createKontenReferenceProvider(): array
+    {
+        return [
+            'contents.marketing_user_id' => ['contents.marketing_user_id'],
+            'contents.editor_account_id' => ['contents.editor_account_id'],
+            'contents.published_by' => ['contents.published_by'],
+            'events.user_id' => ['events.user_id'],
+            'footage.uploaded_by' => ['footage.uploaded_by'],
+            'kpis.user_id' => ['kpis.user_id'],
+            'user_apps.user_id' => ['user_apps.user_id'],
+        ];
+    }
+
+    #[DataProvider('createKontenReferenceProvider')]
+    public function test_manager_cannot_delete_account_referenced_by_create_konten_data(string $reference): void
+    {
+        $this->seedCreateKontenReference($reference, $this->employee->id);
+
+        $this->actingAs($this->manager)
+            ->deleteJson("/api/accounts/{$this->employee->id}")
+            ->assertUnprocessable()
+            ->assertExactJson([
+                'message' => 'Akun ini masih direferensikan oleh data Create Konten dan tidak dapat dihapus. Nonaktifkan akun ini sebagai gantinya.',
+            ]);
+
+        $this->assertDatabaseHas('accounts', ['id' => $this->employee->id]);
+    }
+
+    private function seedCreateKontenReference(string $reference, int $accountId): void
+    {
+        $baseContent = [
+            'title' => 'Konten Uji',
+            'app' => 'app:1',
+            'type' => 'Video',
+            'created_date' => '2026-11-30',
+            'script_status' => 'script:1',
+            'creative_status' => 'creative:1',
+            'qc_status' => 'qc:1',
+        ];
+
+        match ($reference) {
+            'contents.marketing_user_id' => DB::table('contents')->insert(array_merge($baseContent, [
+                'marketing_user_id' => $accountId,
+            ])),
+            'contents.editor_account_id' => DB::table('contents')->insert(array_merge($baseContent, [
+                'editor_account_id' => $accountId,
+            ])),
+            'contents.published_by' => DB::table('contents')->insert(array_merge($baseContent, [
+                'published_by' => $accountId,
+            ])),
+            'events.user_id' => DB::table('events')->insert([
+                'content_id' => DB::table('contents')->insertGetId($baseContent),
+                'user_id' => $accountId,
+                'field' => 'script_status',
+                'at' => '2026-11-30 09:00:00',
+            ]),
+            'footage.uploaded_by' => DB::table('footage')->insert([
+                'app' => 'app:1',
+                'type' => 'Video',
+                'kind' => 'link',
+                'title' => 'Footage Uji',
+                'url' => 'https://example.com/footage',
+                'uploaded_by' => $accountId,
+            ]),
+            'kpis.user_id' => DB::table('kpis')->insert([
+                'user_id' => $accountId,
+                'app' => 'app:1',
+                'type' => 'Video',
+                'work_date' => '2026-11-30',
+                'upload_date' => '2026-12-01',
+                'amount' => 3,
+            ]),
+            'user_apps.user_id' => DB::table('user_apps')->insert([
+                'user_id' => $accountId,
+                'app' => 'app:1',
+            ]),
+        };
     }
 }

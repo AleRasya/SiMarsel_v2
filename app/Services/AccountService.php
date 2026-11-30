@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Exceptions\AccountHasCreateKontenReferencesException;
 use App\Exceptions\AccountHasTaskHistoryException;
 use App\Exceptions\CannotChangeOwnRoleException;
 use App\Exceptions\CannotDeleteOwnAccountException;
@@ -71,6 +72,7 @@ class AccountService
     /**
      * @throws CannotDeleteOwnAccountException
      * @throws AccountHasTaskHistoryException When the account appears in task history; it should be deactivated instead.
+     * @throws AccountHasCreateKontenReferencesException When the account is referenced by Create Konten data; it should be deactivated instead.
      */
     public function delete(Account $account, Account $actor): void
     {
@@ -80,6 +82,10 @@ class AccountService
 
         if ($this->accountRepository->hasTaskHistory($account)) {
             throw new AccountHasTaskHistoryException;
+        }
+
+        if ($this->accountRepository->hasCreateKontenReferences($account)) {
+            throw new AccountHasCreateKontenReferencesException;
         }
 
         $this->accountRepository->delete($account);
