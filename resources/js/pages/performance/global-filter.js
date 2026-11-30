@@ -1,5 +1,4 @@
 import { errorMessage, validationErrors } from '../../http';
-import { exportUrl } from './api';
 import {
     COMPARISONS,
     CUSTOM_COMPARISON,
@@ -150,10 +149,6 @@ export default function dashboardFilter(platforms = [], {
         resetFilter() {
             this.filter = defaultFilter();
             this.applyGlobalFilter();
-        },
-
-        exportLink(format) {
-            return exportUrl(format, this.filterQuery);
         },
 
         /**

@@ -5,7 +5,6 @@ namespace Tests\Feature\Web;
 use App\Models\Account;
 use App\Models\Platform;
 use App\Models\Role;
-use App\Models\Transaction;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -156,16 +155,17 @@ class PerformancePageTest extends TestCase
         $response->assertDontSee('Loading && contributionState', false);
     }
 
-    public function test_export_buttons_link_to_the_export_endpoint_with_the_filter_query(): void
+    public function test_the_header_has_one_dashboard_report_export_that_follows_the_screen_choices(): void
     {
         $this->actingAs($this->employee)
             ->get('/dashboard')
             ->assertOk()
-            ->assertSee(":href=\"exportLink('xlsx')\"", false)
-            ->assertSee(":href=\"exportLink('csv')\"", false)
-            ->assertSee('href="'.route('api.performance.export', ['format' => 'xlsx']).'"', false)
-            ->assertSee('href="'.route('api.performance.export', ['format' => 'csv']).'"', false)
-            ->assertSeeInOrder(['Ekspor Excel', 'Ekspor CSV']);
+            ->assertSee('x-data="dashboardReportExport"', false)
+            ->assertSee('@performance-trend-granularity.window="rememberGranularity($event.detail)"', false)
+            ->assertSee('@performance-purchase-day.window="rememberDay($event.detail)"', false)
+            ->assertSee('@click="exportReport()"', false)
+            ->assertSee('Ekspor Laporan Dashboard')
+            ->assertDontSee('Ekspor CSV');
     }
 
     public function test_platform_filter_lists_platforms_from_database(): void

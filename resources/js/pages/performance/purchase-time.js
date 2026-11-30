@@ -177,6 +177,8 @@ export default function performancePurchaseTime({ resolve = fetchHourly, render 
                 // Drop the previous result so it is not read as the answer for this filter or day.
                 this.hourly = null;
                 this.hourlyError = errorMessage(error, 'Gagal memuat jam ramai pembelian.');
+                // The export keeps following the chosen day even when its chart failed to load.
+                this.$dispatch(DAY_EVENT, { day_of_week: Number(this.dayOfWeek) || null });
             } finally {
                 if (isCurrent()) {
                     this.hourlyLoading = false;

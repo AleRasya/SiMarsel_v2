@@ -1,4 +1,4 @@
-import { http } from '../../http';
+import { http, httpBlob } from '../../http';
 
 const BASE = '/api/performance';
 
@@ -54,9 +54,8 @@ export function fetchPurchaseTimes(query, { dayOfWeek = null } = {}) {
 }
 
 /**
- * Download link for the export (docs/api/performance-export.md). The browser follows it with the
- * session cookie, so no fetch() is needed.
+ * Ekspor Laporan Dashboard (FIX-14, docs/api/performance-export.md). Resolves { blob, fileName }.
  */
-export function exportUrl(format, query) {
-    return `${BASE}/export?format=${format}${query ? `&${query}` : ''}`;
+export function downloadDashboardReport(query) {
+    return httpBlob(`${BASE}/export/dashboard?${query}`);
 }
