@@ -17,18 +17,6 @@
             ['value' => 'transactions', 'label' => 'Transaksi'],
         ],
     ];
-
-    // English labels for the backend time range keys.
-    $purchaseTime = [
-        'labels' => [
-            'dawn' => 'Dini Hari',
-            'morning' => 'Pagi',
-            'midday' => 'Siang',
-            'afternoon' => 'Sore',
-            'night' => 'Malam',
-            'unknown' => 'Tidak Diketahui',
-        ],
-    ];
 @endphp
 
 @section('page')
@@ -50,11 +38,22 @@
                         </p>
                     </div>
 
-                    {{-- FIX-14-FE-01 wires the final Ekspor Laporan Dashboard action here. --}}
-                    <div data-dashboard-slot="dashboard-export" role="group" aria-label="Ekspor Laporan Dashboard" class="flex flex-wrap items-center gap-2">
-                        <button type="button" x-show="!loading && loadError" x-cloak class="{{ $exportButton }}" @click="load()">Muat Ulang</button>
-                        <a :href="exportLink('xlsx')" href="{{ route('api.performance.export', ['format' => 'xlsx']) }}" class="{{ $exportButton }}" :class="filterInvalid && 'pointer-events-none opacity-50'" :aria-disabled="filterInvalid.toString()">Ekspor Excel</a>
-                        <a :href="exportLink('csv')" href="{{ route('api.performance.export', ['format' => 'csv']) }}" class="{{ $exportButton }}" :class="filterInvalid && 'pointer-events-none opacity-50'" :aria-disabled="filterInvalid.toString()">Ekspor CSV</a>
+                    {{-- Ekspor Laporan Dashboard (FIX-14): follows the filter, the trend grouping and the Jam Ramai day. --}}
+                    <div
+                        x-data="dashboardReportExport"
+                        @performance-filter.window="resetReportChoices()"
+                        @performance-trend-granularity.window="rememberGranularity($event.detail)"
+                        @performance-purchase-day.window="rememberDay($event.detail)"
+                        data-dashboard-slot="dashboard-export"
+                        role="group"
+                        aria-label="Ekspor Laporan Dashboard"
+                        class="flex flex-col items-start gap-1 sm:items-end"
+                    >
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button type="button" x-show="!loading && loadError" x-cloak class="{{ $exportButton }}" @click="load()">Muat Ulang</button>
+                            <button type="button" class="{{ $exportButton }} disabled:cursor-not-allowed disabled:opacity-50" :disabled="exporting || filterInvalid" :aria-busy="exporting.toString()" @click="exportReport()">Ekspor Laporan Dashboard</button>
+                        </div>
+                        <p x-show="exportMessage" x-cloak class="text-xs" :class="exportFailed ? 'font-semibold text-red-600' : 'text-muted'" :role="exportFailed ? 'alert' : 'status'" x-text="exportMessage"></p>
                     </div>
                 </header>
 
