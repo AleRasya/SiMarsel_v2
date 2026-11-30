@@ -14,6 +14,7 @@ import {
     fetchActivities,
     fetchTask,
     fetchTaskMonitoring,
+    fetchTaskPreview,
     fetchTaskCreateOptions,
     fetchTaskMeta,
     fetchTasks,
@@ -54,6 +55,7 @@ const STATUS_METRICS = { backlog: 'backlog', todo: 'todo', in_progress: 'on_proc
 const nested = (value, key) => (value === undefined ? undefined : (value?.[key] ?? null));
 const SUMMARY_FIELDS = [
     (task) => task.status,
+    (task) => task.start_date,
     (task) => task.deadline,
     (task) => task.priority,
     (task) => task.title,
@@ -91,6 +93,47 @@ function myTaskMetrics(tasks, asOf) {
 const BACKEND_PENDING = 'Menunggu pengerjaan Back End.';
 const PERIOD_DATE_FORMAT = /^\d{4}-\d{2}-\d{2}$/;
 const PERIOD_YEAR_FORMAT = /^[1-9]\d{3}$/;
+const PERIOD_MONTH_FORMAT = /^[1-9]\d{3}-(0[1-9]|1[0-2])$/;
+const PERIOD_FIELDS = ['filter_mode', 'date_field', 'date', 'month', 'year', 'start_date', 'end_date'];
+const PERIOD_MONTHS = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+
+/**
+ * Periode dari form filter dalam bentuk parameter TASK-14 (GET /api/tasks dan monitoring), beserta rentang hari
+ * inklusifnya untuk menyaring kartu yang ditambahkan di luar daftar. Hanya parameter milik mode aktif yang dikirim.
+ */
+function periodOf({ mode, basis, date, month, year, startDate, endDate }) {
+    const base = { filter_mode: mode, date_field: basis };
+
+    if (mode === 'date') return { params: { ...base, date }, from: date, to: date };
+    if (mode === 'range') return { params: { ...base, start_date: startDate, end_date: endDate }, from: startDate, to: endDate };
+    if (mode === 'year') {
+        const value = String(year);
+
+        return { params: { ...base, year: value }, from: `${value}-01-01`, to: `${value}-12-31` };
+    }
+
+    const [monthYear, monthNumber] = month.split('-');
+    const lastDay = new Date(Number(monthYear), Number(monthNumber), 0).getDate();
+
+    return {
+        params: { ...base, month: String(Number(monthNumber)), year: monthYear },
+        from: `${month}-01`,
+        to: `${month}-${String(lastDay).padStart(2, '0')}`,
+    };
+}
+
+function periodLabelOf({ params }) {
+    const basis = params.date_field === 'start_date' ? 'Tanggal Mulai' : 'Deadline';
+    const value = {
+        date: () => formatDate(params.date),
+        month: () => `${PERIOD_MONTHS[Number(params.month) - 1]} ${params.year}`,
+        year: () => params.year,
+        range: () => `${formatDate(params.start_date)} – ${formatDate(params.end_date)}`,
+    }[params.filter_mode]();
+
+    return `${basis}: ${value}`;
+}
+
 const emptyPeriodFilter = () => ({
     mode: '',
     basis: 'deadline',
@@ -174,8 +217,10 @@ Alpine.data('tasklist', () => ({
     summarySequence: 0,
     summaryQueued: false,
 
-    filters: { search: '', division: '', priority: '', status: '' },
+    filters: { search: '', division: '', priority: '', status: '', pic: '' },
     periodFilter: emptyPeriodFilter(),
+    appliedPeriod: null,
+    periodError: '',
     sort: { key: 'deadline', dir: 'asc' },
     page: 1,
 
@@ -278,7 +323,9 @@ Alpine.data('tasklist', () => ({
     },
 
     get hasActiveFilter() {
-        return ['search', 'priority', 'status'].some((key) => this.filters[key] !== '') || this.filters.division !== this.defaultDivision();
+        return ['search', 'priority', 'status', 'pic'].some((key) => this.filters[key] !== '')
+            || this.filters.division !== this.defaultDivision()
+            || this.appliedPeriod !== null;
     },
 
     get hasPeriodConfiguration() {
@@ -290,10 +337,15 @@ Alpine.data('tasklist', () => ({
             || String(year) !== String(new Date().getFullYear());
     },
 
+    // Tahun pada mode Tahun dan mode Bulan mengikuti batas backend (1000–9999); input bulan browser menerima tahun 0999.
     get periodYearError() {
-        const { mode, year } = this.periodFilter;
+        const { mode, year, month } = this.periodFilter;
+        const valid = {
+            year: () => PERIOD_YEAR_FORMAT.test(String(year)),
+            month: () => !month || PERIOD_MONTH_FORMAT.test(month),
+        }[mode]?.() ?? true;
 
-        return mode === 'year' && !PERIOD_YEAR_FORMAT.test(String(year)) ? 'Masukkan tahun 4 digit, misalnya 2009.' : '';
+        return valid ? '' : 'Masukkan tahun 4 digit, misalnya 2009.';
     },
 
     // Tanggal dibandingkan sebagai teks, sehingga tahun harus tepat 4 digit agar urutannya benar.
@@ -310,22 +362,37 @@ Alpine.data('tasklist', () => ({
         const { mode, date, month, year, startDate, endDate } = this.periodFilter;
 
         if (mode === 'date') return PERIOD_DATE_FORMAT.test(date);
-        if (mode === 'month') return /^\d{4}-(0[1-9]|1[0-2])$/.test(month);
+        if (mode === 'month') return Boolean(month) && !this.periodYearError;
         if (mode === 'year') return !this.periodYearError;
         if (mode === 'range') return Boolean(startDate && endDate) && !this.periodRangeError;
 
-        return false;
+        // "Tanpa filter periode" hanya dapat diterapkan untuk menghapus periode yang sedang aktif.
+        return this.appliedPeriod !== null;
     },
 
+    get appliedPeriodLabel() {
+        return this.appliedPeriod ? periodLabelOf(this.appliedPeriod) : '';
+    },
+
+    // Periode baru berlaku untuk Board, Table, dan KPI sekaligus, pada cakupan Semua Tugas maupun Tugas Saya.
     confirmPeriodFilter() {
         if (!this.canConfirmPeriodFilter) return;
 
-        alert('backend belum tersedia');
+        this.appliedPeriod = this.periodFilter.mode ? periodOf(this.periodFilter) : null;
+        this.page = 1;
+
+        return this.load();
+    },
+
+    clearPeriod() {
+        this.periodFilter = emptyPeriodFilter();
+        this.appliedPeriod = null;
+        this.periodError = '';
     },
 
     resetFilters() {
-        this.filters = { search: '', division: this.defaultDivision(), priority: '', status: '' };
-        this.periodFilter = emptyPeriodFilter();
+        this.filters = { search: '', division: this.defaultDivision(), priority: '', status: '', pic: '' };
+        this.clearPeriod();
         this.sort = { key: 'deadline', dir: 'asc' };
     },
 
@@ -335,7 +402,28 @@ Alpine.data('tasklist', () => ({
             division: this.filters.division,
             priority: this.filters.priority,
             status: this.filters.status,
+            pic_id: this.filters.pic,
+            ...this.appliedPeriod?.params,
         };
+    },
+
+    // PIC aktif dari tugas yang boleh dilihat akun ini (meta); kosong bila meta gagal dimuat.
+    get picOptions() {
+        return this.meta?.pics ?? [];
+    },
+
+    // Sama seperti pic_id di backend: tugas dengan akun itu sebagai salah satu PIC aktif.
+    matchesPic(task) {
+        return !this.filters.pic || (task.pics ?? []).some(({ id }) => String(id) === this.filters.pic);
+    },
+
+    // Tugas tanpa tanggal pada dasar tanggal yang dipilih tidak masuk periode, sama seperti backend.
+    matchesPeriod(task) {
+        if (!this.appliedPeriod) return true;
+
+        const value = task[this.appliedPeriod.params.date_field]?.slice(0, 10);
+
+        return Boolean(value) && value >= this.appliedPeriod.from && value <= this.appliedPeriod.to;
     },
 
     // Daftar tugas dan ringkasan KPI dimuat bersamaan dengan filter yang sama.
@@ -343,6 +431,7 @@ Alpine.data('tasklist', () => ({
         const sequence = ++this.loadSequence;
         this.loading = true;
         this.error = '';
+        this.periodError = '';
         const summary = this.loadSummary();
 
         try {
@@ -357,6 +446,11 @@ Alpine.data('tasklist', () => ({
             this.tasks = [];
             this.status = error?.unavailable ? 'unavailable' : 'error';
             this.error = taskErrorMessage(error, 'Gagal memuat daftar tugas.');
+            // Periode yang ditolak backend (422) dijelaskan di form periode.
+            if (error?.status === 422) {
+                const errors = validationErrors(error);
+                this.periodError = PERIOD_FIELDS.map((field) => errors[field]).find(Boolean) ?? '';
+            }
         } finally {
             if (sequence === this.loadSequence) {
                 this.loading = false;
@@ -420,7 +514,10 @@ Alpine.data('tasklist', () => ({
 
     // Tugas yang dibuka dari luar daftar atau PIC yang baru dilepas tidak tampil di Tugas Saya.
     get filteredTasks() {
-        return this.tasks.filter((task) => this.matchesFilters(task) && (this.taskScope !== 'my_tasks' || isTaskPic(task, this.user)));
+        return this.tasks.filter((task) => this.matchesFilters(task)
+            && this.matchesPic(task)
+            && this.matchesPeriod(task)
+            && (this.taskScope !== 'my_tasks' || isTaskPic(task, this.user)));
     },
 
     // Tanpa tugas dalam cakupan, backend mengirim semua angka 0.
@@ -576,15 +673,20 @@ Alpine.data('tasklist', () => ({
         }
 
         const loaded = this.tasks.find((item) => item.id === task.id);
-        if (!loaded || !this.matchesFilters(loaded)) {
+        if (!loaded || !this.matchesFilters(loaded) || !this.matchesPic(loaded)) {
             this.filters.search = '';
             this.filters.priority = '';
             this.filters.status = '';
+            this.filters.pic = '';
         }
-        if (!loaded) {
-            this.filters.division = '';
-            this.taskScope = 'all_tasks';
+        // Item Calendar membawa tanggalnya sendiri; tautan ?task=ID hanya membawa ID, sehingga periode dilepas.
+        if (this.appliedPeriod && !this.matchesPeriod(loaded ?? task)) {
+            this.clearPeriod();
+            this.load();
         }
+        if (!loaded) this.filters.division = '';
+        // Tugas di luar daftar, atau di Tugas Saya tanpa akun ini sebagai PIC aktif, hanya tampil di Semua Tugas.
+        if (!loaded || (this.taskScope === 'my_tasks' && !isTaskPic(loaded, this.user))) this.taskScope = 'all_tasks';
 
         this.highlightId = task.id;
         this.view = 'board';
@@ -1586,9 +1688,13 @@ Alpine.data('taskCalendar', () => ({
     state: 'idle',
     message: '',
     weekdays: ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'],
-    // Ringkasan item yang dipilih: { kind: 'event' | 'task', item }.
+    // Ringkasan agenda yang dipilih: { kind: 'event', item }. Tugas memakai pop-up ringkasan di bawah.
     picked: null,
     periodSequence: 0,
+    // Pop-up ringkasan tugas (TASK-15): { id, state: 'loading' | 'ready' | 'error' | 'missing', task, message }.
+    taskPreview: null,
+    previewSequence: 0,
+    previewTrigger: null,
 
     init() {
         this.$watch('selected', () => (this.picked = null));
@@ -1629,6 +1735,8 @@ Alpine.data('taskCalendar', () => ({
                 inMonth,
                 today: iso === today(),
                 events: inMonth ? this.eventsOn(iso).length : 0,
+                // Satu tugas tetap satu item kalender walaupun memiliki beberapa PIC.
+                tasks: inMonth ? this.deadlinesOn(iso) : [],
                 deadlines: inMonth ? this.deadlinesOn(iso).length : 0,
                 overdue: inMonth && this.deadlinesOn(iso).some((task) => this.isOverdue(task)),
             };
@@ -1673,13 +1781,73 @@ Alpine.data('taskCalendar', () => ({
         return this.picked?.kind === kind && this.picked.item.id === item.id;
     },
 
-    // Ringkasan hanya tampil selama itemnya masih ada di daftar tanggal terpilih (setelah filter atau muat ulang).
+    // Ringkasan agenda hanya tampil selama agendanya masih ada di tanggal terpilih (setelah muat ulang).
     get pickedVisible() {
-        if (!this.picked) return false;
+        return this.picked?.kind === 'event' && this.selectedEvents.some((item) => item.id === this.picked.item.id);
+    },
 
-        const list = this.picked.kind === 'task' ? this.selectedDeadlines : this.selectedEvents;
+    /**
+     * Pop-up ringkasan tugas dari item di sel kalender atau daftar deadline tanggal terpilih. Isinya selalu dibaca
+     * ulang dari GET /api/tasks/{id}/preview; data Calendar hanya dipakai untuk judul selama dimuat. Bulan dan
+     * tanggal terpilih tidak berubah, dan pop-up tidak mengubah tugas.
+     */
+    async openPreview(task) {
+        const sequence = ++this.previewSequence;
+        // Fokus kembali ke item yang membuka pop-up, bukan ke tombol Coba Lagi di dalamnya.
+        if (!this.taskPreview) this.previewTrigger = document.activeElement ?? null;
+        this.taskPreview = { id: task.id, state: 'loading', task, message: '' };
 
-        return list.some((item) => item.id === this.picked.item.id);
+        try {
+            const { data } = await fetchTaskPreview(task.id);
+            if (sequence !== this.previewSequence) return;
+
+            this.taskPreview = { id: data.id, state: 'ready', task: data, message: '' };
+            // Item kalender dan kartu yang sudah dimuat ikut memakai data terbaru.
+            this.deadlines = this.deadlines.map((item) => (item.id === data.id ? { ...item, ...data } : item));
+            if (this.tasks.some((item) => item.id === data.id)) this.syncTask(data);
+        } catch (error) {
+            if (sequence !== this.previewSequence) return;
+
+            const missing = error?.status === 404;
+            this.taskPreview = {
+                id: task.id,
+                state: missing ? 'missing' : 'error',
+                task,
+                message: missing ? 'Tugas ini sudah dihapus atau tidak ditemukan.' : taskErrorMessage(error, 'Ringkasan tugas gagal dimuat.'),
+            };
+            // Tugas yang sudah dihapus juga dilepas dari Board, dan KPI dimuat ulang, seperti setelah Hapus Tugas.
+            if (missing) {
+                this.deadlines = this.deadlines.filter((item) => item.id !== task.id);
+                if (this.tasks.some((item) => item.id === task.id)) {
+                    this.tasks = this.tasks.filter((item) => item.id !== task.id);
+                    this.queueSummary();
+                }
+            }
+        }
+    },
+
+    retryPreview() {
+        return this.taskPreview ? this.openPreview(this.taskPreview.task) : undefined;
+    },
+
+    closePreview() {
+        ++this.previewSequence;
+        this.taskPreview = null;
+        this.previewTrigger?.focus?.();
+        this.previewTrigger = null;
+    },
+
+    // Lihat Detail membuka Board berdasarkan ID tugas dari ringkasan terbaru; hak ubah tetap dari backend.
+    openPreviewDetail() {
+        const task = this.taskPreview?.task;
+        if (this.taskPreview?.state !== 'ready') return;
+
+        this.closePreview();
+        this.focusTask(task);
+    },
+
+    previewDate(value) {
+        return value ? formatDate(value) : 'Belum diatur';
     },
 
     get selectedEvents() {

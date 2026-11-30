@@ -4,13 +4,17 @@ use App\Http\Controllers\Account\AccountController;
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\Division\DivisionController;
 use App\Http\Controllers\Markaz\MarkazIntegrationController;
+use App\Http\Controllers\Performance\DownloaderTrendController;
 use App\Http\Controllers\Performance\PaymentMethodDistributionController;
 use App\Http\Controllers\Performance\PerformanceExportController;
 use App\Http\Controllers\Performance\PerformanceSalesTrendController;
 use App\Http\Controllers\Performance\PerformanceSummaryController;
 use App\Http\Controllers\Performance\PerformanceTrendController;
 use App\Http\Controllers\Performance\PlatformContributionController;
+use App\Http\Controllers\Performance\ProductTypeDistributionController;
 use App\Http\Controllers\Performance\PurchaseTimeDistributionController;
+use App\Http\Controllers\Performance\TransactionController;
+use App\Http\Controllers\Performance\TransactionStatusDistributionController;
 use App\Http\Controllers\Platform\PlatformController;
 use App\Http\Controllers\Promo\FunnelController;
 use App\Http\Controllers\Promo\PromoAnalysisController;
@@ -28,6 +32,7 @@ use App\Models\Funnel;
 use App\Models\PromoCode;
 use App\Models\PromoSource;
 use App\Models\Task;
+use App\Models\Transaction;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/csrf-cookie', fn () => response()->noContent())->name('api.csrf-cookie');
@@ -159,6 +164,8 @@ Route::middleware('auth')->group(function () {
         ->name('api.performance.summary');
     Route::get('/performance/trend/sales', PerformanceSalesTrendController::class)
         ->name('api.performance.trend.sales');
+    Route::get('/performance/trend/downloaders', DownloaderTrendController::class)
+        ->name('api.performance.trend.downloaders');
     Route::get('/performance/trend', PerformanceTrendController::class)
         ->name('api.performance.trend');
     Route::get('/performance/payment-methods', PaymentMethodDistributionController::class)
@@ -167,8 +174,25 @@ Route::middleware('auth')->group(function () {
         ->name('api.performance.platform-contribution');
     Route::get('/performance/purchase-times', PurchaseTimeDistributionController::class)
         ->name('api.performance.purchase-times');
+    Route::get('/performance/transaction-statuses', TransactionStatusDistributionController::class)
+        ->name('api.performance.transaction-statuses');
+    Route::get('/performance/product-types', ProductTypeDistributionController::class)
+        ->name('api.performance.product-types');
     Route::get('/performance/export', PerformanceExportController::class)
         ->name('api.performance.export');
+
+    Route::prefix('performance/transactions')->name('api.performance.transactions.')->group(function () {
+        Route::get('/', [TransactionController::class, 'index'])
+            ->can('viewAny', Transaction::class)
+            ->name('index');
+        Route::get('/options', [TransactionController::class, 'options'])
+            ->can('viewAny', Transaction::class)
+            ->name('options');
+        Route::get('/{transaction}', [TransactionController::class, 'show'])
+            ->whereNumber('transaction')
+            ->can('view', 'transaction')
+            ->name('show');
+    });
 
     Route::prefix('tasks')->name('api.tasks.')->group(function () {
         Route::get('/meta', [TaskController::class, 'meta'])->name('meta');
@@ -230,6 +254,18 @@ Route::middleware('auth')->group(function () {
             ->whereNumber(['task', 'evidence'])
             ->can('view', 'task')
             ->name('evidences.download');
+        Route::get('/{task}/evidences/{evidence}/preview', [TaskController::class, 'previewEvidence'])
+            ->whereNumber(['task', 'evidence'])
+            ->can('view', 'task')
+            ->name('evidences.preview');
+        Route::get('/{task}/comments', [TaskController::class, 'comments'])
+            ->whereNumber('task')
+            ->can('view', 'task')
+            ->name('comments.index');
+        Route::post('/{task}/comments', [TaskController::class, 'storeComment'])
+            ->whereNumber('task')
+            ->can('comment', 'task')
+            ->name('comments.store');
         Route::get('/{task}/reviews', [TaskController::class, 'reviews'])
             ->whereNumber('task')
             ->can('view', 'task')

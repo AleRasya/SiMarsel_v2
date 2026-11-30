@@ -5,11 +5,12 @@ import { http } from '../http';
  * Endpoint Tasklist lain yang belum terintegrasi tetap menunggu VITE_TASK_API_READY=true.
  * Kontrak lengkap ada di docs/api/tasks.md.
  *
- * GET    /api/tasks/meta                       → { data: { role, role_code, permissions, division, default_division, can_create, divisions, statuses, priorities } }
- * GET    /api/tasks?scope&search&division&priority&status → { data: [Task], meta: { status_counts } }   (scope: all_tasks | my_tasks)
- * GET    /api/tasks/monitoring?scope&search&division&priority&status → { data: { scope, as_of, metrics, by_priority, by_division } }
+ * GET    /api/tasks/meta                       → { data: { role, role_code, permissions, division, default_division, can_create, divisions, pics, statuses, priorities } }
+ * GET    /api/tasks?scope&search&division&priority&status&pic_id&<periode> → { data: [Task], meta: { status_counts } }   (scope: all_tasks | my_tasks)
+ * GET    /api/tasks/monitoring?scope&search&division&priority&status&pic_id&<periode> → { data: { scope, as_of, metrics, by_priority, by_division } }
  * POST   /api/tasks                            → { data: Task, message }
  * GET    /api/tasks/{id}                       → { data: TaskDetail }
+ * GET    /api/tasks/{id}/preview               → { data: TaskPreview }                 (pop-up Calendar, selalu data terbaru)
  * PATCH  /api/tasks/{id}                       → { data: TaskDetail, message }         (kirim version)
  * DELETE /api/tasks/{id}                       → { message }                           (kirim version)
  * PATCH  /api/tasks/{id}/status                → { data: TaskDetail, message }         (kirim status, version)
@@ -47,6 +48,9 @@ export const fetchTaskCreateOptions = () => http('/api/tasks/create-options');
 export const createTask = (body) => http('/api/tasks', { method: 'POST', body });
 
 export const fetchTask = (id) => http(`/api/tasks/${id}`);
+
+// Ringkasan pop-up Calendar (TASK-15): dibaca ulang dari backend setiap kali dibuka.
+export const fetchTaskPreview = (id) => http(`/api/tasks/${id}/preview`);
 
 export const updateTask = (id, body) => http(`/api/tasks/${id}`, { method: 'PATCH', body });
 
