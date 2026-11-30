@@ -1,7 +1,7 @@
 {{--
     Daftar Transaksi (FIX-13-FE-01): the paginated list with its local filters, Filter Lainnya, and the detail panel.
     Rows, options and the detail come from performanceTransactions (resources/js/pages/performance/transactions.js).
-    Ekspor Daftar Transaksi stays reserved for FIX-14-FE-01.
+    Ekspor Daftar Transaksi comes from transactionExport (resources/js/pages/performance/transaction-export.js).
 --}}
 @php
     $control = 'h-9 rounded-lg border border-line bg-white px-3 text-sm font-semibold text-ink hover:bg-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50';
@@ -28,10 +28,20 @@
             </p>
         </div>
 
-        <div data-dashboard-slot="transactions-export" class="flex flex-wrap items-center gap-2">
-            <button type="button" disabled class="inline-flex h-9 cursor-not-allowed items-center justify-center rounded-lg border border-line bg-white px-3 text-sm font-semibold text-label opacity-60">
-                Ekspor Daftar Transaksi
-            </button>
+        {{-- Ekspor Daftar Transaksi (FIX-14): every row of the list filter, not only the page shown. --}}
+        <div x-data="transactionExport" @performance-transaction-filter.window="clearExportStatus()" data-dashboard-slot="transactions-export" class="flex flex-col items-start gap-1 sm:items-end">
+            <div class="flex flex-wrap items-center gap-2">
+                <label class="inline-flex items-center gap-2 text-sm text-muted">
+                    <span>Format</span>
+                    <select class="{{ $control }} pr-8" x-model="format" :disabled="exporting">
+                        <template x-for="option in formats" :key="option.value">
+                            <option :value="option.value" x-text="option.label"></option>
+                        </template>
+                    </select>
+                </label>
+                <button type="button" class="{{ $control }}" :disabled="exporting || mainQuery === null" :aria-busy="exporting.toString()" @click="exportList()">Ekspor Daftar Transaksi</button>
+            </div>
+            <p x-show="exportMessage" x-cloak class="text-xs" :class="exportFailed ? 'font-semibold text-red-600' : 'text-muted'" :role="exportFailed ? 'alert' : 'status'" x-text="exportMessage"></p>
         </div>
     </div>
 
@@ -144,7 +154,7 @@
                             <th scope="row" class="sticky left-0 z-[1] bg-surface px-4 py-3 font-semibold group-hover:bg-soft">
                                 <button
                                     type="button"
-                                    class="performance-value text-left text-primary underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                                    class="performance-value text-left whitespace-nowrap text-primary underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                                     aria-haspopup="dialog"
                                     :aria-label="`Lihat detail transaksi ${row.trxId}`"
                                     @click="openDetail(row.id)"
@@ -158,7 +168,7 @@
                             <td class="{{ $td }} performance-value whitespace-nowrap" x-text="row.createdAt"></td>
                             <td class="{{ $td }} performance-value whitespace-nowrap" x-text="row.paidAt"></td>
                             <td class="{{ $td }} whitespace-nowrap" x-text="row.platform"></td>
-                            <td class="{{ $td }} max-w-64 break-words text-ink" x-text="row.product"></td>
+                            <td class="{{ $td }} min-w-56 max-w-64 break-words text-ink" x-text="row.product"></td>
                             <td class="{{ $td }} break-words" x-text="row.customer"></td>
                             <td class="{{ $td }} whitespace-nowrap" x-text="row.paymentMethod"></td>
                             <td class="{{ $td }} performance-value text-right font-semibold whitespace-nowrap text-ink" x-text="row.nominal"></td>

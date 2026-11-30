@@ -374,7 +374,7 @@ class PerformancePageTest extends TestCase
             ->assertOk()
             ->assertSeeInOrder(['x-ref="pageHeader"', 'aria-label="Ekspor Laporan Dashboard"', '</header>', 'data-dashboard-section="filter"'], false)
             ->assertSeeInOrder(['data-dashboard-section="transactions"', 'data-dashboard-slot="transactions-export"', 'Ekspor Daftar Transaksi'], false)
-            ->assertSeeInOrder(['Ekspor Daftar Transaksi', '</main>'], false);
+            ->assertSeeInOrder(['x-data="transactionExport"', '@click="exportList()"', 'Ekspor Daftar Transaksi', '</main>'], false);
     }
 
     public function test_transaction_list_shows_nine_columns_in_order_with_its_local_filters(): void
