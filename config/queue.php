@@ -31,6 +31,15 @@ return [
 
     'connections' => [
 
+        'markaz' => [
+            'driver' => 'database',
+            'connection' => env('DB_QUEUE_CONNECTION'),
+            'table' => 'jobs',
+            'queue' => 'markaz-sync',
+            'retry_after' => 960,
+            'after_commit' => true,
+        ],
+
         'sync' => [
             'driver' => 'sync',
         ],

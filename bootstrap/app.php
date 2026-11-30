@@ -1,5 +1,7 @@
 <?php
 
+use App\Exceptions\MarkazApiException;
+use App\Exceptions\MarkazManualDispatchException;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
@@ -33,6 +35,26 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->redirectUsersTo(fn () => route('dashboard'));
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->dontFlash(['token']);
+        $exceptions->render(function (MarkazManualDispatchException $exception, Request $request) {
+            if ($request->is('api/markaz/*')) {
+                return response()->json(['code' => 'markaz_manual_dispatch_error', 'request_id' => $exception->requestId,
+                    'message' => 'Permintaan #'.$exception->requestId.' sudah tersimpan, tetapi pengantrean belum berhasil. Periksa daftar permintaan; sistem akan mencoba pengantrean kembali.'], 503);
+            }
+        });
+        $exceptions->render(function (MarkazApiException $e, Request $request) {
+            if ($request->is('api/markaz/*')) {
+                $busy = in_array($e->reason, ['local_rate_limit', 'request_busy', 'token_update_busy'], true) || $e->httpStatus === 429;
+                $message = match ($e->reason) {
+                    'invalid_base_url', 'invalid_execution_configuration' => 'Integrasi Markaz belum dikonfigurasi. Hubungi pengelola sistem.',
+                    'invalid_json', 'invalid_envelope', 'invalid_downloader' => 'Respons Markaz belum sesuai kontrak. Token aktif belum diubah.',
+                    default => $busy ? 'Markaz sedang sibuk. Tunggu sebentar lalu coba lagi.' : 'Tidak dapat mengecek koneksi Markaz. Token aktif belum diubah. Coba lagi.',
+                };
+
+                return response()->json(['message' => $message, 'code' => 'markaz_connection_error'], $busy ? 429 : 503)
+                    ->header('Retry-After', (string) ($e->retryAfterSeconds ?? 30));
+            }
+        });
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );

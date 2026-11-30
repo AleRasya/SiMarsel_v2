@@ -140,7 +140,18 @@ class Transaction extends Model
     /** Successful transactions eligible for promo attribution, including genuine no-code transactions. */
     public function scopePromoAnalyzable(Builder $query): void
     {
-        $query->successful()->where('promo_code_anomaly', false);
+        $query->successful()->where('promo_code_anomaly', false)->buyerRows();
+    }
+
+    public function scopeBuyerRows(Builder $query): void
+    {
+        $query->where(fn (Builder $query) => $query->whereNull('markaz_ref_id')
+            ->orWhereColumn('markaz_ref_id', 'markaz_transaction_id'));
+    }
+
+    public function isGroupMember(): bool
+    {
+        return $this->markaz_ref_id !== null && (string) $this->markaz_ref_id !== (string) $this->markaz_transaction_id;
     }
 
     /**

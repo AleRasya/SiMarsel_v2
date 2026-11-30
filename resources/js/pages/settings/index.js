@@ -1,10 +1,9 @@
 import Alpine from 'alpinejs';
 import './accounts';
 import './divisions';
-
+Alpine.data('organizationManagement', (initialTab = 'accounts') => {
 const TABS = ['accounts', 'divisions'];
-
-Alpine.data('organizationManagement', (initialTab = 'accounts') => ({
+return ({
     tab: TABS.includes(initialTab) ? initialTab : TABS[0],
 
     select(tab) {
@@ -24,4 +23,5 @@ Alpine.data('organizationManagement', (initialTab = 'accounts') => ({
         this.select(TABS[index]);
         this.$nextTick(() => document.getElementById(`tab-${this.tab}`)?.focus());
     },
-}));
+});
+});
