@@ -33,6 +33,7 @@ class Sidebar extends Component
             ],
             'Sistem' => [
                 $this->link('Manajemen Organisasi', 'users', 'settings.index', ['viewAny', Account::class]),
+                $this->link('Integrasi Markaz', 'repeat', 'markaz.index', ['manage-markaz-integration', null]),
             ],
         ];
     }

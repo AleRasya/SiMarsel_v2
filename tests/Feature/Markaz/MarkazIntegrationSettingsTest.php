@@ -50,7 +50,8 @@ class MarkazIntegrationSettingsTest extends TestCase
         $this->actingAs($this->account($role));
         $this->getJson('/api/markaz')->assertOk()->assertJsonPath('integration.state', 'missing');
         $this->getJson('/api/markaz/requests')->assertOk();
-        $this->get('/settings?tab=markaz')->assertOk()->assertSee('Token koneksi');
+        $this->get('/markaz')->assertOk()->assertSee('Token koneksi')->assertSee('Riwayat teknis sinkronisasi');
+        $this->get('/settings?tab=markaz')->assertRedirect('/markaz');
         $this->postJson('/api/markaz/token', [])->assertUnprocessable();
         $this->postJson('/api/markaz/resync', [])->assertUnprocessable();
     }
@@ -58,8 +59,9 @@ class MarkazIntegrationSettingsTest extends TestCase
     public function test_freelance_cannot_read_or_mutate_integration_even_through_direct_urls(): void
     {
         $this->actingAs($this->account('FRL'));
-        $this->get('/settings')->assertOk()->assertDontSee('Token koneksi')->assertDontSee('Integrasi Markaz');
+        $this->get('/settings')->assertOk()->assertDontSee('Token koneksi');
         $this->get('/settings?tab=markaz')->assertForbidden();
+        $this->get('/markaz')->assertForbidden();
         $this->getJson('/api/markaz')->assertForbidden();
         $this->postJson('/api/markaz/token', [])->assertForbidden();
         $this->postJson('/api/markaz/resync', [])->assertForbidden();

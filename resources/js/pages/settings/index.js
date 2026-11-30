@@ -1,12 +1,8 @@
 import Alpine from 'alpinejs';
 import './accounts';
 import './divisions';
-import { markazIntegration } from './markaz';
-
-Alpine.data('markazIntegration', markazIntegration);
-
-Alpine.data('organizationManagement', (initialTab = 'accounts', canManageMarkaz = false) => {
-const TABS = canManageMarkaz ? ['accounts', 'divisions', 'markaz'] : ['accounts', 'divisions'];
+Alpine.data('organizationManagement', (initialTab = 'accounts') => {
+const TABS = ['accounts', 'divisions'];
 return ({
     tab: TABS.includes(initialTab) ? initialTab : TABS[0],
 

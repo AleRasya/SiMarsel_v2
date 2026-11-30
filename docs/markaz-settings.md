@@ -1,6 +1,6 @@
 # Tahap 6 — Settings integrasi Markaz
 
-Tab **Integrasi Markaz** berada di Manajemen Organisasi (`/settings?tab=markaz`). Akses halaman, monitoring, penggantian token, dan manual resync hanya untuk akun aktif Admin, Manager, Employee, Supervisor. Freelance ditolak server, termasuk lewat URL API langsung. Tab Akun dan Divisi mempertahankan policy existing.
+**Integrasi Markaz** merupakan menu tersendiri di sidebar tepat di bawah Manajemen Organisasi (`/markaz`). URL lama `/settings?tab=markaz` mengarahkan pengguna berwenang ke halaman tersebut. Akses halaman, monitoring, penggantian token, dan manual resync hanya untuk akun aktif Admin, Manager, Employee, Supervisor. Freelance ditolak server, termasuk lewat URL API langsung. Tab Akun dan Divisi pada Manajemen Organisasi mempertahankan policy existing.
 
 ## Token
 
@@ -30,7 +30,7 @@ php artisan queue:work markaz --queue=markaz-sync,markaz-manual,markaz-reconcile
 
 - Ringkasan menampilkan token, konfigurasi scheduler, jumlah antrean seluruh platform, dan waktu sync terakhir yang berhasil.
 - Daftar permintaan manual menampilkan status/progres per pengajuan; rincian menghubungkan unit dengan log retry. Riwayat teknis tetap tersedia dalam bagian yang dapat dibuka.
-- Riwayat dapat difilter platform, dataset, status, dengan pagination 20 baris. Log baru muncul saat worker mulai, bukan saat request queued. Angka antrean menunjukkan queued/reserved, bukan jaminan worker hidup.
+- Riwayat teknis langsung terlihat tanpa panel lipat; dapat difilter platform, dataset, status, dengan pagination 20 baris. Log baru muncul saat worker mulai, bukan saat request queued. Angka antrean menunjukkan queued/reserved, bukan jaminan worker hidup.
 - Status running/success/partial/failed dan counter diambil dari sync_logs. Error yang ditampilkan adalah pesan aman; raw error, token, dan data customer tidak dikirim.
 - Refresh otomatis 30 detik hanya ketika tab aktif dan dokumen terlihat. Error refresh mempertahankan riwayat sebelumnya dan menampilkan pesan.
 - Test memakai HTTP fake, database queue/cache SQLite, dan tidak mengaktifkan scheduler atau live import. Concurrency lintas proses, MySQL/Redis, kontrak API nyata, serta kapasitas worker tetap memerlukan integration environment aman.

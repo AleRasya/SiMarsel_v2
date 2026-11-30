@@ -4,7 +4,7 @@
     $button = 'min-h-11 rounded-lg bg-primary-hover px-4 py-2 text-sm font-semibold text-white hover:bg-navy focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50';
     $today = now('Asia/Jakarta')->toDateString();
 @endphp
-<div x-data="markazIntegration(tab === 'markaz', @js($today))" @organization-tab-changed.window="activate($event.detail)" class="mt-6 space-y-5 min-w-0">
+<div x-data="markazIntegration(true, @js($today))" class="mt-6 space-y-5 min-w-0">
     <section class="{{ $card }}" aria-labelledby="markaz-title" :aria-busy="loading">
         <div class="flex flex-wrap items-start justify-between gap-4">
             <div>
@@ -65,10 +65,8 @@
 
     @include('pages.settings.components.markaz-requests')
 
-    <details class="{{ $card }} min-w-0">
-        <summary class="min-h-11 cursor-pointer text-lg font-semibold text-ink focus-visible:outline-2 focus-visible:outline-primary">Riwayat teknis sinkronisasi</summary>
-        <section class="mt-4" aria-labelledby="markaz-history-title">
-        <h2 id="markaz-history-title" class="text-lg font-semibold text-ink">Riwayat sinkronisasi</h2>
+    <section class="{{ $card }} min-w-0" aria-labelledby="markaz-history-title">
+        <h2 id="markaz-history-title" class="text-lg font-semibold text-ink">Riwayat teknis sinkronisasi</h2>
         <p class="mt-1 text-sm text-muted">Refresh otomatis setiap 30 detik saat tab ini aktif. Riwayat muncul setelah worker memulai pekerjaan. Waktu ditampilkan dalam WIB.</p>
         <div class="mt-4 grid gap-3 sm:grid-cols-3">
             <div><label for="markaz-filter-platform" class="text-sm text-muted">Platform</label><select id="markaz-filter-platform" x-model="filters.platform_id" @change="filter()" class="{{ $input }}"><option value="">Semua platform</option><template x-for="platform in platforms" :key="platform.id"><option :value="platform.id" x-text="platform.name"></option></template></select></div>
@@ -88,5 +86,4 @@
             <div class="flex gap-2"><button type="button" class="{{ $button }}" @click="changePage(-1)" :disabled="loading || !meta || page <= 1">Sebelumnya</button><button type="button" class="{{ $button }}" @click="changePage(1)" :disabled="loading || !meta || page >= meta.last_page">Berikutnya</button></div>
         </div>
     </section>
-    </details>
 </div>
