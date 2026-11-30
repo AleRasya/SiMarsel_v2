@@ -9,6 +9,7 @@ use App\Models\DashboardSnapshot;
 use App\Models\Platform;
 use App\Models\SyncLog;
 use App\Models\Transaction;
+use App\Services\PaymentMethodSnapshotRecorder;
 use App\Services\TransactionAggregationService;
 use App\Support\TransactionAggregation\AggregationFilter;
 use Carbon\CarbonImmutable;
@@ -18,7 +19,10 @@ use LogicException;
 
 class DashboardSnapshotPublisher
 {
-    public function __construct(private readonly TransactionAggregationService $aggregations) {}
+    public function __construct(
+        private readonly TransactionAggregationService $aggregations,
+        private readonly PaymentMethodSnapshotRecorder $paymentMethods,
+    ) {}
 
     /** @return list<DashboardSnapshot> */
     public function transactions(SyncLog $log, string $cycleAt): array
@@ -32,10 +36,19 @@ class DashboardSnapshotPublisher
             // A payment day needs the prior created day too (Markaz's 24-hour payment window).
             // The first created day alone cannot establish both date bases on initial import.
             for ($day = CarbonImmutable::instance($log->date_from)->addDay(); $day <= $log->date_to; $day = $day->addDay()) {
+                $wasComplete = DashboardSnapshot::where('platform_id', $log->platform_id)
+                    ->forPeriod(DashboardDataset::Transactions, $day, $day)
+                    ->where('cutoff_at', $cycle->toDateTimeString())
+                    ->where('is_complete', true)
+                    ->exists();
                 $snapshot = $this->persist($log->platform_id, DashboardDataset::Transactions, $day, $cycle,
                     fn () => $this->transactionPayload($log->platform_id, $day));
                 if ($snapshot !== null) {
                     $snapshots[] = $snapshot;
+                    // Never reconstruct a method snapshot for an older completed cycle from today's changed statuses.
+                    if (! $wasComplete) {
+                        $this->paymentMethods->recordCompleteDay($log->platform_id, $day, $cycle);
+                    }
                 }
             }
 

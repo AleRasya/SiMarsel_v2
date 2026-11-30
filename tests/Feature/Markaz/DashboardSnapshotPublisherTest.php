@@ -53,6 +53,11 @@ class DashboardSnapshotPublisherTest extends TestCase
         $this->travel(8)->minutes();
         $this->handle(new SyncMarkazUnit($this->platform->id, 'transaction', '2026-11-23', self::DAY, self::CYCLE, publishSnapshots: true));
         $snapshot = DashboardSnapshot::where('dataset', 'transactions')->sole();
+        $methods = DashboardSnapshot::where('dataset', 'payment_methods')->sole();
+        $this->assertTrue($methods->is_complete);
+        $this->assertSame('14:00', $methods->cutoff_at->format('H:i'));
+        $this->assertSame($snapshot->platform_id, $methods->platform_id);
+        $this->assertSame(3, $methods->payload['methods'][0]['metrics']['total_transactions']);
         $this->assertSame('14:00', $snapshot->cutoff_at->format('H:i'));
         $this->assertSame('14:08', $snapshot->recorded_at->format('H:i'));
         $this->assertSame(self::DAY, $snapshot->date_from->toDateString());
@@ -95,7 +100,8 @@ class DashboardSnapshotPublisherTest extends TestCase
         $this->assertSame(2, DashboardSnapshot::count());
         $this->assertSame('13:00', $this->latest()?->format('H:i'));
         $this->sync(1);
-        $this->assertSame(3, DashboardSnapshot::count());
+        $this->assertSame(2, DashboardSnapshot::where('dataset', 'transactions')->count());
+        $this->assertSame(1, DashboardSnapshot::where('dataset', 'payment_methods')->count());
         // Downloader 14.00 is still missing: a successful transaction retry is not a whole cycle.
         $this->assertSame('13:00', $this->latest()?->format('H:i'));
         $this->assertSame($old, $oldT->refresh()->getRawOriginal());
@@ -107,7 +113,7 @@ class DashboardSnapshotPublisherTest extends TestCase
             ->push($this->page([$this->row(1, ['status' => 3, 'paid_date' => '-'])]))
             ->push($this->page([$this->row(1, ['status' => 3, 'paid_date' => '-'])]));
         $this->sync();
-        $first = DashboardSnapshot::sole();
+        $first = DashboardSnapshot::where('dataset', 'transactions')->sole();
         $original = $first->getRawOriginal();
         $this->travel(10)->minutes();
         $this->sync();
@@ -115,8 +121,8 @@ class DashboardSnapshotPublisherTest extends TestCase
         $this->assertFalse(Transaction::sole()->isSuccessful());
         $this->travel(50)->minutes();
         $this->sync(cycle: '2026-11-24T15:00:00+07:00');
-        $this->assertSame(2, DashboardSnapshot::count());
-        $next = DashboardSnapshot::orderByDesc('cutoff_at')->first();
+        $this->assertSame(2, DashboardSnapshot::where('dataset', 'transactions')->count());
+        $next = DashboardSnapshot::where('dataset', 'transactions')->orderByDesc('cutoff_at')->first();
         $this->assertSame(0, $next->payload['success_payments']);
         $this->assertEquals(0, $next->payload['revenue']);
         $this->assertSame(1, $first->refresh()->payload['success_payments']);
@@ -135,8 +141,8 @@ class DashboardSnapshotPublisherTest extends TestCase
         $this->travel(1)->hours();
         Http::fake(['*' => Http::response($this->page([$this->row(1)]))]);
         $this->sync();
-        $this->assertSame(1, DashboardSnapshot::count());
-        $this->assertSame('15:00', DashboardSnapshot::sole()->cutoff_at->format('H:i'));
+        $this->assertSame(1, DashboardSnapshot::where('dataset', 'transactions')->count());
+        $this->assertSame('15:00', DashboardSnapshot::where('dataset', 'transactions')->sole()->cutoff_at->format('H:i'));
     }
 
     public function test_empty_success_is_zero_but_single_created_day_does_not_claim_paid_coverage(): void
@@ -147,10 +153,10 @@ class DashboardSnapshotPublisherTest extends TestCase
         $this->assertSame('success', $log->status);
         $this->assertDatabaseCount('dashboard_snapshots', 0);
         $this->sync();
-        $this->assertTrue(DashboardSnapshot::sole()->is_complete);
-        $this->assertSame(0, DashboardSnapshot::sole()->payload['total_checkouts']);
-        $this->assertSame(0, DashboardSnapshot::sole()->payload['success_payments']);
-        $this->assertNull(DashboardSnapshot::sole()->payload['conversion_percentage']);
+        $this->assertTrue(DashboardSnapshot::where('dataset', 'transactions')->sole()->is_complete);
+        $this->assertSame(0, DashboardSnapshot::where('dataset', 'transactions')->sole()->payload['total_checkouts']);
+        $this->assertSame(0, DashboardSnapshot::where('dataset', 'transactions')->sole()->payload['success_payments']);
+        $this->assertNull(DashboardSnapshot::where('dataset', 'transactions')->sole()->payload['conversion_percentage']);
     }
 
     public function test_callback_failure_rolls_back_published_snapshots_and_success_status(): void
@@ -184,7 +190,7 @@ class DashboardSnapshotPublisherTest extends TestCase
                 }
                 app(DashboardSnapshotPublisher::class)->transactions($log, self::CYCLE);
             });
-        $this->assertDatabaseCount('dashboard_snapshots', 1);
+        $this->assertSame(1, DashboardSnapshot::where('dataset', 'transactions')->count());
     }
 
     public function test_partial_log_is_never_accepted_as_complete_by_publisher(): void
@@ -251,7 +257,7 @@ class DashboardSnapshotPublisherTest extends TestCase
             $this->row(2, ['status' => null, 'paid_date' => null, 'is_claim_coupon' => true, 'nominal' => 0, 'net_nominal' => 0]),
         ]))]);
         $this->sync();
-        $payload = DashboardSnapshot::sole()->payload;
+        $payload = DashboardSnapshot::where('dataset', 'transactions')->sole()->payload;
         $this->assertSame(2, $payload['total_checkouts']);
         $this->assertSame(1, $payload['purchase_attempts']);
         $this->assertSame(1, $payload['unknown_status_count']);
@@ -278,8 +284,8 @@ class DashboardSnapshotPublisherTest extends TestCase
         $partial = $this->snapshot(DashboardDataset::Transactions, '14:00', complete: false);
         Http::fake(['*' => Http::response($this->page([$this->row(1)]))]);
         $this->sync();
-        $this->assertDatabaseCount('dashboard_snapshots', 1);
-        $this->assertSame($partial->id, DashboardSnapshot::sole()->id);
+        $this->assertSame(1, DashboardSnapshot::where('dataset', 'transactions')->count());
+        $this->assertSame($partial->id, DashboardSnapshot::where('dataset', 'transactions')->sole()->id);
         $this->assertTrue($partial->refresh()->is_complete);
         $this->assertSame(1, $partial->payload['total_checkouts']);
     }
