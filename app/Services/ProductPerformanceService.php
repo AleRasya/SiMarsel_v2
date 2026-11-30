@@ -147,7 +147,7 @@ class ProductPerformanceService
             ];
         }
 
-        $transactions = $this->dashboardTransactions->contractRows($platformIds, $window->dateFrom, $window->dateTo->addDay(), ['product']);
+        $transactions = $this->dashboardTransactions->contractRows($platformIds, $window->dateFrom, $window->dateTo->addDay(), ['product', 'markaz_package_id']);
         $created = $filter(TransactionDateBasis::Created);
         $paid = $filter(TransactionDateBasis::Paid);
 
@@ -167,7 +167,7 @@ class ProductPerformanceService
             $row = $this->row(
                 $platforms[(int) $platformId],
                 $productKey,
-                $labels[$groupKey] ?? self::UNNAMED_PRODUCT,
+                $labels[$groupKey] ?? null,
                 $this->aggregations->aggregate($group, $created)['metrics'],
                 $this->aggregations->aggregate($group, $paid)['metrics'],
                 $successDivisor,
@@ -203,15 +203,15 @@ class ProductPerformanceService
      * @param  array<string, mixed>  $paid
      * @return array<string, mixed>
      */
-    private function row(array $platform, string $productKey, string $name, array $created, array $paid, int $successDivisor, float $revenueDivisor): array
+    private function row(array $platform, string $productKey, ?string $name, array $created, array $paid, int $successDivisor, float $revenueDivisor): array
     {
         $breakdown = $created['status_breakdown'];
         $revenue = round((float) $paid['revenue'], 2);
 
         return [
             'key' => $platform['slug'].':'.$productKey,
-            'product' => $name,
-            'is_unnamed' => $productKey === '',
+            'product' => $name ?? self::UNNAMED_PRODUCT,
+            'is_unnamed' => $name === null,
             'platform' => $platform,
             'total_transactions' => $created['total_checkouts'],
             'success_purchases' => $created['success_purchases'],
@@ -256,7 +256,12 @@ class ProductPerformanceService
      */
     private function groupKey(array $transaction): string
     {
-        return (int) $transaction['platform_id'].':'.self::productKey($transaction['product'] ?? null);
+        $packageId = $transaction['markaz_package_id'];
+        $identity = $packageId !== null
+            ? 'package:'.$packageId
+            : 'name:'.self::productKey($transaction['product'] ?? null);
+
+        return (int) $transaction['platform_id'].':'.$identity;
     }
 
     /**

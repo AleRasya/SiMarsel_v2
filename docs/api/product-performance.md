@@ -37,7 +37,7 @@ Semua nilai berasal dari agregasi transaksi bersama (FIX-02-BE-02). Agregasi tan
 | `transaction_contribution` | Kontribusi Transaksi (%) | dibuat | `success_purchases` produk ÷ `totals.success_purchases` × 100. |
 | `revenue_contribution` | Kontribusi Omzet (%) | bayar | `revenue` produk ÷ `totals.revenue` × 100. |
 
-- **Identitas produk:** satu baris per platform + nama produk. `key` berbentuk `<slug platform>:<nama ternormalisasi>`, misalnya `jadiasn:paket skd`. Produk bernama sama di platform berbeda tetap dua baris.
+- **Identitas produk:** satu baris per platform dan ID paket Markaz, misalnya `jadiasn:package:42`. Perubahan nama tidak memecah grup tersebut. Data tanpa ID memakai platform dan nama ternormalisasi, misalnya `jadiasn:name:paket skd`, sebagai grup terpisah. Perlakukan `key` sebagai identitas baris; gunakan `product` untuk label.
 - **Normalisasi nama:** huruf besar/kecil dan spasi ganda diabaikan. Label `product` adalah penulisan yang paling sering dipakai. Nama kosong menjadi `Produk Tanpa Nama` dengan `is_unnamed: true`.
 - **Baris yang tampil:** produk dengan Total Transaksi > 0 atau pembayaran Success pada periode aktif. Produk yang dibuat sebelum periode tetapi dibayar di dalam periode tampil dengan Total 0 dan Omzet terisi.
 - **Rincian:** `total_breakdown` berisi `purchase_attempts` dan `claim_checkouts` (jumlahnya sama dengan Total). `unsuccessful_breakdown` berisi `expired`, `canceled`, `failed` (jumlahnya sama dengan Tidak Berhasil).
@@ -61,7 +61,7 @@ Semua nilai berasal dari agregasi transaksi bersama (FIX-02-BE-02). Agregasi tan
         "query": { "search": null, "sort": "revenue", "direction": "desc" },
         "rows": [
             {
-                "key": "jadiasn:produk a",
+                "key": "jadiasn:package:42",
                 "product": "Produk A",
                 "is_unnamed": false,
                 "platform": { "id": 1, "slug": "jadiasn", "name": "JADIASN" },

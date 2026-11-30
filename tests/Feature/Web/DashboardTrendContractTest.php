@@ -33,7 +33,7 @@ class DashboardTrendContractTest extends TestCase
         $this->travelTo(CarbonImmutable::parse('2026-11-11T14:00:00+07:00'));
         $this->seed(DatabaseSeeder::class);
 
-        $this->manager = Account::where('username', 'manager')->first();
+        $this->manager = Account::where('username', 'admin')->first();
         $this->platform = Platform::factory()->create(['slug' => 'app-a', 'name' => 'App A']);
 
         $this->record('2026-11-11', '2026-11-11 14:00:00');

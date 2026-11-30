@@ -11,6 +11,7 @@ export default defineConfig({
                 'resources/js/app.js',
                 'resources/js/pages/auth/index.js',
                 'resources/js/pages/settings/index.js',
+                'resources/js/pages/settings/markaz-page.js',
                 'resources/js/pages/performance/index.js',
                 'resources/js/pages/tasks/index.js',
                 'resources/js/pages/promo/index.js',

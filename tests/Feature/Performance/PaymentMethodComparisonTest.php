@@ -2,11 +2,13 @@
 
 namespace Tests\Feature\Performance;
 
+use App\Enums\DashboardDataset;
 use App\Enums\MarkazTransactionStatus;
 use App\Models\Account;
 use App\Models\DashboardSnapshot;
 use App\Models\Platform;
 use App\Models\Transaction;
+use App\Services\PaymentMethodSnapshotRecorder;
 use Carbon\CarbonImmutable;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -34,7 +36,7 @@ class PaymentMethodComparisonTest extends TestCase
 
         $this->seed(DatabaseSeeder::class);
 
-        $this->manager = Account::where('username', 'manager')->first();
+        $this->manager = Account::where('username', 'admin')->firstOrFail();
         $this->platform = Platform::factory()->create(['slug' => 'app-a', 'name' => 'App A']);
 
         $this->travelTo(CarbonImmutable::parse(self::NOW));
@@ -250,6 +252,67 @@ class PaymentMethodComparisonTest extends TestCase
         $this->assertEquals(150000, $qris['active']['revenue']);
         $this->assertNull($qris['comparison']);
         $this->assertNull($qris['changes']['revenue']['value']);
+    }
+
+    public function test_a_recorded_method_comparison_survives_a_later_status_change(): void
+    {
+        $this->snapshot('2026-11-11', '2026-11-11', '2026-11-11 14:00:00');
+        $this->snapshot('2026-11-10', '2026-11-10', '2026-11-10 14:00:00');
+        $this->transaction('QRIS', '2026-11-11 09:00:00', '2026-11-11 09:10:00', 150000);
+        $older = $this->transaction(' qris ', '2026-11-10 09:00:00', '2026-11-10 09:10:00', 100000);
+
+        $recorder = app(PaymentMethodSnapshotRecorder::class);
+        $day = CarbonImmutable::parse('2026-11-10', 'Asia/Jakarta');
+        $cutoff = CarbonImmutable::parse('2026-11-10 14:00:00', 'Asia/Jakarta');
+        $snapshot = $recorder->recordCompleteDay($this->platform->id, $day, $cutoff);
+        $this->assertSame(DashboardDataset::PaymentMethods, $snapshot->dataset);
+        $this->assertSame($snapshot->id, $recorder->recordCompleteDay($this->platform->id, $day, $cutoff)->id);
+
+        $older->update(['source_status' => MarkazTransactionStatus::Failed->value]);
+        $table = $this->table('today');
+        $qris = $this->rowsByName($table)['QRIS'];
+
+        $this->assertTrue($table['comparison']['is_available']);
+        $this->assertSame(1, $qris['comparison']['success_purchases']);
+        $this->assertEquals(100000, $qris['comparison']['revenue']);
+        $this->assertSame(50.0, (float) $qris['changes']['revenue']['value']);
+    }
+
+    public function test_incomplete_method_snapshot_never_supplies_a_comparison(): void
+    {
+        $this->snapshot('2026-11-11', '2026-11-11', '2026-11-11 14:00:00');
+        $this->snapshot('2026-11-10', '2026-11-10', '2026-11-10 14:00:00');
+        $this->transaction('QRIS', '2026-11-11 09:00:00', '2026-11-11 09:10:00', 150000);
+        $this->transaction('QRIS', '2026-11-10 09:00:00', '2026-11-10 09:10:00', 100000);
+        DashboardSnapshot::factory()->for($this->platform)->create([
+            'dataset' => DashboardDataset::PaymentMethods,
+            'date_from' => '2026-11-10',
+            'date_to' => '2026-11-10',
+            'cutoff_at' => '2026-11-10 14:00:00',
+            'is_complete' => false,
+            'payload' => ['methods' => []],
+        ]);
+
+        $table = $this->table('today');
+        $this->assertFalse($table['comparison']['is_available']);
+        $this->assertNull($this->rowsByName($table)['QRIS']['comparison']);
+    }
+
+    public function test_a_method_absent_from_a_complete_recorded_hour_compares_with_zero(): void
+    {
+        $this->snapshot('2026-11-11', '2026-11-11', '2026-11-11 14:00:00');
+        $this->snapshot('2026-11-10', '2026-11-10', '2026-11-10 14:00:00');
+        $this->transaction('QRIS', '2026-11-11 09:00:00', '2026-11-11 09:10:00', 150000);
+        app(PaymentMethodSnapshotRecorder::class)->recordCompleteDay(
+            $this->platform->id,
+            CarbonImmutable::parse('2026-11-10', 'Asia/Jakarta'),
+            CarbonImmutable::parse('2026-11-10 14:00:00', 'Asia/Jakarta'),
+        );
+
+        $qris = $this->rowsByName($this->table('today'))['QRIS'];
+        $this->assertSame(0, $qris['comparison']['total_transactions']);
+        $this->assertEquals(0, $qris['comparison']['revenue']);
+        $this->assertNull($qris['comparison']['conversion']);
     }
 
     public function test_an_empty_filter_result_returns_the_empty_table_state(): void

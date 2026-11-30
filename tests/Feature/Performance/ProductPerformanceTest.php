@@ -8,6 +8,7 @@ use App\Enums\PeriodPreset;
 use App\Models\Account;
 use App\Models\DashboardSnapshot;
 use App\Models\Platform;
+use App\Models\Role;
 use App\Models\Transaction;
 use App\Services\PeriodResolverService;
 use App\Services\ProductPerformanceService;
@@ -41,7 +42,12 @@ class ProductPerformanceTest extends TestCase
 
         $this->seed(DatabaseSeeder::class);
 
-        $this->manager = Account::where('username', 'manager')->first();
+        $this->manager = Account::create([
+            'username' => 'product-performance-manager',
+            'fullname' => 'Product Performance Manager',
+            'password' => 'fixture-password',
+            'role_id' => Role::where('code_role', 'MGR')->firstOrFail()->id,
+        ]);
         $this->appA = Platform::factory()->create(['slug' => 'app-a', 'name' => 'App A']);
         $this->appB = Platform::factory()->create(['slug' => 'app-b', 'name' => 'App B']);
 
@@ -62,7 +68,7 @@ class ProductPerformanceTest extends TestCase
             ['product', 'total_transactions', 'success_purchases', 'pending_purchases', 'unsuccessful_purchases', 'revenue', 'transaction_contribution', 'revenue_contribution'],
             array_column($table['columns'], 'key'),
         );
-        $this->assertSame(['app-a:paket skd', 'app-b:paket skd'], array_column($table['rows'], 'key'));
+        $this->assertSame(['app-a:name:paket skd', 'app-b:name:paket skd'], array_column($table['rows'], 'key'));
         $this->assertSame(['Paket SKD', 'Paket SKD'], array_column($table['rows'], 'product'));
         $this->assertSame(['App A', 'App B'], array_column(array_column($table['rows'], 'platform'), 'name'));
         $this->assertSame(2, $table['rows'][0]['total_transactions']);
@@ -70,8 +76,33 @@ class ProductPerformanceTest extends TestCase
 
         $onlyB = $this->table(['app-b']);
 
-        $this->assertSame(['app-b:paket skd'], array_column($onlyB['rows'], 'key'));
+        $this->assertSame(['app-b:name:paket skd'], array_column($onlyB['rows'], 'key'));
         $this->assertSame(100.0, (float) $onlyB['rows'][0]['transaction_contribution']);
+    }
+
+    public function test_package_identity_survives_rename_and_keeps_platform_and_legacy_groups_separate(): void
+    {
+        foreach ([
+            [$this->appA, 'Paket Lama', 42],
+            [$this->appA, 'Paket Baru', 42],
+            [$this->appA, 'Paket Baru', 57],
+            [$this->appB, 'Paket Baru', 42],
+            [$this->appA, 'Paket Baru', null],
+            [$this->appA, ' PAKET  BARU ', null],
+        ] as [$platform, $name, $packageId]) {
+            $this->transaction($platform, $name, '2026-11-05 09:00:00', '2026-11-05 09:05:00', 100000, packageId: $packageId);
+        }
+
+        $table = $this->table(['app-a', 'app-b']);
+        $counts = array_column($table['rows'], 'total_transactions', 'key');
+
+        $this->assertEquals([
+            'app-a:package:42' => 2,
+            'app-a:package:57' => 1,
+            'app-b:package:42' => 1,
+            'app-a:name:paket baru' => 2,
+        ], $counts);
+        $this->assertSame(6, $table['totals']['success_purchases']);
     }
 
     public function test_ac02_search_sort_and_pages_keep_the_main_filter_divisor(): void
@@ -316,11 +347,13 @@ class ProductPerformanceTest extends TestCase
         ?MarkazTransactionStatus $status = MarkazTransactionStatus::Success,
         bool $claim = false,
         ?string $refId = null,
+        ?int $packageId = null,
     ): Transaction {
         $paid = $paidAt === null ? null : CarbonImmutable::parse($paidAt);
 
         return Transaction::factory()->forPlatform($platform)->create([
             'product' => $product,
+            'markaz_package_id' => $packageId,
             'markaz_ref_id' => $refId,
             'markaz_created_at' => $createdAt,
             'markaz_paid_at' => $paidAt,
