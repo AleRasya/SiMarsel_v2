@@ -415,4 +415,42 @@ class CreateKontenModelAlignmentTest extends TestCase
         // Laravel's built-in array cast decodes via json_decode(..., true), yielding null for malformed JSON.
         $this->assertNull($loaded->sheet);
     }
+
+    public function test_content_date_columns_serialize_as_ymd_without_timezone_shift(): void
+    {
+        $content = Content::factory()->create([
+            'created_date' => '2026-12-05',
+            'upload_date' => '2026-12-05',
+            'published_date' => '2026-12-05',
+        ]);
+
+        $fresh = $content->fresh();
+        $array = $fresh->toArray();
+
+        $this->assertSame('2026-12-05', $array['upload_date']);
+        $this->assertSame('2026-12-05', $array['created_date']);
+        $this->assertSame('2026-12-05', $array['published_date']);
+
+        $decoded = json_decode($fresh->toJson(), true);
+
+        $this->assertSame('2026-12-05', $decoded['upload_date']);
+        $this->assertSame('2026-12-05', $decoded['created_date']);
+        $this->assertSame('2026-12-05', $decoded['published_date']);
+
+        $this->assertInstanceOf(CarbonInterface::class, $fresh->upload_date);
+        $this->assertInstanceOf(CarbonInterface::class, $fresh->created_date);
+        $this->assertInstanceOf(CarbonInterface::class, $fresh->published_date);
+        $this->assertSame('2026-12-05', $fresh->upload_date->toDateString());
+        $this->assertSame('2026-12-05', $fresh->created_date->toDateString());
+        $this->assertSame('2026-12-05', $fresh->published_date->toDateString());
+
+        $withoutDeadline = Content::factory()->create([
+            'upload_date' => null,
+            'published_date' => null,
+        ]);
+
+        $nullArray = $withoutDeadline->fresh()->toArray();
+        $this->assertNull($nullArray['upload_date']);
+        $this->assertNull($nullArray['published_date']);
+    }
 }

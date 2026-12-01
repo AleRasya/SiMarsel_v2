@@ -60,15 +60,15 @@ class Content extends Model
     {
         return [
             'type_no' => 'integer',
-            'created_date' => 'date',
-            'upload_date' => 'date',
+            'created_date' => 'date:Y-m-d',
+            'upload_date' => 'date:Y-m-d',
             'sheet' => 'array',
             'script_ready_at' => 'datetime',
             'talent_done_at' => 'datetime',
             'creative_done_at' => 'datetime',
             'link_at' => 'datetime',
             'qc_at' => 'datetime',
-            'published_date' => 'date',
+            'published_date' => 'date:Y-m-d',
             'archived' => 'boolean',
             'revision' => 'integer',
         ];
