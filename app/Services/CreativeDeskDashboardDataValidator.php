@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Support\CreativeDeskDashboardFilter;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\Schema\Builder as SchemaBuilder;
 use Illuminate\Support\Facades\DB;
@@ -948,14 +949,18 @@ class CreativeDeskDashboardDataValidator
 
     private function isMarketingDivision(object $division): bool
     {
-        return strtoupper((string) $division->code_division) === 'MKT'
-            || strcasecmp((string) $division->name, 'Marketing') === 0;
+        return CreativeDeskDashboardFilter::isMarketingDivision(
+            $division->code_division !== null ? (string) $division->code_division : null,
+            $division->name !== null ? (string) $division->name : null,
+        );
     }
 
     private function isCreativeDivision(object $division): bool
     {
-        return strtoupper((string) $division->code_division) === 'CRT'
-            || strcasecmp((string) $division->name, 'Creative') === 0;
+        return CreativeDeskDashboardFilter::isCreativeDivision(
+            $division->code_division !== null ? (string) $division->code_division : null,
+            $division->name !== null ? (string) $division->name : null,
+        );
     }
 
     /**

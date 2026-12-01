@@ -11,6 +11,7 @@ Kontrak ini menjadi dasar bersama bagi endpoint fitur Dashboard berikutnya (`SAV
 | Endpoint | Route Name | Fungsi |
 |---|---|---|
 | `GET /api/creative-desk/dashboard/filters` | `api.creative-desk.dashboard.filters` | Mengambil opsi master filter global dan periode default Dashboard |
+| `GET /api/creative-desk/dashboard/kpi` | `api.creative-desk.dashboard.kpi` | Mengagregasi target dan realisasi kalender (`calendar_plans`) serta KPI individu per staff (`kpis`) secara terpisah |
 | `GET /api/creative-desk/dashboard/deadlines` | `api.creative-desk.dashboard.deadlines` | Mengklasifikasikan dan menghitung konten aktif pada kategori `Upcoming`, `Due Today`, dan `Overdue` |
 
 ## Identifier Utama
@@ -162,6 +163,203 @@ Accept: application/json
     }
 }
 ```
+
+## `GET /api/creative-desk/dashboard/kpi`
+
+Menyediakan agregasi KPI Summary dan Target Achievement dengan memproses target kalender (`calendar`) dan target KPI individu per staff (`individual`) secara terpisah. Kedua sumber tidak pernah dijumlahkan menjadi satu target dan tidak pernah digabung dalam satu `JOIN`.
+
+### Sumber Data, Grain, dan Tanggal Acuan
+
+| Bagian | Target | Grain | Tanggal Periode Target | Realisasi | Tanggal Acuan Realisasi |
+|---|---|---|---|---|---|
+| `calendar` | `SUM(calendar_plans.amount)` | `(app, type, date)` | `calendar_plans.date` | Konten unik (`COUNT(DISTINCT contents.id)`) dengan `script_status` merujuk opsi `options(key = 'script', semantic = 'Ready')` | `contents.created_date` |
+| `individual` (per staff) | `SUM(kpis.amount)` per `kpis.user_id` | `(user_id, app, type, work_date)` | `kpis.work_date` | Staff Marketing (`MKT` / `Marketing`): konten unik dengan `contents.marketing_user_id = staff` | `contents.script_ready_at` |
+| `individual` (per staff) | `SUM(kpis.amount)` per `kpis.user_id` | `(user_id, app, type, work_date)` | `kpis.work_date` | Staff Creative (`CRT` / `Creative`): konten unik dengan `contents.editor_account_id = staff` | `contents.creative_done_at` |
+
+- `contents.published_date` dan `contents.upload_date` tidak dipakai sebagai tanggal realisasi KPI.
+- Realisasi individu dihitung per staff sepanjang periode filter (tidak dicocokkan per hari terhadap `kpis.work_date`, karena tanggal kerja berbeda dengan tanggal selesai).
+- Staff pada divisi di luar `MKT`/`Marketing` dan `CRT`/`Creative`, atau akun dengan `division_id = NULL`, tetap tampil apabila memiliki target pada `kpis`, dengan `role: null`, `realization: null`, `achievement: null`, `difference: null`, dan `remaining: null`.
+- Daftar `individual` merupakan gabungan staff yang memiliki baris `kpis` pada periode terpilih dan staff Marketing/Creative yang memiliki realisasi pada periode terpilih (agar kasus realisasi ada tanpa target tetap terlihat), diurutkan berdasarkan `fullname`, lalu `id`.
+- Konten `contents.archived = true` dikecualikan; akun nonaktif (`accounts.is_active = false`) tetap dihitung.
+
+### Formula dan Aturan `NULL` vs `0`
+
+Seluruh formula dihitung di backend:
+
+- `achievement`: `(realization / target) * 100`, dibulatkan 2 desimal. Bernilai `null` jika `target` bernilai `0`, `target` tidak tersedia (`null`), atau `realization` bernilai `null` (FE menampilkan `null` sebagai `N/A`, tanpa pembagian dengan nol).
+- `difference`: `realization - target`. Bernilai `null` jika `target` atau `realization` bernilai `null`.
+- `remaining`: `max(target - realization, 0)`. Bernilai `null` jika `target` atau `realization` bernilai `null`.
+
+Pembedaan kondisi target dan realisasi:
+
+- `target_status`:
+  - `available`: `target > 0`.
+  - `zero`: ada baris target non-NULL dengan jumlah `0`.
+  - `unavailable`: tidak ada baris target pada periode/filter, atau seluruh `calendar_plans.amount` bernilai `NULL`.
+- `calendar_plans.amount = NULL` bukan angka `0`. `SUM` mengabaikan baris `NULL`; jika tidak ada baris sama sekali atau seluruh baris bernilai `NULL`, `target` dikembalikan sebagai `null` dan `target_status` sebagai `"unavailable"`.
+- `realization`: integer `>= 0` (`0` berarti tidak ada konten yang memenuhi kondisi realisasi); `null` hanya muncul pada staff dengan `role: null` (sumber realisasi tidak diketahui).
+
+### Cakupan Filter per Bagian dan Anti-Duplikasi
+
+| Filter | `calendar` (target & realisasi) | `individual` target (`kpis`) | `individual` realisasi (`contents`) |
+|---|---|---|---|
+| Periode (`month` / `date_from`+`date_to`) | Ya | Ya | Ya |
+| `apps[]` | Ya | Ya | Ya |
+| `types[]` | Ya | Ya | Ya |
+| `statuses[]` | Diabaikan | Diabaikan | Diabaikan |
+| `editor_ids[]` | Diabaikan | Ya (`kpis.user_id`) | Ya (staff yang sama) |
+| `division_ids[]` | Diabaikan | Ya | Ya (staff yang sama) |
+
+- `statuses[]` (Status Produksi) tidak dapat diterapkan pada tabel target (`calendar_plans` dan `kpis`), sehingga diabaikan pula pada realisasi agar nilai achievement tidak terdistorsi.
+- `editor_ids[]` dan `division_ids[]` diabaikan pada `calendar` karena grain `calendar_plans` tidak memiliki dimensi staff.
+- Blok `filter` pada response tetap mengembalikan seluruh parameter filter yang dikirim apa adanya.
+- Anti-duplikasi: `calendar_plans`, `kpis`, realisasi kalender, realisasi Marketing, dan realisasi Creative diagregasi lewat query terpisah tanpa saling `JOIN` dan tanpa `JOIN` ke `events`, lalu digabungkan per `account_id` di PHP. Banyak baris `kpis` pada satu slot `(app, type, date)` tidak pernah menggandakan target `calendar_plans`.
+
+### Contoh Request
+
+```http
+GET /api/creative-desk/dashboard/kpi?month=2026-12 HTTP/1.1
+Accept: application/json
+```
+
+### Contoh Response 200 OK (Normal)
+
+```json
+{
+    "data": {
+        "filter": {
+            "mode": "month",
+            "timezone": "Asia/Jakarta",
+            "month": "2026-12",
+            "date_from": "2026-12-01",
+            "date_to": "2026-12-31",
+            "start_at": "2026-12-01T00:00:00+07:00",
+            "end_at": "2026-12-31T23:59:59+07:00",
+            "apps": [],
+            "types": [],
+            "statuses": [],
+            "division_ids": [],
+            "editor_ids": []
+        },
+        "calendar": {
+            "target": 30,
+            "target_status": "available",
+            "realization": 24,
+            "achievement": 80,
+            "difference": -6,
+            "remaining": 6
+        },
+        "individual": [
+            {
+                "account_id": 2,
+                "fullname": "Dimas Creative",
+                "username": "dimas.crt",
+                "is_active": true,
+                "division": {
+                    "id": 1,
+                    "code_division": "CRT",
+                    "name": "Creative"
+                },
+                "role": "creative",
+                "target": 20,
+                "target_status": "available",
+                "realization": 18,
+                "achievement": 90,
+                "difference": -2,
+                "remaining": 2
+            }
+        ]
+    }
+}
+```
+
+### Contoh Response 200 OK (Data Kosong)
+
+```json
+{
+    "data": {
+        "filter": {
+            "mode": "month",
+            "timezone": "Asia/Jakarta",
+            "month": "2026-08",
+            "date_from": "2026-08-01",
+            "date_to": "2026-08-31",
+            "start_at": "2026-08-01T00:00:00+07:00",
+            "end_at": "2026-08-31T23:59:59+07:00",
+            "apps": [],
+            "types": [],
+            "statuses": [],
+            "division_ids": [],
+            "editor_ids": []
+        },
+        "calendar": {
+            "target": null,
+            "target_status": "unavailable",
+            "realization": 0,
+            "achievement": null,
+            "difference": null,
+            "remaining": null
+        },
+        "individual": []
+    }
+}
+```
+
+### Contoh Response 200 OK (Target 0)
+
+```json
+{
+    "data": {
+        "filter": {
+            "mode": "month",
+            "timezone": "Asia/Jakarta",
+            "month": "2026-12",
+            "date_from": "2026-12-01",
+            "date_to": "2026-12-31",
+            "start_at": "2026-12-01T00:00:00+07:00",
+            "end_at": "2026-12-31T23:59:59+07:00",
+            "apps": ["app:1"],
+            "types": ["Video"],
+            "statuses": [],
+            "division_ids": [],
+            "editor_ids": []
+        },
+        "calendar": {
+            "target": 0,
+            "target_status": "zero",
+            "realization": 3,
+            "achievement": null,
+            "difference": 3,
+            "remaining": 0
+        },
+        "individual": [
+            {
+                "account_id": 2,
+                "fullname": "Dimas Creative",
+                "username": "dimas.crt",
+                "is_active": true,
+                "division": {
+                    "id": 1,
+                    "code_division": "CRT",
+                    "name": "Creative"
+                },
+                "role": "creative",
+                "target": 0,
+                "target_status": "zero",
+                "realization": 2,
+                "achievement": null,
+                "difference": 2,
+                "remaining": 0
+            }
+        ]
+    }
+}
+```
+
+### Error
+
+- `401 Unauthenticated`: request tanpa sesi login (mengikuti bagian Respons Error di bawah).
+- `422 Unprocessable Entity`: parameter periode atau filter invalid (mengikuti seluruh aturan validasi `CreativeDeskDashboardFilterRequest` pada bagian Respons Error).
 
 ## `GET /api/creative-desk/dashboard/deadlines`
 
