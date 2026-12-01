@@ -5,7 +5,7 @@ import { defaultFilter, toQueryString } from './filter';
 const usedOn = new Intl.DateTimeFormat('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
 
 function formatUsedOn(date) {
-    return date ? usedOn.format(new Date(`${date}T00:00:00`)) : '—';
+    return date ? usedOn.format(new Date(`${date}T00:00:00`)) : 'Belum tersedia';
 }
 
 /**
