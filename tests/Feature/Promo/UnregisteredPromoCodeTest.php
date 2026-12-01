@@ -109,6 +109,34 @@ class UnregisteredPromoCodeTest extends TestCase
         $this->assertSame(2, TransactionPromoCode::unmapped()->count());
     }
 
+    public function test_successful_claim_without_paid_date_stays_in_alert_and_enters_reports_only_after_payment_date_is_known(): void
+    {
+        $transaction = Transaction::factory()->for($this->jadiasn)->create([
+            'paid_date' => null,
+            'paid_time' => null,
+            'promo_code' => ['CLAIMTEST'],
+            'is_claim_coupon' => true,
+            'nominal' => 102000,
+            'net_nominal' => 100000,
+        ]);
+
+        $alert = $this->alert()['data'][0];
+        $this->assertSame('CLAIMTEST', $alert['code']);
+        $this->assertSame(1, $alert['usages_count']);
+        $this->assertNull($alert['first_used_on']);
+        $this->assertNull($alert['last_used_on']);
+
+        $url = '/api/promo-analysis/codes?year=2026&month=9';
+        $this->getJson($url)->assertOk()->assertJsonCount(0, 'data');
+
+        $transaction->update(['paid_date' => '2026-09-10', 'paid_time' => '10:00:00']);
+
+        $this->getJson($url)->assertOk()
+            ->assertJsonPath('data.0.code', 'CLAIMTEST')
+            ->assertJsonPath('data.0.usages', 1)
+            ->assertJsonPath('data.0.revenue', 0);
+    }
+
     public function test_registered_codes_are_not_in_the_alert_even_when_never_used(): void
     {
         app(PromoCodeService::class)->create($this->jadiasn->id, 'UNUSED26');

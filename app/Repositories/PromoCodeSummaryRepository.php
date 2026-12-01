@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * Rekap per kode promo and its usage detail, built on the credited usages of the promo analysis filter:
  * one usage per code occurrence, and the full nominal credited to the code in the highest position.
- * Funnel and source labels are the names saved on each usage, so renaming a master never relabels history.
+ * Funnel and source IDs come from usage snapshots. Labels follow the current master when available.
  */
 class PromoCodeSummaryRepository
 {
@@ -234,8 +234,8 @@ class PromoCodeSummaryRepository
     }
 
     /**
-     * Credited usages with their funnel and source labels: the name saved on the usage, or the current master
-     * name only when an older usage has no saved name. The ids stay the snapshot ids.
+     * Credited usages use current master labels, falling back to saved labels for deleted masters.
+     * Classification IDs stay tied to each usage snapshot.
      */
     private function labelledUsages(PromoAnalysisFilter $filter): Builder
     {
@@ -244,8 +244,8 @@ class PromoCodeSummaryRepository
             ->leftJoin('funnels', 'funnels.id', '=', 'usages.funnel_id')
             ->leftJoin('promo_sources', 'promo_sources.id', '=', 'usages.source_id')
             ->selectRaw(
-                "usages.*, COALESCE(NULLIF(usages.funnel_name_snapshot, ''), funnels.name) as funnel_name, "
-                ."COALESCE(NULLIF(usages.source_name_snapshot, ''), promo_sources.name) as source_name"
+                "usages.*, COALESCE(funnels.name, NULLIF(usages.funnel_name_snapshot, '')) as funnel_name, "
+                ."COALESCE(promo_sources.name, NULLIF(usages.source_name_snapshot, '')) as source_name"
             );
     }
 
