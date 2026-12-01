@@ -22,6 +22,22 @@
 
     --radius-panel: 14px;
 
+    /* CreativeDesk (FigCraft "SiMarsel Visual Direction", Alternatif B). Dark values live in [data-theme='dark'] below. */
+    --font-cd: 'Mulish', ui-sans-serif, system-ui, sans-serif;
+    --color-cd-surface: #ffffff;
+    --color-cd-surface-2: #f8fafb;
+    --color-cd-section: #f0f4f8;
+    --color-cd-line: #e2e7ec;
+    --color-cd-line-strong: #7d8995;
+    --color-cd-ink: #17212b;
+    --color-cd-muted: #556270;
+    --color-cd-accent: #3d5a80;
+    --color-cd-accent-hover: #324b6b;
+    --color-cd-accent-tint: #e8eef5;
+    --color-cd-on-accent: #ffffff;
+    --color-cd-danger: #cf0f47;
+    --color-cd-danger-tint: #ffdede;
+
     --animate-shimmer: shimmer 1.4s ease-in-out infinite;
 
     @keyframes shimmer {
@@ -36,4 +52,32 @@
 
 [x-cloak] {
     display: none !important;
+}
+
+/* Only CreativeDesk pages set data-theme, so the rest of SiMarsel keeps its own canvas and colours. */
+[data-theme] {
+    --color-canvas: var(--color-cd-surface);
+}
+
+[data-theme='dark'] {
+    color-scheme: dark;
+
+    --color-cd-surface: #151b22;
+    --color-cd-surface-2: #1b232c;
+    --color-cd-section: #18212b;
+    --color-cd-line: #26303a;
+    --color-cd-line-strong: #5f6b78;
+    --color-cd-ink: #e8edf2;
+    --color-cd-muted: #9aa6b2;
+    --color-cd-accent: #8fb0d6;
+    --color-cd-accent-hover: #a6c1e0;
+    --color-cd-accent-tint: #1e2a38;
+    --color-cd-on-accent: #151b22;
+    --color-cd-danger: #ff6b8e;
+    --color-cd-danger-tint: #3a1220;
+
+    /* Layout footer and body text follow the dark surface too. */
+    --color-line: var(--color-cd-line);
+    --color-label: var(--color-cd-muted);
+    --color-ink: var(--color-cd-ink);
 }

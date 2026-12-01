@@ -38,7 +38,7 @@ class PageAccessTest extends TestCase
     {
         $this->actingAs($this->manager)->get('/dashboard')
             ->assertOk()
-            ->assertSeeInOrder(['Analitik', 'Dashboard', 'Pekerjaan', 'Tasklist', 'Penjualan &amp; Pemasaran', 'Manajemen Promo', 'Sistem', 'Keluar', 'Akun Aktif'], false)
+            ->assertSeeInOrder(['Analitik', 'Dashboard', 'Pekerjaan', 'Tasklist', 'Penjualan &amp; Pemasaran', 'Manajemen Promo', 'CreativeDesk', 'Sistem', 'Keluar', 'Akun Aktif'], false)
             ->assertSee('x-dialog="open && !desktop"', false)
             ->assertSeeInOrder(['id="sidebar-dialog"', 'x-dialog="open && !desktop"', 'x-show="open"', 'id="sidebar"', '</aside>', '<main'], false)
             ->assertSee(':inert="!desktop && !open"', false)
@@ -59,9 +59,12 @@ class PageAccessTest extends TestCase
         $this->assertMatchesRegularExpression('/href="'.preg_quote(route('dashboard'), '/').'"[^>]*aria-current="page"/s', $analytics);
         $this->assertSame(1, substr_count($sidebar, 'aria-current="page"'));
 
-        foreach (['Analisis Performa', 'Ringkasan', 'Produk', 'sidebar-submenu', '/performance/products'] as $legacy) {
+        foreach (['Analisis Performa', 'Ringkasan', 'Produk', '/performance/products'] as $legacy) {
             $this->assertStringNotContainsString($legacy, $sidebar);
         }
+
+        // The legacy analytics submenu is gone; the CreativeDesk group has its own submenu.
+        $this->assertStringNotContainsString('sidebar-submenu', (string) str($sidebar)->betweenFirst('aria-label="Analitik"', '</nav>'));
     }
 
     public function test_direct_and_nested_active_sidebar_links_use_the_same_contrasted_treatment(): void

@@ -15,11 +15,15 @@ export default defineConfig({
                 'resources/js/pages/performance/index.js',
                 'resources/js/pages/tasks/index.js',
                 'resources/js/pages/promo/index.js',
+                'resources/js/pages/creativedesk/dashboard.js',
             ],
             refresh: true,
             fonts: [
                 bunny('Instrument Sans', {
                     weights: [400, 500, 600, 700],
+                }),
+                bunny('Mulish', {
+                    weights: [400, 600, 700],
                 }),
             ],
         }),
