@@ -26,7 +26,7 @@
                 type="button"
                 @click="openWorksheet()"
                 class="inline-flex h-9 items-center justify-center rounded-lg border px-3.5 text-sm font-medium transition-colors"
-                :class="darkMode ? 'border-[#2B3746] bg-[#161E27] text-[#CBD5E1] hover:bg-[#1E293B]' : 'border-[#D5DDE5] bg-white text-[#334155] hover:bg-[#F8FAFC]'"
+                :class="darkMode ? 'border-field-line bg-[#161E27] text-[#CBD5E1] hover:bg-[#1E293B]' : 'border-field-line bg-white text-[#334155] hover:bg-[#F8FAFC]'"
             >
                 Batal
             </button>
@@ -61,9 +61,9 @@
             {{-- Section 1: Tipe & Metadata Dasar --}}
             <section
                 class="rounded-2xl border p-5"
-                :class="darkMode ? 'border-[#25303D] bg-[#141B23]' : 'border-[#E2E8F0] bg-white'"
+                :class="darkMode ? 'border-tile-line bg-[#141B23]' : 'border-tile-line bg-white'"
             >
-                <div class="mb-4 flex flex-col gap-3 border-b pb-4 sm:flex-row sm:items-center sm:justify-between" :class="darkMode ? 'border-[#25303D]' : 'border-[#EEF2F6]'">
+                <div class="mb-4 flex flex-col gap-3 border-b pb-4 sm:flex-row sm:items-center sm:justify-between" :class="darkMode ? 'border-tile-line' : 'border-tile-line'">
                     <div>
                         <h2 class="text-sm font-semibold">Tipe &amp; metadata dasar</h2>
                         <p class="mt-0.5 text-xs" :class="darkMode ? 'text-[#94A3B8]' : 'text-[#64748B]'">
@@ -116,7 +116,7 @@
                             @change="markDirty(); delete formErrors.app"
                             class="h-10 w-full rounded-lg border px-3 text-sm focus:border-[#3D5A80] focus:outline-none"
                             :class="[
-                                darkMode ? 'border-[#2B3746] bg-[#0F141A] text-[#E8EDF2]' : 'border-[#D5DDE5] bg-white text-[#17212B]',
+                                darkMode ? 'border-field-line bg-field text-[#E8EDF2]' : 'border-field-line bg-field text-[#17212B]',
                                 formErrors.app ? 'border-[#DC2626]' : ''
                             ]"
                         >
@@ -137,7 +137,7 @@
                             x-model="form.priority"
                             @change="markDirty()"
                             class="h-10 w-full rounded-lg border px-3 text-sm focus:border-[#3D5A80] focus:outline-none"
-                            :class="darkMode ? 'border-[#2B3746] bg-[#0F141A] text-[#E8EDF2]' : 'border-[#D5DDE5] bg-white text-[#17212B]'"
+                            :class="darkMode ? 'border-field-line bg-field text-[#E8EDF2]' : 'border-field-line bg-field text-[#17212B]'"
                         >
                             <template x-for="prio in options.priorities" :key="prio.id">
                                 <option :value="prio.id" x-text="prio.label"></option>
@@ -157,7 +157,7 @@
                             placeholder="Tulis judul konten yang jelas dan ringkas"
                             class="h-10 w-full rounded-lg border px-3 text-sm focus:border-[#3D5A80] focus:outline-none"
                             :class="[
-                                darkMode ? 'border-[#2B3746] bg-[#0F141A] text-[#E8EDF2] placeholder:text-[#64748B]' : 'border-[#D5DDE5] bg-white text-[#17212B] placeholder:text-[#94A3B8]',
+                                darkMode ? 'border-field-line bg-field text-[#E8EDF2] placeholder:text-[#64748B]' : 'border-field-line bg-field text-[#17212B] placeholder:text-[#94A3B8]',
                                 formErrors.title ? 'border-[#DC2626]' : ''
                             ]"
                         />
@@ -175,7 +175,7 @@
                             @change="markDirty(); delete formErrors.upload_date"
                             class="h-10 w-full rounded-lg border px-3 text-sm focus:border-[#3D5A80] focus:outline-none"
                             :class="[
-                                darkMode ? 'border-[#2B3746] bg-[#0F141A] text-[#E8EDF2]' : 'border-[#D5DDE5] bg-white text-[#17212B]',
+                                darkMode ? 'border-field-line bg-field text-[#E8EDF2]' : 'border-field-line bg-field text-[#17212B]',
                                 formErrors.upload_date ? 'border-[#DC2626]' : ''
                             ]"
                         />
@@ -196,7 +196,7 @@
                             @input="markDirty()"
                             placeholder="Arahan singkat untuk tim produksi"
                             class="h-10 w-full rounded-lg border px-3 text-sm focus:border-[#3D5A80] focus:outline-none"
-                            :class="darkMode ? 'border-[#2B3746] bg-[#0F141A] text-[#E8EDF2] placeholder:text-[#64748B]' : 'border-[#D5DDE5] bg-white text-[#17212B] placeholder:text-[#94A3B8]'"
+                            :class="darkMode ? 'border-field-line bg-field text-[#E8EDF2] placeholder:text-[#64748B]' : 'border-field-line bg-field text-[#17212B] placeholder:text-[#94A3B8]'"
                         />
                     </div>
 
@@ -210,7 +210,7 @@
                             @input="markDirty()"
                             placeholder="Contoh: Edukasi fitur baru, Checklist mingguan"
                             class="h-10 w-full rounded-lg border px-3 text-sm focus:border-[#3D5A80] focus:outline-none"
-                            :class="darkMode ? 'border-[#2B3746] bg-[#0F141A] text-[#E8EDF2] placeholder:text-[#64748B]' : 'border-[#D5DDE5] bg-white text-[#17212B] placeholder:text-[#94A3B8]'"
+                            :class="darkMode ? 'border-field-line bg-field text-[#E8EDF2] placeholder:text-[#64748B]' : 'border-field-line bg-field text-[#17212B] placeholder:text-[#94A3B8]'"
                         />
                     </div>
                 </div>
@@ -221,7 +221,7 @@
                 {{-- Talent & Konsep --}}
                 <section
                     class="rounded-2xl border p-5"
-                    :class="darkMode ? 'border-[#25303D] bg-[#141B23]' : 'border-[#E2E8F0] bg-white'"
+                    :class="darkMode ? 'border-tile-line bg-[#141B23]' : 'border-tile-line bg-white'"
                 >
                     <h2 class="mb-4 text-sm font-semibold">Talent &amp; konsep Video</h2>
                     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -233,10 +233,10 @@
                                 x-model="form.talent_name"
                                 @change="markDirty()"
                                 class="h-10 w-full rounded-lg border px-3 text-sm focus:border-[#3D5A80] focus:outline-none"
-                                :class="darkMode ? 'border-[#2B3746] bg-[#0F141A] text-[#E8EDF2]' : 'border-[#D5DDE5] bg-white text-[#17212B]'"
+                                :class="darkMode ? 'border-field-line bg-field text-[#E8EDF2]' : 'border-field-line bg-field text-[#17212B]'"
                             >
                                 <option value="">Belum dipilih</option>
-                                <template x-for="tal in options.talents" :key="tal.id">
+                                <template x-for="tal in options.talentNames" :key="tal.id">
                                     <option :value="tal.id" x-text="tal.label"></option>
                                 </template>
                             </select>
@@ -250,7 +250,7 @@
                                 x-model="form.talent_status"
                                 @change="markDirty()"
                                 class="h-10 w-full rounded-lg border px-3 text-sm focus:border-[#3D5A80] focus:outline-none"
-                                :class="darkMode ? 'border-[#2B3746] bg-[#0F141A] text-[#E8EDF2]' : 'border-[#D5DDE5] bg-white text-[#17212B]'"
+                                :class="darkMode ? 'border-field-line bg-field text-[#E8EDF2]' : 'border-field-line bg-field text-[#17212B]'"
                             >
                                 <template x-for="ts in options.talentStatuses" :key="ts.id">
                                     <option :value="ts.id" x-text="ts.label"></option>
@@ -268,7 +268,7 @@
                                 @input="markDirty()"
                                 placeholder="Ringkas alur, angle kamera, atau target audiens video"
                                 class="w-full rounded-lg border p-3 text-sm focus:border-[#3D5A80] focus:outline-none"
-                                :class="darkMode ? 'border-[#2B3746] bg-[#0F141A] text-[#E8EDF2] placeholder:text-[#64748B]' : 'border-[#D5DDE5] bg-white text-[#17212B] placeholder:text-[#94A3B8]'"
+                                :class="darkMode ? 'border-field-line bg-field text-[#E8EDF2] placeholder:text-[#64748B]' : 'border-field-line bg-field text-[#17212B] placeholder:text-[#94A3B8]'"
                             ></textarea>
                         </div>
                     </div>
@@ -277,7 +277,7 @@
                 {{-- Naskah & Tahapan Video --}}
                 <section
                     class="rounded-2xl border p-5"
-                    :class="darkMode ? 'border-[#25303D] bg-[#141B23]' : 'border-[#E2E8F0] bg-white'"
+                    :class="darkMode ? 'border-tile-line bg-[#141B23]' : 'border-tile-line bg-white'"
                 >
                     <div class="mb-4 flex items-center justify-between">
                         <div>
@@ -290,7 +290,7 @@
                             type="button"
                             @click="addVideoStage()"
                             class="inline-flex h-8 items-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition-colors"
-                            :class="darkMode ? 'border-[#2B3746] bg-[#161E27] text-[#E8EDF2] hover:bg-[#1E293B]' : 'border-[#D5DDE5] bg-white text-[#17212B] hover:bg-[#F8FAFC]'"
+                            :class="darkMode ? 'border-field-line bg-[#161E27] text-[#E8EDF2] hover:bg-[#1E293B]' : 'border-field-line bg-white text-[#17212B] hover:bg-[#F8FAFC]'"
                         >
                             <span>+ Tambah tahapan</span>
                         </button>
@@ -299,8 +299,7 @@
                     <div class="space-y-4">
                         <template x-for="(stage, idx) in form.video.stages" :key="stage.id">
                             <div
-                                class="rounded-xl border p-4"
-                                :class="darkMode ? 'border-[#25303D] bg-[#0F141A]' : 'border-[#E2E8F0] bg-[#FAFBFD]'"
+                                class="rounded-xl border border-tile-line bg-tile p-4"
                             >
                                 <div class="mb-3 flex items-center justify-between gap-2">
                                     <div class="flex items-center gap-2">
@@ -313,8 +312,8 @@
                                             type="text"
                                             x-model="stage.label"
                                             @input="markDirty()"
-                                            class="h-7 rounded-md border bg-transparent px-2 text-xs font-semibold focus:border-[#3D5A80] focus:outline-none"
-                                            :class="darkMode ? 'border-[#2B3746] text-[#E8EDF2]' : 'border-[#D5DDE5] text-[#17212B]'"
+                                            class="h-7 rounded-md border border-field-line px-2 text-xs font-semibold focus:border-[#3D5A80] focus:outline-none"
+                                            :class="darkMode ? 'bg-field text-[#E8EDF2]' : 'bg-white text-[#17212B]'"
                                         />
                                     </div>
                                     <button
@@ -339,7 +338,7 @@
                                             @input="markDirty()"
                                             placeholder="Tulis dialog atau naskah untuk tahapan ini"
                                             class="w-full rounded-lg border p-2.5 text-sm focus:border-[#3D5A80] focus:outline-none"
-                                            :class="darkMode ? 'border-[#2B3746] bg-[#141B23] text-[#E8EDF2] placeholder:text-[#64748B]' : 'border-[#D5DDE5] bg-white text-[#17212B] placeholder:text-[#94A3B8]'"
+                                            :class="darkMode ? 'border-field-line bg-field text-[#E8EDF2] placeholder:text-[#64748B]' : 'border-field-line bg-white text-[#17212B] placeholder:text-[#94A3B8]'"
                                         ></textarea>
                                     </div>
 
@@ -354,7 +353,7 @@
                                                 @input="markDirty(); stage.footage_status = stage.footage_url ? 'ready' : 'empty'"
                                                 placeholder="https://drive.google.com/..."
                                                 class="h-9 w-full rounded-lg border px-2.5 text-xs focus:border-[#3D5A80] focus:outline-none"
-                                                :class="darkMode ? 'border-[#2B3746] bg-[#141B23] text-[#E8EDF2] placeholder:text-[#64748B]' : 'border-[#D5DDE5] bg-white text-[#17212B] placeholder:text-[#94A3B8]'"
+                                                :class="darkMode ? 'border-field-line bg-field text-[#E8EDF2] placeholder:text-[#64748B]' : 'border-field-line bg-white text-[#17212B] placeholder:text-[#94A3B8]'"
                                             />
                                             <div x-show="stage.footage_status === 'error'" class="mt-1 flex items-center gap-1.5 text-[11px] text-[#DC2626]">
                                                 <span>Unggah file gagal. Periksa tautan atau unggah ulang.</span>
@@ -376,7 +375,7 @@
                                                 @input="markDirty()"
                                                 placeholder="B-roll, teks layar, atau tempo cut"
                                                 class="h-9 w-full rounded-lg border px-2.5 text-xs focus:border-[#3D5A80] focus:outline-none"
-                                                :class="darkMode ? 'border-[#2B3746] bg-[#141B23] text-[#E8EDF2] placeholder:text-[#64748B]' : 'border-[#D5DDE5] bg-white text-[#17212B] placeholder:text-[#94A3B8]'"
+                                                :class="darkMode ? 'border-field-line bg-field text-[#E8EDF2] placeholder:text-[#64748B]' : 'border-field-line bg-white text-[#17212B] placeholder:text-[#94A3B8]'"
                                             />
                                         </div>
                                     </div>
@@ -389,7 +388,7 @@
                 {{-- Caption Video: Vertikal (TikTok di atas, Instagram di bawah) --}}
                 <section
                     class="rounded-2xl border p-5"
-                    :class="darkMode ? 'border-[#25303D] bg-[#141B23]' : 'border-[#E2E8F0] bg-white'"
+                    :class="darkMode ? 'border-tile-line bg-[#141B23]' : 'border-tile-line bg-white'"
                 >
                     <h2 class="mb-4 text-sm font-semibold">Caption publikasi Video</h2>
                     <div class="space-y-4">
@@ -406,7 +405,7 @@
                                 @input="markDirty()"
                                 placeholder="Tulis caption ringkas dan hashtag untuk TikTok"
                                 class="w-full rounded-lg border p-3 text-sm focus:border-[#3D5A80] focus:outline-none"
-                                :class="darkMode ? 'border-[#2B3746] bg-[#0F141A] text-[#E8EDF2] placeholder:text-[#64748B]' : 'border-[#D5DDE5] bg-white text-[#17212B] placeholder:text-[#94A3B8]'"
+                                :class="darkMode ? 'border-field-line bg-field text-[#E8EDF2] placeholder:text-[#64748B]' : 'border-field-line bg-field text-[#17212B] placeholder:text-[#94A3B8]'"
                             ></textarea>
                         </div>
 
@@ -423,7 +422,7 @@
                                 @input="markDirty()"
                                 placeholder="Tulis caption lengkap dan CTA untuk Instagram Reels"
                                 class="w-full rounded-lg border p-3 text-sm focus:border-[#3D5A80] focus:outline-none"
-                                :class="darkMode ? 'border-[#2B3746] bg-[#0F141A] text-[#E8EDF2] placeholder:text-[#64748B]' : 'border-[#D5DDE5] bg-white text-[#17212B] placeholder:text-[#94A3B8]'"
+                                :class="darkMode ? 'border-field-line bg-field text-[#E8EDF2] placeholder:text-[#64748B]' : 'border-field-line bg-field text-[#17212B] placeholder:text-[#94A3B8]'"
                             ></textarea>
                         </div>
                     </div>
@@ -434,7 +433,7 @@
             <div x-show="form.type === 'Carousel'" class="space-y-5">
                 <section
                     class="rounded-2xl border p-5"
-                    :class="darkMode ? 'border-[#25303D] bg-[#141B23]' : 'border-[#E2E8F0] bg-white'"
+                    :class="darkMode ? 'border-tile-line bg-[#141B23]' : 'border-tile-line bg-white'"
                 >
                     <div class="mb-4 flex items-center justify-between">
                         <div>
@@ -447,7 +446,7 @@
                             type="button"
                             @click="addCarouselSlide()"
                             class="inline-flex h-8 items-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition-colors"
-                            :class="darkMode ? 'border-[#2B3746] bg-[#161E27] text-[#E8EDF2] hover:bg-[#1E293B]' : 'border-[#D5DDE5] bg-white text-[#17212B] hover:bg-[#F8FAFC]'"
+                            :class="darkMode ? 'border-field-line bg-[#161E27] text-[#E8EDF2] hover:bg-[#1E293B]' : 'border-field-line bg-white text-[#17212B] hover:bg-[#F8FAFC]'"
                         >
                             <span>+ Tambah slide</span>
                         </button>
@@ -456,8 +455,7 @@
                     <div class="space-y-3.5">
                         <template x-for="(slide, idx) in form.carousel.slides" :key="slide.id">
                             <div
-                                class="rounded-xl border p-4"
-                                :class="darkMode ? 'border-[#25303D] bg-[#0F141A]' : 'border-[#E2E8F0] bg-[#FAFBFD]'"
+                                class="rounded-xl border border-tile-line bg-tile p-4"
                             >
                                 <div class="mb-3 flex items-center justify-between gap-2">
                                     <div class="flex items-center gap-2">
@@ -470,8 +468,8 @@
                                             type="text"
                                             x-model="slide.label"
                                             @input="markDirty()"
-                                            class="h-7 rounded-md border bg-transparent px-2 text-xs font-semibold focus:border-[#3D5A80] focus:outline-none"
-                                            :class="darkMode ? 'border-[#2B3746] text-[#E8EDF2]' : 'border-[#D5DDE5] text-[#17212B]'"
+                                            class="h-7 rounded-md border border-field-line px-2 text-xs font-semibold focus:border-[#3D5A80] focus:outline-none"
+                                            :class="darkMode ? 'bg-field text-[#E8EDF2]' : 'bg-white text-[#17212B]'"
                                         />
                                     </div>
                                     <button
@@ -496,7 +494,7 @@
                                             @input="markDirty()"
                                             placeholder="Headline atau poin utama pada slide ini"
                                             class="w-full rounded-lg border p-2.5 text-sm focus:border-[#3D5A80] focus:outline-none"
-                                            :class="darkMode ? 'border-[#2B3746] bg-[#141B23] text-[#E8EDF2] placeholder:text-[#64748B]' : 'border-[#D5DDE5] bg-white text-[#17212B] placeholder:text-[#94A3B8]'"
+                                            :class="darkMode ? 'border-field-line bg-field text-[#E8EDF2] placeholder:text-[#64748B]' : 'border-field-line bg-white text-[#17212B] placeholder:text-[#94A3B8]'"
                                         ></textarea>
                                     </div>
                                     <div>
@@ -509,7 +507,7 @@
                                             @input="markDirty()"
                                             placeholder="Komposisi, ilustrasi, atau penekanan warna"
                                             class="w-full rounded-lg border p-2.5 text-sm focus:border-[#3D5A80] focus:outline-none"
-                                            :class="darkMode ? 'border-[#2B3746] bg-[#141B23] text-[#E8EDF2] placeholder:text-[#64748B]' : 'border-[#D5DDE5] bg-white text-[#17212B] placeholder:text-[#94A3B8]'"
+                                            :class="darkMode ? 'border-field-line bg-field text-[#E8EDF2] placeholder:text-[#64748B]' : 'border-field-line bg-white text-[#17212B] placeholder:text-[#94A3B8]'"
                                         ></textarea>
                                     </div>
                                 </div>
@@ -520,7 +518,7 @@
 
                 <section
                     class="rounded-2xl border p-5"
-                    :class="darkMode ? 'border-[#25303D] bg-[#141B23]' : 'border-[#E2E8F0] bg-white'"
+                    :class="darkMode ? 'border-tile-line bg-[#141B23]' : 'border-tile-line bg-white'"
                 >
                     <div class="mb-1.5 flex items-center justify-between">
                         <label class="text-sm font-semibold">Caption Instagram</label>
@@ -532,7 +530,7 @@
                         @input="markDirty()"
                         placeholder="Tulis caption Instagram untuk konten Carousel ini"
                         class="mt-2 w-full rounded-lg border p-3 text-sm focus:border-[#3D5A80] focus:outline-none"
-                        :class="darkMode ? 'border-[#2B3746] bg-[#0F141A] text-[#E8EDF2] placeholder:text-[#64748B]' : 'border-[#D5DDE5] bg-white text-[#17212B] placeholder:text-[#94A3B8]'"
+                        :class="darkMode ? 'border-field-line bg-field text-[#E8EDF2] placeholder:text-[#64748B]' : 'border-field-line bg-field text-[#17212B] placeholder:text-[#94A3B8]'"
                     ></textarea>
                 </section>
             </div>
@@ -541,7 +539,7 @@
             <div x-show="form.type === 'Singlepost'" class="space-y-5">
                 <section
                     class="rounded-2xl border p-5"
-                    :class="darkMode ? 'border-[#25303D] bg-[#141B23]' : 'border-[#E2E8F0] bg-white'"
+                    :class="darkMode ? 'border-tile-line bg-[#141B23]' : 'border-tile-line bg-white'"
                 >
                     <h2 class="mb-1 text-sm font-semibold">Brief Singlepost</h2>
                     <p class="mb-4 text-xs" :class="darkMode ? 'text-[#94A3B8]' : 'text-[#64748B]'">
@@ -559,7 +557,7 @@
                                 @input="markDirty()"
                                 placeholder="Tautan referensi, riset, atau catatan sumber"
                                 class="h-10 w-full rounded-lg border px-3 text-sm focus:border-[#3D5A80] focus:outline-none"
-                                :class="darkMode ? 'border-[#2B3746] bg-[#0F141A] text-[#E8EDF2] placeholder:text-[#64748B]' : 'border-[#D5DDE5] bg-white text-[#17212B] placeholder:text-[#94A3B8]'"
+                                :class="darkMode ? 'border-field-line bg-field text-[#E8EDF2] placeholder:text-[#64748B]' : 'border-field-line bg-field text-[#17212B] placeholder:text-[#94A3B8]'"
                             />
                         </div>
 
@@ -573,7 +571,7 @@
                                 @input="markDirty()"
                                 placeholder="Kalimat utama yang tampil besar di gambar"
                                 class="h-10 w-full rounded-lg border px-3 text-sm focus:border-[#3D5A80] focus:outline-none"
-                                :class="darkMode ? 'border-[#2B3746] bg-[#0F141A] text-[#E8EDF2] placeholder:text-[#64748B]' : 'border-[#D5DDE5] bg-white text-[#17212B] placeholder:text-[#94A3B8]'"
+                                :class="darkMode ? 'border-field-line bg-field text-[#E8EDF2] placeholder:text-[#64748B]' : 'border-field-line bg-field text-[#17212B] placeholder:text-[#94A3B8]'"
                             />
                         </div>
 
@@ -587,7 +585,7 @@
                                 @input="markDirty()"
                                 placeholder="Gaya visual, warna dominan, elemen grafis atau foto"
                                 class="w-full rounded-lg border p-3 text-sm focus:border-[#3D5A80] focus:outline-none"
-                                :class="darkMode ? 'border-[#2B3746] bg-[#0F141A] text-[#E8EDF2] placeholder:text-[#64748B]' : 'border-[#D5DDE5] bg-white text-[#17212B] placeholder:text-[#94A3B8]'"
+                                :class="darkMode ? 'border-field-line bg-field text-[#E8EDF2] placeholder:text-[#64748B]' : 'border-field-line bg-field text-[#17212B] placeholder:text-[#94A3B8]'"
                             ></textarea>
                         </div>
 
@@ -601,7 +599,7 @@
                                 @input="markDirty()"
                                 placeholder="Poin ringkas dan ajakan tindakan yang diletakkan pada gambar"
                                 class="w-full rounded-lg border p-3 text-sm focus:border-[#3D5A80] focus:outline-none"
-                                :class="darkMode ? 'border-[#2B3746] bg-[#0F141A] text-[#E8EDF2] placeholder:text-[#64748B]' : 'border-[#D5DDE5] bg-white text-[#17212B] placeholder:text-[#94A3B8]'"
+                                :class="darkMode ? 'border-field-line bg-field text-[#E8EDF2] placeholder:text-[#64748B]' : 'border-field-line bg-field text-[#17212B] placeholder:text-[#94A3B8]'"
                             ></textarea>
                         </div>
                     </div>
@@ -609,7 +607,7 @@
 
                 <section
                     class="rounded-2xl border p-5"
-                    :class="darkMode ? 'border-[#25303D] bg-[#141B23]' : 'border-[#E2E8F0] bg-white'"
+                    :class="darkMode ? 'border-tile-line bg-[#141B23]' : 'border-tile-line bg-white'"
                 >
                     <div class="mb-1.5 flex items-center justify-between">
                         <label class="text-sm font-semibold">Caption Instagram</label>
@@ -621,7 +619,7 @@
                         @input="markDirty()"
                         placeholder="Tulis caption Instagram untuk konten Singlepost ini"
                         class="mt-2 w-full rounded-lg border p-3 text-sm focus:border-[#3D5A80] focus:outline-none"
-                        :class="darkMode ? 'border-[#2B3746] bg-[#0F141A] text-[#E8EDF2] placeholder:text-[#64748B]' : 'border-[#D5DDE5] bg-white text-[#17212B] placeholder:text-[#94A3B8]'"
+                        :class="darkMode ? 'border-field-line bg-field text-[#E8EDF2] placeholder:text-[#64748B]' : 'border-field-line bg-field text-[#17212B] placeholder:text-[#94A3B8]'"
                     ></textarea>
                 </section>
             </div>
@@ -629,7 +627,7 @@
             {{-- Bottom Action Bar --}}
             <div
                 class="flex flex-col-reverse gap-2 rounded-2xl border p-4 sm:flex-row sm:items-center sm:justify-between"
-                :class="darkMode ? 'border-[#25303D] bg-[#141B23]' : 'border-[#E2E8F0] bg-white'"
+                :class="darkMode ? 'border-tile-line bg-[#141B23]' : 'border-tile-line bg-white'"
             >
                 <p class="text-xs" :class="darkMode ? 'text-[#94A3B8]' : 'text-[#64748B]'">
                     Pastikan kolom wajib Apps dan Judul konten sudah terisi sebelum menyimpan.
@@ -639,7 +637,7 @@
                         type="button"
                         @click="openWorksheet()"
                         class="inline-flex h-9 items-center justify-center rounded-lg border px-3.5 text-sm font-medium transition-colors"
-                        :class="darkMode ? 'border-[#2B3746] bg-[#161E27] text-[#CBD5E1] hover:bg-[#1E293B]' : 'border-[#D5DDE5] bg-white text-[#334155] hover:bg-[#F8FAFC]'"
+                        :class="darkMode ? 'border-field-line bg-[#161E27] text-[#CBD5E1] hover:bg-[#1E293B]' : 'border-field-line bg-white text-[#334155] hover:bg-[#F8FAFC]'"
                     >
                         Batal
                     </button>
@@ -657,7 +655,7 @@
         {{-- Right Sticky Rail: Resume Konten (Sesudah) --}}
         <aside
             class="rounded-2xl border p-5 lg:sticky lg:top-6"
-            :class="darkMode ? 'border-[#25303D] bg-[#141B23]' : 'border-[#E2E8F0] bg-white'"
+            :class="darkMode ? 'border-tile-line bg-[#141B23]' : 'border-tile-line bg-white'"
         >
             {{-- Header with 36x36 Type Icon Box --}}
             <div class="flex items-center gap-3">
@@ -683,7 +681,7 @@
             <p class="mt-4 line-clamp-2 text-sm font-medium" :class="form.title ? '' : (darkMode ? 'text-[#64748B]' : 'text-[#94A3B8]')" x-text="form.title || 'Judul konten belum diisi'"></p>
 
             {{-- Key-Value Metadata --}}
-            <dl class="mt-4 space-y-2.5 border-y py-3.5 text-xs" :class="darkMode ? 'border-[#25303D]' : 'border-[#EEF2F6]'">
+            <dl class="mt-4 space-y-2.5 border-y py-3.5 text-xs" :class="darkMode ? 'border-tile-line' : 'border-tile-line'">
                 <div class="flex items-center justify-between gap-2">
                     <dt :class="darkMode ? 'text-[#94A3B8]' : 'text-[#64748B]'">Apps</dt>
                     <dd class="inline-flex items-center gap-1.5 font-medium">
@@ -701,7 +699,7 @@
                 </div>
                 <div x-show="form.type === 'Video'" class="flex items-center justify-between gap-2">
                     <dt :class="darkMode ? 'text-[#94A3B8]' : 'text-[#64748B]'">Talent</dt>
-                    <dd class="font-medium" x-text="optionLabel('talents', form.talent_name, 'Belum dipilih')"></dd>
+                    <dd class="font-medium" x-text="optionLabel('talentNames', form.talent_name, 'Belum dipilih')"></dd>
                 </div>
                 <div x-show="form.type === 'Video'" class="flex items-center justify-between gap-2">
                     <dt :class="darkMode ? 'text-[#94A3B8]' : 'text-[#64748B]'">Status take</dt>
@@ -742,7 +740,7 @@
             </div>
 
             {{-- Kerangka Naskah / Isi --}}
-            <div class="mt-4 border-t pt-4" :class="darkMode ? 'border-[#25303D]' : 'border-[#EEF2F6]'">
+            <div class="mt-4 border-t pt-4" :class="darkMode ? 'border-tile-line' : 'border-tile-line'">
                 <p class="mb-2 text-xs font-semibold" x-text="form.type === 'Video' ? 'Kerangka naskah' : form.type === 'Carousel' ? 'Kerangka slide' : 'Ringkasan materi'"></p>
 
                 <template x-if="form.type === 'Video'">
@@ -809,7 +807,7 @@
             x-transition:leave-start="opacity-100 scale-100 translate-y-0"
             x-transition:leave-end="opacity-0 scale-95 translate-y-1"
             class="w-full max-w-sm rounded-2xl border p-5 shadow-[0_20px_50px_rgba(15,23,42,0.22)]"
-            :class="darkMode ? 'border-[#25303D] bg-[#141B23] text-[#E8EDF2]' : 'border-[#E2E8F0] bg-white text-[#17212B]'"
+            :class="darkMode ? 'border-tile-line bg-[#141B23] text-[#E8EDF2]' : 'border-tile-line bg-white text-[#17212B]'"
         >
             <h3 class="text-base font-semibold">Tutup tanpa menyimpan?</h3>
             <p class="mt-1.5 text-xs leading-relaxed" :class="darkMode ? 'text-[#94A3B8]' : 'text-[#64748B]'">
@@ -820,7 +818,7 @@
                     type="button"
                     @click="confirmLeaveOpen = false"
                     class="inline-flex h-9 items-center rounded-lg border px-3.5 text-xs font-medium transition-all duration-150 active:scale-[0.98]"
-                    :class="darkMode ? 'border-[#2B3746] bg-[#161E27] text-[#CBD5E1] hover:bg-[#1E293B]' : 'border-[#D5DDE5] bg-white text-[#334155] hover:bg-[#F8FAFC]'"
+                    :class="darkMode ? 'border-field-line bg-[#161E27] text-[#CBD5E1] hover:bg-[#1E293B]' : 'border-field-line bg-white text-[#334155] hover:bg-[#F8FAFC]'"
                 >
                     Lanjutkan edit
                 </button>
@@ -859,7 +857,7 @@
             x-transition:leave-start="opacity-100 scale-100 translate-y-0"
             x-transition:leave-end="opacity-0 scale-95 translate-y-1"
             class="w-full max-w-sm rounded-2xl border p-5 shadow-[0_20px_50px_rgba(15,23,42,0.22)]"
-            :class="darkMode ? 'border-[#25303D] bg-[#141B23] text-[#E8EDF2]' : 'border-[#E2E8F0] bg-white text-[#17212B]'"
+            :class="darkMode ? 'border-tile-line bg-[#141B23] text-[#E8EDF2]' : 'border-tile-line bg-white text-[#17212B]'"
         >
             <h3 class="text-base font-semibold">Hapus baris?</h3>
             <p class="mt-1.5 text-xs leading-relaxed" :class="darkMode ? 'text-[#94A3B8]' : 'text-[#64748B]'">
@@ -870,7 +868,7 @@
                     type="button"
                     @click="pendingRowDelete = null"
                     class="inline-flex h-9 items-center rounded-lg border px-3.5 text-xs font-medium transition-all duration-150 active:scale-[0.98]"
-                    :class="darkMode ? 'border-[#2B3746] bg-[#161E27] text-[#CBD5E1] hover:bg-[#1E293B]' : 'border-[#D5DDE5] bg-white text-[#334155] hover:bg-[#F8FAFC]'"
+                    :class="darkMode ? 'border-field-line bg-[#161E27] text-[#CBD5E1] hover:bg-[#1E293B]' : 'border-field-line bg-white text-[#334155] hover:bg-[#F8FAFC]'"
                 >
                     Batal
                 </button>

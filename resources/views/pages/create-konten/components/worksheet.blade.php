@@ -24,16 +24,6 @@
                 <x-icon name="plus" class="size-4" />
                 Buat Konten
             </button>
-
-            <button
-                type="button"
-                @click="toggleTheme()"
-                class="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-all duration-150 active:scale-[0.98]"
-                :class="darkMode
-                    ? 'border-[#26303A] bg-[#151B22] text-[#E8EDF2] hover:bg-[#1B232C]'
-                    : 'border-[#E2E7EC] bg-white text-[#17212B] hover:bg-[#F8FAFB]'"
-                x-text="darkMode ? 'Terang' : 'Gelap'"
-            ></button>
         </div>
     </header>
 
@@ -41,7 +31,7 @@
     <section
         aria-label="Ringkasan konten"
         class="grid grid-cols-2 gap-3 rounded-xl border p-3.5 sm:grid-cols-5"
-        :class="darkMode ? 'border-[#26303A] bg-[#151B22]' : 'border-[#E2E7EC] bg-white'"
+        :class="darkMode ? 'border-tile-line bg-[#151B22]' : 'border-tile-line bg-white'"
     >
         <div>
             <p class="text-[11px]" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">Resume konten (Nov 2026)</p>
@@ -72,13 +62,13 @@
     <section
         aria-label="Filter Worksheet Create Konten"
         class="space-y-3 rounded-xl border p-3.5"
-        :class="darkMode ? 'border-[#26303A] bg-[#18212B]' : 'border-[#E2E7EC] bg-[#F0F4F8]'"
+        :class="darkMode ? 'border-tile-line bg-[#18212B]' : 'border-tile-line bg-[#F0F4F8]'"
     >
         {{-- Row 1: Segmented Type + Search + Apps + Period --}}
         <div class="flex flex-wrap items-center gap-2.5">
             <div
                 class="inline-flex rounded-full border p-1"
-                :class="darkMode ? 'border-[#26303A] bg-[#151B22]' : 'border-[#E2E7EC] bg-white'"
+                :class="darkMode ? 'border-tile-line bg-[#151B22]' : 'border-tile-line bg-white'"
                 role="tablist"
                 aria-label="Filter tipe konten"
             >
@@ -107,8 +97,8 @@
                     aria-label="Cari judul konten"
                     class="h-9 w-full rounded-lg border pr-3 pl-9 text-xs transition-colors focus:outline-none"
                     :class="darkMode
-                        ? 'border-[#26303A] bg-[#151B22] text-[#E8EDF2] placeholder:text-[#9AA6B2] focus:border-[#8FB0D6]'
-                        : 'border-[#E2E7EC] bg-white text-[#17212B] placeholder:text-[#556270] focus:border-[#3D5A80]'"
+                        ? 'border-field-line bg-field text-[#E8EDF2] placeholder:text-[#9AA6B2] focus:border-[#8FB0D6]'
+                        : 'border-field-line bg-white text-[#17212B] placeholder:text-[#556270] focus:border-[#3D5A80]'"
                 />
             </div>
 
@@ -124,7 +114,7 @@
                         ? (darkMode ? 'border-[#8FB0D6] bg-[#1B2634] text-[#E8EDF2] ring-2 ring-[#8FB0D6]/20' : 'border-[#3D5A80] bg-white text-[#17212B] ring-2 ring-[#3D5A80]/15')
                         : filters.app !== 'all'
                             ? (darkMode ? 'border-[#344A64] bg-[#1B2938] text-[#8FB0D6]' : 'border-[#CBD8E8] bg-[#EFF4FA] text-[#3D5A80]')
-                            : (darkMode ? 'border-[#26303A] bg-[#151B22] text-[#E8EDF2] hover:bg-[#1B232C]' : 'border-[#E2E7EC] bg-white text-[#17212B] hover:bg-[#F8FAFB]')"
+                            : (darkMode ? 'border-field-line bg-[#151B22] text-[#E8EDF2] hover:bg-[#1B232C]' : 'border-field-line bg-white text-[#17212B] hover:bg-[#F8FAFB]')"
                 >
                     <span>Apps: <span x-text="appFilterLabel"></span></span>
                     <svg class="size-3.5 transition-transform duration-150" :class="openMenu === 'app' ? 'rotate-180' : ''" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
@@ -140,7 +130,7 @@
                     x-transition:leave-start="opacity-100 scale-100 translate-y-0"
                     x-transition:leave-end="opacity-0 scale-[0.96] -translate-y-1"
                     class="absolute right-0 z-40 mt-2 w-48 rounded-xl border p-1.5 shadow-[0_12px_32px_rgba(23,33,43,0.14)]"
-                    :class="darkMode ? 'border-[#26303A] bg-[#151B22]' : 'border-[#E2E7EC] bg-white'"
+                    :class="darkMode ? 'border-tile-line bg-[#151B22]' : 'border-tile-line bg-white'"
                 >
                     <button
                         type="button"
@@ -181,7 +171,7 @@
                         ? (darkMode ? 'border-[#8FB0D6] bg-[#1B2634] text-[#E8EDF2] ring-2 ring-[#8FB0D6]/20' : 'border-[#3D5A80] bg-white text-[#17212B] ring-2 ring-[#3D5A80]/15')
                         : periodPreset !== 'this_month'
                             ? (darkMode ? 'border-[#344A64] bg-[#1B2938] text-[#8FB0D6]' : 'border-[#CBD8E8] bg-[#EFF4FA] text-[#3D5A80]')
-                            : (darkMode ? 'border-[#26303A] bg-[#151B22] text-[#E8EDF2] hover:bg-[#1B232C]' : 'border-[#E2E7EC] bg-white text-[#17212B] hover:bg-[#F8FAFB]')"
+                            : (darkMode ? 'border-field-line bg-[#151B22] text-[#E8EDF2] hover:bg-[#1B232C]' : 'border-field-line bg-white text-[#17212B] hover:bg-[#F8FAFB]')"
                 >
                     <x-icon name="calendar" class="size-3.5 opacity-75" />
                     <span x-text="activePeriod.badge"></span>
@@ -198,7 +188,7 @@
                     x-transition:leave-start="opacity-100 scale-100 translate-y-0"
                     x-transition:leave-end="opacity-0 scale-[0.96] -translate-y-1"
                     class="absolute right-0 z-40 mt-2 w-[360px] max-w-[92vw] overflow-hidden rounded-2xl border shadow-[0_16px_40px_rgba(23,33,43,0.16)]"
-                    :class="darkMode ? 'border-[#26303A] bg-[#151B22]' : 'border-[#E2E7EC] bg-white'"
+                    :class="darkMode ? 'border-tile-line bg-[#151B22]' : 'border-tile-line bg-white'"
                 >
                     <div class="grid grid-cols-[136px_minmax(0,1fr)]">
                         {{-- Presets --}}
@@ -270,7 +260,7 @@
                             ? (darkMode ? 'border-[#8FB0D6] bg-[#1B2634] text-[#E8EDF2]' : 'border-[#3D5A80] bg-white text-[#17212B]')
                             : filters.creativeStatus !== 'all'
                                 ? (darkMode ? 'border-[#344A64] bg-[#1B2938] text-[#8FB0D6]' : 'border-[#CBD8E8] bg-[#EFF4FA] text-[#3D5A80]')
-                                : (darkMode ? 'border-[#26303A] bg-[#151B22] text-[#E8EDF2] hover:bg-[#1B232C]' : 'border-[#E2E7EC] bg-white text-[#17212B] hover:bg-[#F8FAFB]')"
+                                : (darkMode ? 'border-field-line bg-[#151B22] text-[#E8EDF2] hover:bg-[#1B232C]' : 'border-field-line bg-white text-[#17212B] hover:bg-[#F8FAFB]')"
                     >
                         <span>Status Produksi: <strong class="font-semibold" x-text="statusFilterLabel"></strong></span>
                         <svg class="size-3.5 transition-transform duration-150" :class="openMenu === 'status' ? 'rotate-180' : ''" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
@@ -286,7 +276,7 @@
                         x-transition:leave-start="opacity-100 scale-100 translate-y-0"
                         x-transition:leave-end="opacity-0 scale-[0.96] -translate-y-1"
                         class="absolute left-0 z-40 mt-1.5 w-52 rounded-xl border p-1.5 shadow-[0_12px_32px_rgba(23,33,43,0.14)]"
-                        :class="darkMode ? 'border-[#26303A] bg-[#151B22]' : 'border-[#E2E7EC] bg-white'"
+                        :class="darkMode ? 'border-tile-line bg-[#151B22]' : 'border-tile-line bg-white'"
                     >
                         <button
                             type="button"
@@ -322,7 +312,7 @@
                             ? (darkMode ? 'border-[#8FB0D6] bg-[#1B2634] text-[#E8EDF2]' : 'border-[#3D5A80] bg-white text-[#17212B]')
                             : filters.editorId !== 'all'
                                 ? (darkMode ? 'border-[#344A64] bg-[#1B2938] text-[#8FB0D6]' : 'border-[#CBD8E8] bg-[#EFF4FA] text-[#3D5A80]')
-                                : (darkMode ? 'border-[#26303A] bg-[#151B22] text-[#E8EDF2] hover:bg-[#1B232C]' : 'border-[#E2E7EC] bg-white text-[#17212B] hover:bg-[#F8FAFB]')"
+                                : (darkMode ? 'border-field-line bg-[#151B22] text-[#E8EDF2] hover:bg-[#1B232C]' : 'border-field-line bg-white text-[#17212B] hover:bg-[#F8FAFB]')"
                     >
                         <span>Editor: <strong class="font-semibold" x-text="editorFilterLabel"></strong></span>
                         <svg class="size-3.5 transition-transform duration-150" :class="openMenu === 'editor' ? 'rotate-180' : ''" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
@@ -338,7 +328,7 @@
                         x-transition:leave-start="opacity-100 scale-100 translate-y-0"
                         x-transition:leave-end="opacity-0 scale-[0.96] -translate-y-1"
                         class="absolute left-0 z-40 mt-1.5 w-56 rounded-xl border p-1.5 shadow-[0_12px_32px_rgba(23,33,43,0.14)]"
-                        :class="darkMode ? 'border-[#26303A] bg-[#151B22]' : 'border-[#E2E7EC] bg-white'"
+                        :class="darkMode ? 'border-tile-line bg-[#151B22]' : 'border-tile-line bg-white'"
                     >
                         <button
                             type="button"
@@ -374,7 +364,7 @@
                             ? (darkMode ? 'border-[#8FB0D6] bg-[#1B2634] text-[#E8EDF2]' : 'border-[#3D5A80] bg-white text-[#17212B]')
                             : filters.divisionId !== 'all'
                                 ? (darkMode ? 'border-[#344A64] bg-[#1B2938] text-[#8FB0D6]' : 'border-[#CBD8E8] bg-[#EFF4FA] text-[#3D5A80]')
-                                : (darkMode ? 'border-[#26303A] bg-[#151B22] text-[#E8EDF2] hover:bg-[#1B232C]' : 'border-[#E2E7EC] bg-white text-[#17212B] hover:bg-[#F8FAFB]')"
+                                : (darkMode ? 'border-field-line bg-[#151B22] text-[#E8EDF2] hover:bg-[#1B232C]' : 'border-field-line bg-white text-[#17212B] hover:bg-[#F8FAFB]')"
                     >
                         <span>Divisi: <strong class="font-semibold" x-text="divisionFilterLabel"></strong></span>
                         <svg class="size-3.5 transition-transform duration-150" :class="openMenu === 'division' ? 'rotate-180' : ''" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
@@ -390,7 +380,7 @@
                         x-transition:leave-start="opacity-100 scale-100 translate-y-0"
                         x-transition:leave-end="opacity-0 scale-[0.96] -translate-y-1"
                         class="absolute left-0 z-40 mt-1.5 w-48 rounded-xl border p-1.5 shadow-[0_12px_32px_rgba(23,33,43,0.14)]"
-                        :class="darkMode ? 'border-[#26303A] bg-[#151B22]' : 'border-[#E2E7EC] bg-white'"
+                        :class="darkMode ? 'border-tile-line bg-[#151B22]' : 'border-tile-line bg-white'"
                     >
                         <button
                             type="button"
@@ -435,7 +425,7 @@
                             ? (darkMode ? 'border-[#8FB0D6] bg-[#1B2634] text-[#E8EDF2]' : 'border-[#3D5A80] bg-white text-[#17212B]')
                             : filters.deadline !== 'all'
                                 ? (darkMode ? 'border-[#344A64] bg-[#1B2938] text-[#8FB0D6]' : 'border-[#CBD8E8] bg-[#EFF4FA] text-[#3D5A80]')
-                                : (darkMode ? 'border-[#26303A] bg-[#151B22] text-[#E8EDF2] hover:bg-[#1B232C]' : 'border-[#E2E7EC] bg-white text-[#17212B] hover:bg-[#F8FAFB]')"
+                                : (darkMode ? 'border-field-line bg-[#151B22] text-[#E8EDF2] hover:bg-[#1B232C]' : 'border-field-line bg-white text-[#17212B] hover:bg-[#F8FAFB]')"
                     >
                         <span>Deadline: <strong class="font-semibold" x-text="deadlineFilterLabel"></strong></span>
                         <svg class="size-3.5 transition-transform duration-150" :class="openMenu === 'deadline' ? 'rotate-180' : ''" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
@@ -451,7 +441,7 @@
                         x-transition:leave-start="opacity-100 scale-100 translate-y-0"
                         x-transition:leave-end="opacity-0 scale-[0.96] -translate-y-1"
                         class="absolute left-0 z-40 mt-1.5 w-48 rounded-xl border p-1.5 shadow-[0_12px_32px_rgba(23,33,43,0.14)]"
-                        :class="darkMode ? 'border-[#26303A] bg-[#151B22]' : 'border-[#E2E7EC] bg-white'"
+                        :class="darkMode ? 'border-tile-line bg-[#151B22]' : 'border-tile-line bg-white'"
                     >
                         <template x-for="dl in deadlineOptions" :key="dl.id">
                             <button
@@ -489,7 +479,7 @@
         x-cloak
         data-state="loading"
         class="space-y-3 rounded-xl border p-4"
-        :class="darkMode ? 'border-[#26303A] bg-[#151B22]' : 'border-[#E2E7EC] bg-white'"
+        :class="darkMode ? 'border-tile-line bg-[#151B22]' : 'border-tile-line bg-white'"
         aria-busy="true"
     >
         <template x-for="row in 5" :key="row">
@@ -503,7 +493,7 @@
         x-cloak
         data-state="error"
         class="rounded-xl border px-6 py-10 text-center"
-        :class="darkMode ? 'border-[#26303A] bg-[#151B22]' : 'border-[#E2E7EC] bg-white'"
+        :class="darkMode ? 'border-tile-line bg-[#151B22]' : 'border-tile-line bg-white'"
     >
         <x-icon name="alert" class="mx-auto size-6" ::class="darkMode ? 'text-[#FF6B8E]' : 'text-[#CF0F47]'" />
         <p class="mt-2 text-sm font-semibold">Daftar konten gagal dimuat</p>
@@ -526,7 +516,7 @@
         x-cloak
         data-state="not-found"
         class="rounded-xl border px-6 py-10 text-center"
-        :class="darkMode ? 'border-[#26303A] bg-[#151B22]' : 'border-[#E2E7EC] bg-white'"
+        :class="darkMode ? 'border-tile-line bg-[#151B22]' : 'border-tile-line bg-white'"
     >
         <p class="text-sm font-semibold">Konten tidak ditemukan atau sudah dihapus</p>
         <button
@@ -547,7 +537,7 @@
             x-cloak
             data-state="empty"
             class="rounded-xl border px-6 py-12 text-center"
-            :class="darkMode ? 'border-[#26303A] bg-[#151B22]' : 'border-[#E2E7EC] bg-white'"
+            :class="darkMode ? 'border-tile-line bg-[#151B22]' : 'border-tile-line bg-white'"
         >
             <p class="text-sm font-semibold">Belum ada konten</p>
             <p class="mt-1 text-xs" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">
@@ -570,7 +560,7 @@
             x-cloak
             data-state="empty-filter"
             class="rounded-xl border px-6 py-10 text-center"
-            :class="darkMode ? 'border-[#26303A] bg-[#151B22]' : 'border-[#E2E7EC] bg-white'"
+            :class="darkMode ? 'border-tile-line bg-[#151B22]' : 'border-tile-line bg-white'"
         >
             <p class="text-sm font-semibold">Tidak ada konten yang cocok dengan filter aktif</p>
             <p class="mt-1 text-xs" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">
@@ -590,7 +580,7 @@
         <div
             x-show="filteredContents.length > 0"
             class="hidden overflow-hidden rounded-xl border lg:block"
-            :class="darkMode ? 'border-[#26303A] bg-[#151B22]' : 'border-[#E2E7EC] bg-white'"
+            :class="darkMode ? 'border-tile-line bg-[#151B22]' : 'border-tile-line bg-white'"
         >
             <div class="overflow-x-auto">
                 <table class="w-full border-collapse text-left text-xs">
@@ -688,10 +678,10 @@
                                 <td class="px-3 py-3 whitespace-nowrap">
                                     <p
                                         class="font-medium"
-                                        :class="editorObj(item.editor_account_id)?.active === false ? (darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]') : ''"
-                                        x-text="editorObj(item.editor_account_id)?.fullname ?? '-'"
+                                        :class="!editorObj(item.editor_account_id) || editorObj(item.editor_account_id)?.active === false ? (darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]') : ''"
+                                        x-text="editorObj(item.editor_account_id)?.fullname ?? 'Belum ditugaskan'"
                                     ></p>
-                                    <p class="text-[11px]" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">
+                                    <p x-show="editorObj(item.editor_account_id)" class="text-[11px]" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">
                                         <span x-show="editorObj(item.editor_account_id)?.active === false">Nonaktif · </span>
                                         <span x-text="editorObj(item.editor_account_id)?.division_name ?? 'Tanpa Divisi'"></span>
                                     </p>
@@ -736,7 +726,7 @@
             {{-- Footer Pagination --}}
             <div
                 class="flex items-center justify-between border-t px-4 py-3 text-xs"
-                :class="darkMode ? 'border-[#26303A] text-[#9AA6B2]' : 'border-[#E2E7EC] text-[#556270]'"
+                :class="darkMode ? 'border-tile-line text-[#9AA6B2]' : 'border-tile-line text-[#556270]'"
             >
                 <span x-text="`Menampilkan ${paginatedContents.length} dari ${filteredContents.length} konten · Klik baris untuk membuka Detail Konten`"></span>
                 <div class="flex items-center gap-1.5">
@@ -745,7 +735,7 @@
                         :disabled="page <= 1"
                         @click="page = Math.max(1, page - 1)"
                         class="rounded-md border px-2.5 py-1 text-xs font-medium disabled:opacity-40"
-                        :class="darkMode ? 'border-[#26303A] text-[#E8EDF2]' : 'border-[#E2E7EC] text-[#17212B]'"
+                        :class="darkMode ? 'border-field-line text-[#E8EDF2]' : 'border-field-line text-[#17212B]'"
                     >
                         Sebelumnya
                     </button>
@@ -755,7 +745,7 @@
                         :disabled="page >= totalPages"
                         @click="page = Math.min(totalPages, page + 1)"
                         class="rounded-md border px-2.5 py-1 text-xs font-medium disabled:opacity-40"
-                        :class="darkMode ? 'border-[#26303A] text-[#E8EDF2]' : 'border-[#E2E7EC] text-[#17212B]'"
+                        :class="darkMode ? 'border-field-line text-[#E8EDF2]' : 'border-field-line text-[#17212B]'"
                     >
                         Berikutnya
                     </button>
@@ -769,7 +759,7 @@
                 <article
                     @click="openDetail(item.id)"
                     class="cursor-pointer space-y-2 rounded-xl border p-4 transition-colors"
-                    :class="darkMode ? 'border-[#26303A] bg-[#151B22]' : 'border-[#E2E7EC] bg-white'"
+                    :class="darkMode ? 'border-tile-line bg-[#151B22]' : 'border-tile-line bg-white'"
                 >
                     <div class="flex items-center justify-between gap-2 text-[11px]">
                         <span class="font-semibold" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'" x-text="`${item.code} · ${optionLabel('apps', item.app)} · ${item.type}`"></span>
@@ -785,11 +775,11 @@
                     <h2 class="text-sm font-bold" x-text="item.title"></h2>
 
                     <div class="space-y-1 text-xs" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">
-                        <p x-text="`Editor: ${editorObj(item.editor_account_id)?.fullname ?? '-'} (${editorObj(item.editor_account_id)?.division_name ?? 'Tanpa Divisi'}) · Talent: ${item.type === 'Video' ? optionLabel('talentNames', item.talent_name) : 'Tidak perlu'}`"></p>
+                        <p x-text="`Editor: ${editorObj(item.editor_account_id) ? `${editorObj(item.editor_account_id).fullname} (${editorObj(item.editor_account_id).division_name ?? 'Tanpa Divisi'})` : 'Belum ditugaskan'} · Talent: ${item.type === 'Video' ? optionLabel('talentNames', item.talent_name) : 'Tidak perlu'}`"></p>
                         <p x-text="`Deadline: ${item.upload_date ?? 'Belum ditetapkan'}`"></p>
                     </div>
 
-                    <div class="flex items-center justify-between border-t pt-2.5 text-xs" :class="darkMode ? 'border-[#26303A]' : 'border-[#E2E7EC]'" @click.stop>
+                    <div class="flex items-center justify-between border-t pt-2.5 text-xs" :class="darkMode ? 'border-tile-line' : 'border-tile-line'" @click.stop>
                         <template x-if="item.link">
                             <a :href="item.link" target="_blank" rel="noopener noreferrer" class="font-semibold" :class="darkMode ? 'text-[#8FB0D6]' : 'text-[#3D5A80]'">
                                 Link Hasil: Buka

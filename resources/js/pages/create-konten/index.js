@@ -50,6 +50,11 @@ function createKonten() {
         init() {
             const savedTheme = window.localStorage?.getItem('simarsel.createKonten.theme');
             this.darkMode = savedTheme === 'dark';
+            document.documentElement.setAttribute('data-ck-page', 'true');
+            document.documentElement.setAttribute('data-ck-theme', this.darkMode ? 'dark' : 'light');
+            window.addEventListener('creative-desk:theme-changed', (event) => {
+                this.darkMode = Boolean(event?.detail?.darkMode);
+            });
         },
 
         toggleMenu(name) {
@@ -116,7 +121,10 @@ function createKonten() {
 
         toggleTheme() {
             this.darkMode = !this.darkMode;
-            window.localStorage?.setItem('simarsel.createKonten.theme', this.darkMode ? 'dark' : 'light');
+            const theme = this.darkMode ? 'dark' : 'light';
+            window.localStorage?.setItem('simarsel.createKonten.theme', theme);
+            document.documentElement.setAttribute('data-ck-theme', theme);
+            window.dispatchEvent(new CustomEvent('creative-desk:theme-changed', { detail: { darkMode: this.darkMode } }));
         },
 
         get filteredContents() {
@@ -355,7 +363,7 @@ function createKonten() {
                         creative_status: 'creative:1',
                         script_status: 'script:1',
                         qc_status: 'qc:1',
-                        editor_account_id: 101,
+                        editor_account_id: null,
                         link: null,
                         link_at: null,
                         published_url: null,

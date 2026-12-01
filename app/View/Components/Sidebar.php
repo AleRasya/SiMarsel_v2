@@ -32,10 +32,8 @@ class Sidebar extends Component
                 $this->link('Manajemen Promo', 'ticket', 'promo.index', ['viewAny', PromoCode::class]),
             ],
             'CreativeDesk' => [
-                $this->group('CreativeDesk', 'cube', [
-                    $this->link('Dashboard', 'grid', null),
-                    $this->link('Create Konten', 'file', 'creative-desk.create-konten.index'),
-                ]),
+                $this->link('Dashboard', 'grid', null),
+                $this->link('Create Konten', 'file', 'creative-desk.create-konten.index'),
             ],
             'Sistem' => [
                 $this->link('Manajemen Organisasi', 'users', 'settings.index', ['viewAny', Account::class]),

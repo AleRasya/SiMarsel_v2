@@ -4,6 +4,13 @@
 @section('footer_name', 'CreativeDesk - Pengelolaan Produksi Konten SiMarsel')
 
 @push('scripts')
+    <script>
+        (function () {
+            var t = window.localStorage && window.localStorage.getItem('simarsel.createKonten.theme') === 'dark' ? 'dark' : 'light';
+            document.documentElement.setAttribute('data-ck-page', 'true');
+            document.documentElement.setAttribute('data-ck-theme', t);
+        })();
+    </script>
     @vite('resources/js/pages/create-konten/index.js')
 @endpush
 
@@ -12,8 +19,8 @@
         x-data="createKonten"
         @keydown.escape.window="closeMenus()"
         :data-ck-theme="darkMode ? 'dark' : 'light'"
-        class="min-w-0 rounded-2xl transition-colors duration-200"
-        :class="darkMode ? 'bg-[#0F141A] text-[#E8EDF2] p-4 sm:p-6' : 'bg-transparent text-[#17212B]'"
+        class="min-w-0 transition-colors duration-200"
+        :class="darkMode ? 'text-[#E8EDF2]' : 'text-[#17212B]'"
     >
         <div
             x-show="view === 'worksheet'"

@@ -104,15 +104,15 @@
 
                 {{-- Kontrol Produksi & Penugasan --}}
                 <section
-                    class="rounded-2xl border p-5"
-                    :class="darkMode ? 'border-[#25303D] bg-[#141B23]' : 'border-[#E2E8F0] bg-white'"
+                    class="rounded-2xl border border-tile-line p-5"
+                    :class="darkMode ? 'bg-[#141B23]' : 'bg-white'"
                 >
                     <h2 class="mb-4 text-sm font-semibold">Kontrol produksi &amp; penugasan</h2>
                     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                        <div class="rounded-xl border p-3" :class="darkMode ? 'border-[#25303D] bg-[#0F141A]' : 'border-[#EEF2F6] bg-[#FAFBFD]'">
-                            <p class="text-[11px]" :class="darkMode ? 'text-[#94A3B8]' : 'text-[#64748B]'">Editor &amp; Divisi</p>
+                        <div class="rounded-xl border border-tile-line bg-tile p-3">
+                            <p class="text-[11px] text-tile-label">Editor &amp; Divisi</p>
                             <p class="mt-1 text-sm font-medium">
-                                <span x-text="editorObj(selectedContent.editor_account_id)?.name ?? 'Belum ditugaskan'"></span>
+                                <span x-text="editorObj(selectedContent.editor_account_id)?.fullname ?? 'Belum ditugaskan'"></span>
                                 <span
                                     x-show="editorObj(selectedContent.editor_account_id)?.active === false"
                                     class="ml-1 rounded bg-[#FEF2F2] px-1.5 py-0.5 text-[10px] font-medium text-[#DC2626]"
@@ -120,35 +120,35 @@
                                     Nonaktif
                                 </span>
                             </p>
-                            <p class="mt-0.5 text-xs" :class="darkMode ? 'text-[#94A3B8]' : 'text-[#64748B]'" x-text="editorObj(selectedContent.editor_account_id)?.division_name ?? 'Belum ada divisi'"></p>
+                            <p class="mt-0.5 text-xs text-tile-sub" x-text="editorObj(selectedContent.editor_account_id)?.division_name ?? 'Belum ada divisi'"></p>
                         </div>
 
-                        <div class="rounded-xl border p-3" :class="darkMode ? 'border-[#25303D] bg-[#0F141A]' : 'border-[#EEF2F6] bg-[#FAFBFD]'">
-                            <p class="text-[11px]" :class="darkMode ? 'text-[#94A3B8]' : 'text-[#64748B]'">Deadline (WIB)</p>
+                        <div class="rounded-xl border border-tile-line bg-tile p-3">
+                            <p class="text-[11px] text-tile-label">Deadline (WIB)</p>
                             <p class="mt-1 text-sm font-medium" x-text="readableDate(selectedContent.upload_date)"></p>
-                            <p class="mt-0.5 text-xs" :class="selectedContent.deadline_state === 'overdue' ? 'text-[#DC2626]' : (darkMode ? 'text-[#94A3B8]' : 'text-[#64748B]')" x-text="selectedContent.deadline_note"></p>
+                            <p class="mt-0.5 text-xs" :class="selectedContent.deadline_state === 'overdue' ? 'text-[#DC2626]' : 'text-tile-sub'" x-text="selectedContent.deadline_note"></p>
                         </div>
 
-                        <div class="rounded-xl border p-3" :class="darkMode ? 'border-[#25303D] bg-[#0F141A]' : 'border-[#EEF2F6] bg-[#FAFBFD]'">
-                            <p class="text-[11px]" :class="darkMode ? 'text-[#94A3B8]' : 'text-[#64748B]'">Status Produksi</p>
+                        <div class="rounded-xl border border-tile-line bg-tile p-3">
+                            <p class="text-[11px] text-tile-label">Status Produksi</p>
                             <p class="mt-1 text-sm font-medium" x-text="creativeStatusObj(selectedContent.creative_status).label"></p>
-                            <p class="mt-0.5 text-xs" :class="darkMode ? 'text-[#94A3B8]' : 'text-[#64748B]'" x-text="'Skrip: ' + optionLabel('scriptStatuses', selectedContent.script_status)"></p>
+                            <p class="mt-0.5 text-xs text-tile-sub" x-text="'Skrip: ' + optionLabel('scriptStatuses', selectedContent.script_status)"></p>
                         </div>
 
-                        <div x-show="selectedContent.type === 'Video'" class="rounded-xl border p-3" :class="darkMode ? 'border-[#25303D] bg-[#0F141A]' : 'border-[#EEF2F6] bg-[#FAFBFD]'">
-                            <p class="text-[11px]" :class="darkMode ? 'text-[#94A3B8]' : 'text-[#64748B]'">Talent &amp; Status Take</p>
-                            <p class="mt-1 text-sm font-medium" x-text="optionLabel('talents', selectedContent.talent_name, 'Belum dipilih')"></p>
-                            <p class="mt-0.5 text-xs" :class="darkMode ? 'text-[#94A3B8]' : 'text-[#64748B]'" x-text="optionLabel('talentStatuses', selectedContent.talent_status)"></p>
+                        <div x-show="selectedContent.type === 'Video'" class="rounded-xl border border-tile-line bg-tile p-3">
+                            <p class="text-[11px] text-tile-label">Talent &amp; Status Take</p>
+                            <p class="mt-1 text-sm font-medium" x-text="optionLabel('talentNames', selectedContent.talent_name, 'Belum dipilih')"></p>
+                            <p class="mt-0.5 text-xs text-tile-sub" x-text="optionLabel('talentStatuses', selectedContent.talent_status)"></p>
                         </div>
 
-                        <div class="rounded-xl border p-3" :class="darkMode ? 'border-[#25303D] bg-[#0F141A]' : 'border-[#EEF2F6] bg-[#FAFBFD]'">
-                            <p class="text-[11px]" :class="darkMode ? 'text-[#94A3B8]' : 'text-[#64748B]'">Status QC</p>
+                        <div class="rounded-xl border border-tile-line bg-tile p-3">
+                            <p class="text-[11px] text-tile-label">Status QC</p>
                             <p class="mt-1 text-sm font-medium" x-text="optionLabel('qcStatuses', selectedContent.qc_status)"></p>
-                            <p class="mt-0.5 text-xs" :class="darkMode ? 'text-[#94A3B8]' : 'text-[#64748B]'" x-text="'Prioritas: ' + optionLabel('priorities', selectedContent.priority)"></p>
+                            <p class="mt-0.5 text-xs text-tile-sub" x-text="'Prioritas: ' + optionLabel('priorities', selectedContent.priority)"></p>
                         </div>
 
-                        <div class="rounded-xl border p-3" :class="darkMode ? 'border-[#25303D] bg-[#0F141A]' : 'border-[#EEF2F6] bg-[#FAFBFD]'">
-                            <p class="text-[11px]" :class="darkMode ? 'text-[#94A3B8]' : 'text-[#64748B]'">Link Hasil</p>
+                        <div class="rounded-xl border border-tile-line bg-tile p-3">
+                            <p class="text-[11px] text-tile-label">Link Hasil</p>
                             <template x-if="selectedContent.link">
                                 <div class="mt-1 flex items-center justify-between gap-2">
                                     <span class="truncate text-xs font-medium text-[#3D5A80]" x-text="selectedContent.link"></span>
@@ -156,14 +156,14 @@
                                         :href="selectedContent.link"
                                         target="_blank"
                                         rel="noopener noreferrer"
-                                        class="shrink-0 rounded-md border px-2 py-0.5 text-[11px] font-medium"
-                                        :class="darkMode ? 'border-[#2B3746] text-[#E8EDF2]' : 'border-[#D5DDE5] text-[#17212B]'"
+                                        class="shrink-0 rounded-md border border-tile-line px-2 py-0.5 text-[11px] font-medium"
+                                        :class="darkMode ? 'text-[#E8EDF2]' : 'text-[#17212B]'"
                                     >
                                         Buka
                                     </a>
                                 </div>
                             </template>
-                            <p x-show="!selectedContent.link" class="mt-1 text-xs" :class="darkMode ? 'text-[#64748B]' : 'text-[#94A3B8]'">Belum ada Link Hasil</p>
+                            <p x-show="!selectedContent.link" class="mt-1 text-xs text-tile-sub">Belum ada Link Hasil</p>
                         </div>
                     </div>
                 </section>
@@ -172,18 +172,18 @@
                 <section
                     x-show="selectedContent.type === 'Video'"
                     class="space-y-5 rounded-2xl border p-5"
-                    :class="darkMode ? 'border-[#25303D] bg-[#141B23]' : 'border-[#E2E8F0] bg-white'"
+                    :class="darkMode ? 'border-tile-line bg-[#141B23]' : 'border-tile-line bg-white'"
                 >
                     <div>
                         <h2 class="text-sm font-semibold">Info awal / konsep</h2>
                         <p class="mt-1.5 text-sm leading-relaxed" :class="darkMode ? 'text-[#CBD5E1]' : 'text-[#334155]'" x-text="selectedContent.sheet?.concept || 'Belum ada konsep singkat.'"></p>
                     </div>
 
-                    <div class="border-t pt-4" :class="darkMode ? 'border-[#25303D]' : 'border-[#EEF2F6]'">
+                    <div class="border-t pt-4" :class="darkMode ? 'border-tile-line' : 'border-tile-line'">
                         <h3 class="mb-3 text-sm font-semibold">Naskah &amp; tahapan Video</h3>
                         <div class="space-y-3">
                             <template x-for="(stage, idx) in (selectedContent.sheet?.stages ?? [])" :key="stage.id ?? idx">
-                                <div class="rounded-xl border p-3.5" :class="darkMode ? 'border-[#25303D] bg-[#0F141A]' : 'border-[#EEF2F6] bg-[#FAFBFD]'">
+                                <div class="rounded-xl border border-tile-line bg-tile p-3.5">
                                     <div class="flex items-center justify-between gap-2">
                                         <span class="text-xs font-semibold" x-text="(idx + 1) + '. ' + stage.label"></span>
                                         <span
@@ -202,13 +202,13 @@
                     </div>
 
                     {{-- Vertical Captions: TikTok di atas, Instagram di bawah --}}
-                    <div class="space-y-4 border-t pt-4" :class="darkMode ? 'border-[#25303D]' : 'border-[#EEF2F6]'">
+                    <div class="space-y-4 border-t pt-4" :class="darkMode ? 'border-tile-line' : 'border-tile-line'">
                         <h3 class="text-sm font-semibold">Caption publikasi Video</h3>
-                        <div class="rounded-xl border p-3.5" :class="darkMode ? 'border-[#25303D] bg-[#0F141A]' : 'border-[#EEF2F6] bg-[#FAFBFD]'">
+                        <div class="rounded-xl border border-tile-line bg-tile p-3.5">
                             <p class="text-[11px] font-semibold uppercase tracking-wider" :class="darkMode ? 'text-[#94A3B8]' : 'text-[#64748B]'">Caption TikTok</p>
                             <p class="mt-1.5 whitespace-pre-line text-sm" x-text="selectedContent.sheet?.caption_tiktok || 'Belum diisi.'"></p>
                         </div>
-                        <div class="rounded-xl border p-3.5" :class="darkMode ? 'border-[#25303D] bg-[#0F141A]' : 'border-[#EEF2F6] bg-[#FAFBFD]'">
+                        <div class="rounded-xl border border-tile-line bg-tile p-3.5">
                             <p class="text-[11px] font-semibold uppercase tracking-wider" :class="darkMode ? 'text-[#94A3B8]' : 'text-[#64748B]'">Caption Instagram</p>
                             <p class="mt-1.5 whitespace-pre-line text-sm" x-text="selectedContent.sheet?.caption_instagram || 'Belum diisi.'"></p>
                         </div>
@@ -219,18 +219,18 @@
                 <section
                     x-show="selectedContent.type === 'Carousel'"
                     class="space-y-5 rounded-2xl border p-5"
-                    :class="darkMode ? 'border-[#25303D] bg-[#141B23]' : 'border-[#E2E8F0] bg-white'"
+                    :class="darkMode ? 'border-tile-line bg-[#141B23]' : 'border-tile-line bg-white'"
                 >
                     <div>
                         <h2 class="text-sm font-semibold">Tema Carousel</h2>
                         <p class="mt-1.5 text-sm" :class="darkMode ? 'text-[#CBD5E1]' : 'text-[#334155]'" x-text="selectedContent.sheet?.theme || 'Belum ada tema.'"></p>
                     </div>
 
-                    <div class="border-t pt-4" :class="darkMode ? 'border-[#25303D]' : 'border-[#EEF2F6]'">
+                    <div class="border-t pt-4" :class="darkMode ? 'border-tile-line' : 'border-tile-line'">
                         <h3 class="mb-3 text-sm font-semibold">Daftar Slide Carousel</h3>
                         <div class="space-y-3">
                             <template x-for="(slide, idx) in (selectedContent.sheet?.slides ?? [])" :key="slide.id ?? idx">
-                                <div class="rounded-xl border p-3.5" :class="darkMode ? 'border-[#25303D] bg-[#0F141A]' : 'border-[#EEF2F6] bg-[#FAFBFD]'">
+                                <div class="rounded-xl border border-tile-line bg-tile p-3.5">
                                     <p class="text-xs font-semibold" x-text="(idx + 1) + '. ' + slide.label"></p>
                                     <p class="mt-1.5 text-sm" x-text="slide.text || '-'"></p>
                                     <p x-show="slide.visual_note" class="mt-2 text-xs" :class="darkMode ? 'text-[#94A3B8]' : 'text-[#64748B]'">
@@ -241,9 +241,9 @@
                         </div>
                     </div>
 
-                    <div class="border-t pt-4" :class="darkMode ? 'border-[#25303D]' : 'border-[#EEF2F6]'">
+                    <div class="border-t pt-4" :class="darkMode ? 'border-tile-line' : 'border-tile-line'">
                         <h3 class="mb-2 text-sm font-semibold">Caption Instagram</h3>
-                        <div class="rounded-xl border p-3.5" :class="darkMode ? 'border-[#25303D] bg-[#0F141A]' : 'border-[#EEF2F6] bg-[#FAFBFD]'">
+                        <div class="rounded-xl border border-tile-line bg-tile p-3.5">
                             <p class="whitespace-pre-line text-sm" x-text="selectedContent.sheet?.caption_instagram || 'Belum diisi.'"></p>
                         </div>
                     </div>
@@ -253,27 +253,27 @@
                 <section
                     x-show="selectedContent.type === 'Singlepost'"
                     class="space-y-4 rounded-2xl border p-5"
-                    :class="darkMode ? 'border-[#25303D] bg-[#141B23]' : 'border-[#E2E8F0] bg-white'"
+                    :class="darkMode ? 'border-tile-line bg-[#141B23]' : 'border-tile-line bg-white'"
                 >
                     <h2 class="text-sm font-semibold">Brief Singlepost</h2>
                     <div class="grid grid-cols-1 gap-3.5">
-                        <div class="rounded-xl border p-3.5" :class="darkMode ? 'border-[#25303D] bg-[#0F141A]' : 'border-[#EEF2F6] bg-[#FAFBFD]'">
+                        <div class="rounded-xl border border-tile-line bg-tile p-3.5">
                             <p class="text-[11px] font-semibold uppercase tracking-wider" :class="darkMode ? 'text-[#94A3B8]' : 'text-[#64748B]'">Sumber / Referensi</p>
                             <p class="mt-1 text-sm" x-text="selectedContent.sheet?.reference || '-'"></p>
                         </div>
-                        <div class="rounded-xl border p-3.5" :class="darkMode ? 'border-[#25303D] bg-[#0F141A]' : 'border-[#EEF2F6] bg-[#FAFBFD]'">
+                        <div class="rounded-xl border border-tile-line bg-tile p-3.5">
                             <p class="text-[11px] font-semibold uppercase tracking-wider" :class="darkMode ? 'text-[#94A3B8]' : 'text-[#64748B]'">Judul / Hook visual</p>
                             <p class="mt-1 text-sm font-medium" x-text="selectedContent.sheet?.visual_hook || '-'"></p>
                         </div>
-                        <div class="rounded-xl border p-3.5" :class="darkMode ? 'border-[#25303D] bg-[#0F141A]' : 'border-[#EEF2F6] bg-[#FAFBFD]'">
+                        <div class="rounded-xl border border-tile-line bg-tile p-3.5">
                             <p class="text-[11px] font-semibold uppercase tracking-wider" :class="darkMode ? 'text-[#94A3B8]' : 'text-[#64748B]'">Arahan Image</p>
                             <p class="mt-1 text-sm" x-text="selectedContent.sheet?.image_direction || '-'"></p>
                         </div>
-                        <div class="rounded-xl border p-3.5" :class="darkMode ? 'border-[#25303D] bg-[#0F141A]' : 'border-[#EEF2F6] bg-[#FAFBFD]'">
+                        <div class="rounded-xl border border-tile-line bg-tile p-3.5">
                             <p class="text-[11px] font-semibold uppercase tracking-wider" :class="darkMode ? 'text-[#94A3B8]' : 'text-[#64748B]'">Isi &amp; CTA</p>
                             <p class="mt-1 whitespace-pre-line text-sm" x-text="selectedContent.sheet?.body_cta || '-'"></p>
                         </div>
-                        <div class="rounded-xl border p-3.5" :class="darkMode ? 'border-[#25303D] bg-[#0F141A]' : 'border-[#EEF2F6] bg-[#FAFBFD]'">
+                        <div class="rounded-xl border border-tile-line bg-tile p-3.5">
                             <p class="text-[11px] font-semibold uppercase tracking-wider" :class="darkMode ? 'text-[#94A3B8]' : 'text-[#64748B]'">Caption Instagram</p>
                             <p class="mt-1 whitespace-pre-line text-sm" x-text="selectedContent.sheet?.caption_instagram || 'Belum diisi.'"></p>
                         </div>
@@ -284,7 +284,7 @@
             {{-- Right Rail: Resume Konten + Riwayat Konten --}}
             <aside
                 class="rounded-2xl border p-5 lg:sticky lg:top-6"
-                :class="darkMode ? 'border-[#25303D] bg-[#141B23]' : 'border-[#E2E8F0] bg-white'"
+                :class="darkMode ? 'border-tile-line bg-[#141B23]' : 'border-tile-line bg-white'"
             >
                 <div class="flex items-center gap-3">
                     <div
@@ -305,7 +305,7 @@
                     </div>
                 </div>
 
-                <dl class="mt-4 space-y-2.5 border-y py-3.5 text-xs" :class="darkMode ? 'border-[#25303D]' : 'border-[#EEF2F6]'">
+                <dl class="mt-4 space-y-2.5 border-y py-3.5 text-xs" :class="darkMode ? 'border-tile-line' : 'border-tile-line'">
                     <div class="flex items-center justify-between gap-2">
                         <dt :class="darkMode ? 'text-[#94A3B8]' : 'text-[#64748B]'">Apps</dt>
                         <dd class="font-medium" x-text="optionLabel('apps', selectedContent.app)"></dd>
@@ -320,7 +320,7 @@
                     </div>
                     <div class="flex items-center justify-between gap-2">
                         <dt :class="darkMode ? 'text-[#94A3B8]' : 'text-[#64748B]'">Editor</dt>
-                        <dd class="text-right font-medium" x-text="editorObj(selectedContent.editor_account_id)?.name ?? 'Belum ditugaskan'"></dd>
+                        <dd class="text-right font-medium" x-text="editorObj(selectedContent.editor_account_id)?.fullname ?? 'Belum ditugaskan'"></dd>
                     </div>
                     <div class="flex items-center justify-between gap-2">
                         <dt :class="darkMode ? 'text-[#94A3B8]' : 'text-[#64748B]'">Divisi</dt>
@@ -328,7 +328,7 @@
                     </div>
                     <div x-show="selectedContent.type === 'Video'" class="flex items-center justify-between gap-2">
                         <dt :class="darkMode ? 'text-[#94A3B8]' : 'text-[#64748B]'">Talent</dt>
-                        <dd class="font-medium" x-text="optionLabel('talents', selectedContent.talent_name, 'Belum dipilih')"></dd>
+                        <dd class="font-medium" x-text="optionLabel('talentNames', selectedContent.talent_name, 'Belum dipilih')"></dd>
                     </div>
                     <div x-show="selectedContent.notes" class="pt-1">
                         <dt class="mb-1" :class="darkMode ? 'text-[#94A3B8]' : 'text-[#64748B]'">Catatan</dt>
@@ -346,14 +346,14 @@
                     </div>
 
                     <template x-if="!selectedContent.events || selectedContent.events.length === 0">
-                        <p class="rounded-xl border p-3 text-xs" :class="darkMode ? 'border-[#25303D] bg-[#0F141A] text-[#94A3B8]' : 'border-[#EEF2F6] bg-[#FAFBFD] text-[#64748B]'">
+                        <p class="rounded-xl border border-tile-line bg-tile p-3 text-xs text-tile-sub">
                             Belum ada catatan perubahan untuk konten ini.
                         </p>
                     </template>
 
                     <ol x-show="selectedContent.events && selectedContent.events.length > 0" class="space-y-3">
                         <template x-for="ev in (selectedContent.events ?? [])" :key="ev.id">
-                            <li class="rounded-xl border p-3 text-xs" :class="darkMode ? 'border-[#25303D] bg-[#0F141A]' : 'border-[#EEF2F6] bg-[#FAFBFD]'">
+                            <li class="rounded-xl border border-tile-line bg-tile p-3 text-xs">
                                 <div class="flex items-center justify-between gap-2">
                                     <span class="font-semibold" x-text="ev.field === 'upload_date' ? 'Perubahan Deadline' : ev.field === 'creative_status' ? 'Status Produksi' : ev.field"></span>
                                     <span class="text-[10px]" :class="darkMode ? 'text-[#64748B]' : 'text-[#94A3B8]'" x-text="ev.at"></span>
