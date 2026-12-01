@@ -162,3 +162,31 @@ Modul Create Konten dibangun dari awal (greenfield) dengan pusat data langsung d
 | `SAV-13` / `SAV-42` / `SAV-43` (Deadline reason & History integrity) | `contents.upload_date` nullable, `events.reason` nullable, `events.content_id` `ON DELETE RESTRICT`, `events.user_id` `RESTRICT`, `contents.archived` | Terverifikasi desain |
 | `SAV-14` / `SAV-45` (Filter konsisten Dashboard-Worksheet) | Index `contents(app, type, archived)`, `(editor_account_id, archived)`, `(creative_status, archived)`, `upload_date`, `created_date` | Terverifikasi desain |
 | `SAV-3` / `SAV-15` PR #151 (`GAP-01`..`GAP-07`) | Seluruh 5 tabel Dashboard (`options`, `contents`, `kpis`, `calendar_plans`, `events`), `editor_account_id`, `events.reason`, `RESTRICT` FK, `Asia/Jakarta` datetime | Selaras 100% dengan `CreativeDeskDashboardDataValidator` |
+
+## 5. Penyelarasan Model Eloquent, Relasi & Query Worksheet (`SAV-10` / `SAV-36`)
+
+Fondasi model Eloquent untuk modul Create Konten diimplementasikan pada tiga tabel inti Worksheet tanpa mengubah tabel atau model eksisting (`Account`, `CalendarEvent`):
+
+### 5.1 Daftar Model & Relasi
+
+| Model | Tabel | Konfigurasi Khusus | Relasi (Kolom -> Tujuan) | Scope Dasar |
+|---|---|---|---|---|
+| `App\Models\Option` | `options` | PK string non-incrementing (`id`), cast `sort` (`integer`), `archived` (`boolean`) | - | `forKey(string $key)`, `active()`, `archived(bool $archived = true)` |
+| `App\Models\Content` | `contents` | Cast `created_date`, `upload_date`, `published_date` (`date`); `script_ready_at`, `talent_done_at`, `creative_done_at`, `link_at`, `qc_at` (`datetime`); `archived` (`boolean`); `type_no`, `revision` (`integer`) | `appOption` (`app` -> `Option`), `scriptStatusOption` (`script_status` -> `Option`), `talentStatusOption` (`talent_status` -> `Option`), `talentNameOption` (`talent_name` -> `Option`), `creativeStatusOption` (`creative_status` -> `Option`), `qcStatusOption` (`qc_status` -> `Option`), `marketingUser` (`marketing_user_id` -> `Account`), `editor` (`editor_account_id` -> `Account`), `publisher` (`published_by` -> `Account`), `events` (`hasMany` `ContentEvent`, urutan terbaru `at DESC, id DESC`) | `active()`, `archived(bool $archived = true)`, `withWorksheetRelations()`, `forWorksheet()` |
+| `App\Models\ContentEvent` | `events` | `$table = 'events'`, `$timestamps = false` (tabel hanya punya kolom `at`), cast `at` (`datetime`) | `content` (`content_id` -> `Content`), `actor` (`user_id` -> `Account`) | - |
+
+### 5.2 Asumsi Terkonfirmasi & Catatan Desain
+
+1. **Penamaan `ContentEvent`:** dipilih untuk menghindari bentrok dengan facade `Illuminate\Support\Facades\Event` dan membedakan dari `App\Models\CalendarEvent` (fitur jadwal terpisah).
+2. **Penamaan relasi `Option` (`*Option`) dan `publisher`:** menghindari konflik nama atribut dan mencegah `toArray()` menimpa nilai kolom FK mentah (`app`, `script_status`, `talent_status`, `talent_name`, `creative_status`, `qc_status`, `published_by`).
+3. **Referensi akun terverifikasi:** hanya kolom yang memiliki FK langsung ke `accounts.id` di migration (`marketing_user_id`, `editor_account_id`, `published_by`, `events.user_id`) yang dipetakan ke `Account`. Kolom `talent_name` dipetakan ke `Option`, bukan `Account`.
+4. **Kolom `priority`:** dipertahankan sebagai string default `'priority:1'` tanpa relasi FK karena di schema `contents.priority` merupakan referensi logis tanpa foreign key.
+5. **Anti-duplikasi Worksheet:** `Content::forWorksheet()` memakai `where('archived', false)` dan Eloquent eager loading (`with(...)` via query `WHERE IN` terpisah) tanpa `JOIN`, sehingga jumlah baris konten tidak pernah terduplikasi meski satu konten memiliki banyak `events`.
+6. **Di luar scope `SAV-36`:** endpoint/controller/Form Request CRUD (`SAV-51`), aturan assignment/link hasil (`SAV-12`/`SAV-39`), logging deadline (`SAV-13`/`SAV-43`), model `calendar_plans`/`kpis`, serta relasi balik pada `Account`.
+
+### 5.3 Hasil Pengujian Model (`CreateKontenModelAlignmentTest` & Live MariaDB)
+
+- **Data normal:** seluruh 6 relasi `Option`, 3 relasi `Account`, relasi `events` + `actor`, serta seluruh cast `date`/`datetime`/`boolean`/`integer` terverifikasi di SQLite (PHPUnit) dan MariaDB 13.1.2 live (`test_sav36_live`, dihapus setelah uji).
+- **Data kosong / relasi null:** `upload_date`, `talent_status`, `talent_name`, `marketing_user_id`, `editor_account_id`, `published_by`, `events.user_id`, dan `events.reason` bernilai `null`, serta koleksi `events` kosong ditangani tanpa error.
+- **Data tidak valid:** referensi FK ke `Option` atau `Account` yang tidak ada ditolak oleh constraint database (`QueryException` di SQLite dan MariaDB errno `1452`).
+- **Anti-duplikasi Worksheet:** konten aktif dengan banyak event tetap menghasilkan jumlah baris tepat sama dengan jumlah konten aktif dan mengeksklusi konten `archived = true`.
