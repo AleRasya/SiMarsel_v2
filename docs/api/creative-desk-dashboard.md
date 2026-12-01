@@ -173,13 +173,15 @@ Menyediakan agregasi KPI Summary dan Target Achievement dengan memproses target 
 | Bagian | Target | Grain | Tanggal Periode Target | Realisasi | Tanggal Acuan Realisasi |
 |---|---|---|---|---|---|
 | `calendar` | `SUM(calendar_plans.amount)` | `(app, type, date)` | `calendar_plans.date` | Konten unik (`COUNT(DISTINCT contents.id)`) dengan `script_status` merujuk opsi `options(key = 'script', semantic = 'Ready')` | `contents.created_date` |
-| `individual` (per staff) | `SUM(kpis.amount)` per `kpis.user_id` | `(user_id, app, type, work_date)` | `kpis.work_date` | Staff Marketing (`MKT` / `Marketing`): konten unik dengan `contents.marketing_user_id = staff` | `contents.script_ready_at` |
-| `individual` (per staff) | `SUM(kpis.amount)` per `kpis.user_id` | `(user_id, app, type, work_date)` | `kpis.work_date` | Staff Creative (`CRT` / `Creative`): konten unik dengan `contents.editor_account_id = staff` | `contents.creative_done_at` |
+| `individual` (`kpi_type = 'marketing'`) | `SUM(kpis.amount)` per `(kpis.user_id, kpis.kpi_type)` | `(user_id, kpi_type, app, type, work_date)` | `kpis.work_date` | Konten unik dengan `contents.marketing_user_id = staff` | `contents.script_ready_at` |
+| `individual` (`kpi_type = 'creative'`) | `SUM(kpis.amount)` per `(kpis.user_id, kpis.kpi_type)` | `(user_id, kpi_type, app, type, work_date)` | `kpis.work_date` | Konten unik dengan `contents.editor_account_id = staff` | `contents.creative_done_at` |
 
 - `contents.published_date` dan `contents.upload_date` tidak dipakai sebagai tanggal realisasi KPI.
-- Realisasi individu dihitung per staff sepanjang periode filter (tidak dicocokkan per hari terhadap `kpis.work_date`, karena tanggal kerja berbeda dengan tanggal selesai).
-- Staff pada divisi di luar `MKT`/`Marketing` dan `CRT`/`Creative`, atau akun dengan `division_id = NULL`, tetap tampil apabila memiliki target pada `kpis`, dengan `role: null`, `realization: null`, `achievement: null`, `difference: null`, dan `remaining: null`.
-- Daftar `individual` merupakan gabungan staff yang memiliki baris `kpis` pada periode terpilih dan staff Marketing/Creative yang memiliki realisasi pada periode terpilih (agar kasus realisasi ada tanpa target tetap terlihat), diurutkan berdasarkan `fullname`, lalu `id`.
+- **Jenis KPI disimpan pada target (`kpis.kpi_type`):** realisasi individu ditentukan berdasarkan `kpis.kpi_type` (`marketing` -> `script_ready_at`, `creative` -> `creative_done_at`), bukan divisi aktif staff saat laporan dibuka. Jika staff berpindah divisi (atau `accounts.division_id` diubah menjadi `NULL`), laporan historis tetap menghitung realisasi sesuai `kpi_type` target tersebut. Field `division` pada item `individual` hanya menampilkan metadata divisi akun saat ini.
+- **Satu staff dengan dua jenis target dalam periode yang sama:** apabila satu staff memiliki target `marketing` dan target `creative` pada periode yang sama, keduanya dikembalikan sebagai dua baris terpisah pada `individual` (berurutan `marketing` lalu `creative`).
+- Realisasi individu dihitung per pasangan `(staff, kpi_type)` sepanjang periode filter (tidak dicocokkan per hari terhadap `kpis.work_date`, karena tanggal kerja berbeda dengan tanggal selesai).
+- Jika ada baris `kpis` dengan nilai `kpi_type` di luar `marketing` dan `creative`, baris tetap ditampilkan dengan nilai `target` apa adanya dan `realization: null`, `achievement: null`, `difference: null`, `remaining: null`.
+- Daftar `individual` merupakan gabungan pasangan `(account_id, kpi_type)` dari `kpis` pada periode terpilih dan realisasi pada `contents` (`marketing_user_id` / `editor_account_id`) agar kasus realisasi ada tanpa target tetap terlihat (`target: null`, `target_status: "unavailable"`), diurutkan berdasarkan `fullname`, `id`, lalu `kpi_type` (`marketing`, `creative`).
 - Konten `contents.archived = true` dikecualikan; akun nonaktif (`accounts.is_active = false`) tetap dihitung.
 
 ### Formula dan Aturan `NULL` vs `0`
@@ -197,7 +199,9 @@ Pembedaan kondisi target dan realisasi:
   - `zero`: ada baris target non-NULL dengan jumlah `0`.
   - `unavailable`: tidak ada baris target pada periode/filter, atau seluruh `calendar_plans.amount` bernilai `NULL`.
 - `calendar_plans.amount = NULL` bukan angka `0`. `SUM` mengabaikan baris `NULL`; jika tidak ada baris sama sekali atau seluruh baris bernilai `NULL`, `target` dikembalikan sebagai `null` dan `target_status` sebagai `"unavailable"`.
-- `realization`: integer `>= 0` (`0` berarti tidak ada konten yang memenuhi kondisi realisasi); `null` hanya muncul pada staff dengan `role: null` (sumber realisasi tidak diketahui).
+- **Realisasi `0` vs realisasi belum tersedia (`null`):**
+  - Pada `calendar`: jika opsi status naskah `Ready` (`options(key = 'script', semantic = 'Ready')`) tersedia dan tidak ada konten yang memenuhi syarat, `realization` bernilai `0` (dengan `achievement`, `difference`, dan `remaining` dihitung normal terhadap `target`). Jika opsi `Ready` tidak ditemukan di master `options`, sistem belum dapat menghitung realisasi sehingga `target` tetap dikembalikan sementara `realization`, `achievement`, `difference`, dan `remaining` bernilai `null`.
+  - Pada `individual`: `realization` bernilai integer `>= 0` untuk `kpi_type` `marketing` dan `creative`, atau `null` jika `kpi_type` tidak dikenali.
 
 ### Cakupan Filter per Bagian dan Anti-Duplikasi
 
@@ -213,7 +217,7 @@ Pembedaan kondisi target dan realisasi:
 - `statuses[]` (Status Produksi) tidak dapat diterapkan pada tabel target (`calendar_plans` dan `kpis`), sehingga diabaikan pula pada realisasi agar nilai achievement tidak terdistorsi.
 - `editor_ids[]` dan `division_ids[]` diabaikan pada `calendar` karena grain `calendar_plans` tidak memiliki dimensi staff.
 - Blok `filter` pada response tetap mengembalikan seluruh parameter filter yang dikirim apa adanya.
-- Anti-duplikasi: `calendar_plans`, `kpis`, realisasi kalender, realisasi Marketing, dan realisasi Creative diagregasi lewat query terpisah tanpa saling `JOIN` dan tanpa `JOIN` ke `events`, lalu digabungkan per `account_id` di PHP. Banyak baris `kpis` pada satu slot `(app, type, date)` tidak pernah menggandakan target `calendar_plans`.
+- Anti-duplikasi: `calendar_plans`, `kpis`, realisasi kalender, realisasi Marketing, dan realisasi Creative diagregasi lewat query terpisah tanpa saling `JOIN` dan tanpa `JOIN` ke `events`, lalu digabungkan per `(account_id, kpi_type)` di PHP. Banyak baris `kpis` pada satu slot `(app, type, date)` tidak pernah menggandakan target `calendar_plans`.
 
 ### Contoh Request
 
@@ -260,7 +264,7 @@ Accept: application/json
                     "code_division": "CRT",
                     "name": "Creative"
                 },
-                "role": "creative",
+                "kpi_type": "creative",
                 "target": 20,
                 "target_status": "available",
                 "realization": 18,
@@ -343,7 +347,7 @@ Accept: application/json
                     "code_division": "CRT",
                     "name": "Creative"
                 },
-                "role": "creative",
+                "kpi_type": "creative",
                 "target": 0,
                 "target_status": "zero",
                 "realization": 2,

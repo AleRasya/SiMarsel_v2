@@ -25,9 +25,17 @@ final class CreativeDeskDashboardFilter
 
     public const OPTION_KEY_STATUS = 'creative';
 
-    public const ROLE_MARKETING = 'marketing';
+    public const KPI_TYPE_MARKETING = 'marketing';
 
-    public const ROLE_CREATIVE = 'creative';
+    public const KPI_TYPE_CREATIVE = 'creative';
+
+    /**
+     * @var list<string>
+     */
+    public const KPI_TYPES = [
+        self::KPI_TYPE_MARKETING,
+        self::KPI_TYPE_CREATIVE,
+    ];
 
     public const STATUS_UI_LABEL = 'Status Produksi';
 
@@ -233,14 +241,14 @@ final class CreativeDeskDashboardFilter
             || strcasecmp((string) $name, 'Creative') === 0;
     }
 
-    public static function divisionRole(?string $codeDivision, ?string $name): ?string
+    public static function kpiTypeForDivision(?string $codeDivision, ?string $name): ?string
     {
         if (self::isMarketingDivision($codeDivision, $name)) {
-            return self::ROLE_MARKETING;
+            return self::KPI_TYPE_MARKETING;
         }
 
         if (self::isCreativeDivision($codeDivision, $name)) {
-            return self::ROLE_CREATIVE;
+            return self::KPI_TYPE_CREATIVE;
         }
 
         return null;

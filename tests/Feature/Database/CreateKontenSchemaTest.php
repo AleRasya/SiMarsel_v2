@@ -68,7 +68,7 @@ class CreateKontenSchemaTest extends TestCase
             ],
             'events' => ['id', 'content_id', 'user_id', 'field', 'from_value', 'to_value', 'at'],
             'calendar_plans' => ['app', 'type', 'date', 'amount', 'color', 'created_at', 'updated_at'],
-            'kpis' => ['id', 'user_id', 'app', 'type', 'work_date', 'upload_date', 'amount', 'created_at', 'updated_at'],
+            'kpis' => ['id', 'user_id', 'kpi_type', 'app', 'type', 'work_date', 'upload_date', 'amount', 'created_at', 'updated_at'],
             'user_apps' => ['user_id', 'app'],
             'footage' => ['id', 'content_id', 'app', 'type', 'kind', 'title', 'url', 'file_path', 'mime', 'size', 'uploaded_by', 'created_at', 'updated_at'],
             'drive_folders' => ['app', 'type', 'url', 'created_at', 'updated_at'],
@@ -117,6 +117,7 @@ class CreateKontenSchemaTest extends TestCase
     {
         DB::table('kpis')->insert([
             'user_id' => $this->creativeAccount->id,
+            'kpi_type' => 'creative',
             'app' => 'app:1',
             'type' => 'Video',
             'work_date' => '2026-11-25',
@@ -124,9 +125,21 @@ class CreateKontenSchemaTest extends TestCase
             'amount' => 3,
         ]);
 
+        // Same staff and slot with a different kpi_type is allowed.
+        DB::table('kpis')->insert([
+            'user_id' => $this->creativeAccount->id,
+            'kpi_type' => 'marketing',
+            'app' => 'app:1',
+            'type' => 'Video',
+            'work_date' => '2026-11-25',
+            'upload_date' => '2026-11-26',
+            'amount' => 2,
+        ]);
+
         try {
             DB::table('kpis')->insert([
                 'user_id' => $this->creativeAccount->id,
+                'kpi_type' => 'creative',
                 'app' => 'app:1',
                 'type' => 'Video',
                 'work_date' => '2026-11-25',
@@ -135,7 +148,7 @@ class CreateKontenSchemaTest extends TestCase
             ]);
             $this->fail('Duplicate KPI grain must fail');
         } catch (QueryException) {
-            $this->assertSame(1, DB::table('kpis')->count());
+            $this->assertSame(2, DB::table('kpis')->count());
         }
 
         DB::table('calendar_plans')->insert([
@@ -197,6 +210,7 @@ class CreateKontenSchemaTest extends TestCase
     {
         DB::table('kpis')->insert([
             'user_id' => $this->marketingAccount->id,
+            'kpi_type' => 'marketing',
             'app' => 'app:1',
             'type' => 'Carousel',
             'work_date' => '2026-11-25',
@@ -206,6 +220,45 @@ class CreateKontenSchemaTest extends TestCase
 
         $this->expectException(QueryException::class);
         DB::table('accounts')->where('id', $this->marketingAccount->id)->delete();
+    }
+
+    public function test_kpi_type_migration_backfills_existing_rows_and_rolls_back_cleanly(): void
+    {
+        $migration = require database_path('migrations/2026_12_01_100000_add_kpi_type_to_kpis_table.php');
+
+        $migration->down();
+        $this->assertFalse(Schema::hasColumn('kpis', 'kpi_type'));
+
+        DB::table('kpis')->insert([
+            [
+                'user_id' => $this->marketingAccount->id,
+                'app' => 'app:1',
+                'type' => 'Video',
+                'work_date' => '2026-11-10',
+                'upload_date' => '2026-11-12',
+                'amount' => 10,
+            ],
+            [
+                'user_id' => $this->creativeAccount->id,
+                'app' => 'app:1',
+                'type' => 'Video',
+                'work_date' => '2026-11-10',
+                'upload_date' => '2026-11-12',
+                'amount' => 5,
+            ],
+        ]);
+
+        $migration->up();
+
+        $this->assertTrue(Schema::hasColumn('kpis', 'kpi_type'));
+        $this->assertSame(
+            'marketing',
+            DB::table('kpis')->where('user_id', $this->marketingAccount->id)->value('kpi_type'),
+        );
+        $this->assertSame(
+            'creative',
+            DB::table('kpis')->where('user_id', $this->creativeAccount->id)->value('kpi_type'),
+        );
     }
 
     public function test_deactivating_an_account_preserves_historical_content_editor_reference(): void

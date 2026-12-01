@@ -38,8 +38,9 @@ class CreativeDeskDashboardKpiService
             : null;
 
         $readyScriptIds = $this->repository->readyScriptOptionIds();
+        // Missing Ready master option means realization cannot be computed (null), distinct from 0 matching contents.
         $realization = $readyScriptIds === []
-            ? 0
+            ? null
             : (int) $this->repository
                 ->contentsForKpiQuery($filter, dateColumn: 'created_date')
                 ->whereIn('contents.script_status', $readyScriptIds)
@@ -54,13 +55,24 @@ class CreativeDeskDashboardKpiService
      */
     private function individualMetrics(CreativeDeskDashboardFilter $filter): array
     {
-        $kpiTargets = $this->repository
+        $kpiRows = $this->repository
             ->kpisQuery($filter, dateColumn: 'work_date')
-            ->select('kpis.user_id')
+            ->select(['kpis.user_id', 'kpis.kpi_type'])
             ->selectRaw('COUNT(kpis.amount) as non_null_count, SUM(kpis.amount) as total_amount')
-            ->groupBy('kpis.user_id')
-            ->get()
-            ->keyBy('user_id');
+            ->groupBy('kpis.user_id', 'kpis.kpi_type')
+            ->get();
+
+        // Key targets by (account_id, kpi_type) so historical realization follows the stored target type even after division transfer.
+        $targetsByAccount = [];
+        foreach ($kpiRows as $row) {
+            $accountId = (int) $row->user_id;
+            $kpiType = (string) $row->kpi_type;
+            $hasTarget = (int) $row->non_null_count > 0;
+            $targetsByAccount[$accountId][$kpiType] = [
+                'has_target' => $hasTarget,
+                'target' => $hasTarget ? (int) $row->total_amount : null,
+            ];
+        }
 
         $marketingRealizations = $this->repository
             ->contentsForKpiQuery($filter, dateColumn: 'script_ready_at', staffColumn: 'marketing_user_id')
@@ -81,7 +93,7 @@ class CreativeDeskDashboardKpiService
             ->all();
 
         $candidateIds = array_values(array_unique(array_map('intval', array_merge(
-            $kpiTargets->keys()->all(),
+            array_keys($targetsByAccount),
             array_keys($marketingRealizations),
             array_keys($creativeRealizations),
         ))));
@@ -93,41 +105,83 @@ class CreativeDeskDashboardKpiService
         $items = [];
         foreach ($this->repository->accountsByIds($candidateIds) as $account) {
             $accountId = (int) $account->id;
-            $role = CreativeDeskDashboardFilter::divisionRole(
-                $account->division_code !== null ? (string) $account->division_code : null,
-                $account->division_name !== null ? (string) $account->division_name : null,
+            $accountTargets = $targetsByAccount[$accountId] ?? [];
+
+            $kpiTypes = $this->orderedKpiTypesForAccount(
+                array_keys($accountTargets),
+                ($marketingRealizations[$accountId] ?? 0) > 0,
+                ($creativeRealizations[$accountId] ?? 0) > 0,
             );
 
-            $kpiRow = $kpiTargets->get($accountId);
-            $hasTarget = $kpiRow !== null && (int) $kpiRow->non_null_count > 0;
-            $target = $hasTarget ? (int) $kpiRow->total_amount : null;
+            $division = $account->division_id !== null ? [
+                'id' => (int) $account->division_id,
+                'code_division' => (string) $account->division_code,
+                'name' => (string) $account->division_name,
+            ] : null;
 
-            $realization = match ($role) {
-                CreativeDeskDashboardFilter::ROLE_MARKETING => $marketingRealizations[$accountId] ?? 0,
-                CreativeDeskDashboardFilter::ROLE_CREATIVE => $creativeRealizations[$accountId] ?? 0,
-                default => null,
-            };
+            foreach ($kpiTypes as $kpiType) {
+                $targetRow = $accountTargets[$kpiType] ?? null;
+                $hasTarget = $targetRow !== null && $targetRow['has_target'];
+                $target = $hasTarget ? $targetRow['target'] : null;
 
-            if (! $hasTarget && ($realization === null || $realization === 0)) {
-                continue;
+                $realization = match ($kpiType) {
+                    CreativeDeskDashboardFilter::KPI_TYPE_MARKETING => $marketingRealizations[$accountId] ?? 0,
+                    CreativeDeskDashboardFilter::KPI_TYPE_CREATIVE => $creativeRealizations[$accountId] ?? 0,
+                    default => null,
+                };
+
+                if (! $hasTarget && ($realization === null || $realization === 0)) {
+                    continue;
+                }
+
+                $items[] = [
+                    'account_id' => $accountId,
+                    'fullname' => (string) $account->fullname,
+                    'username' => (string) $account->username,
+                    'is_active' => (bool) $account->is_active,
+                    'division' => $division,
+                    'kpi_type' => $kpiType !== '' ? $kpiType : null,
+                    ...$this->calculateMetrics($target, $realization),
+                ];
             }
-
-            $items[] = [
-                'account_id' => $accountId,
-                'fullname' => (string) $account->fullname,
-                'username' => (string) $account->username,
-                'is_active' => (bool) $account->is_active,
-                'division' => $account->division_id !== null ? [
-                    'id' => (int) $account->division_id,
-                    'code_division' => (string) $account->division_code,
-                    'name' => (string) $account->division_name,
-                ] : null,
-                'role' => $role,
-                ...$this->calculateMetrics($target, $realization),
-            ];
         }
 
         return $items;
+    }
+
+    /**
+     * Order known KPI types deterministically (marketing, then creative), followed by any unexpected stored types.
+     *
+     * @param  list<string>  $targetTypes
+     * @return list<string>
+     */
+    private function orderedKpiTypesForAccount(
+        array $targetTypes,
+        bool $hasMarketingRealization,
+        bool $hasCreativeRealization,
+    ): array {
+        $present = array_fill_keys($targetTypes, true);
+
+        if ($hasMarketingRealization) {
+            $present[CreativeDeskDashboardFilter::KPI_TYPE_MARKETING] = true;
+        }
+
+        if ($hasCreativeRealization) {
+            $present[CreativeDeskDashboardFilter::KPI_TYPE_CREATIVE] = true;
+        }
+
+        $ordered = [];
+        foreach (CreativeDeskDashboardFilter::KPI_TYPES as $knownType) {
+            if (isset($present[$knownType])) {
+                $ordered[] = $knownType;
+                unset($present[$knownType]);
+            }
+        }
+
+        $extraTypes = array_keys($present);
+        sort($extraTypes, SORT_STRING);
+
+        return array_merge($ordered, $extraTypes);
     }
 
     /**

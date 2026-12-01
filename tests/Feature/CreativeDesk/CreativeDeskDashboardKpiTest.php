@@ -151,14 +151,239 @@ class CreativeDeskDashboardKpiTest extends TestCase
             ->assertJsonPath('data.individual', []);
     }
 
+    public function test_calendar_realization_distinguishes_zero_realization_from_missing_ready_script_option(): void
+    {
+        $this->insertCalendarPlan(['app' => 'app:1', 'type' => 'Video', 'date' => '2026-12-10', 'amount' => 10]);
+
+        // Draft content does not satisfy Ready script status; Ready option exists so realization must be 0 (not null).
+        $this->insertContent([
+            'app' => 'app:1',
+            'type' => 'Video',
+            'created_date' => '2026-12-10',
+            'script_status' => 'script:1',
+        ]);
+
+        $withReadyOption = $this->actingAs($this->admin)
+            ->getJson(self::ENDPOINT.'?month=2026-12')
+            ->assertOk()
+            ->json('data.calendar');
+
+        $this->assertEquals([
+            'target' => 10,
+            'target_status' => 'available',
+            'realization' => 0,
+            'achievement' => 0,
+            'difference' => -10,
+            'remaining' => 10,
+        ], $withReadyOption);
+
+        // Remove all Ready script master options: target stays 10 while realization/metrics become null.
+        DB::table('options')
+            ->where('key', CreativeDeskDashboardFilter::OPTION_KEY_SCRIPT)
+            ->where('semantic', CreativeDeskDashboardFilter::SCRIPT_READY_SEMANTIC)
+            ->delete();
+
+        $withoutReadyOption = $this->actingAs($this->admin)
+            ->getJson(self::ENDPOINT.'?month=2026-12')
+            ->assertOk()
+            ->json('data.calendar');
+
+        $this->assertSame([
+            'target' => 10,
+            'target_status' => 'available',
+            'realization' => null,
+            'achievement' => null,
+            'difference' => null,
+            'remaining' => null,
+        ], $withoutReadyOption);
+    }
+
+    public function test_november_report_keeps_8_of_10_marketing_realization_after_rina_transfers_to_creative(): void
+    {
+        $employeeRoleId = Role::where('code_role', Role::EMPLOYEE)->value('id');
+        $rina = Account::create([
+            'role_id' => $employeeRoleId,
+            'division_id' => $this->marketing->id,
+            'fullname' => 'Rina Staff',
+            'username' => 'rina.staff',
+            'password' => 'Secret123!',
+            'is_active' => true,
+        ]);
+
+        $this->insertKpi([
+            'user_id' => $rina->id,
+            'kpi_type' => CreativeDeskDashboardFilter::KPI_TYPE_MARKETING,
+            'app' => 'app:1',
+            'type' => 'Video',
+            'work_date' => '2026-11-05',
+            'upload_date' => '2026-11-08',
+            'amount' => 10,
+        ]);
+
+        for ($day = 1; $day <= 8; $day++) {
+            $date = sprintf('2026-11-%02d', $day);
+            $this->insertContent([
+                'title' => "Naskah Rina #{$day}",
+                'app' => 'app:1',
+                'type' => 'Video',
+                'created_date' => $date,
+                'script_status' => 'script:2',
+                'marketing_user_id' => $rina->id,
+                'editor_account_id' => $this->crtOne->id,
+                'script_ready_at' => "{$date} 10:00:00",
+                'creative_done_at' => null,
+            ]);
+        }
+
+        // Rina transfers from Marketing to Creative in December and edits videos in December.
+        $rina->update(['division_id' => $this->creative->id]);
+
+        $this->insertContent([
+            'title' => 'Edit Rina Desember',
+            'app' => 'app:1',
+            'type' => 'Video',
+            'created_date' => '2026-12-02',
+            'script_status' => 'script:2',
+            'marketing_user_id' => $this->mktOne->id,
+            'editor_account_id' => $rina->id,
+            'script_ready_at' => '2026-12-02 09:00:00',
+            'creative_done_at' => '2026-12-03 15:00:00',
+        ]);
+
+        $novemberFull = $this->actingAs($this->admin)
+            ->getJson(self::ENDPOINT.'?month=2026-11')
+            ->assertOk()
+            ->json('data.individual');
+
+        $rinaInFull = collect($novemberFull)->where('account_id', $rina->id)->values()->all();
+        $this->assertCount(1, $rinaInFull);
+        $this->assertSame(CreativeDeskDashboardFilter::KPI_TYPE_MARKETING, $rinaInFull[0]['kpi_type']);
+        $this->assertSame(10, $rinaInFull[0]['target']);
+        $this->assertSame(8, $rinaInFull[0]['realization']);
+        $this->assertEquals(80, $rinaInFull[0]['achievement']);
+
+        $november = $this->actingAs($this->admin)
+            ->getJson(self::ENDPOINT.'?month=2026-11&editor_ids[]='.$rina->id)
+            ->assertOk()
+            ->json('data.individual');
+
+        $this->assertCount(1, $november);
+        $this->assertSame($rina->id, $november[0]['account_id']);
+        $this->assertSame(CreativeDeskDashboardFilter::KPI_TYPE_MARKETING, $november[0]['kpi_type']);
+        $this->assertSame($this->creative->id, $november[0]['division']['id']);
+        $this->assertSame(10, $november[0]['target']);
+        $this->assertSame('available', $november[0]['target_status']);
+        $this->assertSame(8, $november[0]['realization']);
+        $this->assertEquals(80, $november[0]['achievement']);
+        $this->assertSame(-2, $november[0]['difference']);
+        $this->assertSame(2, $november[0]['remaining']);
+
+        // Clearing Rina's division later also preserves November's 8 of 10 Marketing realization.
+        $rina->update(['division_id' => null]);
+
+        $novemberAfterNullDivision = $this->actingAs($this->admin)
+            ->getJson(self::ENDPOINT.'?month=2026-11&editor_ids[]='.$rina->id)
+            ->assertOk()
+            ->json('data.individual');
+
+        $this->assertCount(1, $novemberAfterNullDivision);
+        $this->assertNull($novemberAfterNullDivision[0]['division']);
+        $this->assertSame(CreativeDeskDashboardFilter::KPI_TYPE_MARKETING, $novemberAfterNullDivision[0]['kpi_type']);
+        $this->assertSame(10, $novemberAfterNullDivision[0]['target']);
+        $this->assertSame(8, $novemberAfterNullDivision[0]['realization']);
+        $this->assertEquals(80, $novemberAfterNullDivision[0]['achievement']);
+    }
+
+    public function test_staff_with_both_marketing_and_creative_targets_in_same_period_appears_separately(): void
+    {
+        $employeeRoleId = Role::where('code_role', Role::EMPLOYEE)->value('id');
+        $rina = Account::create([
+            'role_id' => $employeeRoleId,
+            'division_id' => $this->creative->id,
+            'fullname' => 'Rina Dual KPI',
+            'username' => 'rina.dual',
+            'password' => 'Secret123!',
+            'is_active' => true,
+        ]);
+
+        // Both KPI types on the exact same (app, type, work_date) slot in November.
+        $this->insertKpi([
+            'user_id' => $rina->id,
+            'kpi_type' => CreativeDeskDashboardFilter::KPI_TYPE_MARKETING,
+            'app' => 'app:1',
+            'type' => 'Video',
+            'work_date' => '2026-11-15',
+            'upload_date' => '2026-11-18',
+            'amount' => 10,
+        ]);
+        $this->insertKpi([
+            'user_id' => $rina->id,
+            'kpi_type' => CreativeDeskDashboardFilter::KPI_TYPE_CREATIVE,
+            'app' => 'app:1',
+            'type' => 'Video',
+            'work_date' => '2026-11-15',
+            'upload_date' => '2026-11-18',
+            'amount' => 5,
+        ]);
+
+        for ($day = 1; $day <= 8; $day++) {
+            $date = sprintf('2026-11-%02d', $day);
+            $this->insertContent([
+                'title' => "Skrip Rina #{$day}",
+                'created_date' => $date,
+                'script_status' => 'script:2',
+                'marketing_user_id' => $rina->id,
+                'editor_account_id' => $this->crtOne->id,
+                'script_ready_at' => "{$date} 10:00:00",
+                'creative_done_at' => null,
+            ]);
+        }
+
+        for ($day = 16; $day <= 19; $day++) {
+            $date = sprintf('2026-11-%02d', $day);
+            $this->insertContent([
+                'title' => "Edit Rina #{$day}",
+                'created_date' => $date,
+                'script_status' => 'script:2',
+                'marketing_user_id' => $this->mktOne->id,
+                'editor_account_id' => $rina->id,
+                'script_ready_at' => null,
+                'creative_done_at' => "{$date} 16:00:00",
+            ]);
+        }
+
+        $items = $this->actingAs($this->admin)
+            ->getJson(self::ENDPOINT.'?month=2026-11&editor_ids[]='.$rina->id)
+            ->assertOk()
+            ->json('data.individual');
+
+        $this->assertCount(2, $items);
+
+        $this->assertSame($rina->id, $items[0]['account_id']);
+        $this->assertSame(CreativeDeskDashboardFilter::KPI_TYPE_MARKETING, $items[0]['kpi_type']);
+        $this->assertSame(10, $items[0]['target']);
+        $this->assertSame(8, $items[0]['realization']);
+        $this->assertEquals(80, $items[0]['achievement']);
+        $this->assertSame(-2, $items[0]['difference']);
+        $this->assertSame(2, $items[0]['remaining']);
+
+        $this->assertSame($rina->id, $items[1]['account_id']);
+        $this->assertSame(CreativeDeskDashboardFilter::KPI_TYPE_CREATIVE, $items[1]['kpi_type']);
+        $this->assertSame(5, $items[1]['target']);
+        $this->assertSame(4, $items[1]['realization']);
+        $this->assertEquals(80, $items[1]['achievement']);
+        $this->assertSame(-1, $items[1]['difference']);
+        $this->assertSame(1, $items[1]['remaining']);
+    }
+
     public function test_multiple_staff_kpis_on_one_calendar_slot_never_multiply_or_combine_targets(): void
     {
         // One calendar plan slot (amount=5) paired with three staff KPIs on the same (app, type, date).
         $this->insertCalendarPlan(['app' => 'app:1', 'type' => 'Video', 'date' => '2026-12-10', 'amount' => 5]);
 
-        $this->insertKpi(['user_id' => $this->mktOne->id, 'app' => 'app:1', 'type' => 'Video', 'work_date' => '2026-12-10', 'amount' => 2]);
-        $this->insertKpi(['user_id' => $this->mktTwo->id, 'app' => 'app:1', 'type' => 'Video', 'work_date' => '2026-12-10', 'amount' => 3]);
-        $this->insertKpi(['user_id' => $this->crtOne->id, 'app' => 'app:1', 'type' => 'Video', 'work_date' => '2026-12-10', 'amount' => 4]);
+        $this->insertKpi(['user_id' => $this->mktOne->id, 'kpi_type' => 'marketing', 'app' => 'app:1', 'type' => 'Video', 'work_date' => '2026-12-10', 'amount' => 2]);
+        $this->insertKpi(['user_id' => $this->mktTwo->id, 'kpi_type' => 'marketing', 'app' => 'app:1', 'type' => 'Video', 'work_date' => '2026-12-10', 'amount' => 3]);
+        $this->insertKpi(['user_id' => $this->crtOne->id, 'kpi_type' => 'creative', 'app' => 'app:1', 'type' => 'Video', 'work_date' => '2026-12-10', 'amount' => 4]);
 
         // One content with multiple events must only be counted once.
         $contentId = $this->insertContent([
@@ -229,7 +454,7 @@ class CreativeDeskDashboardKpiTest extends TestCase
         $this->assertEquals(25, $byAccount[$this->crtOne->id]['achievement']);
     }
 
-    public function test_role_date_columns_and_custom_ready_semantic_ignore_upload_and_published_dates(): void
+    public function test_kpi_type_date_columns_and_custom_ready_semantic_ignore_upload_and_published_dates(): void
     {
         // Custom script option with semantic=Ready verifies lookup by semantic instead of hardcoded ID.
         DB::table('options')->insert([
@@ -245,8 +470,8 @@ class CreativeDeskDashboardKpiTest extends TestCase
         ]);
 
         $this->insertCalendarPlan(['app' => 'app:1', 'type' => 'Video', 'date' => '2026-12-05', 'amount' => 3]);
-        $this->insertKpi(['user_id' => $this->mktOne->id, 'app' => 'app:1', 'type' => 'Video', 'work_date' => '2026-12-02', 'upload_date' => '2026-11-25', 'amount' => 3]);
-        $this->insertKpi(['user_id' => $this->crtOne->id, 'app' => 'app:1', 'type' => 'Video', 'work_date' => '2026-12-02', 'upload_date' => '2026-11-25', 'amount' => 3]);
+        $this->insertKpi(['user_id' => $this->mktOne->id, 'kpi_type' => 'marketing', 'app' => 'app:1', 'type' => 'Video', 'work_date' => '2026-12-02', 'upload_date' => '2026-11-25', 'amount' => 3]);
+        $this->insertKpi(['user_id' => $this->crtOne->id, 'kpi_type' => 'creative', 'app' => 'app:1', 'type' => 'Video', 'work_date' => '2026-12-02', 'upload_date' => '2026-11-25', 'amount' => 3]);
 
         // Content created in December with custom Ready semantic, script_ready_at in Dec, creative_done_at in Dec,
         // while upload_date and published_date are in November.
@@ -293,19 +518,19 @@ class CreativeDeskDashboardKpiTest extends TestCase
         $this->assertEquals(33.33, $data['calendar']['achievement']);
 
         $byAccount = collect($data['individual'])->keyBy('account_id');
-        $this->assertSame('marketing', $byAccount[$this->mktOne->id]['role']);
+        $this->assertSame('marketing', $byAccount[$this->mktOne->id]['kpi_type']);
         $this->assertSame(1, $byAccount[$this->mktOne->id]['realization']);
         $this->assertEquals(33.33, $byAccount[$this->mktOne->id]['achievement']);
 
-        $this->assertSame('creative', $byAccount[$this->crtOne->id]['role']);
+        $this->assertSame('creative', $byAccount[$this->crtOne->id]['kpi_type']);
         $this->assertSame(1, $byAccount[$this->crtOne->id]['realization']);
         $this->assertEquals(33.33, $byAccount[$this->crtOne->id]['achievement']);
     }
 
     public function test_wib_period_boundaries_include_00_00_00_and_23_59_59_edges(): void
     {
-        $this->insertKpi(['user_id' => $this->mktOne->id, 'work_date' => '2026-11-01', 'amount' => 2]);
-        $this->insertKpi(['user_id' => $this->crtOne->id, 'work_date' => '2026-11-30', 'amount' => 2]);
+        $this->insertKpi(['user_id' => $this->mktOne->id, 'kpi_type' => 'marketing', 'work_date' => '2026-11-01', 'amount' => 2]);
+        $this->insertKpi(['user_id' => $this->crtOne->id, 'kpi_type' => 'creative', 'work_date' => '2026-11-30', 'amount' => 2]);
 
         // Outside before start (Oct 31 23:59:59).
         $this->insertContent([
@@ -361,16 +586,17 @@ class CreativeDeskDashboardKpiTest extends TestCase
         $this->assertEquals(100, $byAccount[$this->crtOne->id]['achievement']);
     }
 
-    public function test_distinguishes_zero_target_null_target_realization_without_kpi_and_non_mkt_crt_staff(): void
+    public function test_distinguishes_zero_target_null_target_realization_without_kpi_and_unknown_kpi_type(): void
     {
         // All calendar_plans.amount NULL -> unavailable (not zero).
         $this->insertCalendarPlan(['app' => 'app:1', 'type' => 'Video', 'date' => '2026-12-01', 'amount' => null]);
         $this->insertCalendarPlan(['app' => 'app:1', 'type' => 'Video', 'date' => '2026-12-02', 'amount' => null]);
 
-        // Target 0 for mktOne; realization without KPI for crtOne; non-MKT/CRT staff with KPI.
-        $this->insertKpi(['user_id' => $this->mktOne->id, 'app' => 'app:1', 'type' => 'Video', 'work_date' => '2026-12-05', 'amount' => 0]);
-        $this->insertKpi(['user_id' => $this->opsAccount->id, 'app' => 'app:1', 'type' => 'Video', 'work_date' => '2026-12-05', 'amount' => 10]);
-        $this->insertKpi(['user_id' => $this->noDivisionAccount->id, 'app' => 'app:1', 'type' => 'Video', 'work_date' => '2026-12-05', 'amount' => 6]);
+        // Target 0 for mktOne; realization without KPI for crtOne; unknown kpi_type for opsAccount;
+        // explicit marketing kpi_type on null-division account.
+        $this->insertKpi(['user_id' => $this->mktOne->id, 'kpi_type' => 'marketing', 'app' => 'app:1', 'type' => 'Video', 'work_date' => '2026-12-05', 'amount' => 0]);
+        $this->insertKpi(['user_id' => $this->opsAccount->id, 'kpi_type' => 'other', 'app' => 'app:1', 'type' => 'Video', 'work_date' => '2026-12-05', 'amount' => 10]);
+        $this->insertKpi(['user_id' => $this->noDivisionAccount->id, 'kpi_type' => 'marketing', 'app' => 'app:1', 'type' => 'Video', 'work_date' => '2026-12-05', 'amount' => 6]);
 
         $this->insertContent([
             'app' => 'app:1',
@@ -400,6 +626,7 @@ class CreativeDeskDashboardKpiTest extends TestCase
         $byAccount = collect($data['individual'])->keyBy('account_id');
 
         // Target 0 -> target_status=zero, achievement=null, difference=1, remaining=0.
+        $this->assertSame('marketing', $byAccount[$this->mktOne->id]['kpi_type']);
         $this->assertSame(0, $byAccount[$this->mktOne->id]['target']);
         $this->assertSame('zero', $byAccount[$this->mktOne->id]['target_status']);
         $this->assertSame(1, $byAccount[$this->mktOne->id]['realization']);
@@ -407,7 +634,8 @@ class CreativeDeskDashboardKpiTest extends TestCase
         $this->assertSame(1, $byAccount[$this->mktOne->id]['difference']);
         $this->assertSame(0, $byAccount[$this->mktOne->id]['remaining']);
 
-        // Realization exists without KPI -> staff appears with unavailable target.
+        // Realization exists without KPI -> staff appears with unavailable target and creative kpi_type.
+        $this->assertSame('creative', $byAccount[$this->crtOne->id]['kpi_type']);
         $this->assertNull($byAccount[$this->crtOne->id]['target']);
         $this->assertSame('unavailable', $byAccount[$this->crtOne->id]['target_status']);
         $this->assertSame(1, $byAccount[$this->crtOne->id]['realization']);
@@ -415,8 +643,8 @@ class CreativeDeskDashboardKpiTest extends TestCase
         $this->assertNull($byAccount[$this->crtOne->id]['difference']);
         $this->assertNull($byAccount[$this->crtOne->id]['remaining']);
 
-        // Non-MKT/CRT division -> role=null, realization=null, metrics=null.
-        $this->assertNull($byAccount[$this->opsAccount->id]['role']);
+        // Unknown kpi_type -> target preserved, realization and metrics are null.
+        $this->assertSame('other', $byAccount[$this->opsAccount->id]['kpi_type']);
         $this->assertSame(10, $byAccount[$this->opsAccount->id]['target']);
         $this->assertSame('available', $byAccount[$this->opsAccount->id]['target_status']);
         $this->assertNull($byAccount[$this->opsAccount->id]['realization']);
@@ -424,11 +652,14 @@ class CreativeDeskDashboardKpiTest extends TestCase
         $this->assertNull($byAccount[$this->opsAccount->id]['difference']);
         $this->assertNull($byAccount[$this->opsAccount->id]['remaining']);
 
-        // NULL division -> division=null, role=null, realization=null.
+        // Account with NULL division still computes realization from its stored marketing kpi_type.
         $this->assertNull($byAccount[$this->noDivisionAccount->id]['division']);
-        $this->assertNull($byAccount[$this->noDivisionAccount->id]['role']);
+        $this->assertSame('marketing', $byAccount[$this->noDivisionAccount->id]['kpi_type']);
         $this->assertSame(6, $byAccount[$this->noDivisionAccount->id]['target']);
-        $this->assertNull($byAccount[$this->noDivisionAccount->id]['realization']);
+        $this->assertSame(0, $byAccount[$this->noDivisionAccount->id]['realization']);
+        $this->assertEquals(0, $byAccount[$this->noDivisionAccount->id]['achievement']);
+        $this->assertSame(-6, $byAccount[$this->noDivisionAccount->id]['difference']);
+        $this->assertSame(6, $byAccount[$this->noDivisionAccount->id]['remaining']);
 
         // Adding a calendar_plans row with amount=0 shifts calendar target_status from unavailable to zero.
         $this->insertCalendarPlan(['app' => 'app:1', 'type' => 'Video', 'date' => '2026-12-03', 'amount' => 0]);
@@ -454,9 +685,9 @@ class CreativeDeskDashboardKpiTest extends TestCase
         $this->insertCalendarPlan(['app' => 'app:2', 'type' => 'Carousel', 'date' => '2026-12-10', 'amount' => 5]);
         $this->insertCalendarPlan(['app' => 'app:3', 'type' => 'Singlepost', 'date' => '2026-12-10', 'amount' => 4]);
 
-        $this->insertKpi(['user_id' => $this->mktOne->id, 'app' => 'app:1', 'type' => 'Video', 'work_date' => '2026-12-10', 'amount' => 5]);
-        $this->insertKpi(['user_id' => $this->crtInactive->id, 'app' => 'app:1', 'type' => 'Video', 'work_date' => '2026-12-10', 'amount' => 4]);
-        $this->insertKpi(['user_id' => $this->crtOne->id, 'app' => 'app:2', 'type' => 'Carousel', 'work_date' => '2026-12-10', 'amount' => 5]);
+        $this->insertKpi(['user_id' => $this->mktOne->id, 'kpi_type' => 'marketing', 'app' => 'app:1', 'type' => 'Video', 'work_date' => '2026-12-10', 'amount' => 5]);
+        $this->insertKpi(['user_id' => $this->crtInactive->id, 'kpi_type' => 'creative', 'app' => 'app:1', 'type' => 'Video', 'work_date' => '2026-12-10', 'amount' => 4]);
+        $this->insertKpi(['user_id' => $this->crtOne->id, 'kpi_type' => 'creative', 'app' => 'app:2', 'type' => 'Carousel', 'work_date' => '2026-12-10', 'amount' => 5]);
 
         // Active content for inactive Creative account (creative_status = creative:1).
         $this->insertContent([
@@ -544,10 +775,10 @@ class CreativeDeskDashboardKpiTest extends TestCase
         $this->insertCalendarPlan(['app' => 'app:1', 'type' => 'Video', 'date' => '2026-12-09', 'amount' => null]);
         $this->insertCalendarPlan(['app' => 'app:3', 'type' => 'Carousel', 'date' => '2026-12-04', 'amount' => 9]);
 
-        $this->insertKpi(['user_id' => $this->mktOne->id, 'app' => 'app:1', 'type' => 'Video', 'work_date' => '2026-12-04', 'amount' => 5]);
-        $this->insertKpi(['user_id' => $this->mktOne->id, 'app' => 'app:2', 'type' => 'Video', 'work_date' => '2026-12-08', 'amount' => 3]);
-        $this->insertKpi(['user_id' => $this->crtOne->id, 'app' => 'app:1', 'type' => 'Video', 'work_date' => '2026-12-04', 'amount' => 6]);
-        $this->insertKpi(['user_id' => $this->crtInactive->id, 'app' => 'app:2', 'type' => 'Video', 'work_date' => '2026-12-08', 'amount' => 4]);
+        $this->insertKpi(['user_id' => $this->mktOne->id, 'kpi_type' => 'marketing', 'app' => 'app:1', 'type' => 'Video', 'work_date' => '2026-12-04', 'amount' => 5]);
+        $this->insertKpi(['user_id' => $this->mktOne->id, 'kpi_type' => 'marketing', 'app' => 'app:2', 'type' => 'Video', 'work_date' => '2026-12-08', 'amount' => 3]);
+        $this->insertKpi(['user_id' => $this->crtOne->id, 'kpi_type' => 'creative', 'app' => 'app:1', 'type' => 'Video', 'work_date' => '2026-12-04', 'amount' => 6]);
+        $this->insertKpi(['user_id' => $this->crtInactive->id, 'kpi_type' => 'creative', 'app' => 'app:2', 'type' => 'Video', 'work_date' => '2026-12-08', 'amount' => 4]);
 
         foreach (['2026-12-04', '2026-12-05', '2026-12-06'] as $date) {
             $this->insertContent([
@@ -596,15 +827,15 @@ class CreativeDeskDashboardKpiTest extends TestCase
         )->total;
 
         $sqlKpis = collect(DB::select(
-            "SELECT k.user_id, SUM(k.amount) AS total
+            "SELECT k.user_id, k.kpi_type, SUM(k.amount) AS total
             FROM kpis k
             WHERE k.work_date >= '2026-12-01' AND k.work_date < '2027-01-01'
               AND k.app IN ('app:1', 'app:2')
               AND k.type = 'Video'
               AND EXISTS (SELECT 1 FROM accounts a WHERE a.id = k.user_id AND a.division_id = ?)
-            GROUP BY k.user_id",
+            GROUP BY k.user_id, k.kpi_type",
             [$this->creative->id],
-        ))->pluck('total', 'user_id')->map(fn ($v) => (int) $v)->all();
+        ))->keyBy(fn (object $r) => "{$r->user_id}:{$r->kpi_type}");
 
         $sqlCrtReal = collect(DB::select(
             "SELECT c.editor_account_id AS user_id, COUNT(DISTINCT c.id) AS total
@@ -622,12 +853,14 @@ class CreativeDeskDashboardKpiTest extends TestCase
         $this->assertSame($sqlCalReal, $api['calendar']['realization']);
         $this->assertEquals(round(($sqlCalReal / $sqlCalTarget) * 100, 2), $api['calendar']['achievement']);
 
-        $apiByAccount = collect($api['individual'])->keyBy('account_id');
-        $this->assertCount(2, $apiByAccount);
+        $apiByKey = collect($api['individual'])->keyBy(fn (array $row) => "{$row['account_id']}:{$row['kpi_type']}");
+        $this->assertCount(2, $apiByKey);
         foreach ([$this->crtOne->id, $this->crtInactive->id] as $id) {
-            $this->assertSame($sqlKpis[$id], $apiByAccount[$id]['target']);
-            $this->assertSame($sqlCrtReal[$id], $apiByAccount[$id]['realization']);
-            $this->assertEquals(round(($sqlCrtReal[$id] / $sqlKpis[$id]) * 100, 2), $apiByAccount[$id]['achievement']);
+            $key = "{$id}:creative";
+            $expectedTarget = (int) $sqlKpis[$key]->total;
+            $this->assertSame($expectedTarget, $apiByKey[$key]['target']);
+            $this->assertSame($sqlCrtReal[$id], $apiByKey[$key]['realization']);
+            $this->assertEquals(round(($sqlCrtReal[$id] / $expectedTarget) * 100, 2), $apiByKey[$key]['achievement']);
         }
     }
 
@@ -663,6 +896,7 @@ class CreativeDeskDashboardKpiTest extends TestCase
     {
         DB::table('kpis')->insert(array_merge([
             'user_id' => $this->mktOne->id,
+            'kpi_type' => CreativeDeskDashboardFilter::KPI_TYPE_MARKETING,
             'app' => 'app:1',
             'type' => 'Video',
             'work_date' => '2026-12-10',
