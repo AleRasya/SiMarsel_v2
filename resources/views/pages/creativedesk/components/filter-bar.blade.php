@@ -1,6 +1,6 @@
 {{-- Global filter controls (SAV-18). State, options, reset and API wiring: SAV-19. --}}
 @php
-    $trigger = 'inline-flex h-11 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold text-cd-ink hover:bg-cd-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cd-accent sm:h-9';
+    $trigger = 'inline-flex h-11 items-center gap-1.5 rounded-lg px-2 text-sm whitespace-nowrap sm:px-3 font-semibold text-cd-ink hover:bg-cd-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cd-accent sm:h-9';
     $option = 'flex h-10 w-full items-center justify-between gap-3 rounded-lg px-3 text-left text-sm text-cd-ink hover:bg-cd-surface-2 focus-visible:outline-2 focus-visible:outline-cd-accent';
 @endphp
 
@@ -19,7 +19,7 @@
                 :data-type="item.value"
                 :aria-checked="type === item.value"
                 :tabindex="type === item.value ? 0 : -1"
-                class="h-11 flex-1 shrink-0 rounded-full px-4 text-sm font-semibold whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cd-accent sm:h-9 sm:flex-none"
+                class="h-11 flex-auto shrink-0 rounded-full px-2 text-sm sm:px-4 font-semibold whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cd-accent sm:h-9 sm:flex-none"
                 :class="type === item.value ? 'bg-cd-accent text-cd-on-accent' : 'text-cd-muted hover:text-cd-ink'"
                 @click="selectType(item.value)"
                 x-text="item.label"
