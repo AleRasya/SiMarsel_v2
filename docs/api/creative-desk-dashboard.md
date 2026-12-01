@@ -11,6 +11,7 @@ Kontrak ini menjadi dasar bersama bagi endpoint fitur Dashboard berikutnya (`SAV
 | Endpoint | Route Name | Fungsi |
 |---|---|---|
 | `GET /api/creative-desk/dashboard/filters` | `api.creative-desk.dashboard.filters` | Mengambil opsi master filter global dan periode default Dashboard |
+| `GET /api/creative-desk/dashboard/deadlines` | `api.creative-desk.dashboard.deadlines` | Mengklasifikasikan dan menghitung konten aktif pada kategori `Upcoming`, `Due Today`, dan `Overdue` |
 
 ## Identifier Utama
 
@@ -161,6 +162,194 @@ Accept: application/json
     }
 }
 ```
+
+## `GET /api/creative-desk/dashboard/deadlines`
+
+Mengklasifikasikan dan menghitung konten aktif berdasarkan deadline (`contents.upload_date`) ke dalam tiga kategori prioritas: `Upcoming`, `Due Today`, dan `Overdue`. Endpoint ini bersifat read-only dan tidak mengubah deadline maupun status produksi konten.
+
+### Aturan Klasifikasi (Aturan Final)
+
+- **Field sumber deadline:** `contents.upload_date` (nilai terbaru yang tersimpan di database; perubahan deadline dan histori menjadi tanggung jawab `SAV-13`).
+- **Definisi `today` dan timezone:** tanggal hari ini menurut `Asia/Jakarta` (WIB). Pergantian hari terjadi pada pukul `00:00:00+07:00`.
+- **Kondisi selesai (D1):** konten dianggap selesai dan keluar dari antrean deadline jika sudah tayang (`contents.published_date IS NOT NULL`). Konten yang sudah memiliki `published_date` tidak dihitung di kategori mana pun, termasuk yang `upload_date`-nya sudah lewat.
+- **Batas kategori dan batas Upcoming (D2):** tiga kategori saling eksklusif sehingga satu konten dihitung paling banyak satu kali:
+
+| `key` | `label` | Kondisi `contents.upload_date` |
+|---|---|---|
+| `upcoming` | `Upcoming` | `today + 1` sampai `today + 3` (`UPCOMING_DAYS = 3`) |
+| `due_today` | `Due Today` | `upload_date = today` |
+| `overdue` | `Overdue` | `upload_date < today` |
+
+- Deadline di atas `today + 3` tidak masuk ke ketiga kategori tersebut.
+- **Aturan prioritas Trend/Urgent (D3):** konten berprioritas `Trend` (`priority:2`) dan `Urgent` (`priority:3`) tidak dikecualikan dari ketiga kategori monitoring deadline ini. Pengecualian Trend/Urgent hanya berlaku untuk keterlambatan per tahap (skrip H-3, edit H-1) di luar scope endpoint ini; konten Trend/Urgent yang melewati `upload_date` dan belum tayang tetap masuk `Overdue`.
+- **Tanggal acuan filter periode (D4):** filter periode (`current_month`, `month`, atau `date_range`) diterapkan pada `contents.upload_date`. Jumlah tiap kategori adalah irisan antara rentang kategori dan periode filter aktif. Contoh: jika filter `month=2026-11` dijalankan saat hari ini `2026-12-01`, maka `upcoming` dan `due_today` bernilai `0` (dengan `deadline_from: null` dan `deadline_to: null`), sedangkan `overdue` menghitung konten ber-deadline November 2026 yang belum tayang (`deadline_from: "2026-11-01"`, `deadline_to: "2026-11-30"`).
+- **Deadline kosong:** konten dengan `contents.upload_date IS NULL` tidak masuk kategori mana pun.
+- **Konten arsip dan akun nonaktif:** konten dengan `contents.archived = true` dikecualikan; konten milik Editor nonaktif (`accounts.is_active = false`) tetap dihitung.
+- **Filter yang berlaku:** seluruh parameter kontrak filter bersama (`month`, `date_from`/`date_to`, `apps[]`, `types[]`, `statuses[]`, `division_ids[]`, `editor_ids[]`) diterapkan melalui `contentsQuery`.
+- **Konteks drilldown (`SAV-9`):** setiap kategori selalu dikembalikan dengan urutan `upcoming`, `due_today`, `overdue` beserta `deadline_from` dan `deadline_to` (rentang `upload_date` efektif hasil irisan kategori dan periode, bernilai `null` jika irisan kosong) serta blok `filter`.
+
+### Contoh Request
+
+```http
+GET /api/creative-desk/dashboard/deadlines HTTP/1.1
+Accept: application/json
+```
+
+### Contoh Response 200 OK (Normal, `today = 2026-12-01`, Default Bulan Berjalan)
+
+Pada contoh ini `overdue` memiliki `deadline_from: null` dan `deadline_to: null` karena periode bulan berjalan dimulai pada `2026-12-01` (tidak beririsan dengan tanggal sebelum hari ini):
+
+```json
+{
+    "data": {
+        "filter": {
+            "mode": "current_month",
+            "timezone": "Asia/Jakarta",
+            "month": "2026-12",
+            "date_from": "2026-12-01",
+            "date_to": "2026-12-31",
+            "start_at": "2026-12-01T00:00:00+07:00",
+            "end_at": "2026-12-31T23:59:59+07:00",
+            "apps": [],
+            "types": [],
+            "statuses": [],
+            "division_ids": [],
+            "editor_ids": []
+        },
+        "today": "2026-12-01",
+        "timezone": "Asia/Jakarta",
+        "upcoming_days": 3,
+        "categories": [
+            {
+                "key": "upcoming",
+                "label": "Upcoming",
+                "count": 5,
+                "deadline_from": "2026-12-02",
+                "deadline_to": "2026-12-04"
+            },
+            {
+                "key": "due_today",
+                "label": "Due Today",
+                "count": 2,
+                "deadline_from": "2026-12-01",
+                "deadline_to": "2026-12-01"
+            },
+            {
+                "key": "overdue",
+                "label": "Overdue",
+                "count": 0,
+                "deadline_from": null,
+                "deadline_to": null
+            }
+        ]
+    }
+}
+```
+
+### Contoh Response 200 OK (Filter Bulan Lalu, `month=2026-11`, `today = 2026-12-01`)
+
+```json
+{
+    "data": {
+        "filter": {
+            "mode": "month",
+            "timezone": "Asia/Jakarta",
+            "month": "2026-11",
+            "date_from": "2026-11-01",
+            "date_to": "2026-11-30",
+            "start_at": "2026-11-01T00:00:00+07:00",
+            "end_at": "2026-11-30T23:59:59+07:00",
+            "apps": [],
+            "types": [],
+            "statuses": [],
+            "division_ids": [],
+            "editor_ids": []
+        },
+        "today": "2026-12-01",
+        "timezone": "Asia/Jakarta",
+        "upcoming_days": 3,
+        "categories": [
+            {
+                "key": "upcoming",
+                "label": "Upcoming",
+                "count": 0,
+                "deadline_from": null,
+                "deadline_to": null
+            },
+            {
+                "key": "due_today",
+                "label": "Due Today",
+                "count": 0,
+                "deadline_from": null,
+                "deadline_to": null
+            },
+            {
+                "key": "overdue",
+                "label": "Overdue",
+                "count": 4,
+                "deadline_from": "2026-11-01",
+                "deadline_to": "2026-11-30"
+            }
+        ]
+    }
+}
+```
+
+### Contoh Response 200 OK (Data Kosong)
+
+Saat tidak ada konten yang memenuhi filter, endpoint tetap mengembalikan **200 OK** dengan ketiga kategori bernilai `count: 0`:
+
+```json
+{
+    "data": {
+        "filter": {
+            "mode": "date_range",
+            "timezone": "Asia/Jakarta",
+            "month": null,
+            "date_from": "2026-12-01",
+            "date_to": "2026-12-10",
+            "start_at": "2026-12-01T00:00:00+07:00",
+            "end_at": "2026-12-10T23:59:59+07:00",
+            "apps": ["app:1"],
+            "types": [],
+            "statuses": [],
+            "division_ids": [],
+            "editor_ids": []
+        },
+        "today": "2026-12-01",
+        "timezone": "Asia/Jakarta",
+        "upcoming_days": 3,
+        "categories": [
+            {
+                "key": "upcoming",
+                "label": "Upcoming",
+                "count": 0,
+                "deadline_from": "2026-12-02",
+                "deadline_to": "2026-12-04"
+            },
+            {
+                "key": "due_today",
+                "label": "Due Today",
+                "count": 0,
+                "deadline_from": "2026-12-01",
+                "deadline_to": "2026-12-01"
+            },
+            {
+                "key": "overdue",
+                "label": "Overdue",
+                "count": 0,
+                "deadline_from": null,
+                "deadline_to": null
+            }
+        ]
+    }
+}
+```
+
+### Error
+
+- `401 Unauthenticated`: request tanpa sesi login (mengikuti bagian Respons Error di bawah).
+- `422 Unprocessable Entity`: parameter periode atau filter invalid (mengikuti seluruh aturan validasi `CreativeDeskDashboardFilterRequest` pada bagian Respons Error).
 
 ## Kontrak Filter Bersama
 
