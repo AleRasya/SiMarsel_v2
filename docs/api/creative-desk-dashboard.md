@@ -13,6 +13,7 @@ Kontrak ini menjadi dasar bersama bagi endpoint fitur Dashboard berikutnya (`SAV
 | `GET /api/creative-desk/dashboard/filters` | `api.creative-desk.dashboard.filters` | Mengambil opsi master filter global dan periode default Dashboard |
 | `GET /api/creative-desk/dashboard/kpi` | `api.creative-desk.dashboard.kpi` | Mengagregasi target dan realisasi kalender (`calendar_plans`) serta KPI individu per staff (`kpis`) secara terpisah |
 | `GET /api/creative-desk/dashboard/deadlines` | `api.creative-desk.dashboard.deadlines` | Mengklasifikasikan dan menghitung konten aktif pada kategori `Upcoming`, `Due Today`, dan `Overdue` |
+| `GET /api/creative-desk/dashboard/production-queue` | `api.creative-desk.dashboard.production-queue` | Mengelompokkan dan menghitung antrean produksi aktif ke lima tahap (`Skrip`, `Editing`, `QC`, `Revisi`, `Upload`) |
 
 ## Identifier Utama
 
@@ -543,6 +544,163 @@ Saat tidak ada konten yang memenuhi filter, endpoint tetap mengembalikan **200 O
                 "deadline_from": null,
                 "deadline_to": null
             }
+        ]
+    }
+}
+```
+
+### Error
+
+- `401 Unauthenticated`: request tanpa sesi login (mengikuti bagian Respons Error di bawah).
+- `422 Unprocessable Entity`: parameter periode atau filter invalid (mengikuti seluruh aturan validasi `CreativeDeskDashboardFilterRequest` pada bagian Respons Error).
+
+## `GET /api/creative-desk/dashboard/production-queue`
+
+Mengelompokkan dan menghitung konten aktif di antrean produksi ke dalam lima tahapan workflow (`Skrip`, `Editing`, `QC`, `Revisi`, dan `Upload`) berdasarkan kombinasi `script_status`, `creative_status`, dan `qc_status` yang dibaca melalui `options.semantic` (tanpa hardcode ID opsi dan tanpa membuat status baru). Endpoint ini bersifat read-only dan tidak mengubah data workflow konten.
+
+### Aturan Pengelompokan dan Cakupan Antrean
+
+- **Tanggal acuan periode (`date_basis: "upload_date"`, `date_basis_fallback: "created_date"`):** periode difilter berdasarkan `contents.upload_date` di dalam rentang periode (dasar periode yang sama dengan endpoint `deadlines`). Apabila `contents.upload_date IS NULL`, periode memakai `contents.created_date` di dalam rentang periode agar draft tanpa deadline tetap muncul di kelompok `Skrip`. Contoh untuk filter `month=2026-12`:
+  - konten yang dibuat `2026-11-25` dengan deadline `2026-12-03` masuk antrean `month=2026-12`;
+  - draft tanpa deadline (`upload_date = NULL`) yang dibuat `2026-12-02` juga masuk antrean `month=2026-12`.
+- **Publikasi dan kondisi keluar antrean:** hanya `contents.published_date` (`published_date IS NOT NULL`) yang menentukan konten sudah tayang dan keluar dari antrean. Kolom `published_url` dan `published_by` tidak dipakai untuk mengeluarkan konten dari antrean. Konten arsip (`contents.archived = true`) juga dikecualikan.
+- **Konten tanpa Editor dan akun nonaktif:** konten dengan `editor_account_id = NULL` tetap masuk total antrean selama filter `editor_ids[]`/`division_ids[]` kosong; konten milik akun nonaktif (`accounts.is_active = false`) tetap dihitung.
+- **Lima kelompok saling eksklusif** (setiap konten unik dihitung maksimal satu kali menggunakan `COUNT(DISTINCT contents.id)` tanpa join ke `events`):
+
+| `key` | `label` | `options.semantic` (`script`) | `options.semantic` (`creative`) | `options.semantic` (`qc`) |
+|---|---|---|---|---|
+| `script` | `Skrip` | `Draft` | `Belum` | `""` (Belum QC) |
+| `editing` | `Editing` | `Ready` | `Belum` | `""` (Belum QC) |
+| `qc` | `QC` | `Ready` | `Done` | `""` (Belum QC) |
+| `revision` | `Revisi` | `Ready` | `Belum` atau `Done` | `Revisi` |
+| `upload` | `Upload` | `Ready` | `Done` | `Done` (dengan `published_date IS NULL`) |
+
+- **Kombinasi Revisi, tidak konsisten, dan master opsi tidak lengkap (`unmapped_count`):**
+  - QC `Revisi` dengan `creative = Belum` atau `creative = Done` (dan `script = Ready`) masuk kelompok `Revisi` (termasuk saat editor sedang mengerjakan perbaikan revisi).
+  - Skrip `Draft` dengan QC `Revisi`, kombinasi lain di luar tabel lima kelompok di atas, maupun konten yang merujuk `semantic` tidak dikenal / master `options` tidak lengkap tidak dipaksa masuk kelompok lain; jumlahnya dihitung terpisah pada `unmapped_count` sehingga `total = mapped_total + unmapped_count` tetap akurat.
+- **Persentase:** tidak dikembalikan sebelum dasar penyebut persentase ditetapkan (`SAV-7` AC C.3). Response menyediakan `count` per kelompok, `mapped_total`, `unmapped_count`, dan `total`.
+- **Filter yang berlaku:** seluruh parameter kontrak filter bersama (`month`, `date_from`/`date_to`, `apps[]`, `types[]`, `statuses[]`, `division_ids[]`, `editor_ids[]`) diterapkan melalui `contentsQuery` dengan predicate periode `upload_date` + fallback `created_date`.
+- **Konteks drilldown (`SAV-9` / `SAV-32`):** setiap kelompok menyertakan `key`, `label`, `count`, dan `criteria` (dengan `criteria.creative_semantic` selalu bertipe array string), disertai `date_basis`, `date_basis_fallback`, dan blok `filter` di tingkat atas.
+- **Catatan untuk FE (`SAV-27` / `SAV-28`):** `unmapped_count` wajib ditampilkan di antarmuka (misalnya label "Tidak terpetakan: N") supaya jumlah kelima kelompok ditambah `unmapped_count` selalu sama dengan `total`.
+
+### Nilai Status Workflow
+
+Nilai default seeder (`CreativeDeskOptionSeeder`) untuk empat key status workflow pada tabel `options`:
+
+| Key | Label Default Seeder | `semantic` | Arti Singkat |
+|---|---|---|---|
+| `script` | `Draft` | `Draft` | Naskah konten masih disusun / belum siap diproduksi |
+| `script` | `Skrip ready` | `Ready` | Naskah konten sudah siap masuk tahap produksi |
+| `talent` | `Belum take` | `Belum` | Pengambilan gambar talent belum dilakukan |
+| `talent` | `Done` | `Done` | Pengambilan gambar talent sudah selesai |
+| `talent` | `Tidak perlu` | `Tidak perlu` | Konten tidak memerlukan pengambilan gambar talent |
+| `creative` | `Belum diedit` | `Belum` | Proses produksi/editing belum selesai |
+| `creative` | `Done` | `Done` | Proses produksi/editing sudah selesai |
+| `qc` | `Belum QC` | `""` | Konten belum melalui pemeriksaan QC |
+| `qc` | `Done` | `Done` | Konten lolos pemeriksaan QC |
+| `qc` | `Revisi` | `Revisi` | Konten memerlukan revisi dari hasil QC |
+
+- Pengelompokan memakai `semantic`, bukan label atau ID opsi.
+- Aturan perpindahan status ditetapkan oleh Create Konten (`SAV-12`). Endpoint ini hanya membaca kombinasi status yang tersimpan. Kombinasi di luar tabel kelompok masuk `unmapped_count`.
+- `talent_status` tidak dibaca oleh endpoint ini. Konten Video yang skripnya sudah `Ready` namun belum take talent masuk kelompok `Editing`.
+
+### Contoh Request
+
+```http
+GET /api/creative-desk/dashboard/production-queue?month=2026-12 HTTP/1.1
+Accept: application/json
+```
+
+### Contoh Response 200 OK (Normal)
+
+```json
+{
+    "data": {
+        "filter": {
+            "mode": "month",
+            "timezone": "Asia/Jakarta",
+            "month": "2026-12",
+            "date_from": "2026-12-01",
+            "date_to": "2026-12-31",
+            "start_at": "2026-12-01T00:00:00+07:00",
+            "end_at": "2026-12-31T23:59:59+07:00",
+            "apps": [],
+            "types": [],
+            "statuses": [],
+            "division_ids": [],
+            "editor_ids": []
+        },
+        "date_basis": "upload_date",
+        "date_basis_fallback": "created_date",
+        "total": 12,
+        "mapped_total": 11,
+        "unmapped_count": 1,
+        "groups": [
+            {
+                "key": "script",
+                "label": "Skrip",
+                "count": 3,
+                "criteria": { "script_semantic": "Draft", "creative_semantic": ["Belum"], "qc_semantic": "" }
+            },
+            {
+                "key": "editing",
+                "label": "Editing",
+                "count": 4,
+                "criteria": { "script_semantic": "Ready", "creative_semantic": ["Belum"], "qc_semantic": "" }
+            },
+            {
+                "key": "qc",
+                "label": "QC",
+                "count": 2,
+                "criteria": { "script_semantic": "Ready", "creative_semantic": ["Done"], "qc_semantic": "" }
+            },
+            {
+                "key": "revision",
+                "label": "Revisi",
+                "count": 1,
+                "criteria": { "script_semantic": "Ready", "creative_semantic": ["Belum", "Done"], "qc_semantic": "Revisi" }
+            },
+            {
+                "key": "upload",
+                "label": "Upload",
+                "count": 1,
+                "criteria": { "script_semantic": "Ready", "creative_semantic": ["Done"], "qc_semantic": "Done" }
+            }
+        ]
+    }
+}
+```
+
+### Contoh Response 200 OK (Data Kosong)
+
+```json
+{
+    "data": {
+        "filter": {
+            "mode": "month",
+            "timezone": "Asia/Jakarta",
+            "month": "2026-08",
+            "date_from": "2026-08-01",
+            "date_to": "2026-08-31",
+            "start_at": "2026-08-01T00:00:00+07:00",
+            "end_at": "2026-08-31T23:59:59+07:00",
+            "apps": [],
+            "types": [],
+            "statuses": [],
+            "division_ids": [],
+            "editor_ids": []
+        },
+        "date_basis": "upload_date",
+        "date_basis_fallback": "created_date",
+        "total": 0,
+        "mapped_total": 0,
+        "unmapped_count": 0,
+        "groups": [
+            { "key": "script", "label": "Skrip", "count": 0, "criteria": { "script_semantic": "Draft", "creative_semantic": ["Belum"], "qc_semantic": "" } },
+            { "key": "editing", "label": "Editing", "count": 0, "criteria": { "script_semantic": "Ready", "creative_semantic": ["Belum"], "qc_semantic": "" } },
+            { "key": "qc", "label": "QC", "count": 0, "criteria": { "script_semantic": "Ready", "creative_semantic": ["Done"], "qc_semantic": "" } },
+            { "key": "revision", "label": "Revisi", "count": 0, "criteria": { "script_semantic": "Ready", "creative_semantic": ["Belum", "Done"], "qc_semantic": "Revisi" } },
+            { "key": "upload", "label": "Upload", "count": 0, "criteria": { "script_semantic": "Ready", "creative_semantic": ["Done"], "qc_semantic": "Done" } }
         ]
     }
 }
