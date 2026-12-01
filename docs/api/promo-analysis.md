@@ -353,9 +353,8 @@ Pencarian memakai `search` dari filter bersama: hanya kode yang cocok yang ditam
 
 - **Satu baris** per platform + kode yang dinormalisasi (` cpns26 ` dan `CPNS26` adalah kode yang sama). Kode yang sama di platform lain adalah baris lain.
 - Funnel dan source diambil dari **snapshot** setiap penggunaan, yaitu master saat penggunaan itu pertama kali diproses (bukan versi pada waktu bayar).
-- **Label historis:** nama funnel/source yang ditampilkan adalah **nama yang tersimpan di penggunaan** (`funnel_name_snapshot`, `source_name_snapshot`), walaupun master-nya sudah di-rename. Nama master sekarang hanya dipakai jika data lama belum punya nama snapshot. Contoh: penggunaan dengan snapshot `Marketing` tetap tampil `Marketing` setelah master diubah menjadi `Digital Marketing`.
-- Satu baris per platform + kode + **grup snapshot** (ID dan label funnel, ID dan label source). Jika klasifikasi kode berubah, misalnya mapping diganti atau master di-rename lalu dipakai transaksi baru, barisnya dipecah, misalnya `CPNS26 · Aplikasi` dan `CPNS26 · Marketing`.
-- Berbeda dengan tabel Funnel dan Source, yang memakai nama master **sekarang** sesuai aturan `docs/promo-codes.md`. Jumlah penggunaan dan revenue tetap sama, tetapi labelnya bisa berbeda setelah master di-rename.
+- **Label laporan:** gunakan nama master Funnel dan Source terkini. Jika master sudah dihapus, gunakan nama snapshot. Klasifikasi yang kosong tetap kosong.
+- Satu baris per platform, kode, dan grup klasifikasi snapshot. Rename master dengan ID yang sama tidak memecah baris. Pemakaian setelah kode dipindah ke master dengan ID berbeda membentuk grup terpisah.
 - Transaksi anomali dikecualikan dari rekap, detail, dan denominator kontribusi, termasuk penggunaan valid lama yang masih disimpan.
 - **Penggunaan** = setiap kemunculan kode per transaksi. Transaksi dua-kode menambah satu penggunaan ke masing-masing kode.
 - **Revenue atribusi**, sama dengan tabel Source: satu kode mendapat seluruh net_nominal. Pada dua kode, kode posisi 1 mendapat **Rp0** dan kode posisi 2 mendapat **seluruh** net_nominal. Ini atribusi khusus rekap kode, bukan revenue funnel.
@@ -367,7 +366,7 @@ Pencarian memakai `search` dari filter bersama: hanya kode yang cocok yang ditam
 | `code` | Kode yang dinormalisasi |
 | `raw_codes` | Semua penulisan asli dari Markaz di hasil filter |
 | `is_registered`, `promo_code_id` | Apakah kode sudah ada di master, dan id master-nya (`null` jika belum terdaftar) |
-| `funnel`, `source` | `{ id, name }`: `id` snapshot dan nama yang tersimpan di penggunaan (label historis). `id: null` untuk funnel/source yang sudah dihapus dari master; `null` jika tidak ada. |
+| `funnel`, `source` | `{ id, name }`: `id` snapshot dan nama master terkini atau nama snapshot jika master telah dihapus. `id: null` untuk funnel/source yang sudah dihapus dari master; `null` jika tidak ada. |
 | `usages` | Jumlah penggunaan kode |
 | `revenue` | Revenue atribusi kode |
 | `contribution_percentage` | `revenue` ÷ total revenue **seluruh** transaksi hasil filter × 100, 2 desimal; `0` jika total 0 |
