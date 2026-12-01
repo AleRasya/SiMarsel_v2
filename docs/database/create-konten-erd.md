@@ -183,6 +183,11 @@ Fondasi model Eloquent untuk modul Create Konten diimplementasikan pada tiga tab
 4. **Kolom `priority`:** dipertahankan sebagai string default `'priority:1'` tanpa relasi FK karena di schema `contents.priority` merupakan referensi logis tanpa foreign key.
 5. **Anti-duplikasi Worksheet:** `Content::forWorksheet()` memakai `where('archived', false)` dan Eloquent eager loading (`with(...)` via query `WHERE IN` terpisah) tanpa `JOIN`, sehingga jumlah baris konten tidak pernah terduplikasi meski satu konten memiliki banyak `events`.
 6. **Di luar scope `SAV-36`:** endpoint/controller/Form Request CRUD (`SAV-51`), aturan assignment/link hasil (`SAV-12`/`SAV-39`), logging deadline (`SAV-13`/`SAV-43`), model `calendar_plans`/`kpis`, serta relasi balik pada `Account`.
+7. **Hasil audit layer aplikasi existing:**
+   - Belum ada route, controller, Form Request, atau service CRUD untuk modul Create Konten di `routes/`, `app/Http/`, maupun `app/Services/`.
+   - Akses existing ke tabel `options`, `contents`, dan `events` hanya bersifat read-only pada `App\Repositories\AccountRepository` (dipanggil oleh `App\Services\AccountService::delete()` untuk mencegah hapus akun yang masih direferensikan) dan `App\Services\CreativeDeskDashboardDataValidator` (validasi kesiapan data Dashboard).
+   - Layer autentikasi pada `routes/web.php` dan `routes/api.php` memakai `middleware('auth')` berbasis session dengan `EncryptCookies`, `AddQueuedCookiesToResponse`, `StartSession`, dan `ValidateCsrfToken` pada grup `api` (`bootstrap/app.php`, respons `401` JSON untuk guest `api/*`), yang akan dipakai oleh endpoint Create Konten pada `SAV-51`.
+   - Subtask `SAV-36` tidak mengubah route, controller, Form Request, service, repository, maupun middleware autentikasi tersebut.
 
 ### 5.3 Hasil Pengujian Model (`CreateKontenModelAlignmentTest` & Live MariaDB)
 
