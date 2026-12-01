@@ -55,6 +55,7 @@ class PromoFunnelBreakdownTest extends TestCase
             'paid_date' => $paidDate,
             'promo_code' => $codes,
             'nominal' => $nominal,
+            'net_nominal' => $nominal,
             'source_status' => $status->value,
         ]);
     }

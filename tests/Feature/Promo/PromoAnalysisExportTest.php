@@ -65,6 +65,7 @@ class PromoAnalysisExportTest extends TestCase
             'paid_time' => '10:00:00',
             'promo_code' => $codes,
             'nominal' => $nominal,
+            'net_nominal' => $nominal,
             'product_type' => $productType,
         ]);
     }

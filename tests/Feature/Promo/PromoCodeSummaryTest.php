@@ -69,6 +69,7 @@ class PromoCodeSummaryTest extends TestCase
             'paid_time' => $paidTime,
             'promo_code' => $codes,
             'nominal' => $nominal,
+            'net_nominal' => $nominal,
         ]);
     }
 

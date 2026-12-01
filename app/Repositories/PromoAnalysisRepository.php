@@ -26,6 +26,8 @@ class PromoAnalysisRepository
      */
     private const NORMALIZED_PAYMENT_METHOD = "LOWER(TRIM(COALESCE(payment_method, '')))";
 
+    private const REVENUE = 'CASE WHEN transactions.is_claim_coupon = 1 THEN 0 ELSE COALESCE(transactions.net_nominal, 0) END';
+
     /**
      * A transaction uses a promo when it has at least one promo code usage row.
      */
@@ -44,8 +46,8 @@ class PromoAnalysisRepository
                 'COUNT(*) as transactions, '
                 .'COALESCE(SUM(CASE WHEN '.self::HAS_PROMO.' THEN 1 ELSE 0 END), 0) as promo_transactions, '
                 .'COALESCE(SUM(CASE WHEN '.self::HAS_PROMO.' THEN 0 ELSE 1 END), 0) as non_promo_transactions, '
-                .'COALESCE(SUM(CASE WHEN '.self::HAS_PROMO.' THEN nominal ELSE 0 END), 0) as promo_revenue, '
-                .'COALESCE(SUM(CASE WHEN '.self::HAS_PROMO.' THEN 0 ELSE nominal END), 0) as non_promo_revenue'
+                .'COALESCE(SUM(CASE WHEN '.self::HAS_PROMO.' THEN '.self::REVENUE.' ELSE 0 END), 0) as promo_revenue, '
+                .'COALESCE(SUM(CASE WHEN '.self::HAS_PROMO.' THEN 0 ELSE '.self::REVENUE.' END), 0) as non_promo_revenue'
             )
             ->first();
 
@@ -60,7 +62,7 @@ class PromoAnalysisRepository
 
     /**
      * Transactions and revenue per paid date, with and without a promo code. Like the KPIs, each
-     * transaction counts once and adds its nominal once, also when it uses two codes.
+     * transaction counts once and adds its net revenue once, also when it uses two codes.
      *
      * @return Collection<int, object{day: string, transactions: int, revenue: string|float, promo_transactions: int, promo_revenue: string|float}>
      */
@@ -69,9 +71,9 @@ class PromoAnalysisRepository
         return $this->transactions($filter)
             ->toBase()
             ->selectRaw(
-                'DATE(paid_date) as day, COUNT(*) as transactions, COALESCE(SUM(nominal), 0) as revenue, '
+                'DATE(paid_date) as day, COUNT(*) as transactions, COALESCE(SUM('.self::REVENUE.'), 0) as revenue, '
                 .'COALESCE(SUM(CASE WHEN '.self::HAS_PROMO.' THEN 1 ELSE 0 END), 0) as promo_transactions, '
-                .'COALESCE(SUM(CASE WHEN '.self::HAS_PROMO.' THEN nominal ELSE 0 END), 0) as promo_revenue'
+                .'COALESCE(SUM(CASE WHEN '.self::HAS_PROMO.' THEN '.self::REVENUE.' ELSE 0 END), 0) as promo_revenue'
             )
             ->groupByRaw('DATE(paid_date)')
             ->get();
@@ -94,7 +96,7 @@ class PromoAnalysisRepository
 
     /**
      * Promo transactions and their revenue per product_type. Each transaction with at least one code counts once
-     * and adds its nominal once. Perdana and Perpanjangan are matched like the Ringkasan Performa new users and
+     * and adds its net revenue once. Perdana and Perpanjangan are matched like the Ringkasan Performa new users and
      * repeat orders; any other value is kept as its own group, and an empty value is unknown.
      *
      * @return Collection<int, object{group_key: string, name: string|null, transactions: int, revenue: string|float}>
@@ -105,7 +107,7 @@ class PromoAnalysisRepository
             ->toBase()
             ->whereRaw(self::HAS_PROMO)
             ->selectRaw(
-                'transactions.nominal, '
+                self::REVENUE.' as net_revenue, '
                 ."CASE WHEN product_type = ? THEN 'first_purchase' WHEN product_type = ? THEN 'renewal' "
                 ."WHEN product_type IS NULL OR TRIM(product_type) = '' THEN 'unknown' ELSE 'other' END as group_key, "
                 ."CASE WHEN product_type = ? OR product_type = ? OR product_type IS NULL OR TRIM(product_type) = '' THEN NULL ELSE product_type END as name",
@@ -115,7 +117,7 @@ class PromoAnalysisRepository
         return DB::query()
             ->fromSub($classified, 'classified')
             ->groupBy('group_key', 'name')
-            ->selectRaw('group_key, name, COUNT(*) as transactions, COALESCE(SUM(nominal), 0) as revenue')
+            ->selectRaw('group_key, name, COUNT(*) as transactions, COALESCE(SUM(net_revenue), 0) as revenue')
             ->get();
     }
 
@@ -137,7 +139,7 @@ class PromoAnalysisRepository
             ->toBase()
             ->leftJoinSub($mainUsages, 'main_usages', 'main_usages.transaction_id', '=', 'transactions.id')
             ->selectRaw(
-                'transactions.nominal, '
+                self::REVENUE.' as net_revenue, '
                 .'CASE WHEN '.self::HAS_PROMO.' THEN 1 ELSE 0 END as has_code, '
                 .'main_usages.funnel_id_snapshot as funnel_id, '
                 .'CASE WHEN main_usages.funnel_id_snapshot IS NULL THEN main_usages.funnel_name_snapshot END as deleted_funnel_name'
@@ -146,14 +148,14 @@ class PromoAnalysisRepository
         return DB::query()
             ->fromSub($classified, 'classified')
             ->groupBy('has_code', 'funnel_id', 'deleted_funnel_name')
-            ->selectRaw('has_code, funnel_id, deleted_funnel_name, COUNT(*) as transactions, COALESCE(SUM(nominal), 0) as revenue')
+            ->selectRaw('has_code, funnel_id, deleted_funnel_name, COUNT(*) as transactions, COALESCE(SUM(net_revenue), 0) as revenue')
             ->get();
     }
 
     /**
      * Usages and credited revenue per source of each code, from the code's own snapshot. Every usage of the
      * filtered transactions counts once, so a two-code transaction adds a usage to both sources. The full
-     * nominal goes to the code in the highest position: the only code, or the second (reseller) code of a
+     * net revenue goes to the code in the highest position: the only code, or the second (reseller) code of a
      * two-code transaction, whose main code gets Rp0. With a search, only the codes matching it are counted.
      * deleted_source_name is the snapshot name of a source that was removed from the master.
      *
@@ -169,7 +171,7 @@ class PromoAnalysisRepository
     }
 
     /**
-     * One row per code usage of the filtered transactions, with the nominal credited to it: the full nominal
+     * One row per code usage of the filtered transactions, with revenue credited to it: the full net revenue
      * goes to the code in the highest position (the only code, or the second code of a two-code transaction),
      * the other code gets 0. With a search, only the codes matching it are included. Funnel and source come from
      * the usage's snapshot: their ids, *_name_snapshot, and deleted_*_name, the snapshot name of a funnel or
@@ -190,7 +192,7 @@ class PromoAnalysisRepository
                 .'transaction_promo_codes.source_id_snapshot as source_id, transaction_promo_codes.source_name_snapshot, '
                 .'CASE WHEN transaction_promo_codes.source_id_snapshot IS NULL THEN transaction_promo_codes.source_name_snapshot END as deleted_source_name, '
                 .'CASE WHEN transaction_promo_codes.code_position = (SELECT MAX(positions.code_position) FROM transaction_promo_codes positions '
-                .'WHERE positions.transaction_id = transaction_promo_codes.transaction_id) THEN transactions.nominal ELSE 0 END as revenue'
+                .'WHERE positions.transaction_id = transaction_promo_codes.transaction_id) THEN '.self::REVENUE.' ELSE 0 END as revenue'
             );
     }
 
