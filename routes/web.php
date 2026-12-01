@@ -17,6 +17,8 @@ Route::middleware('auth')->group(function () {
     Route::view('/promo', 'pages.promo.index')
         ->can('viewAny', PromoCode::class)
         ->name('promo.index');
+    Route::view('/creative-desk/create-konten', 'pages.create-konten.index')
+        ->name('creative-desk.create-konten.index');
     Route::get('/settings', AccountPageController::class)
         ->can('viewAny', Account::class)
         ->name('settings.index');
