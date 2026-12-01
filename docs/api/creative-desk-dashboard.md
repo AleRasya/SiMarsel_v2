@@ -1,0 +1,339 @@
+# Kontrak API Dashboard CreativeDesk
+
+Fondasi kontrak API, opsi master filter, parameter filter bersama, serta mekanisme query dasar untuk Dashboard CreativeDesk (`SAV-3` / `SAV-16`).
+
+Semua endpoint Dashboard CreativeDesk berada di bawah middleware `auth` existing SiMarsel (**wajib login**, tanpa role atau permission baru). Aturan header, sesi, dan CSRF mengikuti [authentication.md](authentication.md).
+
+Kontrak ini menjadi dasar bersama bagi endpoint fitur Dashboard berikutnya (`SAV-20`, `SAV-23`, `SAV-26`, `SAV-29`) dan tidak mencakup endpoint CRUD Worksheet Create Konten.
+
+## Daftar Endpoint
+
+| Endpoint | Route Name | Fungsi |
+|---|---|---|
+| `GET /api/creative-desk/dashboard/filters` | `api.creative-desk.dashboard.filters` | Mengambil opsi master filter global dan periode default Dashboard |
+
+## Identifier Utama
+
+| Dimensi | Sumber Tabel | Identifier yang Dikirim ke Filter | Catatan |
+|---|---|---|---|
+| Apps | `options` (`key = 'app'`) | `options.id` (contoh: `app:1`) | Terpisah dari tabel `platforms` SiMarsel. |
+| Tipe Konten | Domain `contents.type` | `Video`, `Carousel`, `Singlepost` | Peka huruf besar/kecil. |
+| Status Produksi | `options` (`key = 'creative'`) | `options.id` (contoh: `creative:1`) | Memetakan `contents.creative_status`. Label UI: `Status Produksi`. |
+| Divisi | `divisions` | `divisions.id` (integer) | Bisa kosong (`[]`) jika master divisi belum diisi. |
+| Editor | `accounts` | `accounts.id` (integer) | Langsung merujuk ke `accounts.id`. Akun nonaktif berhistori `contents.editor_account_id` tetap disertakan. |
+
+## `GET /api/creative-desk/dashboard/filters`
+
+Mengembalikan seluruh opsi master untuk filter global Dashboard beserta periode default bulan berjalan dalam timezone `Asia/Jakarta`.
+
+### Aturan Data Master
+
+- `apps`: diambil dari `options` dengan `key = 'app'` dan `archived = false`, diurutkan berdasarkan `sort`, lalu `id`. Tidak membaca tabel `platforms`.
+- `types`: daftar tetap `["Video", "Carousel", "Singlepost"]`.
+- `statuses`: diambil dari `options` dengan `key = 'creative'` dan `archived = false`, diurutkan berdasarkan `sort`, lalu `id`. Field `status_label` berisi `"Status Produksi"` sebagai label UI untuk `contents.creative_status`. Kolom workflow lain (`script`, `talent`, `qc`, `priority`) tidak masuk kontrak filter ini.
+- `divisions`: diambil dari `divisions` urut `id`. Jika tabel kosong, respons tetap **200 OK** dengan `"divisions": []`.
+- `editors`: diambil dari `accounts` (`accounts.is_active = true` atau akun nonaktif yang pernah tercatat di `contents.editor_account_id`), diurutkan berdasarkan `fullname`, lalu `id`. Tidak memfilter berdasarkan role. Field `division_id` dan `division` bernilai `null` jika akun tidak terikat divisi.
+- `defaults`: periode default bulan berjalan (tanggal 1 pukul `00:00:00` hingga hari terakhir bulan berjalan pukul `23:59:59`, `Asia/Jakarta`).
+- Opsi arsip (`options.archived = true`): tidak ditampilkan pada daftar master default `apps` dan `statuses`, tetapi ID opsi valid dengan `key` yang sesuai tetap diterima saat validasi parameter filter agar data historis tetap bisa disaring.
+
+### Contoh Request
+
+```http
+GET /api/creative-desk/dashboard/filters HTTP/1.1
+Accept: application/json
+```
+
+### Contoh Response 200 OK
+
+```json
+{
+    "data": {
+        "apps": [
+            {
+                "id": "app:1",
+                "label": "JadiASN",
+                "category": "JadiASN",
+                "sort": 0,
+                "archived": false
+            },
+            {
+                "id": "app:8",
+                "label": "Cerebrum",
+                "category": "Cerebrum",
+                "sort": 7,
+                "archived": false
+            }
+        ],
+        "types": ["Video", "Carousel", "Singlepost"],
+        "statuses": [
+            {
+                "id": "creative:1",
+                "label": "Belum diedit",
+                "semantic": "Belum",
+                "sort": 0,
+                "archived": false
+            },
+            {
+                "id": "creative:2",
+                "label": "Done",
+                "semantic": "Done",
+                "sort": 1,
+                "archived": false
+            }
+        ],
+        "status_label": "Status Produksi",
+        "divisions": [
+            {
+                "id": 1,
+                "code_division": "CRT",
+                "name": "Creative"
+            },
+            {
+                "id": 2,
+                "code_division": "MKT",
+                "name": "Marketing"
+            }
+        ],
+        "editors": [
+            {
+                "id": 2,
+                "fullname": "Dimas Creative",
+                "username": "dimas.crt",
+                "is_active": true,
+                "division_id": 1,
+                "division": {
+                    "id": 1,
+                    "code_division": "CRT",
+                    "name": "Creative"
+                }
+            },
+            {
+                "id": 5,
+                "fullname": "Raka Mantan Editor",
+                "username": "raka.old",
+                "is_active": false,
+                "division_id": null,
+                "division": null
+            }
+        ],
+        "defaults": {
+            "mode": "current_month",
+            "timezone": "Asia/Jakarta",
+            "month": "2026-12",
+            "date_from": "2026-12-01",
+            "date_to": "2026-12-31",
+            "start_at": "2026-12-01T00:00:00+07:00",
+            "end_at": "2026-12-31T23:59:59+07:00"
+        }
+    }
+}
+```
+
+### Contoh Response 200 OK (Master Divisi Kosong)
+
+```json
+{
+    "data": {
+        "apps": [],
+        "types": ["Video", "Carousel", "Singlepost"],
+        "statuses": [],
+        "status_label": "Status Produksi",
+        "divisions": [],
+        "editors": [
+            {
+                "id": 1,
+                "fullname": "Admin",
+                "username": "admin",
+                "is_active": true,
+                "division_id": null,
+                "division": null
+            }
+        ],
+        "defaults": {
+            "mode": "current_month",
+            "timezone": "Asia/Jakarta",
+            "month": "2026-12",
+            "date_from": "2026-12-01",
+            "date_to": "2026-12-31",
+            "start_at": "2026-12-01T00:00:00+07:00",
+            "end_at": "2026-12-31T23:59:59+07:00"
+        }
+    }
+}
+```
+
+## Kontrak Filter Bersama
+
+Seluruh endpoint fitur Dashboard CreativeDesk (`SAV-20`, `SAV-23`, `SAV-26`, `SAV-29`) menerima query parameter filter yang sama melalui `App\Http\Requests\CreativeDesk\CreativeDeskDashboardFilterRequest`. Kirim parameter yang identik ke setiap endpoint Dashboard agar seluruh area menampilkan cakupan data yang selaras.
+
+### Parameter Query
+
+| Parameter | Format | Wajib | Keterangan |
+|---|---|---|---|
+| `month` | `YYYY-MM` | Tidak | Mode bulan penuh (contoh: `month=2026-11`). Tidak boleh digabung dengan `date_from`/`date_to`. |
+| `date_from` | `YYYY-MM-DD` | Wajib jika `date_to` diisi | Tanggal mulai rentang inklusif (`00:00:00` WIB). |
+| `date_to` | `YYYY-MM-DD` | Wajib jika `date_from` diisi | Tanggal akhir rentang inklusif (`23:59:59` WIB), tidak boleh sebelum `date_from`. |
+| `apps[]` | array string (`options.id`, `key=app`) | Tidak | Multi-value, contoh `apps[]=app:1&apps[]=app:8`. Kosongkan untuk semua Apps. |
+| `types[]` | array string | Tidak | Multi-value dari `Video`, `Carousel`, `Singlepost`. Kosongkan untuk semua tipe. |
+| `statuses[]` | array string (`options.id`, `key=creative`) | Tidak | Multi-value Status Produksi (`contents.creative_status`). Kosongkan untuk semua status. |
+| `division_ids[]` | array integer (`divisions.id`) | Tidak | Multi-value ID divisi. Kosongkan untuk semua divisi. |
+| `editor_ids[]` | array integer (`accounts.id`) | Tidak | Multi-value ID Editor. Kosongkan untuk semua Editor. |
+
+Catatan pagination: kontrak filter bersama tidak memaksakan `page` atau `per_page`. Endpoint fitur yang membutuhkan daftar berhalaman (mengikuti pola `TransactionListRequest` yang memperluas `PerformanceFilterRequest`) dapat memperluas `CreativeDeskDashboardFilterRequest` dan menambahkan aturan `page` dan `per_page` sesuai kebutuhannya.
+
+### Aturan Periode dan Timezone (`Asia/Jakarta`)
+
+Pilih **paling banyak satu** mode periode:
+
+| Mode (`filter.mode`) | Parameter | Rentang Waktu Efektif (`Asia/Jakarta`) |
+|---|---|---|
+| `current_month` (default) | Tanpa parameter periode | Hari ke-1 bulan berjalan `00:00:00+07:00` sampai hari terakhir bulan berjalan `23:59:59+07:00` |
+| `month` | `month=YYYY-MM` | Hari ke-1 bulan terpilih `00:00:00+07:00` sampai hari terakhir bulan terpilih `23:59:59+07:00` |
+| `date_range` | `date_from` dan `date_to` (`YYYY-MM-DD`) | `date_from 00:00:00+07:00` sampai `date_to 23:59:59+07:00` |
+
+- Tidak tersedia mode tahun (`years[]`), rentang tahun (`year_from`/`year_to`), maupun periode pembanding.
+- Untuk kolom bertipe `date` (`contents.created_date`, `contents.upload_date`, `contents.published_date`, `calendar_plans.date`, `kpis.work_date`, `kpis.upload_date`), query menerapkan batas inklusif `[date_from, date_to]` melalui kondisi `>= date_from` dan `< next_day`.
+- Untuk kolom bertipe `datetime` (`events.at` dan kolom `*_at` pada `contents`), query menerapkan batas inklusif `[date_from 00:00:00, date_to 23:59:59]` dalam `Asia/Jakarta`.
+
+### Cakupan Filter per Sumber Data
+
+Filter yang tidak dimiliki suatu sumber data tidak diterapkan pada sumber tersebut agar tidak mendistorsi hasil:
+
+| Sumber Data | Periode | `apps[]` | `types[]` | `statuses[]` | `editor_ids[]` | `division_ids[]` |
+|---|---|---|---|---|---|---|
+| `contents` | Ya (kolom tanggal dipilih pemanggil, default `created_date`; default `archived = false`) | `contents.app` | `contents.type` | `contents.creative_status` | `contents.editor_account_id` | `whereExists` via `accounts` (`accounts.id = contents.editor_account_id`) |
+| `kpis` | Ya (default `work_date`, mendukung `upload_date`) | `kpis.app` | `kpis.type` | Tidak berlaku | `kpis.user_id` | `whereExists` via `accounts` (`accounts.id = kpis.user_id`) |
+| `calendar_plans` | Ya (`calendar_plans.date`) | `calendar_plans.app` | `calendar_plans.type` | Tidak berlaku | Tidak berlaku | Tidak berlaku |
+| `events` | Ya (`events.at`) | `whereExists` via `contents` | `whereExists` via `contents` | `whereExists` via `contents` | `whereExists` via `contents` (`contents.editor_account_id`) | `whereExists` via `contents` dan `accounts` |
+
+Aturan integritas query bersama:
+
+- **Anti-duplikasi target:** `kpis` dan `calendar_plans` selalu dikueri secara terpisah dan tidak pernah digabung dalam satu `JOIN` agregasi. Beberapa baris `kpis` untuk beberapa staff pada satu slot `(app, type, date)` tidak akan menggandakan baris `calendar_plans`.
+- **Anti-duplikasi filter relasional:** filter `division_ids[]` dan filter dimensi `events` memakai `whereExists` (semi-join), bukan `JOIN`, sehingga jumlah baris sumber utama tidak pernah berlipat.
+- **Retensi akun nonaktif:** seluruh base query tidak menyaring `accounts.is_active = true`, sehingga data historis milik akun nonaktif tetap terbaca.
+- **Akun `division_id = NULL`:** ketika `division_ids[]` dikirim, akun dengan `division_id = NULL` tidak cocok dengan filter divisi mana pun. Saat `division_ids[]` kosong, seluruh akun termasuk yang ber-`division_id = NULL` dan konten dengan `editor_account_id = NULL` tetap masuk. Tidak ada opsi sintetis "tanpa divisi" di kontrak filter ini (pengelompokan tampilan menjadi tanggung jawab `SAV-29`).
+
+### Blok `filter` dan Standar Response
+
+Setiap endpoint fitur Dashboard membungkus payload di dalam key `data` (Laravel `JsonResource`), menyertakan blok `filter` hasil `CreativeDeskDashboardFilter::toArray()`, mempertahankan nilai `0` sebagai angka `0`, daftar kosong sebagai `[]`, serta field nullable secara eksplisit sebagai `null`.
+
+Contoh blok `filter` untuk `month=2026-11&apps[]=app:1&types[]=Video&statuses[]=creative:1&division_ids[]=1&editor_ids[]=2`:
+
+```json
+{
+    "data": {
+        "filter": {
+            "mode": "month",
+            "timezone": "Asia/Jakarta",
+            "month": "2026-11",
+            "date_from": "2026-11-01",
+            "date_to": "2026-11-30",
+            "start_at": "2026-11-01T00:00:00+07:00",
+            "end_at": "2026-11-30T23:59:59+07:00",
+            "apps": ["app:1"],
+            "types": ["Video"],
+            "statuses": ["creative:1"],
+            "division_ids": [1],
+            "editor_ids": [2]
+        }
+    }
+}
+```
+
+Contoh respons data kosong (tetap **200 OK**, angka nol tetap `0`, daftar kosong `[]`, field nullable eksplisit `null`):
+
+```json
+{
+    "data": {
+        "filter": {
+            "mode": "date_range",
+            "timezone": "Asia/Jakarta",
+            "month": null,
+            "date_from": "2026-11-01",
+            "date_to": "2026-11-15",
+            "start_at": "2026-11-01T00:00:00+07:00",
+            "end_at": "2026-11-15T23:59:59+07:00",
+            "apps": ["app:1"],
+            "types": [],
+            "statuses": [],
+            "division_ids": [],
+            "editor_ids": []
+        },
+        "total": 0,
+        "items": [],
+        "summary": null
+    }
+}
+```
+
+## Respons Error
+
+### 401 Unauthenticated
+
+Dikembalikan oleh handler global `bootstrap/app.php` ketika request dikirim tanpa sesi login:
+
+```json
+{
+    "message": "Silakan login terlebih dahulu."
+}
+```
+
+### 422 Unprocessable Entity
+
+Menggunakan format validasi standar Laravel (`message` + `errors`). Contoh saat menggabungkan mode `month` dengan `date_from`/`date_to`:
+
+```json
+{
+    "message": "Pilih salah satu filter periode saja: bulan atau rentang tanggal.",
+    "errors": {
+        "filter": [
+            "Pilih salah satu filter periode saja: bulan atau rentang tanggal."
+        ]
+    }
+}
+```
+
+Ringkasan kondisi 422:
+
+| Kondisi | Key Error | Pesan |
+|---|---|---|
+| Mengirim `month` bersama `date_from` atau `date_to` | `filter` | `Pilih salah satu filter periode saja: bulan atau rentang tanggal.` |
+| Format `month` bukan `YYYY-MM` | `month` | `Bulan harus berformat YYYY-MM.` |
+| Hanya mengirim salah satu dari `date_from` / `date_to` | `date_from` / `date_to` | `Tanggal mulai wajib diisi.` / `Tanggal akhir wajib diisi.` |
+| Format `date_from` atau `date_to` bukan `YYYY-MM-DD` / tanggal tidak valid | `date_from` / `date_to` | `Tanggal mulai harus berformat YYYY-MM-DD.` / `Tanggal akhir harus berformat YYYY-MM-DD.` |
+| `date_to` lebih awal dari `date_from` | `date_to` | `Tanggal akhir tidak boleh sebelum tanggal mulai.` |
+| Nilai `apps[]` tidak ada di `options(key=app)` | `apps.0` | `Apps tidak ditemukan.` |
+| Nilai `types[]` di luar `Video`, `Carousel`, `Singlepost` | `types.0` | `Tipe konten tidak valid.` |
+| Nilai `statuses[]` tidak ada di `options(key=creative)` | `statuses.0` | `Status Produksi tidak ditemukan.` |
+| Nilai `division_ids[]` tidak ada di `divisions.id` | `division_ids.0` | `Divisi tidak ditemukan.` |
+| Nilai `editor_ids[]` tidak ada di `accounts.id` | `editor_ids.0` | `Editor tidak ditemukan.` |
+| Nilai duplikat pada array multi-value | `apps.1`, `types.1`, dst. | `:attribute tidak boleh dipilih lebih dari sekali.` |
+| Parameter multi-value dikirim bukan sebagai array | `apps`, `types`, dst. | `:attribute harus berupa daftar.` |
+
+## Panduan Penggunaan untuk Endpoint Fitur Backend
+
+Endpoint fitur Dashboard (`SAV-20`, `SAV-23`, `SAV-26`, `SAV-29`) memakai `CreativeDeskDashboardFilterRequest` pada controller dan `CreativeDeskDashboardRepository` di service:
+
+```php
+use App\Http\Requests\CreativeDesk\CreativeDeskDashboardFilterRequest;
+use App\Repositories\CreativeDeskDashboardRepository;
+
+// Di Controller:
+public function __invoke(CreativeDeskDashboardFilterRequest $request)
+{
+    $filter = $request->filter();
+
+    // Kirim $filter ke service fitur masing-masing.
+    // Sertakan 'filter' => $filter->toArray() pada Resource response.
+}
+
+// Di Service (menggunakan CreativeDeskDashboardRepository):
+$contents = $this->repository->contentsQuery($filter, dateColumn: 'upload_date');
+$kpis = $this->repository->kpisQuery($filter, dateColumn: 'work_date');
+$calendarPlans = $this->repository->calendarPlansQuery($filter);
+$events = $this->repository->eventsQuery($filter);
+```
+
+- Pilih `dateColumn` pada `contentsQuery` sesuai definisi fitur (`created_date`, `upload_date`, `published_date`, `script_ready_at`, `talent_done_at`, `creative_done_at`, `link_at`, `qc_at`, atau `null` jika logika tanggal diterapkan khusus oleh fitur).
+- Pilih `dateColumn` pada `kpisQuery` (`work_date`, `upload_date`, atau `null`).
+- Agregasikan `kpisQuery($filter)` dan `calendarPlansQuery($filter)` secara terpisah; jangan menggabungkan keduanya dalam satu `JOIN`.

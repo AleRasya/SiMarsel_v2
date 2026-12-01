@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Account\AccountController;
 use App\Http\Controllers\Auth\AuthController;
+use App\Http\Controllers\CreativeDesk\CreativeDeskDashboardFilterController;
 use App\Http\Controllers\Division\DivisionController;
 use App\Http\Controllers\Markaz\MarkazIntegrationController;
 use App\Http\Controllers\Performance\DashboardReportController;
@@ -147,6 +148,10 @@ Route::middleware('auth')->group(function () {
         Route::delete('/{promoCode}', [PromoCodeController::class, 'destroy'])
             ->can('delete', 'promoCode')
             ->name('destroy');
+    });
+
+    Route::prefix('creative-desk/dashboard')->name('api.creative-desk.dashboard.')->group(function () {
+        Route::get('/filters', CreativeDeskDashboardFilterController::class)->name('filters');
     });
 
     Route::prefix('promo-analysis')->name('api.promo-analysis.')->group(function () {
