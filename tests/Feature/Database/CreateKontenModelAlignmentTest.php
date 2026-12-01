@@ -13,6 +13,7 @@ use Database\Seeders\CreativeDeskOptionSeeder;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -321,5 +322,97 @@ class CreateKontenModelAlignmentTest extends TestCase
 
         $archivedRows = Content::archived()->get();
         $this->assertSame([$archived->id], $archivedRows->pluck('id')->all());
+    }
+
+    public function test_content_sheet_persists_valid_json_and_reads_back_with_same_structure_and_types(): void
+    {
+        $payload = [
+            'hook' => 'Strategi belajar SNBT: fokus materi inti & latihan soal',
+            'notes' => 'Catatan produksi: kutipan "resmi", simbol Rp 50.000, aksen café',
+            'duration_seconds' => 45,
+            'is_sponsored' => false,
+            'has_voiceover' => true,
+            'slides' => [
+                ['no' => 1, 'headline' => 'Pembuka', 'approved' => true],
+                ['no' => 2, 'headline' => 'Poin utama', 'approved' => false],
+            ],
+        ];
+
+        $content = Content::factory()->create(['sheet' => $payload]);
+
+        $rawSheet = DB::table('contents')->where('id', $content->id)->value('sheet');
+
+        $this->assertIsString($rawSheet);
+        $this->assertTrue(json_validate($rawSheet));
+
+        $found = Content::findOrFail($content->id);
+        $fresh = $content->fresh();
+
+        $this->assertSame($payload, $found->sheet);
+        $this->assertSame($payload, $fresh->sheet);
+    }
+
+    public function test_content_sheet_handles_null_and_empty_array(): void
+    {
+        $nullContent = Content::factory()->create(['sheet' => null]);
+
+        $this->assertNull(DB::table('contents')->where('id', $nullContent->id)->value('sheet'));
+        $this->assertNull(Content::findOrFail($nullContent->id)->sheet);
+
+        $emptyContent = Content::factory()->create(['sheet' => []]);
+        $rawEmpty = DB::table('contents')->where('id', $emptyContent->id)->value('sheet');
+
+        $this->assertSame('[]', $rawEmpty);
+        $this->assertTrue(json_validate($rawEmpty));
+        $this->assertSame([], Content::findOrFail($emptyContent->id)->sheet);
+
+        $nullContent->update(['sheet' => ['draft' => true]]);
+        $this->assertSame(['draft' => true], $nullContent->fresh()->sheet);
+
+        $nullContent->update(['sheet' => null]);
+        $this->assertNull(DB::table('contents')->where('id', $nullContent->id)->value('sheet'));
+        $this->assertNull($nullContent->fresh()->sheet);
+    }
+
+    public function test_content_sheet_keeps_consistency_across_updates_and_worksheet_scope(): void
+    {
+        $initial = [
+            'script' => ['opening' => 'Halo pejuang ASN', 'cta' => 'Cek link bio'],
+            'shots' => 4,
+            'ready' => false,
+        ];
+
+        $content = Content::factory()->create(['sheet' => $initial]);
+
+        $loaded = Content::findOrFail($content->id);
+        $updated = $loaded->sheet;
+        $updated['ready'] = true;
+        $loaded->update(['sheet' => $updated]);
+
+        $expected = [
+            'script' => ['opening' => 'Halo pejuang ASN', 'cta' => 'Cek link bio'],
+            'shots' => 4,
+            'ready' => true,
+        ];
+
+        $this->assertSame($expected, $content->fresh()->sheet);
+
+        $worksheetRow = Content::forWorksheet()->findOrFail($content->id);
+        $this->assertIsArray($worksheetRow->sheet);
+        $this->assertSame($expected, $worksheetRow->sheet);
+    }
+
+    public function test_content_sheet_returns_null_when_raw_database_value_is_invalid_json(): void
+    {
+        $content = Content::factory()->create(['sheet' => null]);
+
+        DB::table('contents')
+            ->where('id', $content->id)
+            ->update(['sheet' => 'not-valid-json']);
+
+        $loaded = Content::findOrFail($content->id);
+
+        // Laravel's built-in array cast decodes via json_decode(..., true), yielding null for malformed JSON.
+        $this->assertNull($loaded->sheet);
     }
 }

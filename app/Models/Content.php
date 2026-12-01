@@ -62,6 +62,7 @@ class Content extends Model
             'type_no' => 'integer',
             'created_date' => 'date',
             'upload_date' => 'date',
+            'sheet' => 'array',
             'script_ready_at' => 'datetime',
             'talent_done_at' => 'datetime',
             'creative_done_at' => 'datetime',
