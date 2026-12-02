@@ -36,7 +36,7 @@ class PromoFunnelBreakdownTest extends TestCase
         $this->travelTo(CarbonImmutable::create(2026, 8, 1, 8));
         $this->seed(DatabaseSeeder::class);
 
-        $this->manager = Account::where('username', 'manager')->first();
+        $this->manager = Account::where('username', 'admin')->first();
         $this->jadiasn = Platform::factory()->create(['slug' => 'jadiasn', 'name' => 'JADIASN']);
         $this->cerebrum = Platform::factory()->create(['slug' => 'cerebrum', 'name' => 'CEREBRUM']);
     }
@@ -55,6 +55,7 @@ class PromoFunnelBreakdownTest extends TestCase
             'paid_date' => $paidDate,
             'promo_code' => $codes,
             'nominal' => $nominal,
+            'net_nominal' => $nominal,
             'source_status' => $status->value,
         ]);
     }

@@ -47,7 +47,7 @@ class PromoAnalysisExportTest extends TestCase
         $this->travelTo(CarbonImmutable::create(2026, 8, 1, 8));
         $this->seed(DatabaseSeeder::class);
 
-        $this->manager = Account::where('username', 'manager')->first();
+        $this->manager = Account::where('username', 'admin')->first();
         $this->jadiasn = Platform::factory()->create(['slug' => 'jadiasn', 'name' => 'JADIASN']);
         $this->cerebrum = Platform::factory()->create(['slug' => 'cerebrum', 'name' => 'CEREBRUM']);
         app(PromoCodeService::class)->register($this->jadiasn->id, 'APP26', Funnel::where('name', 'Aplikasi')->value('id'), PromoSource::where('name', 'Instagram')->value('id'));
@@ -65,6 +65,7 @@ class PromoAnalysisExportTest extends TestCase
             'paid_time' => '10:00:00',
             'promo_code' => $codes,
             'nominal' => $nominal,
+            'net_nominal' => $nominal,
             'product_type' => $productType,
         ]);
     }
@@ -222,15 +223,15 @@ class PromoAnalysisExportTest extends TestCase
         );
     }
 
-    public function test_rekap_and_detail_sheets_keep_the_saved_labels_after_a_rename(): void
+    public function test_rekap_and_detail_sheets_use_current_master_labels_after_a_rename(): void
     {
         $this->seedExportData();
         Funnel::where('name', 'Aplikasi')->first()->update(['name' => 'Aplikasi Mobile']);
 
         $sheets = $this->sheets($this->export()->assertOk());
 
-        $this->assertSame('Aplikasi', collect($sheets['Rekap Kode Promo'])->firstWhere(0, 'APP26')[4]);
-        $this->assertSame(['Aplikasi'], collect($sheets['Detail Penggunaan'])->where(4, 'APP26')->pluck(8)->unique()->values()->all());
+        $this->assertSame('Aplikasi Mobile', collect($sheets['Rekap Kode Promo'])->firstWhere(0, 'APP26')[4]);
+        $this->assertSame(['Aplikasi Mobile'], collect($sheets['Detail Penggunaan'])->where(4, 'APP26')->pluck(8)->unique()->values()->all());
     }
 
     public function test_anomalous_transactions_are_left_out(): void

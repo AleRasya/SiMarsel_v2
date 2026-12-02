@@ -1,0 +1,347 @@
+import { CONTENT_TYPES } from './fixtures.js';
+
+export function defaultFilters() {
+    return {
+        type: 'all',
+        search: '',
+        app: 'all',
+        period: '2026-11',
+        creativeStatus: 'all',
+        editorId: 'all',
+        divisionId: 'all',
+        deadline: 'all',
+        includeArchived: true,
+    };
+}
+
+export function createEmptyForm(type = 'Video') {
+    const safeType = CONTENT_TYPES.includes(type) ? type : 'Video';
+
+    return {
+        id: null,
+        code: null,
+        mode: 'create',
+        type: safeType,
+        app: 'app:1',
+        title: '',
+        priority: 'priority:1',
+        upload_date: '',
+        notes: '',
+        talent_name: safeType === 'Video' ? 'talentName:1' : null,
+        talent_status: safeType === 'Video' ? 'talent:1' : null,
+        video: {
+            concept: '',
+            stages: [
+                {
+                    id: 'stage-1',
+                    label: 'Hook',
+                    script: '',
+                    footage_mode: 'link',
+                    footage_url: '',
+                    footage_name: '',
+                    footage_status: 'empty',
+                    upload_progress: 0,
+                    editing_note: '',
+                },
+                {
+                    id: 'stage-2',
+                    label: 'Tahapan 1',
+                    script: '',
+                    footage_mode: 'link',
+                    footage_url: '',
+                    footage_name: '',
+                    footage_status: 'empty',
+                    upload_progress: 0,
+                    editing_note: '',
+                },
+                {
+                    id: 'stage-3',
+                    label: 'CTA',
+                    script: '',
+                    footage_mode: 'link',
+                    footage_url: '',
+                    footage_name: '',
+                    footage_status: 'empty',
+                    upload_progress: 0,
+                    editing_note: '',
+                },
+            ],
+            caption_tiktok: '',
+            caption_instagram: '',
+        },
+        carousel: {
+            theme: '',
+            slides: [
+                { id: 'slide-1', label: 'Slide Utama', text: '', visual_note: '' },
+                { id: 'slide-2', label: 'Slide 2', text: '', visual_note: '' },
+                { id: 'slide-3', label: 'CTA', text: '', visual_note: '' },
+            ],
+            caption_instagram: '',
+        },
+        singlepost: {
+            reference: '',
+            visual_hook: '',
+            image_direction: '',
+            body_cta: '',
+            caption_instagram: '',
+        },
+    };
+}
+
+export function contentToForm(content) {
+    const form = createEmptyForm(content.type);
+    form.id = content.id;
+    form.code = content.code;
+    form.mode = 'edit';
+    form.type = content.type;
+    form.app = content.app;
+    form.title = content.title;
+    form.priority = content.priority;
+    form.upload_date = content.upload_date ?? '';
+    form.notes = content.notes ?? '';
+
+    if (content.type === 'Video') {
+        form.talent_name = content.talent_name ?? 'talentName:1';
+        form.talent_status = content.talent_status ?? 'talent:1';
+        form.video = {
+            concept: content.sheet?.concept ?? '',
+            stages: (content.sheet?.stages ?? []).map((stage) => ({ ...stage })),
+            caption_tiktok: content.sheet?.caption_tiktok ?? '',
+            caption_instagram: content.sheet?.caption_instagram ?? '',
+        };
+    } else if (content.type === 'Carousel') {
+        form.talent_name = null;
+        form.talent_status = null;
+        form.carousel = {
+            theme: content.sheet?.theme ?? '',
+            slides: (content.sheet?.slides ?? []).map((slide) => ({ ...slide })),
+            caption_instagram: content.sheet?.caption_instagram ?? '',
+        };
+    } else {
+        form.talent_name = null;
+        form.talent_status = null;
+        form.singlepost = {
+            reference: content.sheet?.reference ?? '',
+            visual_hook: content.sheet?.visual_hook ?? '',
+            image_direction: content.sheet?.image_direction ?? '',
+            body_cta: content.sheet?.body_cta ?? '',
+            caption_instagram: content.sheet?.caption_instagram ?? '',
+        };
+    }
+
+    return form;
+}
+
+export function validateContentForm(form) {
+    const errors = {};
+
+    if (!form.app) {
+        errors.app = 'Apps wajib dipilih.';
+    }
+
+    if (!String(form.title ?? '').trim()) {
+        errors.title = 'Judul konten wajib diisi.';
+    }
+
+    if (!CONTENT_TYPES.includes(form.type)) {
+        errors.type = 'Tipe konten tidak valid.';
+    }
+
+    if (form.upload_date && !/^\d{4}-\d{2}-\d{2}$/.test(form.upload_date)) {
+        errors.upload_date = 'Format tanggal deadline harus YYYY-MM-DD.';
+    }
+
+    return errors;
+}
+
+export function buildContentPayload(form) {
+    const base = {
+        app: form.app,
+        type: form.type,
+        title: String(form.title ?? '').trim(),
+        priority: form.priority,
+        upload_date: form.upload_date ? form.upload_date : null,
+        notes: String(form.notes ?? '').trim() || null,
+    };
+
+    if (form.type === 'Video') {
+        return {
+            ...base,
+            talent_name: form.talent_name || null,
+            talent_status: form.talent_status || null,
+            sheet: {
+                concept: form.video.concept,
+                stages: form.video.stages.map((stage) => ({ ...stage })),
+                caption_tiktok: form.video.caption_tiktok,
+                caption_instagram: form.video.caption_instagram,
+            },
+        };
+    }
+
+    if (form.type === 'Carousel') {
+        return {
+            ...base,
+            talent_name: null,
+            talent_status: null,
+            sheet: {
+                theme: form.carousel.theme,
+                slides: form.carousel.slides.map((slide) => ({ ...slide })),
+                caption_instagram: form.carousel.caption_instagram,
+            },
+        };
+    }
+
+    return {
+        ...base,
+        talent_name: null,
+        talent_status: null,
+        sheet: {
+            reference: form.singlepost.reference,
+            visual_hook: form.singlepost.visual_hook,
+            image_direction: form.singlepost.image_direction,
+            body_cta: form.singlepost.body_cta,
+            caption_instagram: form.singlepost.caption_instagram,
+        },
+    };
+}
+
+export function computeCompletion(form) {
+    const basicOk = Boolean(form.app && String(form.title ?? '').trim());
+
+    if (form.type === 'Video') {
+        const stages = form.video.stages ?? [];
+        const filledStages = stages.filter((stage) => String(stage.script ?? '').trim().length > 0).length;
+        const captionsOk = Boolean(
+            String(form.video.caption_tiktok ?? '').trim() && String(form.video.caption_instagram ?? '').trim(),
+        );
+        const failedFootage = stages.filter((stage) => stage.footage_status === 'error').length;
+
+        const items = [
+            { label: 'Info dasar lengkap', status: basicOk ? 'ok' : 'pending' },
+            {
+                label: `Naskah, ${filledStages} dari ${stages.length} tahapan`,
+                status: stages.length > 0 && filledStages === stages.length ? 'ok' : 'pending',
+            },
+            { label: 'Caption TikTok dan Instagram', status: captionsOk ? 'ok' : 'pending' },
+            {
+                label: failedFootage > 0 ? `Footage: ${failedFootage} file gagal diunggah` : 'Lampiran footage siap',
+                status: failedFootage > 0 ? 'error' : 'ok',
+            },
+        ];
+
+        const completed = items.filter((item) => item.status === 'ok').length;
+        return { completed, total: items.length, percent: Math.round((completed / items.length) * 100), items };
+    }
+
+    if (form.type === 'Carousel') {
+        const slides = form.carousel.slides ?? [];
+        const filledSlides = slides.filter((slide) => String(slide.text ?? '').trim().length > 0).length;
+        const visualOk = slides.some((slide) => String(slide.visual_note ?? '').trim().length > 0);
+        const captionLen = String(form.carousel.caption_instagram ?? '').trim().length;
+
+        const items = [
+            { label: 'Info dasar & Tema lengkap', status: basicOk && String(form.carousel.theme ?? '').trim() ? 'ok' : 'pending' },
+            {
+                label: `Daftar slide, ${filledSlides} dari ${slides.length} slide`,
+                status: slides.length > 0 && filledSlides === slides.length ? 'ok' : 'pending',
+            },
+            { label: 'Arahan visual terisi', status: visualOk ? 'ok' : 'pending' },
+            {
+                label: captionLen > 0 ? `Caption Instagram (${captionLen} kar)` : 'Caption Instagram belum diisi',
+                status: captionLen > 0 ? 'ok' : 'pending',
+            },
+        ];
+
+        const completed = items.filter((item) => item.status === 'ok').length;
+        return { completed, total: items.length, percent: Math.round((completed / items.length) * 100), items };
+    }
+
+    const refHookOk = Boolean(
+        String(form.singlepost.reference ?? '').trim() && String(form.singlepost.visual_hook ?? '').trim(),
+    );
+    const bodyOk = Boolean(
+        String(form.singlepost.image_direction ?? '').trim() && String(form.singlepost.body_cta ?? '').trim(),
+    );
+    const captionLen = String(form.singlepost.caption_instagram ?? '').trim().length;
+
+    const items = [
+        { label: 'Info dasar lengkap', status: basicOk ? 'ok' : 'pending' },
+        { label: 'Sumber & Hook visual terisi', status: refHookOk ? 'ok' : 'pending' },
+        { label: 'Arahan Image & Isi CTA siap', status: bodyOk ? 'ok' : 'pending' },
+        {
+            label: captionLen > 0 ? `Caption Instagram (${captionLen} kar)` : 'Caption Instagram belum diisi',
+            status: captionLen > 0 ? 'ok' : 'pending',
+        },
+    ];
+
+    const completed = items.filter((item) => item.status === 'ok').length;
+    return { completed, total: items.length, percent: Math.round((completed / items.length) * 100), items };
+}
+
+export function filterContents(contents, filters, editors) {
+    const query = String(filters.search ?? '').trim().toLowerCase();
+    const editorById = new Map(editors.map((editor) => [editor.id, editor]));
+
+    return contents.filter((item) => {
+        if (!filters.includeArchived && item.archived) {
+            return false;
+        }
+        if (filters.type !== 'all' && item.type !== filters.type) {
+            return false;
+        }
+        if (filters.app !== 'all' && item.app !== filters.app) {
+            return false;
+        }
+        if (filters.creativeStatus !== 'all' && item.creative_status !== filters.creativeStatus) {
+            return false;
+        }
+        if (filters.editorId !== 'all' && String(item.editor_account_id ?? '') !== String(filters.editorId)) {
+            return false;
+        }
+        if (filters.divisionId !== 'all') {
+            const editor = editorById.get(item.editor_account_id);
+            const divKey = editor?.division_id === null || editor?.division_id === undefined ? 'none' : String(editor.division_id);
+            if (divKey !== String(filters.divisionId)) {
+                return false;
+            }
+        }
+        if (filters.deadline !== 'all' && item.deadline_state !== filters.deadline) {
+            return false;
+        }
+        if (query) {
+            const haystack = `${item.code} ${item.title}`.toLowerCase();
+            if (!haystack.includes(query)) {
+                return false;
+            }
+        }
+        return true;
+    });
+}
+
+export function hasActiveFilters(filters) {
+    const defaults = defaultFilters();
+    return (
+        filters.type !== defaults.type ||
+        String(filters.search ?? '').trim() !== '' ||
+        filters.app !== defaults.app ||
+        filters.creativeStatus !== defaults.creativeStatus ||
+        filters.editorId !== defaults.editorId ||
+        filters.divisionId !== defaults.divisionId ||
+        filters.deadline !== defaults.deadline
+    );
+}
+
+export function formatReadableDate(isoDate) {
+    if (!isoDate) {
+        return 'Belum ditetapkan';
+    }
+    const parts = String(isoDate).split('-').map(Number);
+    if (parts.length !== 3 || parts.some(Number.isNaN)) {
+        return isoDate;
+    }
+    const [year, month, day] = parts;
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+    const days = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+    const date = new Date(Date.UTC(year, month - 1, day));
+    return `${days[date.getUTCDay()]}, ${day} ${months[month - 1]} ${year}`;
+}

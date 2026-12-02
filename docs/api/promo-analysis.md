@@ -23,7 +23,8 @@ Wajib login. **Semua user yang login** boleh mengakses. Aturan header dan kode e
 - Khusus analisis promo, transaksi `promo_code_anomaly = true` dikecualikan dari seluruh perhitungan dan denominator. Fakta transaksi tersebut tetap tersedia pada Ringkasan Performa umum.
 - Periode memakai `paid_date` Markaz.
 - Penggunaan kode dari `transaction_promo_codes`, termasuk kode yang **belum terdaftar** di master.
-- Semua KPI dihitung **per transaksi unik** (satu baris `transactions`), bukan dari penjumlahan baris penggunaan kode. Transaksi dengan dua kode tetap dihitung satu kali, dan nominalnya dijumlahkan satu kali.
+- Revenue memakai `net_nominal`. Klaim kupon Success tetap dihitung sebagai pemakaian kode dan menyumbang omzet Rp0.
+- Semua KPI dihitung **per transaksi unik** (satu baris `transactions`), bukan dari penjumlahan baris penggunaan kode. Transaksi dengan dua kode tetap dihitung satu kali, dan omzet bersihnya dijumlahkan satu kali.
 
 ## `GET /api/promo-analysis/filters`
 
@@ -82,8 +83,8 @@ Contoh: `GET /api/promo-analysis/summary?year=2026&month=9&platforms[]=jadiasn&p
 |---|---|---|
 | `promo_transactions` | Total Transaksi dengan Promo | Transaksi unik yang punya minimal satu penggunaan kode promo |
 | `non_promo_transactions` | Total Transaksi Tanpa Promo | Transaksi unik tanpa penggunaan kode promo |
-| `promo_revenue` | Revenue dengan Promo | Jumlah `nominal` transaksi dengan promo, satu kali per transaksi |
-| `non_promo_revenue` | Revenue tanpa Promo | Jumlah `nominal` transaksi tanpa promo |
+| `promo_revenue` | Revenue dengan Promo | Jumlah `net_nominal` transaksi dengan promo, satu kali per transaksi |
+| `non_promo_revenue` | Revenue tanpa Promo | Jumlah `net_nominal` transaksi tanpa promo |
 | `promo_transaction_percentage` | Persentase Transaksi Pakai Promo | `promo_transactions` ÷ seluruh transaksi unik hasil filter × 100, dibulatkan 2 desimal. `null` jika tidak ada transaksi. |
 | `used_promo_codes` | Kode Promo Digunakan | Jumlah kode berbeda (platform + kode yang dinormalisasi) yang dipakai transaksi hasil filter, **termasuk kode belum terdaftar**. Bukan "kode aktif": tidak ada status aktif/nonaktif. |
 
@@ -146,7 +147,7 @@ Jika tidak ada transaksi untuk filter itu, respons tetap **200** dengan `is_empt
 
 Transaksi dan revenue **promo** menurut tipe produk (`transactions.product_type`), untuk membandingkan segmen Perdana dan Perpanjangan. Endpoint ini menerima semua filter di atas.
 
-- Hanya **transaksi unik yang punya minimal satu kode promo**. Transaksi dua-kode dihitung **satu kali**, dan nominalnya dijumlahkan satu kali.
+- Hanya **transaksi unik yang punya minimal satu kode promo**. Transaksi dua-kode dihitung **satu kali**, dan omzet bersihnya dijumlahkan satu kali.
 - Yang ditampilkan adalah jumlah **transaksi** dan **revenue**, bukan jumlah penggunaan kode.
 - Dasar transaksinya sama dengan KPI: hanya `Success`, dan transaksi anomali dikecualikan. `totals` selalu sama dengan **Transaksi dengan Promo** dan **Revenue dengan Promo** di `/summary`.
 - Pencarian kode (`search`) mempersempit transaksi ke yang memakai kode yang cocok, sama seperti KPI.
@@ -169,7 +170,7 @@ Transaksi dan revenue **promo** menurut tipe produk (`transactions.product_type`
 | Field | Rumus |
 |---|---|
 | `transactions` | Transaksi promo unik di kelompok itu |
-| `revenue` | Jumlah `nominal` transaksi promo di kelompok itu, satu kali per transaksi |
+| `revenue` | Jumlah `net_nominal` transaksi promo di kelompok itu, satu kali per transaksi |
 | `transaction_percentage` | `transactions` ÷ total transaksi promo hasil filter × 100, 2 desimal; `0` jika total 0 |
 | `revenue_percentage` | `revenue` ÷ total revenue promo hasil filter × 100, 2 desimal; `0` jika total 0 |
 
@@ -224,7 +225,7 @@ Setiap transaksi masuk **tepat ke satu** kelompok:
 | Field | Rumus |
 |---|---|
 | `transactions` | Jumlah transaksi unik di kelompok itu, bukan jumlah penggunaan kode |
-| `revenue` | Jumlah **seluruh** `nominal` transaksi di kelompok itu, termasuk transaksi dua-kode |
+| `revenue` | Jumlah **seluruh** `net_nominal` transaksi di kelompok itu, termasuk transaksi dua-kode |
 | `contribution_percentage` | `revenue` ÷ total revenue seluruh transaksi hasil filter × 100, dibulatkan 2 desimal. `0` jika total = 0. |
 | `totals.transactions`, `totals.revenue` | Seluruh transaksi hasil filter. Selalu sama dengan jumlah semua baris, dan sama dengan transaksi/revenue promo + tanpa promo di `/summary`. |
 
@@ -275,16 +276,16 @@ Berbeda dengan tabel Funnel yang menghitung **transaksi**, tabel Source menghitu
 
 | Kondisi transaksi | Penggunaan | Revenue |
 |---|---|---|
-| Satu kode | +1 untuk source kode itu | Seluruh nominal ke source kode itu |
-| Dua kode | +1 untuk source **masing-masing** kode | Kode posisi 1: **Rp0**. Kode posisi 2 (reseller): **seluruh** nominal. |
-| Posisi 1 kosong (`["", "RESELLER01"]`) | +1 untuk source kode itu | Seluruh nominal, karena hanya ada satu kode |
+| Satu kode | +1 untuk source kode itu | Seluruh net_nominal ke source kode itu |
+| Dua kode | +1 untuk source **masing-masing** kode | Kode posisi 1: **Rp0**. Kode posisi 2 (reseller): **seluruh** net_nominal. |
+| Posisi 1 kosong (`["", "RESELLER01"]`) | +1 untuk source kode itu | Seluruh net_nominal, karena hanya ada satu kode |
 | Tanpa kode | Tidak dihitung | Tidak masuk tabel Source; tetap ada di KPI dan Funnel |
 
 - ID Source diambil dari **snapshot** master saat penggunaan kode pertama kali diproses, bukan dari versi pada waktu bayar. Kode utama dan kode kedua masing-masing memakai Source-nya sendiri.
 - Kode tanpa source, termasuk kode belum terdaftar, masuk **Tanpa Sumber** (`no_source`).
 - Source yang sudah dihapus dari master tampil sebagai baris tersendiri dengan nama saat transaksi (`deleted_source`).
 - Nama source memakai nama master **sekarang**, jadi source yang di-rename tetap satu baris.
-- Saat `search` aktif, hanya kode yang **cocok** dengan pencarian yang dihitung. Misalnya `search=reseller` pada transaksi `CPNS26` + `RESELLER01` hanya menghitung `RESELLER01` (1 penggunaan, seluruh nominal).
+- Saat `search` aktif, hanya kode yang **cocok** dengan pencarian yang dihitung. Misalnya `search=reseller` pada transaksi `CPNS26` + `RESELLER01` hanya menghitung `RESELLER01` (1 penggunaan, seluruh net_nominal).
 - Transaksi anomali tidak masuk tabel Source atau denominator-nya, termasuk jika masih memiliki penggunaan valid sebelumnya.
 
 ### Rumus
@@ -292,7 +293,7 @@ Berbeda dengan tabel Funnel yang menghitung **transaksi**, tabel Source menghitu
 | Field | Rumus |
 |---|---|
 | `usages` | Jumlah penggunaan kode di source itu. Total penggunaan **boleh lebih besar** dari jumlah transaksi. |
-| `revenue` | Jumlah nominal yang dikreditkan ke source itu (lihat tabel di atas) |
+| `revenue` | Jumlah net_nominal yang dikreditkan ke source itu (lihat tabel di atas) |
 | `contribution_percentage` | `revenue` ÷ total revenue **seluruh** transaksi hasil filter × 100, dibulatkan 2 desimal. `0` jika total = 0. |
 | `totals.transactions`, `totals.revenue` | Seluruh transaksi hasil filter, termasuk transaksi tanpa kode. Sama dengan `/summary`. |
 | `totals.usages`, `totals.source_revenue` | Jumlah semua baris tabel Source. `source_revenue` sama dengan Revenue dengan Promo di `/summary`. |
@@ -352,12 +353,11 @@ Pencarian memakai `search` dari filter bersama: hanya kode yang cocok yang ditam
 
 - **Satu baris** per platform + kode yang dinormalisasi (` cpns26 ` dan `CPNS26` adalah kode yang sama). Kode yang sama di platform lain adalah baris lain.
 - Funnel dan source diambil dari **snapshot** setiap penggunaan, yaitu master saat penggunaan itu pertama kali diproses (bukan versi pada waktu bayar).
-- **Label historis:** nama funnel/source yang ditampilkan adalah **nama yang tersimpan di penggunaan** (`funnel_name_snapshot`, `source_name_snapshot`), walaupun master-nya sudah di-rename. Nama master sekarang hanya dipakai jika data lama belum punya nama snapshot. Contoh: penggunaan dengan snapshot `Marketing` tetap tampil `Marketing` setelah master diubah menjadi `Digital Marketing`.
-- Satu baris per platform + kode + **grup snapshot** (ID dan label funnel, ID dan label source). Jika klasifikasi kode berubah, misalnya mapping diganti atau master di-rename lalu dipakai transaksi baru, barisnya dipecah, misalnya `CPNS26 · Aplikasi` dan `CPNS26 · Marketing`.
-- Berbeda dengan tabel Funnel dan Source, yang memakai nama master **sekarang** sesuai aturan `docs/promo-codes.md`. Jumlah penggunaan dan revenue tetap sama, tetapi labelnya bisa berbeda setelah master di-rename.
+- **Label laporan:** gunakan nama master Funnel dan Source terkini. Jika master sudah dihapus, gunakan nama snapshot. Klasifikasi yang kosong tetap kosong.
+- Satu baris per platform, kode, dan grup klasifikasi snapshot. Rename master dengan ID yang sama tidak memecah baris. Pemakaian setelah kode dipindah ke master dengan ID berbeda membentuk grup terpisah.
 - Transaksi anomali dikecualikan dari rekap, detail, dan denominator kontribusi, termasuk penggunaan valid lama yang masih disimpan.
 - **Penggunaan** = setiap kemunculan kode per transaksi. Transaksi dua-kode menambah satu penggunaan ke masing-masing kode.
-- **Revenue atribusi**, sama dengan tabel Source: satu kode mendapat seluruh nominal. Pada dua kode, kode posisi 1 mendapat **Rp0** dan kode posisi 2 mendapat **seluruh** nominal. Ini atribusi khusus rekap kode, bukan revenue funnel.
+- **Revenue atribusi**, sama dengan tabel Source: satu kode mendapat seluruh net_nominal. Pada dua kode, kode posisi 1 mendapat **Rp0** dan kode posisi 2 mendapat **seluruh** net_nominal. Ini atribusi khusus rekap kode, bukan revenue funnel.
 - **Kode belum terdaftar** tetap muncul dengan `is_registered: false`, tanpa funnel/source, dan semua penulisan aslinya ada di `raw_codes`.
 - Tidak ada kolom tipe kode promo.
 
@@ -366,7 +366,7 @@ Pencarian memakai `search` dari filter bersama: hanya kode yang cocok yang ditam
 | `code` | Kode yang dinormalisasi |
 | `raw_codes` | Semua penulisan asli dari Markaz di hasil filter |
 | `is_registered`, `promo_code_id` | Apakah kode sudah ada di master, dan id master-nya (`null` jika belum terdaftar) |
-| `funnel`, `source` | `{ id, name }`: `id` snapshot dan nama yang tersimpan di penggunaan (label historis). `id: null` untuk funnel/source yang sudah dihapus dari master; `null` jika tidak ada. |
+| `funnel`, `source` | `{ id, name }`: `id` snapshot dan nama master terkini atau nama snapshot jika master telah dihapus. `id: null` untuk funnel/source yang sudah dihapus dari master; `null` jika tidak ada. |
 | `usages` | Jumlah penggunaan kode |
 | `revenue` | Revenue atribusi kode |
 | `contribution_percentage` | `revenue` ÷ total revenue **seluruh** transaksi hasil filter × 100, 2 desimal; `0` jika total 0 |
@@ -552,7 +552,7 @@ Jika tidak ada transaksi, respons tetap **200** dengan `is_empty: true`, `messag
 
 Lima kode promo dengan **jumlah penggunaan** terbanyak. Endpoint ini menerima semua filter di atas.
 
-- **Penggunaan** dan **revenue** memakai definisi yang sama dengan rekap per kode (`/codes`): setiap kemunculan kode per transaksi = 1 penggunaan; satu kode mendapat seluruh nominal, dan pada dua kode posisi 1 mendapat Rp0 sedangkan posisi 2 mendapat seluruh nominal.
+- **Penggunaan** dan **revenue** memakai definisi yang sama dengan rekap per kode (`/codes`): setiap kemunculan kode per transaksi = 1 penggunaan; satu kode mendapat seluruh net_nominal, dan pada dua kode posisi 1 mendapat Rp0 sedangkan posisi 2 mendapat seluruh net_nominal.
 - Urutan: **penggunaan** terbanyak (bukan transaksi unik dan bukan revenue). Jika sama, revenue terbesar, lalu kode A-Z, lalu nama platform.
 - Revenue dan kontribusi ditampilkan sebagai metrik pendamping. Kontribusi = revenue kode ÷ total revenue seluruh transaksi hasil filter × 100.
 - Satu baris per platform + kode yang dinormalisasi. Berbeda dengan `/codes`, kode yang punya beberapa snapshot funnel/source **tetap satu baris**, karena Top 5 mengurutkan kode.

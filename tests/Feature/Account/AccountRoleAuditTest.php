@@ -30,7 +30,7 @@ class AccountRoleAuditTest extends TestCase
 
         $this->seed(DatabaseSeeder::class);
         $this->travelTo('2026-11-16 10:00:00');
-        $this->manager = Account::where('username', 'manager')->first();
+        $this->manager = Account::where('username', 'admin')->first();
     }
 
     public function test_creating_an_account_records_its_first_role(): void
@@ -133,7 +133,7 @@ class AccountRoleAuditTest extends TestCase
         $this->assertSame(['Staff Audit', 'staff.audit'], [$audit->account_fullname, $audit->account_username]);
         $this->assertSame([$this->roleId(Role::EMPLOYEE), $this->roleId(Role::FREELANCE)], [$audit->old_role_id, $audit->new_role_id]);
         $this->assertSame($this->manager->id, $audit->changed_by);
-        $this->assertSame([$this->manager->fullname, 'manager'], [$audit->changed_by_fullname, $audit->changed_by_username]);
+        $this->assertSame([$this->manager->fullname, 'admin'], [$audit->changed_by_fullname, $audit->changed_by_username]);
         $this->assertSame('2026-11-16 10:00:00', $audit->changed_at->toDateTimeString());
     }
 

@@ -32,28 +32,42 @@ class PerformanceExportService
         private PlatformContributionService $platformContributionService,
         private PurchaseTimeDistributionService $purchaseTimeDistributionService,
         private SpreadsheetWriter $spreadsheetWriter,
+        private DashboardReportService $dashboardReportService,
     ) {}
+
+    /**
+     * Ekspor Laporan Dashboard (FIX-14-BE-01): one Excel workbook with the nine sheets of DashboardReportService.
+     *
+     * @return array{path: string, filename: string}
+     */
+    public function dashboardReport(PerformanceFilter $filter, ?PerformanceFilter $downloaderFilter, TrendPeriod $granularity, ?int $dayOfWeek): array
+    {
+        $path = tempnam(sys_get_temp_dir(), 'dashboard-report-');
+
+        $this->spreadsheetWriter->xlsx($this->dashboardReportService->sheets($filter, $downloaderFilter, $granularity, $dayOfWeek), $path);
+
+        return [
+            'path' => $path,
+            'filename' => "laporan_dashboard_{$filter->from()->toDateString()}_{$filter->to()->toDateString()}.xlsx",
+        ];
+    }
 
     /**
      * Write the export to a temporary file.
      *
-     * @param  'xlsx'|'csv'  $format
      * @param  PerformanceFilter|null  $downloaderFilter  The same preset resolved on the downloaders metadata.
      * @return array{path: string, filename: string}
      */
-    public function export(PerformanceFilter $filter, string $format, ?PerformanceFilter $downloaderFilter = null): array
+    public function export(PerformanceFilter $filter, ?PerformanceFilter $downloaderFilter = null): array
     {
         $path = tempnam(sys_get_temp_dir(), 'performance-export-');
         $sections = $this->sections($filter, $downloaderFilter);
 
-        match ($format) {
-            'xlsx' => $this->spreadsheetWriter->xlsx($sections, $path),
-            'csv' => $this->spreadsheetWriter->csv($sections, $path),
-        };
+        $this->spreadsheetWriter->xlsx($sections, $path);
 
         return [
             'path' => $path,
-            'filename' => "performa_{$filter->from()->toDateString()}_{$filter->to()->toDateString()}.{$format}",
+            'filename' => "performa_{$filter->from()->toDateString()}_{$filter->to()->toDateString()}.xlsx",
         ];
     }
 

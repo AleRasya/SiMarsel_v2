@@ -75,6 +75,7 @@ Table transactions {
   markaz_transaction_id bigint [null]
   markaz_customer_id bigint [null]
   markaz_ref_id bigint [null]
+  markaz_package_id bigint [null]
   trx_id varchar(255) [not null]
   markaz_created_at datetime [null]
   markaz_paid_at datetime [null]
@@ -133,6 +134,7 @@ Table markaz_api_tokens {
 Table sync_logs {
   id bigint [pk, increment]
   platform_id bigint [not null]
+  request_unit_id bigint [null]
   sync_type varchar(30) [not null]
   trigger_type varchar(30) [not null]
   date_from date [null]
@@ -146,6 +148,44 @@ Table sync_logs {
   finished_at timestamp [null]
   created_at timestamp [null]
   updated_at timestamp [null]
+}
+
+Table markaz_sync_requests {
+  id bigint [pk, increment]
+  platform_id bigint [not null]
+  requested_by bigint [null]
+  dataset varchar(30) [not null]
+  date_from date [not null]
+  date_to date [not null]
+  cycle_at datetime [not null]
+  status varchar(30) [not null, default: 'queued']
+  started_at timestamp [null]
+  finished_at timestamp [null]
+  created_at timestamp [null]
+  updated_at timestamp [null]
+
+  indexes {
+    (platform_id, status)
+  }
+}
+
+Table markaz_sync_request_units {
+  id bigint [pk, increment]
+  request_id bigint [not null]
+  dataset varchar(30) [not null]
+  date_from date [not null]
+  date_to date [not null]
+  status varchar(30) [not null, default: 'queued']
+  dispatched_at timestamp [null]
+  started_at timestamp [null]
+  finished_at timestamp [null]
+  created_at timestamp [null]
+  updated_at timestamp [null]
+
+  indexes {
+    (request_id, dataset, date_from, date_to) [unique, name: 'markaz_request_unit_unique']
+    (status, dispatched_at)
+  }
 }
 
 Table dashboard_snapshots {
@@ -576,6 +616,10 @@ Ref: account_role_changes.changed_by > accounts.id [delete: set null]
 Ref: transactions.platform_id > platforms.id
 Ref: downloaders.platform_id > platforms.id
 Ref: sync_logs.platform_id > platforms.id
+Ref: markaz_sync_requests.platform_id > platforms.id [delete: restrict]
+Ref: markaz_sync_requests.requested_by > accounts.id [delete: set null]
+Ref: markaz_sync_request_units.request_id > markaz_sync_requests.id [delete: restrict]
+Ref: sync_logs.request_unit_id > markaz_sync_request_units.id [delete: restrict]
 Ref: dashboard_snapshots.platform_id > platforms.id
 
 Ref: promo_codes.platform_id > platforms.id

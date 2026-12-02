@@ -31,7 +31,7 @@ class PromoAnalysisSummaryTest extends TestCase
         $this->travelTo(CarbonImmutable::create(2026, 10, 15, 8));
         $this->seed(DatabaseSeeder::class);
 
-        $this->manager = Account::where('username', 'manager')->first();
+        $this->manager = Account::where('username', 'admin')->first();
         $this->jadiasn = Platform::factory()->create(['slug' => 'jadiasn', 'name' => 'JADIASN']);
         $this->cerebrum = Platform::factory()->create(['slug' => 'cerebrum', 'name' => 'CEREBRUM']);
     }
@@ -51,6 +51,7 @@ class PromoAnalysisSummaryTest extends TestCase
             'paid_date' => $paidDate,
             'promo_code' => $codes,
             'nominal' => $nominal,
+            'net_nominal' => $nominal,
             'payment_method' => $paymentMethod,
             'source_status' => $status->value,
         ]);
@@ -116,6 +117,25 @@ class PromoAnalysisSummaryTest extends TestCase
             // CPNS26 (registered) and RESELLER01 on JADIASN, NEWCODE (unregistered) on CEREBRUM.
             'used_promo_codes' => ['value' => 3, 'previous_value' => 1, 'change_percentage' => 200, 'trend' => 'up'],
         ], $summary['kpis']);
+    }
+
+    public function test_promo_revenue_uses_net_nominal_and_claims_only_add_usage(): void
+    {
+        foreach ([false, true] as $claim) {
+            Transaction::factory()->for($this->jadiasn)->create([
+                'paid_date' => '2026-09-05',
+                'promo_code' => ['CLAIMTEST'],
+                'nominal' => 102000,
+                'net_nominal' => 100000,
+                'is_claim_coupon' => $claim,
+                'source_status' => MarkazTransactionStatus::Success->value,
+            ]);
+        }
+
+        $summary = $this->summary('?year=2026&month=9');
+
+        $this->assertEquals(2, $summary['kpis']['promo_transactions']['value']);
+        $this->assertEquals(100000, $summary['kpis']['promo_revenue']['value']);
     }
 
     public function test_a_transaction_with_two_codes_counts_once(): void

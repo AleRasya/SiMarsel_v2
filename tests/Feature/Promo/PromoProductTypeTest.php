@@ -33,7 +33,7 @@ class PromoProductTypeTest extends TestCase
         $this->travelTo(CarbonImmutable::create(2026, 8, 1, 8));
         $this->seed(DatabaseSeeder::class);
 
-        $this->manager = Account::where('username', 'manager')->first();
+        $this->manager = Account::where('username', 'admin')->first();
         $this->jadiasn = Platform::factory()->create(['slug' => 'jadiasn', 'name' => 'JADIASN']);
         $this->cerebrum = Platform::factory()->create(['slug' => 'cerebrum', 'name' => 'CEREBRUM']);
         app(PromoCodeService::class)->register($this->jadiasn->id, 'APP26');
@@ -49,6 +49,7 @@ class PromoProductTypeTest extends TestCase
             'paid_date' => $paidDate,
             'promo_code' => $codes,
             'nominal' => $nominal,
+            'net_nominal' => $nominal,
             'product_type' => $productType,
         ]);
     }
@@ -156,7 +157,7 @@ class PromoProductTypeTest extends TestCase
         $this->assertEquals(['transactions' => 1, 'revenue' => 60000], $this->breakdown('?date_from=2026-10-01&date_to=2026-10-31')['totals']);
 
         Transaction::factory()->for($this->jadiasn)->withoutPaymentMethod()->create([
-            'paid_date' => '2026-09-25', 'promo_code' => ['APP26'], 'nominal' => 70000, 'product_type' => Transaction::TYPE_RENEWAL,
+            'paid_date' => '2026-09-25', 'promo_code' => ['APP26'], 'nominal' => 70000, 'net_nominal' => 70000, 'product_type' => Transaction::TYPE_RENEWAL,
         ]);
         $unknownMethod = $this->breakdown(self::SEPTEMBER.'&payment_methods[]=Tidak%20diketahui');
         $this->assertSame([0, 1], [$this->rows($unknownMethod)['Perdana'][1], $this->rows($unknownMethod)['Perpanjangan'][1]]);

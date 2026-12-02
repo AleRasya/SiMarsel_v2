@@ -1,0 +1,277 @@
+<?php
+
+namespace App\Repositories;
+
+use App\Support\CreativeDeskDashboardFilter;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
+
+/**
+ * Shared query-builder repository for CreativeDesk Dashboard master options and filtered base queries.
+ * Keeps kpis and calendar_plans separate and uses whereExists for account/division filters to prevent row duplication.
+ */
+class CreativeDeskDashboardRepository
+{
+    /**
+     * @var list<string>
+     */
+    private const CONTENT_DATE_COLUMNS = ['created_date', 'upload_date', 'published_date'];
+
+    /**
+     * @var list<string>
+     */
+    private const CONTENT_DATETIME_COLUMNS = [
+        'script_ready_at',
+        'talent_done_at',
+        'creative_done_at',
+        'link_at',
+        'qc_at',
+        'created_at',
+        'updated_at',
+    ];
+
+    /**
+     * @var list<string>
+     */
+    private const KPI_DATE_COLUMNS = ['work_date', 'upload_date'];
+
+    /**
+     * Active Apps options from options(key=app), isolated from platforms.
+     *
+     * @return Collection<int, object>
+     */
+    public function appOptions(): Collection
+    {
+        return DB::table('options')
+            ->select(['id', 'label', 'category', 'sort', 'archived'])
+            ->where('key', CreativeDeskDashboardFilter::OPTION_KEY_APP)
+            ->where('archived', false)
+            ->orderBy('sort')
+            ->orderBy('id')
+            ->get();
+    }
+
+    /**
+     * Active Status Produksi options from options(key=creative) for contents.creative_status.
+     *
+     * @return Collection<int, object>
+     */
+    public function statusOptions(): Collection
+    {
+        return DB::table('options')
+            ->select(['id', 'label', 'semantic', 'sort', 'archived'])
+            ->where('key', CreativeDeskDashboardFilter::OPTION_KEY_STATUS)
+            ->where('archived', false)
+            ->orderBy('sort')
+            ->orderBy('id')
+            ->get();
+    }
+
+    /**
+     * @return Collection<int, object>
+     */
+    public function divisions(): Collection
+    {
+        return DB::table('divisions')
+            ->select(['id', 'code_division', 'name'])
+            ->orderBy('id')
+            ->get();
+    }
+
+    /**
+     * Active accounts plus inactive accounts that have history in contents.editor_account_id.
+     *
+     * @return Collection<int, object>
+     */
+    public function editorOptions(): Collection
+    {
+        return DB::table('accounts')
+            ->leftJoin('divisions', 'divisions.id', '=', 'accounts.division_id')
+            ->select([
+                'accounts.id',
+                'accounts.fullname',
+                'accounts.username',
+                'accounts.is_active',
+                'accounts.division_id',
+                'divisions.code_division as division_code',
+                'divisions.name as division_name',
+            ])
+            ->where(function (Builder $query) {
+                $query->where('accounts.is_active', true)
+                    ->orWhereExists(function (Builder $sub) {
+                        $sub->selectRaw('1')
+                            ->from('contents')
+                            ->whereColumn('contents.editor_account_id', 'accounts.id');
+                    });
+            })
+            ->orderBy('accounts.fullname')
+            ->orderBy('accounts.id')
+            ->get();
+    }
+
+    /**
+     * Filtered base query for contents. Does not filter out inactive accounts.
+     */
+    public function contentsQuery(
+        CreativeDeskDashboardFilter $filter,
+        ?string $dateColumn = 'created_date',
+        bool $includeArchived = false,
+    ): Builder {
+        $query = DB::table('contents');
+
+        if (! $includeArchived) {
+            $query->where('contents.archived', false);
+        }
+
+        if ($dateColumn !== null) {
+            $this->applyContentPeriod($query, $dateColumn, $filter);
+        }
+
+        return $this->applyContentDimensions($query, $filter);
+    }
+
+    /**
+     * Filtered base query for kpis. Never joined with calendar_plans and never excludes inactive accounts.
+     */
+    public function kpisQuery(
+        CreativeDeskDashboardFilter $filter,
+        ?string $dateColumn = 'work_date',
+    ): Builder {
+        $query = DB::table('kpis');
+
+        if ($dateColumn !== null) {
+            if (! in_array($dateColumn, self::KPI_DATE_COLUMNS, true)) {
+                throw new InvalidArgumentException("Kolom tanggal KPI tidak didukung: {$dateColumn}");
+            }
+
+            $this->applyDatePeriod($query, "kpis.{$dateColumn}", $filter);
+        }
+
+        return $query
+            ->when($filter->apps !== [], fn (Builder $q) => $q->whereIn('kpis.app', $filter->apps))
+            ->when($filter->types !== [], fn (Builder $q) => $q->whereIn('kpis.type', $filter->types))
+            ->when($filter->editorIds !== [], fn (Builder $q) => $q->whereIn('kpis.user_id', $filter->editorIds))
+            ->when($filter->divisionIds !== [], function (Builder $q) use ($filter) {
+                // Semi-join keeps grain one row per kpis.id and retains inactive accounts.
+                $q->whereExists(function (Builder $sub) use ($filter) {
+                    $sub->selectRaw('1')
+                        ->from('accounts')
+                        ->whereColumn('accounts.id', 'kpis.user_id')
+                        ->whereIn('accounts.division_id', $filter->divisionIds);
+                });
+            });
+    }
+
+    /**
+     * Filtered base query for calendar_plans. Only period, apps, and types apply to its (app, type, date) grain.
+     */
+    public function calendarPlansQuery(
+        CreativeDeskDashboardFilter $filter,
+        bool $applyPeriod = true,
+    ): Builder {
+        $query = DB::table('calendar_plans');
+
+        if ($applyPeriod) {
+            $this->applyDatePeriod($query, 'calendar_plans.date', $filter);
+        }
+
+        return $query
+            ->when($filter->apps !== [], fn (Builder $q) => $q->whereIn('calendar_plans.app', $filter->apps))
+            ->when($filter->types !== [], fn (Builder $q) => $q->whereIn('calendar_plans.type', $filter->types));
+    }
+
+    /**
+     * Filtered base query for events. Content-level filters use whereExists to avoid row duplication.
+     */
+    public function eventsQuery(
+        CreativeDeskDashboardFilter $filter,
+        bool $applyPeriod = true,
+        bool $includeArchivedContents = true,
+    ): Builder {
+        $query = DB::table('events');
+
+        if ($applyPeriod) {
+            $this->applyDateTimePeriod($query, 'events.at', $filter);
+        }
+
+        $needsContentScope = $filter->apps !== []
+            || $filter->types !== []
+            || $filter->statuses !== []
+            || $filter->editorIds !== []
+            || $filter->divisionIds !== []
+            || ! $includeArchivedContents;
+
+        if ($needsContentScope) {
+            $query->whereExists(function (Builder $sub) use ($filter, $includeArchivedContents) {
+                $sub->selectRaw('1')
+                    ->from('contents')
+                    ->whereColumn('contents.id', 'events.content_id');
+
+                if (! $includeArchivedContents) {
+                    $sub->where('contents.archived', false);
+                }
+
+                $this->applyContentDimensions($sub, $filter);
+            });
+        }
+
+        return $query;
+    }
+
+    private function applyContentPeriod(Builder $query, string $dateColumn, CreativeDeskDashboardFilter $filter): void
+    {
+        if (in_array($dateColumn, self::CONTENT_DATE_COLUMNS, true)) {
+            $this->applyDatePeriod($query, "contents.{$dateColumn}", $filter);
+
+            return;
+        }
+
+        if (in_array($dateColumn, self::CONTENT_DATETIME_COLUMNS, true)) {
+            $this->applyDateTimePeriod($query, "contents.{$dateColumn}", $filter);
+
+            return;
+        }
+
+        throw new InvalidArgumentException("Kolom tanggal contents tidak didukung: {$dateColumn}");
+    }
+
+    private function applyContentDimensions(Builder $query, CreativeDeskDashboardFilter $filter): Builder
+    {
+        return $query
+            ->when($filter->apps !== [], fn (Builder $q) => $q->whereIn('contents.app', $filter->apps))
+            ->when($filter->types !== [], fn (Builder $q) => $q->whereIn('contents.type', $filter->types))
+            ->when($filter->statuses !== [], fn (Builder $q) => $q->whereIn('contents.creative_status', $filter->statuses))
+            ->when($filter->editorIds !== [], fn (Builder $q) => $q->whereIn('contents.editor_account_id', $filter->editorIds))
+            ->when($filter->divisionIds !== [], function (Builder $q) use ($filter) {
+                $q->whereExists(function (Builder $sub) use ($filter) {
+                    $sub->selectRaw('1')
+                        ->from('accounts')
+                        ->whereColumn('accounts.id', 'contents.editor_account_id')
+                        ->whereIn('accounts.division_id', $filter->divisionIds);
+                });
+            });
+    }
+
+    /**
+     * Half-open [dateFrom, nextDay) keeps DATE indexes usable and matches both MySQL DATE and SQLite text dates.
+     */
+    private function applyDatePeriod(Builder $query, string $column, CreativeDeskDashboardFilter $filter): void
+    {
+        $query->where($column, '>=', $filter->dateFrom());
+
+        $nextDay = $filter->nextDayDateString();
+        if ($nextDay !== null) {
+            $query->where($column, '<', $nextDay);
+        }
+    }
+
+    private function applyDateTimePeriod(Builder $query, string $column, CreativeDeskDashboardFilter $filter): void
+    {
+        $query->whereBetween($column, [
+            $filter->startAtString(),
+            $filter->endAtString(),
+        ]);
+    }
+}

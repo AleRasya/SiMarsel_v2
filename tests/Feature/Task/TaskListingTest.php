@@ -44,7 +44,7 @@ class TaskListingTest extends TestCase
         $this->marketing = Division::create(['code_division' => 'MKT', 'name' => 'Marketing']);
         $this->finance = Division::create(['code_division' => 'FIN', 'name' => 'Finance']);
 
-        $this->admin = $this->account(Role::ADMIN, 'admin', null);
+        $this->admin = $this->account(Role::ADMIN, 'task.admin', null);
         $this->manager = $this->account(Role::MANAGER, 'mkt.manager', $this->marketing);
         $this->staff = $this->account(Role::EMPLOYEE, 'mkt.staff', $this->marketing);
         $this->otherStaff = $this->account(Role::EMPLOYEE, 'mkt.other', $this->marketing);
@@ -115,7 +115,7 @@ class TaskListingTest extends TestCase
 
     public function test_manager_without_a_division_still_manages_every_division(): void
     {
-        $manager = Account::where('username', 'manager')->first();
+        $manager = Account::where('username', 'admin')->first();
 
         $this->actingAs($manager)
             ->getJson('/api/tasks/meta')

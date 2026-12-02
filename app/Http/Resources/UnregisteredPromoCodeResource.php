@@ -27,8 +27,8 @@ class UnregisteredPromoCodeResource extends JsonResource
             ],
             'usages_count' => (int) $this->usages_count,
             'transactions_count' => (int) $this->transactions_count,
-            'first_used_on' => substr((string) $this->first_used_on, 0, 10),
-            'last_used_on' => substr((string) $this->last_used_on, 0, 10),
+            'first_used_on' => $this->first_used_on === null ? null : substr((string) $this->first_used_on, 0, 10),
+            'last_used_on' => $this->last_used_on === null ? null : substr((string) $this->last_used_on, 0, 10),
             // Prefills the Single Entry form (POST /api/promo-codes) when the user registers the code.
             'register' => [
                 'code' => $this->code,

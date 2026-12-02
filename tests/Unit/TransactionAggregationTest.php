@@ -204,6 +204,18 @@ class TransactionAggregationTest extends TestCase
         $this->assertTrue($metrics['is_provisional']);
     }
 
+    public function test_self_referencing_buyer_is_not_its_own_group_member(): void
+    {
+        $rows = [
+            $this->success('BUYER', '2026-11-10 09:00:00', ['markaz_ref_id' => 'BUYER']),
+            $this->row('MEMBER', ['markaz_ref_id' => 'BUYER']),
+        ];
+        $buyers = $this->service->buyerRows($rows);
+        $this->assertCount(1, $buyers);
+        $this->assertFalse($buyers[0]->isGroupMember());
+        $this->assertSame(['MEMBER'], array_map(fn ($row) => $row->markazTransactionId, $this->service->membersOf($buyers[0], $rows)));
+    }
+
     public function test_ac07_only_the_group_buyer_feeds_the_aggregation_per_platform(): void
     {
         $rows = [

@@ -36,7 +36,7 @@ class PromoTrendTopCodesTest extends TestCase
         $this->travelTo(CarbonImmutable::create(2026, 8, 1, 8));
         $this->seed(DatabaseSeeder::class);
 
-        $this->manager = Account::where('username', 'manager')->first();
+        $this->manager = Account::where('username', 'admin')->first();
         $this->jadiasn = Platform::factory()->create(['slug' => 'jadiasn', 'name' => 'JADIASN']);
         $this->cerebrum = Platform::factory()->create(['slug' => 'cerebrum', 'name' => 'CEREBRUM']);
         app(PromoCodeService::class)->register($this->jadiasn->id, 'APP26');
@@ -54,6 +54,7 @@ class PromoTrendTopCodesTest extends TestCase
             'paid_date' => $paidDate,
             'promo_code' => $codes,
             'nominal' => $nominal,
+            'net_nominal' => $nominal,
         ]);
     }
 
@@ -191,7 +192,7 @@ class PromoTrendTopCodesTest extends TestCase
         $cerebrum = $this->trend(self::SEPTEMBER.'&platforms[]=cerebrum');
         $this->assertEquals(['promo_transactions' => 1, 'promo_revenue' => 550000, 'total_transactions' => 1, 'total_sales' => 550000], $cerebrum['totals']);
 
-        Transaction::factory()->for($this->jadiasn)->withoutPaymentMethod()->create(['paid_date' => '2026-09-25', 'promo_code' => null, 'nominal' => 80000]);
+        Transaction::factory()->for($this->jadiasn)->withoutPaymentMethod()->create(['paid_date' => '2026-09-25', 'promo_code' => null, 'nominal' => 80000, 'net_nominal' => 80000]);
         $unknown = $this->trend(self::SEPTEMBER.'&payment_methods[]=Tidak%20diketahui');
         $this->assertEquals(['promo_transactions' => 0, 'promo_revenue' => 0, 'total_transactions' => 1, 'total_sales' => 80000], $unknown['totals']);
     }

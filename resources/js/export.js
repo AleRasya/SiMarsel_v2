@@ -13,22 +13,6 @@ export function download(blob, fileName) {
     URL.revokeObjectURL(url);
 }
 
-function csvCell(value) {
-    const text = String(value ?? '');
-
-    return /[",\n\r]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
-}
-
-export function exportCsv(fileName, columns, rows) {
-    const lines = [
-        columns.map((column) => csvCell(column.header)),
-        ...rows.map((row) => columns.map((column) => csvCell(column.value(row)))),
-    ].map((cells) => cells.join(','));
-
-    // BOM agar Excel membaca file sebagai UTF-8.
-    download(new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }), `${fileName}.csv`);
-}
-
 export async function exportExcel(fileName, columns, rows) {
     // Dimuat saat dibutuhkan saja agar tidak memperberat halaman.
     const { default: writeExcelFile } = await import('write-excel-file/browser');

@@ -110,8 +110,24 @@
                 <span class="shrink-0 rounded-md bg-white/10 px-2 py-0.5 text-[11px] font-semibold text-white">{{ $account->role->name }}</span>
             </div>
 
-            <p class="truncate text-xs leading-tight font-bold text-slate-100" title="{{ $account->fullname }}">{{ $account->fullname }}</p>
-            <p class="mt-0.5 text-[10px] leading-snug font-semibold break-all text-slate-400">{{ '@'.$account->username }}</p>
+            <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                    <p class="truncate text-xs leading-tight font-bold text-slate-100" title="{{ $account->fullname }}">{{ $account->fullname }}</p>
+                    <p class="mt-0.5 text-[10px] leading-snug font-semibold break-all text-slate-400">{{ '@'.$account->username }}</p>
+                </div>
+                @if (request()->routeIs('creative-desk.*'))
+                    <button
+                        type="button"
+                        @click="toggleCreativeDeskTheme()"
+                        :aria-label="ckDarkMode ? 'Beralih ke mode terang' : 'Beralih ke mode gelap'"
+                        :title="ckDarkMode ? 'Beralih ke mode terang' : 'Beralih ke mode gelap'"
+                        class="inline-grid size-[30px] shrink-0 place-items-center rounded-[8px] border border-navy-line text-slate-300 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                    >
+                        <x-icon name="moon" x-show="!ckDarkMode" class="size-4" />
+                        <x-icon name="sun" x-show="ckDarkMode" x-cloak class="size-4" />
+                    </button>
+                @endif
+            </div>
 
             <p class="mt-2 text-[11px] font-semibold text-emerald-300">
                 {{ $account->division?->name ?? 'Tanpa Divisi' }}

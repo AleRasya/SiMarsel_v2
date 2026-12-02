@@ -39,7 +39,7 @@ Dibatasi **5 percobaan per menit**.
 | `password` | string | Wajib |
 
 ```json
-{ "username": "manager", "password": "Manager123!" }
+{ "username": "admin", "password": "admin123" }
 ```
 
 **200 OK**
@@ -48,8 +48,8 @@ Dibatasi **5 percobaan per menit**.
 {
     "data": {
         "id": 1,
-        "fullname": "Default Manager",
-        "username": "manager",
+        "fullname": "Admin",
+        "username": "admin",
         "role": { "code_role": "MGR", "name": "Manager" },
         "division": null
     },
