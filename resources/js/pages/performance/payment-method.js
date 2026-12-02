@@ -1,147 +1,80 @@
 import { errorMessage } from '../../http';
-import { fetchPaymentMethods } from './api';
-import { distributionChartConfig, highlightSlice, renderChart } from './chart';
-import { formatValue } from '../../format';
-import { paymentMethodRows } from './table';
-
-const EMPTY_MESSAGE = 'Tidak ada data metode pembayaran untuk filter yang dipilih.';
-
-// Backend percentage field for each parameter.
-const SHARE_FIELDS = { revenue: 'revenue_percentage', transactions: 'transaction_percentage' };
+import { createRequestTracker } from './filter';
+import { resolvePaymentMethod } from './payment-method-source';
+import { EMPTY_MESSAGE, PAYMENT_METHOD_COLUMNS, paymentMethodRows } from './payment-method-table';
 
 /**
- * Payment method distribution (GET /api/performance/payment-methods). Uses the same filter as the
- * Performance Summary: it reloads whenever the main filter dispatches `performance-filter`.
- * Switching the parameter only redraws, because the response already holds both shares.
+ * Metode Pembayaran (FIX-10-FE-01): seven columns, the comparison under each metric value and the status detail of
+ * each method. Reloads whenever the global filter dispatches `performance-filter`; the open details are local state,
+ * so opening or closing them never reloads the data.
+ *
+ * `resolve(query)` returns `method_comparison` of GET /api/performance/payment-methods (./payment-method-source).
  */
-export default (parameters = []) => {
-    // Kept outside Alpine's reactive proxy: Chart.js breaks when wrapped in a Proxy.
-    let chart = null;
+export default function performancePaymentMethod({ resolve = resolvePaymentMethod } = {}) {
+    const track = createRequestTracker();
 
     return {
-        paymentParameters: parameters,
-        paymentParameter: parameters[0]?.value ?? 'revenue',
+        paymentColumns: PAYMENT_METHOD_COLUMNS,
+
+        paymentQuery: null,
         payment: null,
         paymentLoading: true,
         paymentError: '',
-        paymentRequestId: 0,
-        paymentQuery: null,
+        paymentOpenDetails: [],
 
-        get paymentMeta() {
-            return this.paymentParameters.find(({ value }) => value === this.paymentParameter) ?? this.paymentParameters[0];
+        get paymentRows() {
+            return paymentMethodRows(this.payment?.rows, this.payment?.comparison?.message);
         },
 
-        get paymentMethods() {
-            return this.payment?.payment_methods ?? [];
-        },
-
-        get paymentNoData() {
-            return this.payment?.is_empty === true || this.paymentMethods.length === 0;
-        },
-
-        /**
-         * True when there are transactions but the selected parameter totals zero (e.g. only free
-         * transactions), so a pie chart cannot be drawn for it.
-         */
-        get paymentZeroTotal() {
-            return !this.paymentNoData && !(Number(this.payment?.totals?.[this.paymentParameter]) > 0);
-        },
-
-        get paymentState() {
-            if (this.payment !== null && !this.paymentError && !this.paymentNoData && !this.paymentZeroTotal) return 'ready';
-            if (this.paymentLoading) return 'loading';
-            if (this.paymentError) return 'error';
-
-            return 'empty';
-        },
-
-        get paymentMessage() {
-            if (this.paymentError) return this.paymentError;
-            if (this.paymentZeroTotal) {
-                return `Total ${this.paymentMeta.label} bernilai 0 pada filter yang dipilih, sehingga distribusinya tidak dapat ditampilkan.`;
-            }
-
+        /** The backend message: no transaction for the filter, or the active period data is not available yet. */
+        get paymentEmptyMessage() {
             return this.payment?.message || EMPTY_MESSAGE;
         },
 
-        get paymentRows() {
-            return paymentMethodRows(this.paymentMethods, {
-                value: this.paymentParameter,
-                share: SHARE_FIELDS[this.paymentParameter],
-            });
+        get paymentState() {
+            if (this.paymentError) return 'error';
+            if (this.paymentLoading && this.payment === null) return 'loading';
+
+            return this.paymentRows.length === 0 ? 'empty' : 'ready';
         },
 
-        get paymentTotals() {
-            return {
-                transactions: formatValue(this.payment?.totals?.transactions, 'number'),
-                revenue: formatValue(this.payment?.totals?.revenue, 'currency'),
-            };
+        isPaymentDetailOpen(key) {
+            return this.paymentOpenDetails.includes(key);
         },
 
-        get paymentChartLabel() {
-            const slices = this.paymentRows.map((row) => `${row.name} ${row.percentage}`).join(', ');
-
-            return `Diagram lingkaran distribusi ${this.paymentMeta.label} per metode pembayaran: ${slices}`;
+        togglePaymentDetail(key) {
+            this.paymentOpenDetails = this.isPaymentDetailOpen(key)
+                ? this.paymentOpenDetails.filter((open) => open !== key)
+                : [...this.paymentOpenDetails, key];
         },
 
-        setPaymentParameter(value) {
-            if (this.paymentParameter === value) return;
-
-            this.paymentParameter = value;
-            this.drawPayment();
-        },
-
-        async loadPayment(query) {
-            const requestId = ++this.paymentRequestId;
+        applyPaymentFilter(query) {
             this.paymentQuery = query;
+            this.paymentOpenDetails = [];
+            this.loadPayment();
+        },
+
+        async loadPayment() {
+            if (this.paymentQuery === null) return;
+
+            const isCurrent = track();
             this.paymentLoading = true;
             this.paymentError = '';
 
             try {
-                const { data } = await fetchPaymentMethods(query);
-                if (requestId !== this.paymentRequestId) return;
+                const data = await resolve(this.paymentQuery);
+                if (!isCurrent()) return;
 
                 this.payment = data;
             } catch (error) {
-                if (requestId !== this.paymentRequestId) return;
+                if (!isCurrent()) return;
 
+                // Drop the previous filter's rows so they are not read as this filter's result.
                 this.payment = null;
-                this.paymentError = errorMessage(error, 'Gagal memuat distribusi metode pembayaran.');
+                this.paymentError = errorMessage(error, 'Gagal memuat metode pembayaran.');
             } finally {
-                if (requestId === this.paymentRequestId) {
-                    this.paymentLoading = false;
-                    this.drawPayment();
-                }
+                if (isCurrent()) this.paymentLoading = false;
             }
-        },
-
-        retryPayment() {
-            if (this.paymentQuery !== null) this.loadPayment(this.paymentQuery);
-        },
-
-        drawPayment() {
-            if (this.paymentState !== 'ready') {
-                chart?.destroy();
-                chart = null;
-                return;
-            }
-
-            // Wait for x-show to reveal the canvas so Chart.js can measure it.
-            this.$nextTick(() => {
-                chart = renderChart(this.$refs.paymentCanvas, distributionChartConfig({
-                    rows: this.paymentRows,
-                    metric: this.paymentMeta,
-                }), chart);
-            });
-        },
-
-        highlightPayment(index) {
-            highlightSlice(chart, index);
-        },
-
-        destroy() {
-            chart?.destroy();
-            chart = null;
         },
     };
-};
+}

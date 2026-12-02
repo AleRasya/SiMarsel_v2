@@ -243,34 +243,57 @@ class PerformancePageTest extends TestCase
             ->assertSee('@click="retryContribution()"', false);
     }
 
-    public function test_performance_page_has_payment_method_section_after_platform_contribution(): void
+    public function test_payment_method_section_listens_to_the_global_filter_and_comes_after_platform_contribution(): void
     {
         $this->actingAs($this->employee)
             ->get('/dashboard')
             ->assertOk()
-            ->assertSee('Metode Pembayaran')
-            ->assertSee('x-data="performancePaymentMethod(', false)
-            ->assertSee('@performance-filter.window="loadPayment($event.detail)"', false)
-            ->assertSee('aria-label="Parameter Metode Pembayaran"', false)
-            ->assertSeeInOrder(["setPaymentParameter('revenue')", "setPaymentParameter('transactions')"], false)
+            ->assertSee('x-data="performancePaymentMethod"', false)
+            ->assertSee('@performance-filter.window="applyPaymentFilter($event.detail)"', false)
+            ->assertDontSee('setPaymentParameter', false)
+            ->assertDontSee('x-ref="paymentCanvas"', false)
             ->assertSeeInOrder(['Kontribusi Platform', 'Metode Pembayaran'], false);
     }
 
-    public function test_payment_method_section_shows_pie_chart_legend_and_states(): void
+    public function test_payment_method_table_shows_comparisons_under_values_and_a_keyboard_status_detail(): void
     {
         $this->actingAs($this->employee)
             ->get('/dashboard')
             ->assertOk()
-            ->assertSee('x-ref="paymentCanvas"', false)
-            ->assertSee(':aria-label="paymentChartLabel"', false)
-            ->assertSeeInOrder(['>Metode Pembayaran</th>', '>Transaksi</th>', '>Revenue</th>', '>Contribution (%)</th>'], false)
-            ->assertSee('@mouseenter="highlightPayment(index)"', false)
-            ->assertSee('x-text="paymentTotals.revenue"', false)
+            ->assertSee('x-for="column in paymentColumns"', false)
+            ->assertSee('id="payment-method-table"', false)
+            ->assertSee(":class=\"column.key === 'payment_method' ? 'sticky left-0 z-10 w-44 bg-soft' : 'text-right'\"", false)
+            ->assertSeeInOrder([
+                'x-for="row in paymentRows"',
+                'x-text="row.name"',
+                ':aria-expanded="isPaymentDetailOpen(row.key).toString()"',
+                '@click="togglePaymentDetail(row.key)"',
+                'Rincian',
+                'x-for="cell in row.cells"',
+                'x-text="cell.value"',
+                'x-text="cell.note"',
+                'Pembanding:',
+                'x-text="cell.comparison"',
+                'aria-hidden="true" x-text="cell.change.symbol"',
+                'class="sr-only" x-text="cell.change.label"',
+                'x-text="cell.change.text"',
+                'x-show="isPaymentDetailOpen(row.key)"',
+                'x-for="group in row.details"',
+            ], false);
+    }
+
+    public function test_payment_method_section_has_loading_empty_and_error_states(): void
+    {
+        $this->actingAs($this->employee)
+            ->get('/dashboard')
+            ->assertOk()
             ->assertSee("paymentState === 'loading'", false)
-            ->assertSee("paymentState === 'empty'", false)
             ->assertSee("paymentState === 'error'", false)
-            ->assertDontSee("paymentState === 'unavailable'", false)
-            ->assertSee('@click="retryPayment()"', false);
+            ->assertSee("x-show=\"paymentState === 'empty'\"", false)
+            ->assertSee('x-text="paymentEmptyMessage"', false)
+            ->assertSee('x-text="paymentError"', false)
+            ->assertDontSee('retryPayment', false)
+            ->assertDontSee('closePaymentDetail', false);
     }
 
     public function test_performance_page_has_peak_purchase_hours_after_product_performance(): void
