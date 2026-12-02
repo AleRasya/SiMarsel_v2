@@ -32,15 +32,11 @@ class UpdateContentEditorRequest extends FormRequest
                     return;
                 }
 
-                // Only explicit JSON null unassigns the editor; empty strings converted by ConvertEmptyStringsToNull are rejected.
-                $rawPayload = json_decode($this->getContent(), true);
-                if (is_array($rawPayload) && array_key_exists('editor_account_id', $rawPayload) && $rawPayload['editor_account_id'] === '') {
-                    $validator->errors()->add('editor_account_id', 'ID Editor tidak valid.');
-
-                    return;
-                }
-
                 if ($this->input('editor_account_id') === null) {
+                    if (! $this->hasExplicitJsonNullEditor()) {
+                        $validator->errors()->add('editor_account_id', 'ID Editor tidak valid.');
+                    }
+
                     return;
                 }
 
@@ -76,5 +72,20 @@ class UpdateContentEditorRequest extends FormRequest
             'editor_account_id.integer' => 'ID Editor tidak valid.',
             'editor_account_id.min' => 'ID Editor tidak valid.',
         ];
+    }
+
+    // TrimStrings and ConvertEmptyStringsToNull turn blank strings into null before validation;
+    // allow unassign only when the raw JSON body explicitly sends "editor_account_id": null.
+    private function hasExplicitJsonNullEditor(): bool
+    {
+        if (! $this->isJson()) {
+            return false;
+        }
+
+        $rawPayload = json_decode($this->getContent(), true);
+
+        return is_array($rawPayload)
+            && array_key_exists('editor_account_id', $rawPayload)
+            && $rawPayload['editor_account_id'] === null;
     }
 }

@@ -176,6 +176,8 @@ class ContentEditorAssignmentTest extends TestCase
             'nonexistent account' => ['editor_account_id' => 999999],
             'missing field' => [],
             'empty string' => ['editor_account_id' => ''],
+            'spaces only' => ['editor_account_id' => '   '],
+            'tab and spaces' => ['editor_account_id' => "\t  \n"],
         ];
 
         foreach ($invalidPayloads as $label => $payload) {
@@ -185,6 +187,19 @@ class ContentEditorAssignmentTest extends TestCase
                 ->assertJsonValidationErrors(['editor_account_id']);
 
             $this->assertSame($this->creativeEditor->id, $content->fresh()->editor_account_id, "Failed for case: {$label}");
+        }
+
+        // Non-JSON (form-encoded) requests with empty or whitespace values must also be rejected.
+        foreach (['', '   '] as $blankFormValue) {
+            $this->actingAs($this->actor)
+                ->withHeaders(['Accept' => 'application/json'])
+                ->patch("/api/creative-desk/contents/{$content->id}/editor", [
+                    'editor_account_id' => $blankFormValue,
+                ])
+                ->assertStatus(422)
+                ->assertJsonValidationErrors(['editor_account_id']);
+
+            $this->assertSame($this->creativeEditor->id, $content->fresh()->editor_account_id);
         }
 
         $this->assertSame(0, ContentEvent::query()->where('content_id', $content->id)->count());
