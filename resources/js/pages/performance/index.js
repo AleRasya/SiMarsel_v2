@@ -6,6 +6,7 @@ import performanceDownloader from './downloader';
 import dashboardFilter from './global-filter';
 import performanceSummary from './page-summary';
 import performancePaymentMethod from './payment-method';
+import performanceProductPerformance from './product-performance';
 import performancePurchaseTime from './purchase-time';
 import dashboardReportExport from './report-export';
 import performanceSalesSummary from './sales-summary';
@@ -21,6 +22,7 @@ Alpine.data('performanceTrend', () => performanceTrend({ render: renderChart }))
 Alpine.data('performanceDownloader', () => performanceDownloader({ render: renderChart }));
 Alpine.data('performanceContribution', performanceContribution);
 Alpine.data('performancePaymentMethod', performancePaymentMethod);
+Alpine.data('performanceProductPerformance', () => performanceProductPerformance());
 Alpine.data('performancePurchaseTime', () => performancePurchaseTime({ render: renderChart }));
 Alpine.data('performanceSalesSummary', () => performanceSalesSummary());
 Alpine.data('dashboardReportExport', () => dashboardReportExport());

@@ -146,13 +146,13 @@ class PerformancePageTest extends TestCase
         $this->assertSame(18, substr_count($html, 'animate-shimmer'));
         $response->assertDontSee('blur-[2px]', false);
 
-        foreach (['contributionLoading', 'paymentLoading'] as $state) {
+        foreach (['contributionLoading', 'paymentLoading', 'productLoading'] as $state) {
             $response->assertSee('x-show="'.$state.'"', false);
         }
         $response->assertSee('x-show="trendLoading && !hasPoints"', false);
         $response->assertSee('x-show="hourlyLoading && !hasSlots"', false);
         $response->assertSee('x-show="listLoading"', false);
-        $this->assertSame(6, substr_count($html, 'size-8 animate-spin'), 'Two tables and their first-load placeholders, the transaction list and its detail panel.');
+        $this->assertSame(8, substr_count($html, 'size-8 animate-spin'), 'Three tables and their first-load placeholders, the transaction list and its detail panel.');
         $response->assertDontSee('Loading && contributionState', false);
     }
 
@@ -415,6 +415,87 @@ class PerformancePageTest extends TestCase
             ->assertSee('Coba Lagi')
             ->assertSeeInOrder(['Rincian Keuangan', 'Anggota Grup'], false)
             ->assertSeeInOrder(['id="transaction-more-filters"', 'x-dialog="moreOpen"', 'aria-labelledby="transaction-more-filters-title"'], false);
+    }
+
+    public function test_product_performance_table_sits_between_payment_method_and_purchase_time_and_listens_to_the_global_filter(): void
+    {
+        $this->actingAs($this->employee)
+            ->get('/dashboard')
+            ->assertOk()
+            ->assertSee('x-data="performanceProductPerformance"', false)
+            ->assertSee('@performance-filter.window="applyProductFilter($event.detail)"', false)
+            ->assertDontSee('data-dashboard-slot="product-performance"', false)
+            ->assertSeeInOrder([
+                'data-dashboard-section="payment-method"',
+                'data-dashboard-section="product-performance"',
+                'id="dashboard-product-performance-title"',
+                'Performa Produk',
+                'data-dashboard-section="purchase-time"',
+            ], false);
+    }
+
+    public function test_product_performance_has_labelled_search_and_sort_above_the_table_and_pagination_under_it(): void
+    {
+        $this->actingAs($this->employee)
+            ->get('/dashboard')
+            ->assertOk()
+            ->assertSeeInOrder([
+                'data-dashboard-section="product-performance"',
+                'for="product-performance-search"',
+                'Cari produk',
+                'id="product-performance-search"',
+                'type="search"',
+                'maxlength="100"',
+                'x-model="productSearch"',
+                '@input.debounce.400ms="searchProducts()"',
+                'for="product-performance-sort"',
+                'Urutkan',
+                '@change="sortProducts($event.target.value)"',
+                'x-for="option in productSorts"',
+                'id="product-performance-table"',
+                'aria-label="Halaman Performa Produk"',
+                '@click="goToProductPage(productPagination.current - 1)">Sebelumnya',
+                'x-text="productPagination.page"',
+                '@click="goToProductPage(productPagination.current + 1)">Berikutnya',
+                'data-dashboard-section="purchase-time"',
+            ], false)
+            ->assertDontSee('product-performance-direction', false)
+            ->assertDontSee('productPagination.range', false);
+    }
+
+    public function test_product_performance_table_pins_the_product_and_its_platform_and_opens_status_details_with_a_button(): void
+    {
+        $this->actingAs($this->employee)
+            ->get('/dashboard')
+            ->assertOk()
+            ->assertSee('x-for="column in productColumns"', false)
+            ->assertSee(":class=\"column.key === 'product' ? 'sticky left-0 z-10 w-52 bg-soft' : 'text-right'\"", false)
+            ->assertSeeInOrder([
+                'x-for="row in productRows"',
+                'class="sticky left-0 z-10 w-52 bg-surface',
+                'x-text="row.name"',
+                'x-text="row.platform"',
+                ':aria-expanded="isProductDetailOpen(row.key).toString()"',
+                ':aria-controls="row.detailId"',
+                '@click="toggleProductDetail(row.key)"',
+                'Rincian',
+                'x-for="cell in row.cells"',
+                'x-text="cell.value"',
+                'x-show="isProductDetailOpen(row.key)"',
+                ':id="row.detailId"',
+                'x-for="group in row.details"',
+            ], false);
+    }
+
+    public function test_product_performance_has_loading_empty_no_match_and_error_states(): void
+    {
+        $this->actingAs($this->employee)
+            ->get('/dashboard')
+            ->assertOk()
+            ->assertSee("productState === 'loading'", false)
+            ->assertSeeInOrder(["productState === 'error'", 'role="alert"', 'x-text="productError"', '@click="retryProducts()">Coba Lagi'], false)
+            ->assertSeeInOrder(["x-show=\"productState === 'empty'\"", 'x-text="productEmptyMessage"'], false)
+            ->assertSeeInOrder(["x-show=\"productState === 'no-match'\"", 'x-text="productNoMatchMessage"', 'clearProductSearch(); $refs.productSearch.focus()', 'Hapus Pencarian'], false);
     }
 
     public function test_dashboard_does_not_load_the_legacy_products_frontend(): void

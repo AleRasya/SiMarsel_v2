@@ -47,6 +47,14 @@ export function fetchPaymentMethods(query) {
 }
 
 /**
+ * Performa Produk (FIX-11, docs/api/product-performance.md). The table controls (`search`, `sort`, `page`) only
+ * select and order rows; an empty one falls back to the backend default.
+ */
+export function fetchProductPerformance(query, { search = null, sort = null, page = null } = {}) {
+    return get('products', query, { search, sort, page });
+}
+
+/**
  * Jam Ramai Pembelian (FIX-12) reads `hourly`. A null day is Semua Hari.
  */
 export function fetchPurchaseTimes(query, { dayOfWeek = null } = {}) {
