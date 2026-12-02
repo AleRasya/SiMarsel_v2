@@ -69,6 +69,7 @@ class PromoCodeSummaryTest extends TestCase
             'paid_time' => $paidTime,
             'promo_code' => $codes,
             'nominal' => $nominal,
+            'net_nominal' => $nominal,
         ]);
     }
 
@@ -240,7 +241,7 @@ class PromoCodeSummaryTest extends TestCase
         $this->assertSame([2, 100000], [$rows['APP26']['usages'], (int) $rows['APP26']['revenue']]);
     }
 
-    public function test_renaming_a_master_never_relabels_saved_usages(): void
+    public function test_renaming_a_master_updates_labels_without_splitting_the_group(): void
     {
         $this->seedCodeData();
         $aplikasi = Funnel::where('name', 'Aplikasi')->first();
@@ -248,18 +249,24 @@ class PromoCodeSummaryTest extends TestCase
         $aplikasi->update(['name' => 'Aplikasi Mobile']);
         $reseller->update(['name' => 'Mitra Reseller']);
 
-        $rows = collect($this->summary()['data'])->keyBy('code');
+        $this->transaction(['APP26'], 50000, '2026-09-24');
+        $rows = collect($this->summary()['data']);
+        $this->assertCount(1, $rows->where('code', 'APP26'));
+        $rows = $rows->keyBy('code');
+        $this->assertSame(3, $rows['APP26']['usages']);
+        $this->assertDatabaseHas('transaction_promo_codes', [
+            'code_snapshot' => 'APP26', 'funnel_name_snapshot' => 'Aplikasi',
+        ]);
 
-        // Historical usages keep the names saved on them; the ids still point to the renamed masters.
-        $this->assertSame(['id' => $aplikasi->id, 'name' => 'Aplikasi'], $rows['APP26']['funnel']);
-        $this->assertSame(['id' => $reseller->id, 'name' => 'Reseller'], $rows['RESELLER01']['source']);
+        $this->assertSame(['id' => $aplikasi->id, 'name' => 'Aplikasi Mobile'], $rows['APP26']['funnel']);
+        $this->assertSame(['id' => $reseller->id, 'name' => 'Mitra Reseller'], $rows['RESELLER01']['source']);
 
         $detail = $this->detail('APP26', query: self::SEPTEMBER.'&group='.$rows['APP26']['detail']['group']);
         $transactions = array_merge(...array_column($detail['data'], 'transactions'));
-        $this->assertSame(['Aplikasi'], array_values(array_unique(array_map(fn (array $row) => $row['funnel']['name'], $transactions))));
-        $this->assertSame('Aplikasi', $detail['code']['funnel']['name']);
+        $this->assertSame(['Aplikasi Mobile'], array_values(array_unique(array_map(fn (array $row) => $row['funnel']['name'], $transactions))));
+        $this->assertSame('Aplikasi Mobile', $detail['code']['funnel']['name']);
 
-        // A usage without a saved name (older data) falls back to the current master name.
+        // Older usages without a saved name also use the current master name.
         DB::table('transaction_promo_codes')->where('code_snapshot', 'RESELLER01')->update(['source_name_snapshot' => null]);
         $this->assertSame('Mitra Reseller', collect($this->summary()['data'])->firstWhere('code', 'RESELLER01')['source']['name']);
     }

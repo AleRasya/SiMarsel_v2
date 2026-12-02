@@ -1,14 +1,18 @@
 {{-- Global filter controls (SAV-18). State, options, reset and API wiring: SAV-19. --}}
 @php
-    $trigger = 'inline-flex h-11 items-center gap-1.5 rounded-lg px-2 text-sm whitespace-nowrap sm:px-3 font-semibold text-cd-ink hover:bg-cd-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cd-accent sm:h-9';
-    $option = 'flex h-10 w-full items-center justify-between gap-3 rounded-lg px-3 text-left text-sm text-cd-ink hover:bg-cd-surface-2 focus-visible:outline-2 focus-visible:outline-cd-accent';
+    $triggerBase = 'inline-flex h-11 items-center gap-1.5 rounded-lg border px-2 text-sm whitespace-nowrap sm:px-3 font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 sm:h-9';
+    $optionBase = 'flex h-10 w-full items-center justify-between gap-3 rounded-lg px-3 text-left text-sm transition-colors focus-visible:outline-2';
 @endphp
 
-<div class="flex flex-col gap-3 rounded-2xl bg-cd-section p-3 sm:flex-row sm:items-center sm:justify-between sm:px-4">
+<div
+    class="flex flex-col gap-3 rounded-xl border border-tile-line p-3 sm:flex-row sm:items-center sm:justify-between sm:px-4"
+    :class="darkMode ? 'bg-[#18212B]' : 'bg-[#F0F4F8]'"
+>
     <div
         role="radiogroup"
         aria-label="Tipe konten"
-        class="flex overflow-x-auto rounded-full border border-cd-line bg-cd-surface p-1 sm:inline-flex"
+        class="flex overflow-x-auto rounded-full border border-tile-line p-1 sm:inline-flex"
+        :class="darkMode ? 'bg-[#151B22]' : 'bg-white'"
         @keydown.right.prevent="moveType(1, $event)"
         @keydown.left.prevent="moveType(-1, $event)"
     >
@@ -19,28 +23,33 @@
                 :data-type="item.value"
                 :aria-checked="type === item.value"
                 :tabindex="type === item.value ? 0 : -1"
-                class="h-11 flex-auto shrink-0 rounded-full px-2 text-sm sm:px-4 font-semibold whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cd-accent sm:h-9 sm:flex-none"
-                :class="type === item.value ? 'bg-cd-accent text-cd-on-accent' : 'text-cd-muted hover:text-cd-ink'"
+                class="h-11 flex-auto shrink-0 rounded-full px-2 text-sm sm:px-4 font-semibold whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 sm:h-9 sm:flex-none"
+                :class="type === item.value
+                    ? (darkMode ? 'bg-[#8FB0D6] text-[#151B22] focus-visible:outline-[#8FB0D6]' : 'bg-[#3D5A80] text-white focus-visible:outline-[#3D5A80]')
+                    : (darkMode ? 'text-[#9AA6B2] hover:text-[#E8EDF2] focus-visible:outline-[#8FB0D6]' : 'text-[#556270] hover:text-[#17212B] focus-visible:outline-[#3D5A80]')"
                 @click="selectType(item.value)"
                 x-text="item.label"
             ></button>
         </template>
     </div>
 
-    <div class="flex items-center gap-1 sm:gap-2" @keydown.escape="close(true)">
+    <div class="flex items-center gap-1.5 sm:gap-2" @keydown.escape="close(true)">
         {{-- Apps --}}
         <div class="relative" @click.outside="open === 'apps' && close()">
             <button
                 type="button"
                 x-ref="appsTrigger"
-                class="{{ $trigger }}"
+                class="{{ $triggerBase }}"
+                :class="darkMode
+                    ? 'border-tile-line bg-[#151B22] text-[#E8EDF2] hover:bg-[#1E2A38] focus-visible:outline-[#8FB0D6]'
+                    : 'border-tile-line bg-white text-[#17212B] hover:bg-[#F8FAFB] focus-visible:outline-[#3D5A80]'"
                 aria-haspopup="listbox"
                 :aria-expanded="open === 'apps'"
                 aria-controls="filter-apps-list"
                 @click="toggle('apps')"
             >
                 Apps: <span x-text="appLabel">Semua</span>
-                <x-icon name="chevron-down" class="size-3.5 text-cd-muted" />
+                <x-icon name="chevron-down" class="size-3.5" ::class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'" />
             </button>
 
             <div
@@ -49,38 +58,56 @@
                 x-cloak
                 role="listbox"
                 aria-label="Apps"
-                class="absolute left-0 z-20 mt-2 w-56 rounded-xl border border-cd-line bg-cd-surface p-1.5 shadow-lg sm:right-0 sm:left-auto"
+                class="absolute left-0 z-20 mt-2 w-56 rounded-xl border border-tile-line p-1.5 shadow-lg sm:right-0 sm:left-auto"
+                :class="darkMode ? 'bg-[#151B22]' : 'bg-white'"
             >
-                <button type="button" role="option" :aria-selected="app === null" class="{{ $option }}" @click="selectApp(null)">
+                <button
+                    type="button"
+                    role="option"
+                    :aria-selected="app === null"
+                    class="{{ $optionBase }}"
+                    :class="darkMode ? 'text-[#E8EDF2] hover:bg-[#1E2A38] focus-visible:outline-[#8FB0D6]' : 'text-[#17212B] hover:bg-[#F0F4F8] focus-visible:outline-[#3D5A80]'"
+                    @click="selectApp(null)"
+                >
                     Semua
-                    <x-icon name="check" class="size-4 text-cd-accent" x-show="app === null" />
+                    <x-icon name="check" class="size-4" ::class="darkMode ? 'text-[#8FB0D6]' : 'text-[#3D5A80]'" x-show="app === null" />
                 </button>
                 <template x-for="item in apps" :key="item.value">
-                    <button type="button" role="option" :aria-selected="app === item.value" class="{{ $option }}" @click="selectApp(item.value)">
+                    <button
+                        type="button"
+                        role="option"
+                        :aria-selected="app === item.value"
+                        class="{{ $optionBase }}"
+                        :class="darkMode ? 'text-[#E8EDF2] hover:bg-[#1E2A38] focus-visible:outline-[#8FB0D6]' : 'text-[#17212B] hover:bg-[#F0F4F8] focus-visible:outline-[#3D5A80]'"
+                        @click="selectApp(item.value)"
+                    >
                         <span x-text="item.label"></span>
-                        <x-icon name="check" class="size-4 text-cd-accent" x-show="app === item.value" />
+                        <x-icon name="check" class="size-4" ::class="darkMode ? 'text-[#8FB0D6]' : 'text-[#3D5A80]'" x-show="app === item.value" />
                     </button>
                 </template>
             </div>
         </div>
 
-        <span class="h-6 w-px bg-cd-line" aria-hidden="true"></span>
+        <span class="h-6 w-px bg-tile-line" aria-hidden="true"></span>
 
         {{-- Periode --}}
         <div class="relative" @click.outside="open === 'period' && close()">
             <button
                 type="button"
                 x-ref="periodTrigger"
-                class="{{ $trigger }}"
+                class="{{ $triggerBase }}"
+                :class="darkMode
+                    ? 'border-tile-line bg-[#151B22] text-[#E8EDF2] hover:bg-[#1E2A38] focus-visible:outline-[#8FB0D6]'
+                    : 'border-tile-line bg-white text-[#17212B] hover:bg-[#F8FAFB] focus-visible:outline-[#3D5A80]'"
                 aria-haspopup="dialog"
                 :aria-expanded="open === 'period'"
                 aria-controls="filter-period-panel"
                 @click="toggle('period')"
             >
-                <x-icon name="calendar" class="size-4 text-cd-muted" />
+                <x-icon name="calendar" class="size-4" ::class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'" />
                 <span x-text="periodLabel"></span>
-                <span class="text-xs font-normal text-cd-muted">WIB</span>
-                <x-icon name="chevron-down" class="size-3.5 text-cd-muted" />
+                <span class="text-xs font-normal" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">WIB</span>
+                <x-icon name="chevron-down" class="size-3.5" ::class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'" />
             </button>
 
             <div
@@ -89,16 +116,19 @@
                 x-cloak
                 role="dialog"
                 aria-label="Pilih periode"
-                class="absolute right-0 z-20 mt-2 w-[min(calc(100vw-2rem),27rem)] rounded-xl border border-cd-line bg-cd-surface shadow-lg"
+                class="absolute right-0 z-20 mt-2 w-[min(calc(100vw-2rem),27rem)] rounded-xl border border-tile-line shadow-lg"
+                :class="darkMode ? 'bg-[#151B22]' : 'bg-white'"
             >
                 <div class="grid sm:grid-cols-[9rem_1fr]">
-                    <div class="flex gap-1 overflow-x-auto border-b border-cd-line p-2 sm:flex-col sm:border-r sm:border-b-0">
+                    <div class="flex gap-1 overflow-x-auto border-b border-tile-line p-2 sm:flex-col sm:border-r sm:border-b-0">
                         <template x-for="item in presets" :key="item.value">
                             <button
                                 type="button"
                                 :aria-pressed="preset === item.value"
-                                class="flex h-10 shrink-0 items-center justify-between gap-2 rounded-lg px-3 text-left text-sm whitespace-nowrap focus-visible:outline-2 focus-visible:outline-cd-accent"
-                                :class="preset === item.value ? 'bg-cd-accent-tint font-bold text-cd-accent' : 'text-cd-ink hover:bg-cd-surface-2'"
+                                class="flex h-10 shrink-0 items-center justify-between gap-2 rounded-lg px-3 text-left text-sm whitespace-nowrap focus-visible:outline-2"
+                                :class="preset === item.value
+                                    ? (darkMode ? 'bg-[#1E2A38] font-bold text-[#8FB0D6] focus-visible:outline-[#8FB0D6]' : 'bg-[#E8EEF5] font-bold text-[#3D5A80] focus-visible:outline-[#3D5A80]')
+                                    : (darkMode ? 'text-[#E8EDF2] hover:bg-[#1E2A38] focus-visible:outline-[#8FB0D6]' : 'text-[#17212B] hover:bg-[#F0F4F8] focus-visible:outline-[#3D5A80]')"
                                 @click="selectPreset(item.value)"
                             >
                                 <span x-text="item.label"></span>
@@ -109,16 +139,28 @@
 
                     <div class="p-3">
                         <div class="flex items-center justify-between">
-                            <button type="button" class="grid size-9 place-items-center rounded-lg text-cd-muted hover:bg-cd-surface-2 focus-visible:outline-2 focus-visible:outline-cd-accent" aria-label="Bulan sebelumnya" @click="shiftMonth(-1)">
+                            <button
+                                type="button"
+                                class="grid size-9 place-items-center rounded-lg focus-visible:outline-2"
+                                :class="darkMode ? 'text-[#9AA6B2] hover:bg-[#1E2A38] focus-visible:outline-[#8FB0D6]' : 'text-[#556270] hover:bg-[#F0F4F8] focus-visible:outline-[#3D5A80]'"
+                                aria-label="Bulan sebelumnya"
+                                @click="shiftMonth(-1)"
+                            >
                                 <x-icon name="chevron-left" />
                             </button>
-                            <p class="text-sm font-bold text-cd-ink" x-text="monthName" aria-live="polite"></p>
-                            <button type="button" class="grid size-9 place-items-center rounded-lg text-cd-muted hover:bg-cd-surface-2 focus-visible:outline-2 focus-visible:outline-cd-accent" aria-label="Bulan berikutnya" @click="shiftMonth(1)">
+                            <p class="text-sm font-bold" :class="darkMode ? 'text-[#E8EDF2]' : 'text-[#17212B]'" x-text="monthName" aria-live="polite"></p>
+                            <button
+                                type="button"
+                                class="grid size-9 place-items-center rounded-lg focus-visible:outline-2"
+                                :class="darkMode ? 'text-[#9AA6B2] hover:bg-[#1E2A38] focus-visible:outline-[#8FB0D6]' : 'text-[#556270] hover:bg-[#F0F4F8] focus-visible:outline-[#3D5A80]'"
+                                aria-label="Bulan berikutnya"
+                                @click="shiftMonth(1)"
+                            >
                                 <x-icon name="chevron-right" />
                             </button>
                         </div>
 
-                        <div class="mt-2 grid grid-cols-7 text-center text-xs text-cd-muted" aria-hidden="true">
+                        <div class="mt-2 grid grid-cols-7 text-center text-xs" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'" aria-hidden="true">
                             @foreach (['Sn', 'Sl', 'Rb', 'Km', 'Jm', 'Sb', 'Mg'] as $weekday)
                                 <span class="py-1">{{ $weekday }}</span>
                             @endforeach
@@ -130,10 +172,12 @@
                                     <button
                                         type="button"
                                         x-show="date"
-                                        class="h-9 w-full text-sm tabular-nums focus-visible:outline-2 focus-visible:outline-cd-accent"
+                                        class="h-9 w-full text-sm tabular-nums focus-visible:outline-2"
                                         :class="date === from || date === to
-                                            ? 'rounded-md bg-cd-accent font-bold text-cd-on-accent'
-                                            : (inRange(date) ? 'bg-cd-accent-tint text-cd-ink' : 'rounded-md text-cd-ink hover:bg-cd-surface-2')"
+                                            ? (darkMode ? 'rounded-md bg-[#8FB0D6] font-bold text-[#151B22] focus-visible:outline-[#8FB0D6]' : 'rounded-md bg-[#3D5A80] font-bold text-white focus-visible:outline-[#3D5A80]')
+                                            : (inRange(date)
+                                                ? (darkMode ? 'bg-[#1E2A38] text-[#E8EDF2] focus-visible:outline-[#8FB0D6]' : 'bg-[#E8EEF5] text-[#17212B] focus-visible:outline-[#3D5A80]')
+                                                : (darkMode ? 'rounded-md text-[#E8EDF2] hover:bg-[#1E2A38] focus-visible:outline-[#8FB0D6]' : 'rounded-md text-[#17212B] hover:bg-[#F0F4F8] focus-visible:outline-[#3D5A80]'))"
                                         :aria-pressed="date === from || date === to"
                                         :aria-label="date"
                                         @click="pick(date)"
@@ -145,9 +189,9 @@
                     </div>
                 </div>
 
-                <div class="flex items-center justify-between gap-3 border-t border-cd-line px-4 py-3 text-[13px]">
-                    <span class="font-semibold text-cd-ink tabular-nums" x-text="`${from} s/d ${to}`"></span>
-                    <span class="text-cd-muted">Zona waktu WIB</span>
+                <div class="flex items-center justify-between gap-3 border-t border-tile-line px-4 py-3 text-[13px]">
+                    <span class="font-semibold tabular-nums" :class="darkMode ? 'text-[#E8EDF2]' : 'text-[#17212B]'" x-text="`${from} s/d ${to}`"></span>
+                    <span :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">Zona waktu WIB</span>
                 </div>
             </div>
         </div>

@@ -1,0 +1,532 @@
+<?php
+
+namespace Tests\Feature\CreativeDesk;
+
+use App\Models\Account;
+use App\Models\Division;
+use App\Models\Role;
+use App\Services\CreativeDeskDashboardDeadlineService;
+use Carbon\CarbonImmutable;
+use Database\Seeders\DatabaseSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Tests\TestCase;
+
+class CreativeDeskDashboardDeadlineTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const ENDPOINT = '/api/creative-desk/dashboard/deadlines';
+
+    private Account $admin;
+
+    private Account $editor;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        config(['app.timezone' => 'Asia/Jakarta']);
+        $this->travelTo(CarbonImmutable::create(2026, 12, 10, 10, 0, 0, 'Asia/Jakarta'));
+
+        $this->seed(DatabaseSeeder::class);
+
+        $this->admin = Account::where('username', 'admin')->firstOrFail();
+
+        $employeeRoleId = Role::where('code_role', Role::EMPLOYEE)->value('id');
+        $this->editor = Account::create([
+            'role_id' => $employeeRoleId,
+            'division_id' => null,
+            'fullname' => 'Dimas Editor',
+            'username' => 'dimas.editor',
+            'password' => 'Secret123!',
+            'is_active' => true,
+        ]);
+    }
+
+    public function test_guest_receives_401_and_invalid_filters_return_422(): void
+    {
+        $this->getJson(self::ENDPOINT)
+            ->assertUnauthorized()
+            ->assertJson(['message' => 'Silakan login terlebih dahulu.']);
+
+        $this->actingAs($this->admin);
+
+        $this->getJson(self::ENDPOINT.'?month=2026-12&date_from=2026-12-01&date_to=2026-12-10')
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['filter']);
+
+        $this->getJson(self::ENDPOINT.'?date_from=2026-12-20&date_to=2026-12-10')
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['date_to']);
+
+        $this->getJson(self::ENDPOINT.'?apps[]=unknown:1&types[]=Reels&statuses[]=script:1&division_ids[]=999&editor_ids[]=999')
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['apps.0', 'types.0', 'statuses.0', 'division_ids.0', 'editor_ids.0']);
+    }
+
+    public function test_empty_data_returns_200_with_three_zero_categories_in_order(): void
+    {
+        $this->travelTo(CarbonImmutable::create(2026, 12, 1, 9, 0, 0, 'Asia/Jakarta'));
+
+        $this->actingAs($this->editor)
+            ->getJson(self::ENDPOINT)
+            ->assertOk()
+            ->assertJsonPath('data.today', '2026-12-01')
+            ->assertJsonPath('data.timezone', 'Asia/Jakarta')
+            ->assertJsonPath('data.upcoming_days', CreativeDeskDashboardDeadlineService::UPCOMING_DAYS)
+            ->assertJsonPath('data.categories', [
+                [
+                    'key' => 'upcoming',
+                    'label' => 'Upcoming',
+                    'count' => 0,
+                    'deadline_from' => '2026-12-02',
+                    'deadline_to' => '2026-12-04',
+                ],
+                [
+                    'key' => 'due_today',
+                    'label' => 'Due Today',
+                    'count' => 0,
+                    'deadline_from' => '2026-12-01',
+                    'deadline_to' => '2026-12-01',
+                ],
+                [
+                    'key' => 'overdue',
+                    'label' => 'Overdue',
+                    'count' => 0,
+                    'deadline_from' => null,
+                    'deadline_to' => null,
+                ],
+            ]);
+    }
+
+    public function test_classifies_overdue_due_today_upcoming_boundaries_and_excludes_null_or_far_future(): void
+    {
+        $this->travelTo(CarbonImmutable::create(2026, 12, 10, 12, 0, 0, 'Asia/Jakarta'));
+
+        $this->insertContent(['title' => 'Overdue kemarin', 'upload_date' => '2026-12-09']);
+        $this->insertContent(['title' => 'Overdue awal bulan', 'upload_date' => '2026-12-01']);
+        $this->insertContent(['title' => 'Due today', 'upload_date' => '2026-12-10']);
+        $this->insertContent(['title' => 'Upcoming H+1', 'upload_date' => '2026-12-11']);
+        $this->insertContent(['title' => 'Upcoming H+3', 'upload_date' => '2026-12-13']);
+        $this->insertContent(['title' => 'Luar batas H+4', 'upload_date' => '2026-12-14']);
+        $this->insertContent(['title' => 'Tanpa deadline', 'upload_date' => null]);
+
+        $this->actingAs($this->admin)
+            ->getJson(self::ENDPOINT)
+            ->assertOk()
+            ->assertJsonPath('data.today', '2026-12-10')
+            ->assertJsonPath('data.categories', [
+                [
+                    'key' => 'upcoming',
+                    'label' => 'Upcoming',
+                    'count' => 2,
+                    'deadline_from' => '2026-12-11',
+                    'deadline_to' => '2026-12-13',
+                ],
+                [
+                    'key' => 'due_today',
+                    'label' => 'Due Today',
+                    'count' => 1,
+                    'deadline_from' => '2026-12-10',
+                    'deadline_to' => '2026-12-10',
+                ],
+                [
+                    'key' => 'overdue',
+                    'label' => 'Overdue',
+                    'count' => 2,
+                    'deadline_from' => '2026-12-01',
+                    'deadline_to' => '2026-12-09',
+                ],
+            ]);
+    }
+
+    public function test_day_rollover_at_wib_midnight_shifts_today_and_reclassifies_contents(): void
+    {
+        $this->insertContent(['title' => 'Deadline 10 Des', 'upload_date' => '2026-12-10']);
+        $this->insertContent(['title' => 'Deadline 11 Des', 'upload_date' => '2026-12-11']);
+        $this->insertContent(['title' => 'Deadline 14 Des', 'upload_date' => '2026-12-14']);
+
+        $this->travelTo(CarbonImmutable::create(2026, 12, 10, 23, 59, 59, 'Asia/Jakarta'));
+
+        $beforeMidnight = $this->actingAs($this->admin)
+            ->getJson(self::ENDPOINT)
+            ->assertOk()
+            ->json('data');
+
+        $this->assertSame('2026-12-10', $beforeMidnight['today']);
+        $this->assertSame([1, 1, 0], array_column($beforeMidnight['categories'], 'count'));
+
+        $this->travelTo(CarbonImmutable::create(2026, 12, 11, 0, 0, 0, 'Asia/Jakarta'));
+
+        $afterMidnight = $this->actingAs($this->admin)
+            ->getJson(self::ENDPOINT)
+            ->assertOk()
+            ->json('data');
+
+        $this->assertSame('2026-12-11', $afterMidnight['today']);
+        $this->assertSame([1, 1, 1], array_column($afterMidnight['categories'], 'count'));
+    }
+
+    public function test_published_contents_are_excluded_from_all_categories(): void
+    {
+        $this->travelTo(CarbonImmutable::create(2026, 12, 10, 10, 0, 0, 'Asia/Jakarta'));
+
+        $this->insertContent(['title' => 'Overdue tayang', 'upload_date' => '2026-12-05', 'published_date' => '2026-12-06']);
+        $this->insertContent(['title' => 'Due today tayang', 'upload_date' => '2026-12-10', 'published_date' => '2026-12-10']);
+        $this->insertContent(['title' => 'Upcoming tayang', 'upload_date' => '2026-12-12', 'published_date' => '2026-12-09']);
+        $this->insertContent(['title' => 'Overdue belum tayang', 'upload_date' => '2026-12-08', 'published_date' => null]);
+
+        $counts = array_column(
+            $this->actingAs($this->admin)->getJson(self::ENDPOINT)->assertOk()->json('data.categories'),
+            'count',
+            'key',
+        );
+
+        $this->assertSame(['upcoming' => 0, 'due_today' => 0, 'overdue' => 1], $counts);
+    }
+
+    public function test_trend_and_urgent_contents_past_deadline_and_unpublished_stay_overdue(): void
+    {
+        $this->travelTo(CarbonImmutable::create(2026, 12, 10, 10, 0, 0, 'Asia/Jakarta'));
+
+        $this->insertContent(['title' => 'Reguler lewat', 'upload_date' => '2026-12-08', 'priority' => 'priority:1']);
+        $this->insertContent(['title' => 'Trend lewat', 'upload_date' => '2026-12-08', 'priority' => 'priority:2']);
+        $this->insertContent(['title' => 'Urgent lewat', 'upload_date' => '2026-12-09', 'priority' => 'priority:3']);
+        $this->insertContent(['title' => 'Urgent sudah tayang', 'upload_date' => '2026-12-07', 'priority' => 'priority:3', 'published_date' => '2026-12-08']);
+
+        $counts = array_column(
+            $this->actingAs($this->admin)->getJson(self::ENDPOINT)->assertOk()->json('data.categories'),
+            'count',
+            'key',
+        );
+
+        $this->assertSame(['upcoming' => 0, 'due_today' => 0, 'overdue' => 3], $counts);
+    }
+
+    public function test_updating_upload_date_moves_content_between_categories(): void
+    {
+        $this->travelTo(CarbonImmutable::create(2026, 12, 10, 10, 0, 0, 'Asia/Jakarta'));
+
+        $contentId = $this->insertContent(['title' => 'Konten dinamis', 'upload_date' => '2026-12-09']);
+
+        $this->assertCategoryCounts(['upcoming' => 0, 'due_today' => 0, 'overdue' => 1]);
+
+        DB::table('contents')->where('id', $contentId)->update(['upload_date' => '2026-12-10']);
+        $this->assertCategoryCounts(['upcoming' => 0, 'due_today' => 1, 'overdue' => 0]);
+
+        DB::table('contents')->where('id', $contentId)->update(['upload_date' => '2026-12-12']);
+        $this->assertCategoryCounts(['upcoming' => 1, 'due_today' => 0, 'overdue' => 0]);
+
+        DB::table('contents')->where('id', $contentId)->update(['upload_date' => '2026-12-20']);
+        $this->assertCategoryCounts(['upcoming' => 0, 'due_today' => 0, 'overdue' => 0]);
+    }
+
+    public function test_previous_month_period_filter_only_counts_overdue_deadlines_in_that_month(): void
+    {
+        $this->travelTo(CarbonImmutable::create(2026, 12, 1, 10, 0, 0, 'Asia/Jakarta'));
+
+        $this->insertContent(['title' => 'Deadline Nov 1', 'upload_date' => '2026-11-01']);
+        $this->insertContent(['title' => 'Deadline Nov 30', 'upload_date' => '2026-11-30']);
+        $this->insertContent(['title' => 'Deadline Okt 31', 'upload_date' => '2026-10-31']);
+        $this->insertContent(['title' => 'Deadline Des 1', 'upload_date' => '2026-12-01']);
+        $this->insertContent(['title' => 'Deadline Des 2', 'upload_date' => '2026-12-02']);
+
+        $this->actingAs($this->admin)
+            ->getJson(self::ENDPOINT.'?month=2026-11')
+            ->assertOk()
+            ->assertJsonPath('data.today', '2026-12-01')
+            ->assertJsonPath('data.categories', [
+                [
+                    'key' => 'upcoming',
+                    'label' => 'Upcoming',
+                    'count' => 0,
+                    'deadline_from' => null,
+                    'deadline_to' => null,
+                ],
+                [
+                    'key' => 'due_today',
+                    'label' => 'Due Today',
+                    'count' => 0,
+                    'deadline_from' => null,
+                    'deadline_to' => null,
+                ],
+                [
+                    'key' => 'overdue',
+                    'label' => 'Overdue',
+                    'count' => 2,
+                    'deadline_from' => '2026-11-01',
+                    'deadline_to' => '2026-11-30',
+                ],
+            ]);
+
+        // Custom date range straddling month boundary intersects all three categories.
+        $this->actingAs($this->admin)
+            ->getJson(self::ENDPOINT.'?date_from=2026-11-28&date_to=2026-12-02')
+            ->assertOk()
+            ->assertJsonPath('data.categories', [
+                [
+                    'key' => 'upcoming',
+                    'label' => 'Upcoming',
+                    'count' => 1,
+                    'deadline_from' => '2026-12-02',
+                    'deadline_to' => '2026-12-02',
+                ],
+                [
+                    'key' => 'due_today',
+                    'label' => 'Due Today',
+                    'count' => 1,
+                    'deadline_from' => '2026-12-01',
+                    'deadline_to' => '2026-12-01',
+                ],
+                [
+                    'key' => 'overdue',
+                    'label' => 'Overdue',
+                    'count' => 1,
+                    'deadline_from' => '2026-11-28',
+                    'deadline_to' => '2026-11-30',
+                ],
+            ]);
+    }
+
+    public function test_shared_filters_narrow_deadline_counts_and_retains_inactive_editors_and_excludes_archived(): void
+    {
+        $this->travelTo(CarbonImmutable::create(2026, 12, 10, 10, 0, 0, 'Asia/Jakarta'));
+
+        $creative = Division::create(['code_division' => 'CRT', 'name' => 'Creative']);
+        $marketing = Division::create(['code_division' => 'MKT', 'name' => 'Marketing']);
+
+        $employeeRoleId = Role::where('code_role', Role::EMPLOYEE)->value('id');
+
+        $activeCreative = Account::create([
+            'role_id' => $employeeRoleId,
+            'division_id' => $creative->id,
+            'fullname' => 'Rani Creative',
+            'username' => 'rani.crt',
+            'password' => 'Secret123!',
+            'is_active' => true,
+        ]);
+
+        $inactiveCreative = Account::create([
+            'role_id' => $employeeRoleId,
+            'division_id' => $creative->id,
+            'fullname' => 'Budi Mantan',
+            'username' => 'budi.off',
+            'password' => 'Secret123!',
+            'is_active' => false,
+        ]);
+
+        $marketingAccount = Account::create([
+            'role_id' => $employeeRoleId,
+            'division_id' => $marketing->id,
+            'fullname' => 'Nadia MKT',
+            'username' => 'nadia.mkt',
+            'password' => 'Secret123!',
+            'is_active' => true,
+        ]);
+
+        $withEvents = $this->insertContent([
+            'title' => 'Video CRT aktif',
+            'app' => 'app:1',
+            'type' => 'Video',
+            'creative_status' => 'creative:1',
+            'editor_account_id' => $activeCreative->id,
+            'upload_date' => '2026-12-10',
+        ]);
+
+        $this->insertContent([
+            'title' => 'Video CRT nonaktif',
+            'app' => 'app:1',
+            'type' => 'Video',
+            'creative_status' => 'creative:2',
+            'editor_account_id' => $inactiveCreative->id,
+            'upload_date' => '2026-12-08',
+        ]);
+
+        $this->insertContent([
+            'title' => 'Carousel MKT',
+            'app' => 'app:2',
+            'type' => 'Carousel',
+            'creative_status' => 'creative:1',
+            'editor_account_id' => $marketingAccount->id,
+            'upload_date' => '2026-12-12',
+        ]);
+
+        $this->insertContent([
+            'title' => 'Konten arsip tidak dihitung',
+            'app' => 'app:1',
+            'type' => 'Video',
+            'creative_status' => 'creative:1',
+            'editor_account_id' => $activeCreative->id,
+            'upload_date' => '2026-12-09',
+            'archived' => true,
+        ]);
+
+        // Multiple events on one content must not duplicate its count.
+        DB::table('events')->insert([
+            [
+                'content_id' => $withEvents,
+                'user_id' => $this->admin->id,
+                'field' => 'upload_date',
+                'from_value' => '2026-12-09',
+                'to_value' => '2026-12-10',
+                'reason' => 'Revisi skrip',
+                'at' => '2026-12-09 14:00:00',
+            ],
+            [
+                'content_id' => $withEvents,
+                'user_id' => $activeCreative->id,
+                'field' => 'creative_status',
+                'from_value' => 'creative:1',
+                'to_value' => 'creative:2',
+                'reason' => null,
+                'at' => '2026-12-10 08:00:00',
+            ],
+        ]);
+
+        $this->assertCategoryCounts(
+            ['upcoming' => 0, 'due_today' => 1, 'overdue' => 1],
+            '?apps[]=app:1',
+        );
+        $this->assertCategoryCounts(
+            ['upcoming' => 1, 'due_today' => 0, 'overdue' => 0],
+            '?types[]=Carousel',
+        );
+        $this->assertCategoryCounts(
+            ['upcoming' => 1, 'due_today' => 1, 'overdue' => 0],
+            '?statuses[]=creative:1',
+        );
+        $this->assertCategoryCounts(
+            ['upcoming' => 0, 'due_today' => 1, 'overdue' => 1],
+            '?division_ids[]='.$creative->id,
+        );
+        $this->assertCategoryCounts(
+            ['upcoming' => 0, 'due_today' => 0, 'overdue' => 1],
+            '?editor_ids[]='.$inactiveCreative->id,
+        );
+    }
+
+    public function test_endpoint_counts_match_direct_sql_query_on_contents_for_same_filters(): void
+    {
+        $this->travelTo(CarbonImmutable::create(2026, 12, 15, 11, 0, 0, 'Asia/Jakarta'));
+
+        $creative = Division::create(['code_division' => 'CRT', 'name' => 'Creative']);
+        $employeeRoleId = Role::where('code_role', Role::EMPLOYEE)->value('id');
+
+        $editorOne = Account::create([
+            'role_id' => $employeeRoleId,
+            'division_id' => $creative->id,
+            'fullname' => 'Editor Satu',
+            'username' => 'editor.satu',
+            'password' => 'Secret123!',
+            'is_active' => true,
+        ]);
+
+        $editorTwo = Account::create([
+            'role_id' => $employeeRoleId,
+            'division_id' => $creative->id,
+            'fullname' => 'Editor Dua',
+            'username' => 'editor.dua',
+            'password' => 'Secret123!',
+            'is_active' => false,
+        ]);
+
+        $rows = [
+            ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:1', 'editor_account_id' => $editorOne->id, 'upload_date' => '2026-12-10', 'published_date' => null, 'archived' => false, 'priority' => 'priority:3'],
+            ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:1', 'editor_account_id' => $editorTwo->id, 'upload_date' => '2026-12-14', 'published_date' => null, 'archived' => false, 'priority' => 'priority:2'],
+            ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:1', 'editor_account_id' => $editorOne->id, 'upload_date' => '2026-12-15', 'published_date' => null, 'archived' => false, 'priority' => 'priority:1'],
+            ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:1', 'editor_account_id' => $editorOne->id, 'upload_date' => '2026-12-16', 'published_date' => null, 'archived' => false, 'priority' => 'priority:1'],
+            ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:1', 'editor_account_id' => $editorTwo->id, 'upload_date' => '2026-12-18', 'published_date' => null, 'archived' => false, 'priority' => 'priority:1'],
+            ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:1', 'editor_account_id' => $editorOne->id, 'upload_date' => '2026-12-19', 'published_date' => null, 'archived' => false, 'priority' => 'priority:1'],
+            ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:1', 'editor_account_id' => $editorOne->id, 'upload_date' => '2026-12-12', 'published_date' => '2026-12-12', 'archived' => false, 'priority' => 'priority:1'],
+            ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:1', 'editor_account_id' => $editorOne->id, 'upload_date' => null, 'published_date' => null, 'archived' => false, 'priority' => 'priority:1'],
+            ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:1', 'editor_account_id' => $editorOne->id, 'upload_date' => '2026-12-14', 'published_date' => null, 'archived' => true, 'priority' => 'priority:1'],
+            ['app' => 'app:2', 'type' => 'Carousel', 'creative_status' => 'creative:2', 'editor_account_id' => $editorOne->id, 'upload_date' => '2026-12-15', 'published_date' => null, 'archived' => false, 'priority' => 'priority:1'],
+        ];
+
+        foreach ($rows as $index => $row) {
+            $this->insertContent(array_merge(['title' => 'Konten SQL #'.$index], $row));
+        }
+
+        $query = '?month=2026-12&apps[]=app:1&types[]=Video&statuses[]=creative:1&division_ids[]='.$creative->id;
+        $apiCounts = array_column(
+            $this->actingAs($this->admin)->getJson(self::ENDPOINT.$query)->assertOk()->json('data.categories'),
+            'count',
+            'key',
+        );
+
+        // Independent SQL baseline directly on contents until Worksheet endpoints (SAV-11 / SAV-51) exist on dev.
+        $sqlRow = DB::selectOne(
+            "SELECT
+                COALESCE(SUM(CASE WHEN c.upload_date BETWEEN '2026-12-16' AND '2026-12-18' THEN 1 ELSE 0 END), 0) AS upcoming,
+                COALESCE(SUM(CASE WHEN c.upload_date = '2026-12-15' THEN 1 ELSE 0 END), 0) AS due_today,
+                COALESCE(SUM(CASE WHEN c.upload_date < '2026-12-15' THEN 1 ELSE 0 END), 0) AS overdue
+            FROM contents c
+            WHERE c.archived = 0
+              AND c.upload_date IS NOT NULL
+              AND c.published_date IS NULL
+              AND c.upload_date >= '2026-12-01'
+              AND c.upload_date < '2027-01-01'
+              AND c.app = 'app:1'
+              AND c.type = 'Video'
+              AND c.creative_status = 'creative:1'
+              AND EXISTS (
+                  SELECT 1 FROM accounts a
+                  WHERE a.id = c.editor_account_id
+                    AND a.division_id = ?
+              )",
+            [$creative->id],
+        );
+
+        $expected = [
+            'upcoming' => (int) $sqlRow->upcoming,
+            'due_today' => (int) $sqlRow->due_today,
+            'overdue' => (int) $sqlRow->overdue,
+        ];
+
+        $this->assertSame(['upcoming' => 2, 'due_today' => 1, 'overdue' => 2], $expected);
+        $this->assertSame($expected, $apiCounts);
+    }
+
+    /**
+     * @param  array<string, int>  $expected
+     */
+    private function assertCategoryCounts(array $expected, string $query = ''): void
+    {
+        $actual = array_column(
+            $this->actingAs($this->admin)->getJson(self::ENDPOINT.$query)->assertOk()->json('data.categories'),
+            'count',
+            'key',
+        );
+
+        $this->assertSame($expected, $actual);
+    }
+
+    /**
+     * @param  array<string, mixed>  $overrides
+     */
+    private function insertContent(array $overrides = []): int
+    {
+        return (int) DB::table('contents')->insertGetId(array_merge([
+            'title' => 'Konten Deadline Uji',
+            'app' => 'app:1',
+            'type' => 'Video',
+            'type_no' => null,
+            'created_date' => '2026-11-25',
+            'upload_date' => '2026-12-10',
+            'script_status' => 'script:1',
+            'talent_status' => 'talent:1',
+            'talent_name' => 'talentName:1',
+            'creative_status' => 'creative:1',
+            'qc_status' => 'qc:1',
+            'priority' => 'priority:1',
+            'marketing_user_id' => $this->admin->id,
+            'editor_account_id' => $this->editor->id,
+            'published_date' => null,
+            'archived' => false,
+            'revision' => 1,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ], $overrides));
+    }
+}

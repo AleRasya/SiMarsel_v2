@@ -4,38 +4,37 @@
 @section('footer_name', 'CreativeDesk - Pengelolaan Produksi Konten SiMarsel')
 
 @push('scripts')
-    {{-- Apply the saved theme before first paint so a dark page never flashes light. --}}
     <script>
-        try {
-            document.documentElement.dataset.theme = localStorage.getItem('simarsel.theme') === 'dark' ? 'dark' : 'light';
-        } catch {
-            document.documentElement.dataset.theme = 'light';
-        }
+        (function () {
+            var t = window.localStorage && window.localStorage.getItem('simarsel.createKonten.theme') === 'dark' ? 'dark' : 'light';
+            document.documentElement.setAttribute('data-ck-page', 'true');
+            document.documentElement.setAttribute('data-ck-theme', t);
+        })();
     </script>
-    @fonts('mulish')
     @vite('resources/js/pages/creativedesk/dashboard.js')
 @endpush
 
 @section('page')
-    <div x-data="creativeDeskDashboard(@js(now('Asia/Jakarta')->toDateString()))" class="space-y-6 font-cd text-cd-ink">
+    <div
+        x-data="creativeDeskDashboard(@js(now('Asia/Jakarta')->toDateString()))"
+        :data-ck-theme="darkMode ? 'dark' : 'light'"
+        class="min-w-0 space-y-6 transition-colors duration-200"
+        :class="darkMode ? 'text-[#E8EDF2]' : 'text-[#17212B]'"
+    >
         <header class="flex items-start justify-between gap-4">
-            <div>
-                <p class="text-[13px] font-semibold text-cd-accent">CreativeDesk / Dashboard</p>
-                <h1 class="mt-1 text-2xl font-bold text-cd-ink">Dashboard</h1>
+            <div class="min-w-0">
+                <p class="text-xs font-semibold" :class="darkMode ? 'text-[#8FB0D6]' : 'text-[#3D5A80]'">
+                    CreativeDesk / Dashboard
+                </p>
+                <h1 class="mt-1 text-2xl font-bold tracking-tight" :class="darkMode ? 'text-[#E8EDF2]' : 'text-[#17212B]'">
+                    Dashboard
+                </h1>
             </div>
-
-            <button
-                type="button"
-                class="inline-flex h-11 shrink-0 items-center gap-2 rounded-lg border border-cd-line-strong px-3 text-sm font-semibold text-cd-ink hover:bg-cd-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cd-accent sm:h-9"
-                @click="toggleTheme()"
-            >
-                <x-icon name="moon" x-show="theme === 'light'" />
-                <x-icon name="sun" x-show="theme === 'dark'" x-cloak />
-                <span x-text="theme === 'dark' ? 'Terang' : 'Gelap'">Gelap</span>
-            </button>
         </header>
 
         @include('pages.creativedesk.components.filter-bar')
+
+        @include('pages.creativedesk.components.panel', ['key' => 'kpi', 'title' => 'Ringkasan KPI'])
 
         <div class="grid gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,4fr)]">
             @include('pages.creativedesk.components.panel', ['key' => 'deadline', 'title' => 'Perlu ditindak sekarang'])

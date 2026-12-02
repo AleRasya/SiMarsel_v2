@@ -1,112 +1,121 @@
 import Alpine from 'alpinejs';
 import { PRESETS, calendarDays, formatRange, monthLabel, pickDate, presetRange, shiftMonth } from './period';
 
-const THEME_KEY = 'simarsel.theme';
-
 export const CONTENT_TYPES = [
     { value: 'all', label: 'Semua' },
-    { value: 'video', label: 'Video' },
-    { value: 'carousel', label: 'Carousel' },
-    { value: 'singlepost', label: 'Singlepost' },
+    { value: 'Video', label: 'Video' },
+    { value: 'Carousel', label: 'Carousel' },
+    { value: 'Singlepost', label: 'Singlepost' },
 ];
 
 // UI of the Dashboard shell (SAV-18). The filter here is display state only:
 // options, URL state, reset and the API calls belong to SAV-19.
-Alpine.data('creativeDeskDashboard', (today) => ({
-    theme: document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light',
-    contentTypes: CONTENT_TYPES,
-    presets: PRESETS,
-    // shortcut: no app options until SAV-19 loads them from the API.
-    apps: [],
-    type: 'all',
-    app: null,
-    preset: 'this_month',
-    ...presetRange('this_month', today),
-    picking: false,
-    month: today.slice(0, 7),
-    open: null,
+Alpine.data('creativeDeskDashboard', (today) => {
+    let onThemeChange = null;
 
-    toggleTheme() {
-        this.theme = this.theme === 'dark' ? 'light' : 'dark';
-        document.documentElement.dataset.theme = this.theme;
+    return {
+        darkMode: document.documentElement.getAttribute('data-ck-theme') === 'dark',
+        contentTypes: CONTENT_TYPES,
+        presets: PRESETS,
+        // shortcut: no app options until SAV-19 loads them from the API.
+        apps: [],
+        type: 'all',
+        app: null,
+        preset: 'this_month',
+        ...presetRange('this_month', today),
+        picking: false,
+        month: today.slice(0, 7),
+        open: null,
 
-        try {
-            localStorage.setItem(THEME_KEY, this.theme);
-        } catch {
-            // Storage blocked (private mode): the choice lasts for this page only.
-        }
-    },
+        init() {
+            this.darkMode = window.localStorage?.getItem('simarsel.createKonten.theme') === 'dark';
+            document.documentElement.setAttribute('data-ck-page', 'true');
+            document.documentElement.setAttribute('data-ck-theme', this.darkMode ? 'dark' : 'light');
 
-    selectType(value) {
-        this.type = value;
-    },
+            onThemeChange = (event) => {
+                this.darkMode = Boolean(event?.detail?.darkMode);
+            };
+            window.addEventListener('creative-desk:theme-changed', onThemeChange);
+        },
 
-    // Arrow keys move the selection inside the segmented control (radio group pattern).
-    moveType(step, event) {
-        const values = this.contentTypes.map((item) => item.value);
-        const next = values[(values.indexOf(this.type) + step + values.length) % values.length];
+        destroy() {
+            if (onThemeChange) {
+                window.removeEventListener('creative-desk:theme-changed', onThemeChange);
+                onThemeChange = null;
+            }
+        },
 
-        this.type = next;
-        event.currentTarget.querySelector(`[data-type="${next}"]`)?.focus();
-    },
+        selectType(value) {
+            this.type = value;
+        },
 
-    get appLabel() {
-        return this.apps.find((item) => item.value === this.app)?.label ?? 'Semua';
-    },
+        // Arrow keys move the selection inside the segmented control (radio group pattern).
+        moveType(step, event) {
+            const values = this.contentTypes.map((item) => item.value);
+            const next = values[(values.indexOf(this.type) + step + values.length) % values.length];
 
-    selectApp(value) {
-        this.app = value;
-        this.close();
-    },
+            this.type = next;
+            event.currentTarget.querySelector(`[data-type="${next}"]`)?.focus();
+        },
 
-    get periodLabel() {
-        return formatRange(this.from, this.to);
-    },
+        get appLabel() {
+            return this.apps.find((item) => item.value === this.app)?.label ?? 'Semua';
+        },
 
-    selectPreset(value) {
-        this.preset = value;
-        this.picking = false;
-
-        if (value !== 'custom') {
-            Object.assign(this, presetRange(value, today));
-            this.month = this.to.slice(0, 7);
+        selectApp(value) {
+            this.app = value;
             this.close();
-        }
-    },
+        },
 
-    get monthName() {
-        return monthLabel(this.month);
-    },
+        get periodLabel() {
+            return formatRange(this.from, this.to);
+        },
 
-    get days() {
-        return calendarDays(this.month);
-    },
+        selectPreset(value) {
+            this.preset = value;
+            this.picking = false;
 
-    shiftMonth(delta) {
-        this.month = shiftMonth(this.month, delta);
-    },
+            if (value !== 'custom') {
+                Object.assign(this, presetRange(value, today));
+                this.month = this.to.slice(0, 7);
+                this.close();
+            }
+        },
 
-    pick(date) {
-        this.preset = 'custom';
-        Object.assign(this, pickDate(this, date));
-    },
+        get monthName() {
+            return monthLabel(this.month);
+        },
 
-    inRange(date) {
-        return date >= this.from && date <= this.to;
-    },
+        get days() {
+            return calendarDays(this.month);
+        },
 
-    toggle(name) {
-        this.open = this.open === name ? null : name;
-    },
+        shiftMonth(delta) {
+            this.month = shiftMonth(this.month, delta);
+        },
 
-    // Escape and outside clicks close the panel; Escape also returns focus to its trigger.
-    close(focus = false) {
-        const name = this.open;
-        this.open = null;
-        this.picking = false;
+        pick(date) {
+            this.preset = 'custom';
+            Object.assign(this, pickDate(this, date));
+        },
 
-        if (focus && name) {
-            this.$refs[`${name}Trigger`]?.focus();
-        }
-    },
-}));
+        inRange(date) {
+            return date >= this.from && date <= this.to;
+        },
+
+        toggle(name) {
+            this.open = this.open === name ? null : name;
+        },
+
+        // Escape and outside clicks close the panel; Escape also returns focus to its trigger.
+        close(focus = false) {
+            const name = this.open;
+            this.open = null;
+            this.picking = false;
+
+            if (focus && name) {
+                this.$refs[`${name}Trigger`]?.focus();
+            }
+        },
+    };
+});

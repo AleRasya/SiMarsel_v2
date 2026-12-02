@@ -50,7 +50,7 @@ class PromoHistoryRulesTest extends TestCase
     {
         return Transaction::factory()->for($this->platform)->create([
             'promo_code' => $codes, 'paid_date' => '2026-08-10', 'paid_time' => '10:00:00',
-            'source_status' => $status->value, 'nominal' => 100000,
+            'source_status' => $status->value, 'nominal' => 100000, 'net_nominal' => 100000,
         ]);
     }
 

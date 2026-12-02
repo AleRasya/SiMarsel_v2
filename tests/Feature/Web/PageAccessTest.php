@@ -63,8 +63,7 @@ class PageAccessTest extends TestCase
             $this->assertStringNotContainsString($legacy, $sidebar);
         }
 
-        // The legacy analytics submenu is gone; the CreativeDesk group has its own submenu.
-        $this->assertStringNotContainsString('sidebar-submenu', (string) str($sidebar)->betweenFirst('aria-label="Analitik"', '</nav>'));
+        $this->assertStringNotContainsString('sidebar-submenu', $sidebar);
     }
 
     public function test_direct_and_nested_active_sidebar_links_use_the_same_contrasted_treatment(): void

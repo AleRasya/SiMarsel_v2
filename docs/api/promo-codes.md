@@ -162,7 +162,7 @@ Kode promo yang muncul di transaksi Markaz tetapi **belum punya master** untuk p
 | `raw_codes` | Semua penulisan asli dari Markaz untuk kode ini |
 | `usages_count` | Jumlah baris penggunaan kode (satu transaksi bisa memakai kode yang sama di dua posisi) |
 | `transactions_count` | Jumlah transaksi berbeda yang memakai kode ini |
-| `first_used_on`, `last_used_on` | Tanggal bayar transaksi pertama dan terakhir yang memakai kode ini |
+| `first_used_on`, `last_used_on` | Tanggal bayar valid paling awal dan akhir. Keduanya `null` jika belum ada tanggal bayar valid. Success tanpa tanggal bayar tetap dihitung dalam alert dan masuk laporan periode setelah tanggal bayar tersedia. |
 | `register` | Isi awal form pendaftaran: kirim ke `POST /api/promo-codes` bersama `funnel_id`/`source_id` pilihan user |
 
 Urutan: penggunaan terbanyak lebih dulu.
