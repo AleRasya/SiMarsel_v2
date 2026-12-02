@@ -71,6 +71,7 @@ class CreativeDeskDashboardDataValidatorTest extends TestCase
 
         DB::table('kpis')->insert([
             'user_id' => $this->creativeAccount->id,
+            'kpi_type' => 'creative',
             'app' => 'app:1',
             'type' => 'Video',
             'work_date' => '2026-11-30',
@@ -136,7 +137,7 @@ class CreativeDeskDashboardDataValidatorTest extends TestCase
     public function test_validator_detects_missing_columns_and_missing_indexes_without_sql_exceptions(): void
     {
         Schema::table('kpis', function (Blueprint $table) {
-            $table->dropUnique('kpis_user_app_type_work_date_unique');
+            $table->dropUnique('kpis_user_kpi_type_app_type_work_date_unique');
             $table->dropIndex('kpis_app_type_work_date_index');
             $table->dropColumn('work_date');
         });
@@ -218,6 +219,7 @@ class CreativeDeskDashboardDataValidatorTest extends TestCase
 
         DB::table('kpis')->insert([
             'user_id' => $this->creativeAccount->id,
+            'kpi_type' => 'unknown',
             'app' => 'script:1',
             'type' => 'Carousel',
             'work_date' => '2026-11-30',
@@ -238,6 +240,7 @@ class CreativeDeskDashboardDataValidatorTest extends TestCase
         $this->assertSame(CreativeDeskDashboardDataValidator::FAIL, $byKey['target_logical_refs']['status']);
         $this->assertStringContainsString('calendar_plans.app', $byKey['target_logical_refs']['detail']);
         $this->assertStringContainsString('kpis.app', $byKey['target_logical_refs']['detail']);
+        $this->assertStringContainsString('kpis.kpi_type', $byKey['target_logical_refs']['detail']);
     }
 
     public function test_validator_detects_orphan_account_content_and_division_references(): void
@@ -297,6 +300,7 @@ class CreativeDeskDashboardDataValidatorTest extends TestCase
             $schema->create('kpis', function (Blueprint $table) {
                 $table->id();
                 $table->unsignedBigInteger('user_id');
+                $table->string('kpi_type', 20);
                 $table->string('app', 64);
                 $table->string('type', 20);
                 $table->date('work_date');
@@ -365,6 +369,7 @@ class CreativeDeskDashboardDataValidatorTest extends TestCase
             $db->table('kpis')->insert([
                 [
                     'user_id' => 99999,
+                    'kpi_type' => 'marketing',
                     'app' => 'app:1',
                     'type' => 'Video',
                     'work_date' => '2026-11-30',
@@ -373,6 +378,7 @@ class CreativeDeskDashboardDataValidatorTest extends TestCase
                 ],
                 [
                     'user_id' => 99999,
+                    'kpi_type' => 'marketing',
                     'app' => 'app:1',
                     'type' => 'Video',
                     'work_date' => '2026-11-30',
@@ -508,6 +514,7 @@ class CreativeDeskDashboardDataValidatorTest extends TestCase
         DB::table('kpis')->insert([
             [
                 'user_id' => $this->marketingAccount->id,
+                'kpi_type' => 'marketing',
                 'app' => 'app:1',
                 'type' => 'Video',
                 'work_date' => '2026-11-30',
@@ -516,6 +523,7 @@ class CreativeDeskDashboardDataValidatorTest extends TestCase
             ],
             [
                 'user_id' => $secondMarketing->id,
+                'kpi_type' => 'marketing',
                 'app' => 'app:1',
                 'type' => 'Video',
                 'work_date' => '2026-11-30',
@@ -524,6 +532,7 @@ class CreativeDeskDashboardDataValidatorTest extends TestCase
             ],
             [
                 'user_id' => $this->creativeAccount->id,
+                'kpi_type' => 'creative',
                 'app' => 'app:1',
                 'type' => 'Video',
                 'work_date' => '2026-11-30',
@@ -565,6 +574,7 @@ class CreativeDeskDashboardDataValidatorTest extends TestCase
         DB::table('kpis')->insert([
             [
                 'user_id' => $this->marketingAccount->id,
+                'kpi_type' => 'marketing',
                 'app' => 'app:1',
                 'type' => 'Video',
                 'work_date' => '2026-11-30',
@@ -573,6 +583,7 @@ class CreativeDeskDashboardDataValidatorTest extends TestCase
             ],
             [
                 'user_id' => $secondMarketing->id,
+                'kpi_type' => 'marketing',
                 'app' => 'app:1',
                 'type' => 'Video',
                 'work_date' => '2026-11-30',
@@ -581,6 +592,7 @@ class CreativeDeskDashboardDataValidatorTest extends TestCase
             ],
             [
                 'user_id' => $this->creativeAccount->id,
+                'kpi_type' => 'creative',
                 'app' => 'app:1',
                 'type' => 'Video',
                 'work_date' => '2026-11-30',
@@ -589,6 +601,7 @@ class CreativeDeskDashboardDataValidatorTest extends TestCase
             ],
             [
                 'user_id' => $this->marketingAccount->id,
+                'kpi_type' => 'marketing',
                 'app' => 'app:2',
                 'type' => 'Carousel',
                 'work_date' => '2026-12-01',
@@ -609,17 +622,35 @@ class CreativeDeskDashboardDataValidatorTest extends TestCase
         $this->assertStringContainsString('app:2/Carousel/2026-12-01 (plan=tidak ada, kpi_mkt=3)', $byKey['kpi_plan_overlap']['detail']);
     }
 
-    public function test_kpi_calendar_plan_sync_skips_when_marketing_division_is_missing(): void
+    public function test_kpi_calendar_plan_sync_uses_stored_kpi_type_even_after_staff_transfers_division(): void
     {
-        Division::where('code_division', 'MKT')->delete();
+        DB::table('calendar_plans')->insert([
+            'app' => 'app:1',
+            'type' => 'Video',
+            'date' => '2026-11-30',
+            'amount' => 5,
+        ]);
+
+        DB::table('kpis')->insert([
+            'user_id' => $this->marketingAccount->id,
+            'kpi_type' => 'marketing',
+            'app' => 'app:1',
+            'type' => 'Video',
+            'work_date' => '2026-11-30',
+            'upload_date' => '2026-12-01',
+            'amount' => 5,
+        ]);
+
+        // Transferring the staff to Creative must not break historical Marketing KPI sync.
+        $this->marketingAccount->update(['division_id' => $this->creativeAccount->division_id]);
 
         $validator = app(CreativeDeskDashboardDataValidator::class);
         $results = $validator->validate();
         $byKey = collect($results)->keyBy('key');
 
         $this->assertTrue($validator->passed($results));
-        $this->assertSame(CreativeDeskDashboardDataValidator::SKIP, $byKey['kpi_plan_overlap']['status']);
-        $this->assertStringContainsString('Divisi Marketing', $byKey['kpi_plan_overlap']['detail']);
+        $this->assertSame(CreativeDeskDashboardDataValidator::PASS, $byKey['kpi_plan_overlap']['status']);
+        $this->assertStringContainsString('1 slot KPI Marketing selaras', $byKey['kpi_plan_overlap']['detail']);
     }
 
     public function test_validator_warns_on_inactive_history_nullable_impacts_and_unassigned_division(): void
@@ -663,6 +694,7 @@ class CreativeDeskDashboardDataValidatorTest extends TestCase
         DB::table('kpis')->insert([
             [
                 'user_id' => $this->marketingAccount->id,
+                'kpi_type' => 'marketing',
                 'app' => 'app:1',
                 'type' => 'Video',
                 'work_date' => '2026-11-30',
@@ -671,6 +703,7 @@ class CreativeDeskDashboardDataValidatorTest extends TestCase
             ],
             [
                 'user_id' => $this->creativeAccount->id,
+                'kpi_type' => 'creative',
                 'app' => 'app:1',
                 'type' => 'Video',
                 'work_date' => '2026-11-30',

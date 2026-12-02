@@ -98,13 +98,14 @@ Modul Create Konten dibangun dari awal (greenfield) dengan pusat data langsung d
 #### `kpis`
 - `id` `bigint unsigned` PK auto_increment
 - `user_id` `bigint unsigned` NOT NULL, FK -> `accounts(id)` **`RESTRICT`**
+- `kpi_type` `varchar(20)` NOT NULL (`marketing` | `creative`), disimpan saat target dibuat agar perhitungan realisasi historis tidak berubah saat staff berpindah divisi
 - `app` `varchar(64)` NOT NULL (relasi logis ke `options(id)` `key='app'`, tanpa FK)
 - `type` `varchar(20)` NOT NULL
 - `work_date` `date` NOT NULL
 - `upload_date` `date` NOT NULL
 - `amount` `int unsigned` NOT NULL
 - `created_at`, `updated_at` `timestamp` NULL
-- Unique: `(user_id, app, type, work_date)` (`kpis_user_app_type_work_date_unique`)
+- Unique: `(user_id, kpi_type, app, type, work_date)` (`kpis_user_kpi_type_app_type_work_date_unique`)
 - Index: `(app, type, work_date)`, `upload_date`
 - Aturan agregasi Dashboard (`SAV-15`): `kpis` dan `calendar_plans` memiliki grain berbeda; jangan langsung di-join untuk menjumlahkan target agar tidak terjadi double-counting.
 
@@ -136,7 +137,7 @@ Modul Create Konten dibangun dari awal (greenfield) dengan pusat data langsung d
 
 - [x] Seluruh PK dan FK akun memakai `bigint unsigned` selaras dengan `accounts.id` (`$table->id()`).
 - [x] Tidak ada `ON DELETE CASCADE` pada `events.content_id`, `events.user_id`, `kpis.user_id`, maupun kolom akun di `contents`.
-- [x] Grain unik `kpis(user_id, app, type, work_date)`, `calendar_plans(app, type, date)`, dan `contents(type, type_no)` terjaga.
+- [x] Grain unik `kpis(user_id, kpi_type, app, type, work_date)`, `calendar_plans(app, type, date)`, dan `contents(type, type_no)` terjaga.
 - [x] Master Apps terisolasi pada `options(key = 'app')`, tidak tercampur dengan `platforms.id`.
 - [x] Tidak mengubah tabel eksisting SiMarsel (`accounts`, `roles`, `divisions`, `tasks`, `transactions`, `promo_codes`, `calendar_events`).
 - [x] Urutan migration aman terhadap dependensi FK:

@@ -403,6 +403,7 @@ class AccountCrudTest extends TestCase
             ]),
             'kpis.user_id' => DB::table('kpis')->insert([
                 'user_id' => $accountId,
+                'kpi_type' => 'marketing',
                 'app' => 'app:1',
                 'type' => 'Video',
                 'work_date' => '2026-11-30',
