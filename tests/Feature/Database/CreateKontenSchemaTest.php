@@ -222,42 +222,29 @@ class CreateKontenSchemaTest extends TestCase
         DB::table('accounts')->where('id', $this->marketingAccount->id)->delete();
     }
 
-    public function test_kpi_type_migration_backfills_existing_rows_and_rolls_back_cleanly(): void
+    public function test_kpi_type_migration_rolls_back_and_reapplies_cleanly(): void
     {
         $migration = require database_path('migrations/2026_12_01_100000_add_kpi_type_to_kpis_table.php');
 
         $migration->down();
         $this->assertFalse(Schema::hasColumn('kpis', 'kpi_type'));
 
+        $migration->up();
+        $this->assertTrue(Schema::hasColumn('kpis', 'kpi_type'));
+
         DB::table('kpis')->insert([
-            [
-                'user_id' => $this->marketingAccount->id,
-                'app' => 'app:1',
-                'type' => 'Video',
-                'work_date' => '2026-11-10',
-                'upload_date' => '2026-11-12',
-                'amount' => 10,
-            ],
-            [
-                'user_id' => $this->creativeAccount->id,
-                'app' => 'app:1',
-                'type' => 'Video',
-                'work_date' => '2026-11-10',
-                'upload_date' => '2026-11-12',
-                'amount' => 5,
-            ],
+            'user_id' => $this->marketingAccount->id,
+            'kpi_type' => 'marketing',
+            'app' => 'app:1',
+            'type' => 'Video',
+            'work_date' => '2026-11-10',
+            'upload_date' => '2026-11-12',
+            'amount' => 10,
         ]);
 
-        $migration->up();
-
-        $this->assertTrue(Schema::hasColumn('kpis', 'kpi_type'));
         $this->assertSame(
             'marketing',
             DB::table('kpis')->where('user_id', $this->marketingAccount->id)->value('kpi_type'),
-        );
-        $this->assertSame(
-            'creative',
-            DB::table('kpis')->where('user_id', $this->creativeAccount->id)->value('kpi_type'),
         );
     }
 

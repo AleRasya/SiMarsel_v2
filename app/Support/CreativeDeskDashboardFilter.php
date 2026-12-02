@@ -241,19 +241,6 @@ final class CreativeDeskDashboardFilter
             || strcasecmp((string) $name, 'Creative') === 0;
     }
 
-    public static function kpiTypeForDivision(?string $codeDivision, ?string $name): ?string
-    {
-        if (self::isMarketingDivision($codeDivision, $name)) {
-            return self::KPI_TYPE_MARKETING;
-        }
-
-        if (self::isCreativeDivision($codeDivision, $name)) {
-            return self::KPI_TYPE_CREATIVE;
-        }
-
-        return null;
-    }
-
     /**
      * @param  array<int, mixed>  $values
      * @return list<string>
