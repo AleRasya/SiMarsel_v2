@@ -59,11 +59,9 @@ class PageAccessTest extends TestCase
         $this->assertMatchesRegularExpression('/href="'.preg_quote(route('dashboard'), '/').'"[^>]*aria-current="page"/s', $analytics);
         $this->assertSame(1, substr_count($sidebar, 'aria-current="page"'));
 
-        foreach (['Analisis Performa', 'Ringkasan', 'Produk', '/performance/products'] as $legacy) {
+        foreach (['Analisis Performa', 'Ringkasan', 'Produk', 'sidebar-submenu', '/performance/products'] as $legacy) {
             $this->assertStringNotContainsString($legacy, $sidebar);
         }
-
-        $this->assertStringNotContainsString('sidebar-submenu', $sidebar);
     }
 
     public function test_direct_and_nested_active_sidebar_links_use_the_same_contrasted_treatment(): void
