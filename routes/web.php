@@ -14,7 +14,7 @@ Route::view('/login', 'pages.auth.index')->middleware('guest')->name('login');
 Route::middleware('auth')->group(function () {
     Route::get('/dashboard', PerformancePageController::class)->name('dashboard');
     Route::view('/tasks', 'pages.tasks.index')->name('tasks.index');
-    Route::view('/creativedesk/dashboard', 'pages.creativedesk.dashboard')->name('creativedesk.dashboard');
+    Route::view('/creative-desk/dashboard', 'pages.creativedesk.dashboard')->name('creative-desk.dashboard');
     Route::view('/promo', 'pages.promo.index')
         ->can('viewAny', PromoCode::class)
         ->name('promo.index');

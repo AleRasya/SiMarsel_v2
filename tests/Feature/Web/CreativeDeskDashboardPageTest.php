@@ -26,7 +26,7 @@ class CreativeDeskDashboardPageTest extends TestCase
 
     public function test_guest_is_redirected_to_login(): void
     {
-        $this->get('/creativedesk/dashboard')->assertRedirect(route('login'));
+        $this->get('/creative-desk/dashboard')->assertRedirect(route('login'));
     }
 
     public function test_manager_and_employee_can_open_the_dashboard_shell(): void
@@ -40,7 +40,7 @@ class CreativeDeskDashboardPageTest extends TestCase
 
         foreach ([$this->manager, $employee] as $account) {
             $this->actingAs($account)
-                ->get(route('creativedesk.dashboard'))
+                ->get(route('creative-desk.dashboard'))
                 ->assertOk()
                 ->assertSeeInOrder(['CreativeDesk / Dashboard', 'Dashboard'])
                 ->assertSee('x-data="creativeDeskDashboard(', false)
@@ -54,11 +54,11 @@ class CreativeDeskDashboardPageTest extends TestCase
 
     public function test_sidebar_shows_creativedesk_section_with_dashboard_active_and_theme_toggle(): void
     {
-        $response = $this->actingAs($this->manager)->get(route('creativedesk.dashboard'))->assertOk();
+        $response = $this->actingAs($this->manager)->get(route('creative-desk.dashboard'))->assertOk();
         $sidebar = (string) str($response->getContent())->between('id="sidebar"', '</aside>');
         $creativeDesk = (string) str($sidebar)->between('aria-label="CreativeDesk"', '</nav>');
 
-        $this->assertMatchesRegularExpression('/href="'.preg_quote(route('creativedesk.dashboard'), '/').'"[^>]*aria-current="page"/s', $creativeDesk);
+        $this->assertMatchesRegularExpression('/href="'.preg_quote(route('creative-desk.dashboard'), '/').'"[^>]*aria-current="page"/s', $creativeDesk);
         $this->assertStringContainsString('href="'.route('creative-desk.create-konten.index').'"', $creativeDesk);
         $this->assertStringNotContainsString('sidebar-submenu', $creativeDesk);
         $this->assertStringContainsString('toggleCreativeDeskTheme()', $sidebar);
@@ -70,7 +70,7 @@ class CreativeDeskDashboardPageTest extends TestCase
         $response = $this->actingAs($this->manager)->get('/dashboard')->assertOk();
         $creativeDesk = (string) str($response->getContent())->between('aria-label="CreativeDesk"', '</nav>');
 
-        $this->assertStringContainsString('href="'.route('creativedesk.dashboard').'"', $creativeDesk);
+        $this->assertStringContainsString('href="'.route('creative-desk.dashboard').'"', $creativeDesk);
         $this->assertStringNotContainsString('aria-current="page"', $creativeDesk);
     }
 }

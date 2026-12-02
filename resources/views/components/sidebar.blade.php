@@ -115,7 +115,7 @@
                     <p class="truncate text-xs leading-tight font-bold text-slate-100" title="{{ $account->fullname }}">{{ $account->fullname }}</p>
                     <p class="mt-0.5 text-[10px] leading-snug font-semibold break-all text-slate-400">{{ '@'.$account->username }}</p>
                 </div>
-                @if (request()->routeIs('creative-desk.*', 'creativedesk.*'))
+                @if (request()->routeIs('creative-desk.*'))
                     <button
                         type="button"
                         @click="toggleCreativeDeskTheme()"
