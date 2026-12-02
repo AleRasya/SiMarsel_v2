@@ -32,9 +32,11 @@ class ContentWorkflowController extends Controller
 
     public function updateEditor(UpdateContentEditorRequest $request, Content $content): ContentWorkflowResource
     {
+        $editorAccountId = $request->validated('editor_account_id');
+
         $updated = $this->workflowService->assignEditor(
             $content,
-            (int) $request->validated('editor_account_id'),
+            $editorAccountId === null ? null : (int) $editorAccountId,
             $request->user(),
         );
 

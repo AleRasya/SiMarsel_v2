@@ -19,10 +19,11 @@ Audit sebelum implementasi pada `routes/api.php`, `app/Http/Controllers/Creative
    - Setiap perubahan `contents.editor_account_id` dicatat dalam satu transaksi database (`DB::transaction`) ke tabel `events` dengan `field = 'editor_account_id'`, `from_value` (ID lama atau `null`), `to_value` (ID baru), `user_id` (akun login), `reason = null`, dan `at = now()`. Baris `contents` dibaca ulang dengan row lock (`lockForUpdate()`) di dalam transaksi agar nilai lama (`from_value`) dan pengecekan no-op selalu konsisten dengan database saat ada perubahan bersamaan. Jika nilai tidak berubah, event baru tidak dibuat.
    - Setiap perubahan `contents.link` juga membaca ulang baris `contents` dengan `lockForUpdate()` dan mencatat ke tabel `events` (`field = 'link'`) dalam transaksi yang sama dengan pembaruan `contents.link` dan `contents.link_at`.
    - **Catatan gap untuk tinjauan `SAV-48`:** `events` menyimpan ID akun sebagai teks (`from_value`/`to_value`), bukan snapshot nama/divisi historis. Karena penghapusan fisik akun berhistori dicegah (`ON DELETE RESTRICT`), nama/divisi tetap dapat dibaca dari `accounts` dan `divisions`; namun jika akun berpindah divisi di masa depan, tabel `events` tidak menyimpan snapshot divisi saat assignment terjadi.
-2. **Unassign (`editor_account_id = null`):** ditolak (`422`) pada `PATCH /editor` karena spesifikasi `SAV-39` hanya meminta validasi pemilihan akun Editor aktif yang eligible; perlu konfirmasi pemilik tiket jika unassign dibutuhkan di masa depan.
-3. **Editor historis nonaktif:** `GET /api/creative-desk/editor-candidates` hanya mengembalikan akun aktif divisi Marketing/Creative, sedangkan `GET /api/creative-desk/contents/{content}/workflow` tetap menampilkan nama, `is_active: false`, dan divisi Editor historis yang sudah tercatat pada konten.
-4. **Talent bukan akun:** `contents.talent_name` hanya menerima ID opsi aktif dari `options` dengan `key = 'talentName'` atau `null`.
-5. **Status Produksi tetap:** tidak ada endpoint pada `SAV-39` yang mengubah `contents.creative_status` atau menambah nilai status/transisi baru.
+2. **Konten arsip (`archived = true`) bersifat read-only:** `GET /api/creative-desk/contents/{content}/workflow` tetap dapat dibuka (`200 OK`), sedangkan ketiga endpoint mutasi (`PATCH /editor`, `PATCH /talent`, `PATCH /result-link`) memverifikasi status `archived` di dalam `DB::transaction()` setelah `lockForUpdate()` dan menolak perubahan dengan HTTP `422` (`"Konten sudah diarsipkan dan tidak dapat diubah."`) tanpa mengubah data maupun menambah event.
+3. **Lepas Editor (`editor_account_id: null`) pada konten aktif:** `PATCH /editor` menerima `{"editor_account_id": null}` sebagai aksi lepas Editor, mencatat riwayat (`from_value = "<id lama>"`, `to_value = null`) ke `events`, menjaga `creative_status` tetap sama, dan menampilkan `editor_label: "Belum ada Editor"`. Request tanpa field `editor_account_id` (`{}`) maupun string kosong (`""`) tetap ditolak `422`; mengirim `null` saat konten sudah tanpa Editor bersifat no-op.
+4. **Editor historis nonaktif:** `GET /api/creative-desk/editor-candidates` hanya mengembalikan akun aktif divisi Marketing/Creative, sedangkan `GET /api/creative-desk/contents/{content}/workflow` tetap menampilkan nama, `is_active: false`, dan divisi Editor historis yang sudah tercatat pada konten.
+5. **Talent bukan akun:** `contents.talent_name` hanya menerima ID opsi aktif dari `options` dengan `key = 'talentName'` atau `null`.
+6. **Status Produksi tetap:** tidak ada endpoint pada `SAV-39` yang mengubah `contents.creative_status` atau menambah nilai status/transisi baru.
 
 ## 3. Daftar Endpoint
 
@@ -68,7 +69,9 @@ Mengembalikan status workflow konten saat ini, termasuk Editor historis yang sud
     "data": {
         "id": 1,
         "title": "Video Promosi ASN",
+        "archived": false,
         "editor_account_id": 2,
+        "editor_label": "Dimas Creative",
         "editor": {
             "id": 2,
             "fullname": "Dimas Creative",
@@ -112,9 +115,9 @@ Mengembalikan status workflow konten saat ini, termasuk Editor historis yang sud
 
 ### 4.3 `PATCH /api/creative-desk/contents/{content}/editor`
 
-- Request body: `{"editor_account_id": 2}`
-- Validasi (`UpdateContentEditorRequest`): `required`, `integer`, `min:1`, akun ada, `is_active = true`, dan divisi Marketing/Creative.
-- Response `200 OK`: format sama dengan `ContentWorkflowResource`.
+- Request body: `{"editor_account_id": 2}` atau `{"editor_account_id": null}` (lepas Editor)
+- Validasi (`UpdateContentEditorRequest`): `present`, `nullable`, `integer`, `min:1` (request tanpa key `editor_account_id` maupun string kosong `""` ditolak `422`); jika non-null, akun wajib ada, `is_active = true`, dan divisi Marketing/Creative. Ditolak `422` jika konten berstatus `archived = true`.
+- Response `200 OK`: format sama dengan `ContentWorkflowResource` (`editor_label` bernilai `"Belum ada Editor"` saat `editor_account_id = null`).
 
 ### 4.4 `PATCH /api/creative-desk/contents/{content}/talent`
 
@@ -134,4 +137,4 @@ Mengembalikan status workflow konten saat ini, termasuk Editor historis yang sud
 - `401 Unauthorized`: guest mengakses endpoint tanpa sesi login (`{"message": "Silakan login terlebih dahulu."}`).
 - `404 Not Found`: `{content}` tidak ditemukan (`{"message": "Data tidak ditemukan."}`).
 - `419 Page Expired`: request `PATCH` tanpa header/token CSRF yang valid.
-- `422 Unprocessable Entity`: akun Editor tidak ditemukan/nonaktif/bukan divisi Marketing atau Creative/tanpa divisi/`null`; `talent_name` bukan opsi aktif `key = 'talentName'`; atau `link` bukan URL `http`/`https` yang valid.
+- `422 Unprocessable Entity`: konten berstatus `archived = true` (`"Konten sudah diarsipkan dan tidak dapat diubah."`); field `editor_account_id` tidak disertakan atau bernilai `""`; akun Editor tidak ditemukan/nonaktif/bukan divisi Marketing atau Creative/tanpa divisi; `talent_name` bukan opsi aktif `key = 'talentName'`; atau `link` bukan URL `http`/`https` yang valid.

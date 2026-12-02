@@ -165,16 +165,17 @@ class ContentEditorAssignmentTest extends TestCase
         );
     }
 
-    public function test_assign_editor_rejects_ineligible_accounts_null_and_nonexistent_ids(): void
+    public function test_assign_editor_rejects_ineligible_accounts_missing_field_empty_string_and_nonexistent_ids(): void
     {
-        $content = Content::factory()->create(['editor_account_id' => null]);
+        $content = Content::factory()->create(['editor_account_id' => $this->creativeEditor->id]);
 
         $invalidPayloads = [
             'inactive account' => ['editor_account_id' => $this->inactiveCreativeEditor->id],
             'other division account' => ['editor_account_id' => $this->financeAccount->id],
             'account without division' => ['editor_account_id' => $this->unassignedDivisionAccount->id],
             'nonexistent account' => ['editor_account_id' => 999999],
-            'null unassign' => ['editor_account_id' => null],
+            'missing field' => [],
+            'empty string' => ['editor_account_id' => ''],
         ];
 
         foreach ($invalidPayloads as $label => $payload) {
@@ -183,9 +184,110 @@ class ContentEditorAssignmentTest extends TestCase
                 ->assertStatus(422)
                 ->assertJsonValidationErrors(['editor_account_id']);
 
-            $this->assertNull($content->fresh()->editor_account_id, "Failed for case: {$label}");
+            $this->assertSame($this->creativeEditor->id, $content->fresh()->editor_account_id, "Failed for case: {$label}");
         }
 
+        $this->assertSame(0, ContentEvent::query()->where('content_id', $content->id)->count());
+    }
+
+    public function test_unassign_editor_on_active_content_records_history_and_shows_belum_ada_editor(): void
+    {
+        $content = Content::factory()->create([
+            'editor_account_id' => $this->creativeEditor->id,
+            'creative_status' => 'creative:1',
+            'archived' => false,
+        ]);
+
+        $response = $this->actingAs($this->actor)
+            ->patchJson("/api/creative-desk/contents/{$content->id}/editor", [
+                'editor_account_id' => null,
+            ]);
+
+        $response->assertOk()
+            ->assertJsonPath('data.archived', false)
+            ->assertJsonPath('data.editor_account_id', null)
+            ->assertJsonPath('data.editor', null)
+            ->assertJsonPath('data.editor_label', 'Belum ada Editor')
+            ->assertJsonPath('data.creative_status', 'creative:1')
+            ->assertJsonCount(1, 'data.assignment_history')
+            ->assertJsonPath('data.assignment_history.0.from_value', (string) $this->creativeEditor->id)
+            ->assertJsonPath('data.assignment_history.0.to_value', null)
+            ->assertJsonPath('data.assignment_history.0.user_id', $this->actor->id);
+
+        // Sending null again when already unassigned is idempotent (no duplicate event).
+        $this->actingAs($this->actor)
+            ->patchJson("/api/creative-desk/contents/{$content->id}/editor", [
+                'editor_account_id' => null,
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.editor_label', 'Belum ada Editor')
+            ->assertJsonCount(1, 'data.assignment_history');
+
+        $this->assertSame(
+            1,
+            ContentEvent::query()->where('content_id', $content->id)->where('field', 'editor_account_id')->count(),
+        );
+
+        // GET /workflow after unassign shows Belum ada Editor and keeps unassign history.
+        $this->actingAs($this->actor)
+            ->getJson("/api/creative-desk/contents/{$content->id}/workflow")
+            ->assertOk()
+            ->assertJsonPath('data.archived', false)
+            ->assertJsonPath('data.editor_account_id', null)
+            ->assertJsonPath('data.editor', null)
+            ->assertJsonPath('data.editor_label', 'Belum ada Editor')
+            ->assertJsonCount(1, 'data.assignment_history')
+            ->assertJsonPath('data.assignment_history.0.from_value', (string) $this->creativeEditor->id)
+            ->assertJsonPath('data.assignment_history.0.to_value', null);
+    }
+
+    public function test_archived_content_is_read_only_for_editor_talent_and_result_link(): void
+    {
+        $initialLink = 'https://drive.google.com/file/d/archived-v1';
+        $initialLinkAt = now()->subDay();
+
+        $content = Content::factory()->archived()->create([
+            'editor_account_id' => $this->creativeEditor->id,
+            'talent_name' => 'talentName:1',
+            'link' => $initialLink,
+            'link_at' => $initialLinkAt,
+            'creative_status' => 'creative:1',
+        ]);
+
+        // Reading archived content workflow remains allowed.
+        $this->actingAs($this->actor)
+            ->getJson("/api/creative-desk/contents/{$content->id}/workflow")
+            ->assertOk()
+            ->assertJsonPath('data.archived', true)
+            ->assertJsonPath('data.editor_account_id', $this->creativeEditor->id)
+            ->assertJsonPath('data.editor_label', 'Dimas Creative')
+            ->assertJsonPath('data.talent_name', 'talentName:1')
+            ->assertJsonPath('data.link', $initialLink);
+
+        $expectedMessage = 'Konten sudah diarsipkan dan tidak dapat diubah.';
+
+        $mutations = [
+            ['editor', ['editor_account_id' => $this->marketingEditor->id]],
+            ['editor', ['editor_account_id' => null]],
+            ['talent', ['talent_name' => 'talentName:2']],
+            ['result-link', ['link' => 'https://drive.google.com/file/d/archived-v2']],
+        ];
+
+        foreach ($mutations as [$endpoint, $payload]) {
+            $this->actingAs($this->actor)
+                ->patchJson("/api/creative-desk/contents/{$content->id}/{$endpoint}", $payload)
+                ->assertStatus(422)
+                ->assertJsonPath('message', $expectedMessage)
+                ->assertJsonPath('errors.content.0', $expectedMessage);
+        }
+
+        $fresh = $content->fresh();
+        $this->assertTrue($fresh->archived);
+        $this->assertSame($this->creativeEditor->id, $fresh->editor_account_id);
+        $this->assertSame('talentName:1', $fresh->talent_name);
+        $this->assertSame($initialLink, $fresh->link);
+        $this->assertSame($initialLinkAt->toDateTimeString(), $fresh->link_at->toDateTimeString());
+        $this->assertSame('creative:1', $fresh->creative_status);
         $this->assertSame(0, ContentEvent::query()->where('content_id', $content->id)->count());
     }
 
@@ -222,7 +324,9 @@ class ContentEditorAssignmentTest extends TestCase
         $this->actingAs($this->actor)
             ->getJson("/api/creative-desk/contents/{$content->id}/workflow")
             ->assertOk()
+            ->assertJsonPath('data.archived', false)
             ->assertJsonPath('data.editor_account_id', null)
+            ->assertJsonPath('data.editor_label', 'Belum ada Editor')
             ->assertJsonPath('data.editor', null)
             ->assertJsonPath('data.talent_name', null)
             ->assertJsonPath('data.talent', null)

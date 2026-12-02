@@ -9,6 +9,7 @@ use App\Models\Division;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class ContentWorkflowService
 {
@@ -55,10 +56,12 @@ class ContentWorkflowService
         return $this->loadWorkflowRelations($content);
     }
 
-    public function assignEditor(Content $content, int $editorAccountId, Account $actor): Content
+    public function assignEditor(Content $content, ?int $editorAccountId, Account $actor): Content
     {
         return DB::transaction(function () use ($content, $editorAccountId, $actor): Content {
             $locked = Content::query()->lockForUpdate()->findOrFail($content->id);
+            $this->assertNotArchived($locked);
+
             $previousEditorId = $locked->editor_account_id;
 
             if ($previousEditorId !== $editorAccountId) {
@@ -71,7 +74,7 @@ class ContentWorkflowService
                     'user_id' => $actor->id,
                     'field' => 'editor_account_id',
                     'from_value' => $previousEditorId === null ? null : (string) $previousEditorId,
-                    'to_value' => (string) $editorAccountId,
+                    'to_value' => $editorAccountId === null ? null : (string) $editorAccountId,
                     'reason' => null,
                     'at' => now(),
                 ]);
@@ -83,19 +86,26 @@ class ContentWorkflowService
 
     public function updateTalent(Content $content, ?string $talentNameOptionId): Content
     {
-        if ($content->talent_name !== $talentNameOptionId) {
-            $content->forceFill([
-                'talent_name' => $talentNameOptionId,
-            ])->save();
-        }
+        return DB::transaction(function () use ($content, $talentNameOptionId): Content {
+            $locked = Content::query()->lockForUpdate()->findOrFail($content->id);
+            $this->assertNotArchived($locked);
 
-        return $this->loadWorkflowRelations($content->fresh());
+            if ($locked->talent_name !== $talentNameOptionId) {
+                $locked->forceFill([
+                    'talent_name' => $talentNameOptionId,
+                ])->save();
+            }
+
+            return $this->loadWorkflowRelations($locked->fresh());
+        });
     }
 
     public function updateResultLink(Content $content, string $link, Account $actor): Content
     {
         return DB::transaction(function () use ($content, $link, $actor): Content {
             $locked = Content::query()->lockForUpdate()->findOrFail($content->id);
+            $this->assertNotArchived($locked);
+
             $previousLink = $locked->link;
 
             if ($previousLink !== $link) {
@@ -119,6 +129,15 @@ class ContentWorkflowService
 
             return $this->loadWorkflowRelations($locked->fresh());
         });
+    }
+
+    private function assertNotArchived(Content $content): void
+    {
+        if ($content->archived) {
+            throw ValidationException::withMessages([
+                'content' => ['Konten sudah diarsipkan dan tidak dapat diubah.'],
+            ]);
+        }
     }
 
     private function loadWorkflowRelations(Content $content): Content

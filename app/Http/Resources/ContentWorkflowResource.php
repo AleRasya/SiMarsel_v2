@@ -20,7 +20,9 @@ class ContentWorkflowResource extends JsonResource
         return [
             'id' => $this->id,
             'title' => $this->title,
+            'archived' => (bool) $this->archived,
             'editor_account_id' => $this->editor_account_id,
+            'editor_label' => $this->editor?->fullname ?? 'Belum ada Editor',
             'editor' => $this->editor !== null ? [
                 'id' => $this->editor->id,
                 'fullname' => $this->editor->fullname,

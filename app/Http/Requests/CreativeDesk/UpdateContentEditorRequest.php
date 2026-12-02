@@ -20,7 +20,7 @@ class UpdateContentEditorRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'editor_account_id' => ['required', 'integer', 'min:1'],
+            'editor_account_id' => ['present', 'nullable', 'integer', 'min:1'],
         ];
     }
 
@@ -29,6 +29,18 @@ class UpdateContentEditorRequest extends FormRequest
         return [
             function (Validator $validator) use ($workflowService): void {
                 if ($validator->errors()->has('editor_account_id')) {
+                    return;
+                }
+
+                // Only explicit JSON null unassigns the editor; empty strings converted by ConvertEmptyStringsToNull are rejected.
+                $rawPayload = json_decode($this->getContent(), true);
+                if (is_array($rawPayload) && array_key_exists('editor_account_id', $rawPayload) && $rawPayload['editor_account_id'] === '') {
+                    $validator->errors()->add('editor_account_id', 'ID Editor tidak valid.');
+
+                    return;
+                }
+
+                if ($this->input('editor_account_id') === null) {
                     return;
                 }
 
@@ -60,7 +72,7 @@ class UpdateContentEditorRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'editor_account_id.required' => 'Editor wajib dipilih.',
+            'editor_account_id.present' => 'Field editor_account_id wajib disertakan.',
             'editor_account_id.integer' => 'ID Editor tidak valid.',
             'editor_account_id.min' => 'ID Editor tidak valid.',
         ];
