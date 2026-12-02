@@ -74,6 +74,7 @@ async function tasklistPage(routes, sessionUser = PIC, apiReady = 'false') {
 
     const http = await load('http.js');
     const workflow = await load('pages/tasks/workflow.js');
+    const evidence = await load('pages/tasks/evidence.js');
     const services = await load('services/tasks.js', { env: { VITE_TASK_API_READY: apiReady } });
     const page = await load('pages/tasks/index.js');
     const alpine = synthetic({
@@ -91,9 +92,10 @@ async function tasklistPage(routes, sessionUser = PIC, apiReady = 'false') {
         '../http': http,
         '../../services/tasks': services,
         './workflow': workflow,
+        './evidence': evidence,
     })[specifier];
 
-    for (const module of [http, workflow, services, page]) await module.link(resolve);
+    for (const module of [http, workflow, evidence, services, page]) await module.link(resolve);
     await page.evaluate();
 
     // Alpine merges nested x-data scopes: the detail panel reads and calls the Tasklist parent.
@@ -2643,4 +2645,79 @@ test('After a send succeeds the thread follows the backend: a comment saved whil
     assert.equal(view.commentState, 'ready', 'the thread that failed to load is shown after the send');
     assert.deepEqual([...view.comments].map(({ content }) => content), ['Mohon cek ulang.', 'Draf pertama', 'Draf yang diperbaiki']);
     assert.equal(commentPosts(requests).length, 2);
+});
+
+test('The evidence form follows the backend limits from meta and rejects a wrong type or size before sending', async () => {
+    const { board, detail: createDetail, requests } = await tasklistPage({
+        'GET /api/tasks': () => ({ json: { data: [task({ status: 'in_progress' })], meta: { status_counts: {} } } }),
+        'GET /api/tasks/7': () => ({ json: { data: task({ status: 'in_progress', evidence: [] }) } }),
+    });
+    await board.load();
+    board.detailId = 7;
+    const panel = createDetail();
+    await panel.open(7);
+
+    // Without meta the defaults equal the backend rules: no webp, xls, ppt, or zip.
+    assert.equal(panel.evidenceAccept, '.pdf,.doc,.docx,.jpg,.jpeg,.png');
+    assert.equal(panel.evidenceHint, 'PDF, DOC, DOCX, JPG, JPEG, PNG · maks. 10 MB');
+
+    board.meta = { evidence: { extensions: ['pdf', 'png'], max_kilobytes: 500, max_size_label: '500 KB' } };
+    assert.equal(panel.evidenceAccept, '.pdf,.png');
+    assert.equal(panel.evidenceHint, 'PDF, PNG · maks. 500 KB');
+
+    panel.setEvidenceFile({ name: 'laporan.xlsx', size: 100 });
+    assert.match(panel.evidenceErrors.file, /Jenis file tidak didukung/);
+    panel.setEvidenceFile({ name: 'foto.png', size: 600 * 1024 });
+    assert.equal(panel.evidenceErrors.file, 'Ukuran file maksimal 500 KB.');
+    panel.setEvidenceFile({ name: 'foto.png', size: 400 * 1024 });
+    assert.deepEqual({ ...panel.evidenceErrors }, {});
+
+    panel.setEvidenceFile({ name: 'laporan.xlsx', size: 100 });
+    await panel.sendEvidence();
+    assert.equal(requests.filter(({ method, url }) => method === 'POST' && url === '/api/tasks/7/evidences').length, 0, 'an invalid file is not sent');
+});
+
+test('The evidence form explains why it is hidden: not a PIC, or a status that no longer accepts evidence', async () => {
+    let current = task({ status: 'ready_review', evidence: [] });
+    const { board, detail: createDetail } = await tasklistPage({
+        'GET /api/tasks': () => ({ json: { data: [current], meta: { status_counts: {} } } }),
+        'GET /api/tasks/7': () => ({ json: { data: current } }),
+        'GET /api/tasks/7/activities': () => ({ json: { data: [] } }),
+    }, PIC);
+    board.detailId = 7;
+    const panel = createDetail();
+    await panel.open(7);
+
+    assert.equal(panel.canSubmitEvidence, false);
+    assert.match(panel.evidenceLock, /tidak dapat ditambahkan saat tugas berstatus/);
+
+    current = task({ status: 'backlog', evidence: [] });
+    await panel.open(7);
+    assert.equal(panel.canSubmitEvidence, true, 'Back Log accepts evidence, as the backend does');
+
+    current = task({ status: 'in_progress', pics: [{ id: 999, fullname: 'PIC Lain' }], evidence: [] });
+    await panel.open(7);
+    assert.equal(panel.canSubmitEvidence, false);
+    assert.match(panel.evidenceLock, /Hanya PIC aktif/);
+});
+
+test('Evidence of every PIC is listed once and only the own one is marked', async () => {
+    const own = { id: 1, task_id: 7, type: 'file', kind: 'document', file_name: 'a.pdf', file_url: '/x', submitter: { id: PIC.id, fullname: 'Saya' }, can_delete: true, created_at: '2026-11-11T02:00:00Z' };
+    const other = { id: 2, task_id: 7, type: 'link', kind: 'link', url: 'https://drive.example.com/a', submitter: { id: 999, fullname: 'PIC Lain' }, can_delete: false, created_at: '2026-11-11T03:00:00Z' };
+    const { board, detail: createDetail } = await tasklistPage({
+        'GET /api/tasks': () => ({ json: { data: [task({ status: 'in_progress' })], meta: { status_counts: {} } } }),
+        'GET /api/tasks/7': () => ({ json: { data: task({ status: 'in_progress', pics: [{ id: PIC.id, fullname: 'Saya' }, { id: 999, fullname: 'PIC Lain' }], evidence: [other, own] }) } }),
+    });
+    await board.load();
+    board.detailId = 7;
+    const panel = createDetail();
+    await panel.open(7);
+
+    assert.deepEqual([...panel.evidences].map(({ id }) => id), [2, 1]);
+    assert.equal(panel.isOwnEvidence(own), true);
+    assert.equal(panel.isOwnEvidence(other), false);
+    assert.equal(panel.linkHost(other.url), 'drive.example.com');
+    assert.equal(panel.evidenceKind(other), 'link');
+    assert.equal(panel.formatFileSize(1536), '2 KB');
+    assert.equal(panel.formatFileSize(5.5 * 1024 * 1024), '5.5 MB');
 });

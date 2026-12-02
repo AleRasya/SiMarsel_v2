@@ -44,6 +44,18 @@ import {
     transitionRule,
     userContext,
 } from './workflow';
+import {
+    documentLabel,
+    evidenceAccept,
+    evidenceHint,
+    evidenceKind,
+    evidenceLockReason,
+    evidenceRules,
+    evidenceTitle,
+    fileError,
+    formatFileSize,
+    linkHost,
+} from './evidence';
 
 const VIEWS = ['board', 'table', 'timeline', 'calendar'];
 const TASK_SCOPES = ['all_tasks', 'my_tasks'];
@@ -166,9 +178,6 @@ const emptyPeriodFilter = () => ({
     startDate: '',
     endDate: '',
 });
-
-const EVIDENCE_MAX_MB = 10;
-const EVIDENCE_EXTENSIONS = ['pdf', 'jpg', 'jpeg', 'png', 'webp', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'zip'];
 
 const conflictMessage = 'Tugas ini sudah diperbarui oleh pengguna lain. Data terbaru dimuat ulang, silakan periksa kembali.';
 
@@ -1360,7 +1369,14 @@ Alpine.data('taskDetail', () => ({
     },
 
     get canSubmitEvidence() {
-        return this.isPicOfTask && ['todo', 'in_progress'].includes(this.task?.status);
+        return Boolean(this.task) && this.evidenceLock === '';
+    },
+
+    // Alasan form evidence tidak tersedia (bukan PIC aktif, atau status tidak lagi menerima evidence); '' bila tersedia.
+    get evidenceLock() {
+        if (!this.task) return '';
+
+        return evidenceLockReason({ isPic: this.isPicOfTask, status: this.task.status, statusLabel: statusOf(this.task.status).label });
     },
 
     // --- Edit informasi utama (TASK-03 C) -----------------------------------------------------
@@ -1643,14 +1659,62 @@ Alpine.data('taskDetail', () => ({
         }
     },
 
-    // --- Evidence (TASK-06) ---------------------------------------------------------------------
+    // --- Evidence (TASK-06, STEAM-264) -----------------------------------------------------------
 
-    evidenceAccept: EVIDENCE_EXTENSIONS.map((extension) => `.${extension}`).join(','),
-    evidenceHint: `${EVIDENCE_EXTENSIONS.join(', ').toUpperCase()} · maks. ${EVIDENCE_MAX_MB} MB`,
+    evidenceDragging: false,
+
+    get evidenceRules() {
+        return evidenceRules(this.meta);
+    },
+
+    get evidenceAccept() {
+        return evidenceAccept(this.evidenceRules);
+    },
+
+    get evidenceHint() {
+        return evidenceHint(this.evidenceRules);
+    },
+
+    get evidenceFileSize() {
+        return this.evidenceForm.file ? formatFileSize(this.evidenceForm.file.size) : '';
+    },
+
+    evidenceKind,
+    evidenceTitle,
+    documentLabel,
+    formatFileSize,
+    linkHost,
+
+    // Evidence milik pengguna yang sedang melihat (ditandai "Anda" agar tidak tertukar pada tugas Multi-PIC).
+    isOwnEvidence(evidence) {
+        return evidence.submitter?.id !== undefined && evidence.submitter?.id === this.user?.id;
+    },
+
+    setEvidenceFile(file) {
+        this.evidenceForm.file = file ?? null;
+        this.evidenceErrors = {};
+        // Kesalahan format atau ukuran langsung terlihat saat file dipilih, bukan baru setelah Kirim.
+        if (file) {
+            const error = fileError(file, this.evidenceRules);
+            if (error) this.evidenceErrors = { file: error };
+        }
+    },
 
     pickEvidence(event) {
-        this.evidenceForm.file = event.target.files[0] ?? null;
+        this.setEvidenceFile(event.target.files[0] ?? null);
+    },
+
+    dropEvidence(event) {
+        this.evidenceDragging = false;
+        if (this.sendingEvidence) return;
+        this.evidenceForm.type = 'file';
+        this.setEvidenceFile(event.dataTransfer?.files?.[0] ?? null);
+    },
+
+    clearEvidenceFile() {
+        this.evidenceForm.file = null;
         this.evidenceErrors = {};
+        if (this.$refs.evidenceFile) this.$refs.evidenceFile.value = '';
     },
 
     validateEvidence() {
@@ -1658,10 +1722,8 @@ Alpine.data('taskDetail', () => ({
         const { type, file, url } = this.evidenceForm;
 
         if (type === 'file') {
-            const extension = file?.name.split('.').pop()?.toLowerCase();
-            if (!file) errors.file = 'Pilih file evidence.';
-            else if (!EVIDENCE_EXTENSIONS.includes(extension)) errors.file = `Format .${extension} tidak diperbolehkan.`;
-            else if (file.size > EVIDENCE_MAX_MB * 1024 * 1024) errors.file = `Ukuran file maksimal ${EVIDENCE_MAX_MB} MB.`;
+            const error = fileError(file, this.evidenceRules);
+            if (error) errors.file = error;
         } else if (!isValidUrl(url.trim())) {
             errors.url = 'Masukkan tautan lengkap yang valid, diawali http:// atau https://.';
         }
