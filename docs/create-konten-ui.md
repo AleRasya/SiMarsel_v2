@@ -1,11 +1,11 @@
-# Dokumentasi UI Modul Create Konten (SAV-37)
+# Dokumentasi UI Modul Create Konten (SAV-37 & SAV-40)
 
-Dokumen ini merangkum arsitektur komponen, aturan pemisahan field form, interaksi UI, serta skenario pengujian untuk halaman **Create Konten** di SiMarsel V2 (subtask `SAV-37` pada parent `SAV-11`).
+Dokumen ini merangkum arsitektur komponen, aturan pemisahan field form, kontrol produksi & penugasan, interaksi UI, serta skenario pengujian untuk halaman **Create Konten** di SiMarsel V2 (subtask `SAV-37` pada parent `SAV-11` dan subtask `SAV-40` pada parent `SAV-12`).
 
 ## 1. Struktur File & Komponen
 
 - **Route:** `GET /creative-desk/create-konten` (`creative-desk.create-konten.index`) di [routes/web.php](../routes/web.php), dilindungi middleware `auth` SiMarsel.
-- **Navigasi:** Grup menu `CreativeDesk` -> `Create Konten` di [app/View/Components/Sidebar.php](../app/View/Components/Sidebar.php).
+- **Navigasi:** Section `CreativeDesk` dengan menu langsung `Dashboard` dan `Create Konten` di [app/View/Components/Sidebar.php](../app/View/Components/Sidebar.php), serta tombol tema Terang/Gelap khusus CreativeDesk di sidebar pada [resources/views/components/sidebar.blade.php](../resources/views/components/sidebar.blade.php).
 - **Blade Views:**
   - [resources/views/pages/create-konten/index.blade.php](../resources/views/pages/create-konten/index.blade.php): Shell utama yang mengelola perpindahan tampilan `worksheet`, `form`, dan `detail` dengan dukungan tema Terang/Gelap (`localStorage`) dan transisi halus.
   - [resources/views/pages/create-konten/components/worksheet.blade.php](../resources/views/pages/create-konten/components/worksheet.blade.php): Daftar konten (tabel 10 kolom untuk Desktop + kartu responsif untuk Mobile), summary strip, bar filter dengan custom popover (Apps, Periode WIB, Status Produksi, Editor, Divisi, Deadline, Reset filter), pagination, dan 5 UI states.
@@ -34,18 +34,24 @@ Dokumen ini merangkum arsitektur komponen, aturan pemisahan field form, interaks
   - Field wajib `Apps` dan `Judul konten`, serta format tanggal `YYYY-MM-DD` divalidasi sebelum submit dengan banner error dan pesan inline.
   - Menghapus baris tahapan/slide yang sudah terisi memunculkan dialog konfirmasi `Hapus baris?`.
   - Menutup form yang sudah diubah memunculkan dialog konfirmasi `Tutup tanpa menyimpan?`.
-- **Batasan Scope (`SAV-37`):**
-  - Label UI memakai `Status Produksi` untuk `contents.creative_status` tanpa menambah status baru.
-  - Interaksi ubah Editor/badge Divisi/Link Hasil/Status Produksi merupakan scope `SAV-40`; dialog alasan ubah deadline merupakan scope `SAV-44`; integrasi endpoint API CRUD merupakan scope `SAV-38`; deep-link Dashboard merupakan scope `SAV-46`.
+- **Kontrol Produksi & Penugasan (`SAV-40`):**
+  - **Editor Picker & Badge Divisi:** Popover pemilih Editor di Detail Konten menampilkan daftar kandidat dari backend (`options.editorCandidates`) beserta badge divisi (`Creative`, `Marketing`, `Tanpa Divisi`), tanpa menyaring eligibility sendiri di frontend. Menyediakan empty state *"Tidak ada kandidat Editor yang tersedia"*, tampilan rapi untuk Editor historis nonaktif (`Nonaktif`), serta opsi *"Kosongkan penugasan"*. Badge divisi juga tampil konsisten pada tabel Desktop, kartu Mobile Worksheet, dan right-rail Resume Konten.
+  - **Talent (Model / On-Camera):** Kontrol ubah Talent & Status Take tampil khusus pada tipe **Video** sebagai informasi model/on-camera (bukan akun pengguna); untuk Carousel & Singlepost tetap *"Tidak perlu"*.
+  - **Link Hasil (1 kolom per konten):** Editor URL inline pada kartu `Link Hasil` dengan validasi format `http://` atau `https://`, tombol `Buka`, serta isolasi pembaruan (tidak mengubah field konten lain).
+  - **Status Produksi (`contents.creative_status`):** Popover ubah `Status Produksi` mempertahankan daftar status existing tanpa membuat status baru.
+  - **UI States Workflow:** Menyediakan state `saving` (indikator memuat), `empty` (tidak ada kandidat Editor), `error` (banner gagal + `Coba lagi`), dan `success` (toast notifikasi). Konten berstatus `archived` tetap read-only. Panel `Riwayat Konten` existing dipertahankan tanpa membuat panel riwayat assignment baru.
+- **Batasan Scope (`SAV-37` & `SAV-40`):**
+  - Integrasi API CRUD/filter merupakan scope `SAV-38`; integrasi API Editor/Link Hasil/Status Produksi merupakan scope `SAV-41`; dialog alasan ubah deadline merupakan scope `SAV-44`; integrasi History API merupakan scope `SAV-50`; deep-link Dashboard merupakan scope `SAV-46`.
 
 ## 4. Skenario Pengujian UI
 
-1. **Akses & Navigasi (`tests/Feature/Web/CreateKontenPageTest.php`):**
+1. **Akses, Navigasi & Kontrol UI (`tests/Feature/Web/CreateKontenPageTest.php`):**
    - Guest mengakses `/creative-desk/create-konten` -> redirect ke `/login`.
-   - Manager & Employee login -> halaman merender sidebar `CreativeDesk` / `Create Konten`, root `x-data="createKonten"`, label `Status Produksi`, 3 tipe konten, `Resume konten`, `Riwayat Konten`, dan dialog konfirmasi.
-2. **State, Filter & Payload (`tests/Frontend/create-konten.test.mjs`):**
+   - Manager & Employee login -> halaman merender sidebar `CreativeDesk` / `Create Konten`, tombol tema sidebar, root `x-data="createKonten"`, label `Status Produksi`, 3 tipe konten, `Resume konten`, `Riwayat Konten`, dialog konfirmasi, serta kontrol `SAV-40` (Editor Picker, empty state kandidat Editor, Status Produksi, Talent Model/On-Camera, dan 1 kolom Link Hasil).
+2. **State, Filter, Payload & Workflow (`tests/Frontend/create-konten.test.mjs`):**
    - Filter berdasarkan tipe, pencarian kode/judul, Apps, Status Produksi, Editor, Divisi (termasuk `Tanpa Divisi`), dan Deadline.
    - Validasi menolak Apps kosong, Judul kosong, atau format deadline tidak valid.
    - Payload Carousel dan Singlepost selalu mengosongkan `talent_name` dan `talent_status` (`null`) serta tidak membawa field milik tipe lain.
-   - Mode Edit mengunci tipe konten dan memetakan field sesuai tipe.
-   - Perhitungan progress `Kelengkapan` dan format tanggal WIB berjalan akurat untuk seluruh tipe.
+   - Validasi URL `Link Hasil` menerima kosong (`null`) dan `http://`/`https://`, menolak format tidak valid; update Link Hasil tidak mengubah field konten lain.
+   - Penugasan Editor hanya menerima kandidat yang ada di daftar backend (atau `null`), dan update `Status Produksi` hanya menerima status existing.
+   - Update Talent berlaku khusus Video dan tetap `null` untuk Carousel/Singlepost.

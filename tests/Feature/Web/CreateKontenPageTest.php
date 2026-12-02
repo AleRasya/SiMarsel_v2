@@ -45,6 +45,7 @@ class CreateKontenPageTest extends TestCase
                 ->assertOk()
                 ->assertSee('CreativeDesk')
                 ->assertSee('Create Konten')
+                ->assertSee('toggleCreativeDeskTheme()', false)
                 ->assertSee('x-data="createKonten"', false)
                 ->assertSee('Status Produksi')
                 ->assertSee('Video')
@@ -56,7 +57,13 @@ class CreateKontenPageTest extends TestCase
                 ->assertSee('Riwayat Konten')
                 ->assertSee('Tutup tanpa menyimpan?')
                 ->assertSee('Hapus baris?')
-                ->assertSee('Muat Ulang');
+                ->assertSee('Muat Ulang')
+                ->assertSee('Pilih Editor')
+                ->assertSee('Tidak ada kandidat Editor yang tersedia')
+                ->assertSee('Ubah Status Produksi')
+                ->assertSee('Talent (Model / On-Camera)')
+                ->assertSee('Kelola Link Hasil')
+                ->assertSee('URL Link Hasil');
         }
     }
 }

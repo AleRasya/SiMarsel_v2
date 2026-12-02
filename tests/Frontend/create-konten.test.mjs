@@ -2,6 +2,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { INITIAL_CONTENTS, INITIAL_OPTIONS } from '../../resources/js/pages/create-konten/fixtures.js';
 import {
+    applyCreativeStatus,
+    applyEditorAssignment,
+    applyResultLink,
+    applyTalentUpdate,
     buildContentPayload,
     computeCompletion,
     contentToForm,
@@ -11,6 +15,7 @@ import {
     formatReadableDate,
     hasActiveFilters,
     validateContentForm,
+    validateResultLink,
 } from '../../resources/js/pages/create-konten/state.js';
 
 test('filterContents filters by type, search, app, status, editor, division, and deadline', () => {
@@ -125,4 +130,61 @@ test('formatReadableDate formats YYYY-MM-DD and handles empty deadline', () => {
     assert.equal(formatReadableDate(''), 'Belum ditetapkan');
     assert.equal(formatReadableDate(null), 'Belum ditetapkan');
     assert.equal(formatReadableDate('2026-11-30'), 'Senin, 30 Nov 2026');
+});
+
+test('validateResultLink allows empty or http/https URLs and rejects invalid ones', () => {
+    assert.equal(validateResultLink(''), null);
+    assert.equal(validateResultLink('   '), null);
+    assert.equal(validateResultLink('https://drive.google.com/file/d/abc'), null);
+    assert.equal(validateResultLink('http://example.com/hasil'), null);
+    assert.ok(validateResultLink('not-a-url'));
+    assert.ok(validateResultLink('javascript:alert(1)'));
+});
+
+test('applyEditorAssignment only accepts backend candidates or null without altering other fields', () => {
+    const sample = structuredClone(INITIAL_CONTENTS[0]);
+    const candidates = INITIAL_OPTIONS.editorCandidates;
+
+    const assigned = applyEditorAssignment(sample, 105, candidates);
+    assert.equal(assigned.editor_account_id, 105);
+    assert.equal(assigned.title, sample.title);
+    assert.equal(assigned.link, sample.link);
+
+    const rejectedInactive = applyEditorAssignment(assigned, 103, candidates);
+    assert.equal(rejectedInactive.editor_account_id, 105);
+
+    const cleared = applyEditorAssignment(assigned, null, candidates);
+    assert.equal(cleared.editor_account_id, null);
+});
+
+test('applyResultLink updates only link fields without mutating other content properties', () => {
+    const sample = structuredClone(INITIAL_CONTENTS[0]);
+    const updated = applyResultLink(sample, 'https://drive.google.com/file/d/baru', '2026-12-02 09:20 WIB');
+    assert.equal(updated.link, 'https://drive.google.com/file/d/baru');
+    assert.equal(updated.link_at, '2026-12-02 09:20 WIB');
+    assert.equal(updated.editor_account_id, sample.editor_account_id);
+    assert.equal(updated.creative_status, sample.creative_status);
+
+    const cleared = applyResultLink(updated, '');
+    assert.equal(cleared.link, null);
+    assert.equal(cleared.link_at, null);
+});
+
+test('applyCreativeStatus only accepts existing statuses and applyTalentUpdate restricts to Video', () => {
+    const video = structuredClone(INITIAL_CONTENTS.find((c) => c.type === 'Video'));
+    const carousel = structuredClone(INITIAL_CONTENTS.find((c) => c.type === 'Carousel'));
+
+    const validStatus = applyCreativeStatus(video, 'creative:4', INITIAL_OPTIONS.creativeStatuses);
+    assert.equal(validStatus.creative_status, 'creative:4');
+
+    const invalidStatus = applyCreativeStatus(validStatus, 'creative:99', INITIAL_OPTIONS.creativeStatuses);
+    assert.equal(invalidStatus.creative_status, 'creative:4');
+
+    const updatedVideo = applyTalentUpdate(video, 'talentName:2', 'talent:1');
+    assert.equal(updatedVideo.talent_name, 'talentName:2');
+    assert.equal(updatedVideo.talent_status, 'talent:1');
+
+    const untouchedCarousel = applyTalentUpdate(carousel, 'talentName:1', 'talent:1');
+    assert.equal(untouchedCarousel.talent_name, null);
+    assert.equal(untouchedCarousel.talent_status, null);
 });

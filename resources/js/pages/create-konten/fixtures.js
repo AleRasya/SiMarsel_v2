@@ -49,6 +49,12 @@ export const INITIAL_OPTIONS = {
         { id: 105, fullname: 'Editor 05', division_id: 2, division_name: 'Marketing', active: true },
         { id: 106, fullname: 'Editor 06', division_id: null, division_name: null, active: true },
     ],
+    editorCandidates: [
+        { id: 101, fullname: 'Editor 01', division_id: 1, division_name: 'Creative', active: true },
+        { id: 102, fullname: 'Editor 02', division_id: 1, division_name: 'Creative', active: true },
+        { id: 104, fullname: 'Editor 04', division_id: 1, division_name: 'Creative', active: true },
+        { id: 105, fullname: 'Editor 05', division_id: 2, division_name: 'Marketing', active: true },
+    ],
 };
 
 export const INITIAL_CONTENTS = [

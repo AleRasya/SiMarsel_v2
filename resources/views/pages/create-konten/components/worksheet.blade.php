@@ -678,13 +678,16 @@
                                 <td class="px-3 py-3 whitespace-nowrap">
                                     <p
                                         class="font-medium"
-                                        :class="!editorObj(item.editor_account_id) || editorObj(item.editor_account_id)?.active === false ? (darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]') : ''"
+                                        :class="!editorObj(item.editor_account_id) || editorObj(item.editor_account_id)?.active === false ? 'text-tile-sub' : ''"
                                         x-text="editorObj(item.editor_account_id)?.fullname ?? 'Belum ditugaskan'"
                                     ></p>
-                                    <p x-show="editorObj(item.editor_account_id)" class="text-[11px]" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">
-                                        <span x-show="editorObj(item.editor_account_id)?.active === false">Nonaktif · </span>
-                                        <span x-text="editorObj(item.editor_account_id)?.division_name ?? 'Tanpa Divisi'"></span>
-                                    </p>
+                                    <p
+                                        x-show="editorObj(item.editor_account_id)"
+                                        class="mt-0.5 text-xs text-tile-sub"
+                                        x-text="editorObj(item.editor_account_id)?.active === false
+                                            ? `${editorObj(item.editor_account_id)?.division_name ?? 'Tanpa Divisi'} · Nonaktif`
+                                            : (editorObj(item.editor_account_id)?.division_name ?? 'Tanpa Divisi')"
+                                    ></p>
                                 </td>
 
                                 <td class="px-3 py-3 whitespace-nowrap" :class="item.type !== 'Video' ? (darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]') : ''" x-text="item.type === 'Video' ? optionLabel('talentNames', item.talent_name) : 'Tidak perlu'"></td>
@@ -774,9 +777,23 @@
 
                     <h2 class="text-sm font-bold" x-text="item.title"></h2>
 
-                    <div class="space-y-1 text-xs" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">
-                        <p x-text="`Editor: ${editorObj(item.editor_account_id) ? `${editorObj(item.editor_account_id).fullname} (${editorObj(item.editor_account_id).division_name ?? 'Tanpa Divisi'})` : 'Belum ditugaskan'} · Talent: ${item.type === 'Video' ? optionLabel('talentNames', item.talent_name) : 'Tidak perlu'}`"></p>
-                        <p x-text="`Deadline: ${item.upload_date ?? 'Belum ditetapkan'}`"></p>
+                    <div class="space-y-1.5 text-xs" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <span>Editor: <strong class="font-semibold" :class="darkMode ? 'text-[#E8EDF2]' : 'text-[#17212B]'" x-text="editorObj(item.editor_account_id)?.fullname ?? 'Belum ditugaskan'"></strong></span>
+                            <span
+                                x-show="editorObj(item.editor_account_id)"
+                                class="inline-flex items-center rounded border px-1.5 py-0.5 text-[10px] font-semibold"
+                                :class="divisionBadgeClass(editorObj(item.editor_account_id)?.division_name)"
+                                x-text="editorObj(item.editor_account_id)?.division_name ?? 'Tanpa Divisi'"
+                            ></span>
+                            <span
+                                x-show="editorObj(item.editor_account_id)?.active === false"
+                                class="inline-flex items-center rounded bg-[#FEF2F2] px-1.5 py-0.5 text-[10px] font-medium text-[#DC2626]"
+                            >
+                                Nonaktif
+                            </span>
+                        </div>
+                        <p x-text="`Talent: ${item.type === 'Video' ? optionLabel('talentNames', item.talent_name) : 'Tidak perlu'} · Deadline: ${item.upload_date ?? 'Belum ditetapkan'}`"></p>
                     </div>
 
                     <div class="flex items-center justify-between border-t pt-2.5 text-xs" :class="darkMode ? 'border-tile-line' : 'border-tile-line'" @click.stop>

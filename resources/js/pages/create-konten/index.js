@@ -1,6 +1,10 @@
 import { showToast } from '../../components/toast';
 import { INITIAL_CONTENTS, INITIAL_OPTIONS } from './fixtures';
 import {
+    applyCreativeStatus,
+    applyEditorAssignment,
+    applyResultLink,
+    applyTalentUpdate,
     buildContentPayload,
     computeCompletion,
     contentToForm,
@@ -10,6 +14,7 @@ import {
     formatReadableDate,
     hasActiveFilters,
     validateContentForm,
+    validateResultLink,
 } from './state';
 
 function createKonten() {
@@ -31,6 +36,14 @@ function createKonten() {
         confirmLeaveOpen: false,
         pendingRowDelete: null,
         openMenu: null,
+        workflowState: 'idle',
+        workflowError: '',
+        editorCandidatesLoading: false,
+        linkEditorOpen: false,
+        linkDraft: '',
+        linkError: '',
+        calendarYear: 2026,
+        calendarMonth: 10,
         periodPreset: 'this_month',
         periodPresets: [
             { id: 'today', label: 'Hari ini', badge: '30 Nov 2026 WIB', range: '2026-11-30 s/d 2026-11-30', start: 30, end: 30 },
@@ -248,7 +261,131 @@ function createKonten() {
             }
             this.selectedId = id;
             this.uiState = 'success';
+            this.workflowState = 'idle';
+            this.workflowError = '';
+            this.linkEditorOpen = false;
+            this.linkDraft = '';
+            this.linkError = '';
+            this.openMenu = null;
             this.view = 'detail';
+        },
+
+        get editorCandidates() {
+            return this.options.editorCandidates ?? [];
+        },
+
+        updateSelectedContent(updater, successTitle, successText) {
+            if (!this.selectedContent || this.selectedContent.archived) {
+                return;
+            }
+            const idx = this.contents.findIndex((item) => item.id === this.selectedContent.id);
+            if (idx === -1) {
+                return;
+            }
+            this.workflowState = 'saving';
+            this.workflowError = '';
+            this.openMenu = null;
+
+            setTimeout(() => {
+                this.contents[idx] = updater(this.contents[idx]);
+                this.workflowState = 'idle';
+                showToast({ title: successTitle, text: successText });
+            }, 120);
+        },
+
+        assignEditor(editorId) {
+            const target = editorId === null ? null : Number(editorId);
+            const candidate = this.editorCandidates.find((ed) => ed.id === target);
+            if (target !== null && !candidate) {
+                this.workflowState = 'error';
+                this.workflowError = 'Kandidat Editor tidak tersedia pada daftar dari sistem.';
+                this.openMenu = null;
+                return;
+            }
+            this.updateSelectedContent(
+                (item) => applyEditorAssignment(item, target, this.editorCandidates),
+                'Editor diperbarui',
+                candidate ? `Konten ditugaskan ke ${candidate.fullname}.` : 'Penugasan Editor dikosongkan.',
+            );
+        },
+
+        updateCreativeStatus(statusId) {
+            const statusObj = this.options.creativeStatuses.find((st) => st.id === statusId);
+            if (!statusObj) {
+                this.workflowState = 'error';
+                this.workflowError = 'Nilai Status Produksi tidak valid.';
+                this.openMenu = null;
+                return;
+            }
+            this.updateSelectedContent(
+                (item) => applyCreativeStatus(item, statusId, this.options.creativeStatuses),
+                'Status Produksi diperbarui',
+                `Status diubah ke ${statusObj.label}.`,
+            );
+        },
+
+        updateTalent(talentName, talentStatus) {
+            if (!this.selectedContent || this.selectedContent.type !== 'Video') {
+                return;
+            }
+            this.updateSelectedContent(
+                (item) => applyTalentUpdate(item, talentName, talentStatus),
+                'Info Talent diperbarui',
+                'Informasi Talent dan Status Take disimpan.',
+            );
+        },
+
+        openLinkEditor() {
+            if (!this.selectedContent || this.selectedContent.archived) {
+                return;
+            }
+            this.linkDraft = this.selectedContent.link ?? '';
+            this.linkError = '';
+            this.linkEditorOpen = true;
+            this.openMenu = null;
+        },
+
+        cancelLinkEditor() {
+            this.linkEditorOpen = false;
+            this.linkError = '';
+            this.linkDraft = '';
+        },
+
+        saveResultLink() {
+            const error = validateResultLink(this.linkDraft);
+            if (error) {
+                this.linkError = error;
+                return;
+            }
+            const nextLink = String(this.linkDraft ?? '').trim();
+            this.linkError = '';
+            this.linkEditorOpen = false;
+            this.updateSelectedContent(
+                (item) => applyResultLink(item, nextLink, 'Baru saja'),
+                nextLink ? 'Link Hasil disimpan' : 'Link Hasil dihapus',
+                nextLink ? 'Tautan hasil produksi berhasil diperbarui.' : 'Tautan hasil produksi dikosongkan.',
+            );
+        },
+
+        retryWorkflow() {
+            this.workflowState = 'idle';
+            this.workflowError = '';
+        },
+
+        divisionBadgeClass(divisionName) {
+            if (divisionName === 'Creative') {
+                return this.darkMode
+                    ? 'bg-[#17293D] text-[#93C5FD] border-[#26415E]'
+                    : 'bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]';
+            }
+            if (divisionName === 'Marketing') {
+                return this.darkMode
+                    ? 'bg-[#122D2B] text-[#6EE7B7] border-[#1F4A46]'
+                    : 'bg-[#ECFDF5] text-[#047857] border-[#A7F3D0]';
+            }
+            return this.darkMode
+                ? 'bg-[#1E293B] text-[#94A3B8] border-[#334155]'
+                : 'bg-[#F1F5F9] text-[#475569] border-[#CBD5E1]';
         },
 
         switchFormType(type) {
@@ -264,6 +401,62 @@ function createKonten() {
                 this.form.talent_status = null;
             }
             this.formDirty = true;
+        },
+
+        selectFormField(field, value) {
+            this.form[field] = value;
+            this.markDirty();
+            delete this.formErrors[field];
+            this.openMenu = null;
+        },
+
+        openDeadlinePicker() {
+            if (this.openMenu === 'form-deadline') {
+                this.openMenu = null;
+                return;
+            }
+            if (this.form.upload_date && /^\d{4}-\d{2}-\d{2}$/.test(this.form.upload_date)) {
+                const [y, m] = this.form.upload_date.split('-').map(Number);
+                this.calendarYear = y;
+                this.calendarMonth = m - 1;
+            } else {
+                const now = new Date();
+                this.calendarYear = now.getFullYear();
+                this.calendarMonth = now.getMonth();
+            }
+            this.openMenu = 'form-deadline';
+        },
+
+        shiftCalendarMonth(delta) {
+            const d = new Date(Date.UTC(this.calendarYear, this.calendarMonth + delta, 1));
+            this.calendarYear = d.getUTCFullYear();
+            this.calendarMonth = d.getUTCMonth();
+        },
+
+        get calendarMonthLabel() {
+            const months = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+            return `${months[this.calendarMonth]} ${this.calendarYear}`;
+        },
+
+        get calendarLeadingBlanks() {
+            const firstDay = new Date(Date.UTC(this.calendarYear, this.calendarMonth, 1)).getUTCDay();
+            return firstDay === 0 ? 6 : firstDay - 1;
+        },
+
+        get calendarDays() {
+            const total = new Date(Date.UTC(this.calendarYear, this.calendarMonth + 1, 0)).getUTCDate();
+            const ym = `${this.calendarYear}-${String(this.calendarMonth + 1).padStart(2, '0')}`;
+            return Array.from({ length: total }, (_, idx) => {
+                const day = idx + 1;
+                return { day, iso: `${ym}-${String(day).padStart(2, '0')}` };
+            });
+        },
+
+        pickFormDeadline(iso) {
+            this.form.upload_date = iso;
+            this.markDirty();
+            delete this.formErrors.upload_date;
+            this.openMenu = null;
         },
 
         markDirty() {
