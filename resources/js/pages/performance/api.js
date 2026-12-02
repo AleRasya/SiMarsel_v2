@@ -47,6 +47,20 @@ export function fetchPaymentMethods(query) {
 }
 
 /**
+ * Status Transaksi (FIX-09, docs/api/transaction-composition.md).
+ */
+export function fetchTransactionStatuses(query) {
+    return get('transaction-statuses', query);
+}
+
+/**
+ * Perdana vs Perpanjangan (FIX-09). The metric is `success_payments` (default) or `revenue`.
+ */
+export function fetchProductTypes(query, { metric = null } = {}) {
+    return get('product-types', query, { metric });
+}
+
+/**
  * Jam Ramai Pembelian (FIX-12) reads `hourly`. A null day is Semua Hari.
  */
 export function fetchPurchaseTimes(query, { dayOfWeek = null } = {}) {
