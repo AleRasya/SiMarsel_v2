@@ -31,6 +31,10 @@ class Sidebar extends Component
             'Penjualan & Pemasaran' => [
                 $this->link('Manajemen Promo', 'ticket', 'promo.index', ['viewAny', PromoCode::class]),
             ],
+            'CreativeDesk' => [
+                $this->link('Dashboard', 'grid', null),
+                $this->link('Create Konten', 'file', 'creative-desk.create-konten.index'),
+            ],
             'Sistem' => [
                 $this->link('Manajemen Organisasi', 'users', 'settings.index', ['viewAny', Account::class]),
                 $this->link('Integrasi Markaz', 'repeat', 'markaz.index', ['manage-markaz-integration', null]),
