@@ -38,6 +38,11 @@ class CreativeDeskDashboardRepository
     private const KPI_DATE_COLUMNS = ['work_date', 'upload_date'];
 
     /**
+     * @var list<string>
+     */
+    private const CONTENT_STAFF_COLUMNS = ['marketing_user_id', 'editor_account_id'];
+
+    /**
      * Active Apps options from options(key=app), isolated from platforms.
      *
      * @return Collection<int, object>
@@ -215,6 +220,90 @@ class CreativeDeskDashboardRepository
 
                 $this->applyContentDimensions($sub, $filter);
             });
+        }
+
+        return $query;
+    }
+
+    /**
+     * Option IDs for script Ready status resolved via semantic instead of hardcoded IDs.
+     *
+     * @return list<string>
+     */
+    public function readyScriptOptionIds(): array
+    {
+        return DB::table('options')
+            ->where('key', CreativeDeskDashboardFilter::OPTION_KEY_SCRIPT)
+            ->where('semantic', CreativeDeskDashboardFilter::SCRIPT_READY_SEMANTIC)
+            ->pluck('id')
+            ->map(fn ($id) => (string) $id)
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Account rows with optional division metadata ordered by fullname then id (retains inactive accounts).
+     *
+     * @param  list<int>  $accountIds
+     * @return Collection<int, object>
+     */
+    public function accountsByIds(array $accountIds): Collection
+    {
+        if ($accountIds === []) {
+            return collect();
+        }
+
+        return DB::table('accounts')
+            ->leftJoin('divisions', 'divisions.id', '=', 'accounts.division_id')
+            ->whereIn('accounts.id', $accountIds)
+            ->select([
+                'accounts.id',
+                'accounts.fullname',
+                'accounts.username',
+                'accounts.is_active',
+                'accounts.division_id',
+                'divisions.code_division as division_code',
+                'divisions.name as division_name',
+            ])
+            ->orderBy('accounts.fullname')
+            ->orderBy('accounts.id')
+            ->get();
+    }
+
+    /**
+     * Filtered base query for KPI realization on contents without creative_status distortion.
+     * Applies period, apps, and types; when $staffColumn is given, applies editor_ids and division_ids to that staff.
+     */
+    public function contentsForKpiQuery(
+        CreativeDeskDashboardFilter $filter,
+        string $dateColumn,
+        ?string $staffColumn = null,
+    ): Builder {
+        $query = DB::table('contents')
+            ->where('contents.archived', false);
+
+        $this->applyContentPeriod($query, $dateColumn, $filter);
+
+        $query
+            ->when($filter->apps !== [], fn (Builder $q) => $q->whereIn('contents.app', $filter->apps))
+            ->when($filter->types !== [], fn (Builder $q) => $q->whereIn('contents.type', $filter->types));
+
+        if ($staffColumn !== null) {
+            if (! in_array($staffColumn, self::CONTENT_STAFF_COLUMNS, true)) {
+                throw new InvalidArgumentException("Kolom akun contents tidak didukung: {$staffColumn}");
+            }
+
+            $qualifiedStaff = "contents.{$staffColumn}";
+            $query->whereNotNull($qualifiedStaff)
+                ->when($filter->editorIds !== [], fn (Builder $q) => $q->whereIn($qualifiedStaff, $filter->editorIds))
+                ->when($filter->divisionIds !== [], function (Builder $q) use ($filter, $qualifiedStaff) {
+                    $q->whereExists(function (Builder $sub) use ($filter, $qualifiedStaff) {
+                        $sub->selectRaw('1')
+                            ->from('accounts')
+                            ->whereColumn('accounts.id', $qualifiedStaff)
+                            ->whereIn('accounts.division_id', $filter->divisionIds);
+                    });
+                });
         }
 
         return $query;

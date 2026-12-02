@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Support\CreativeDeskDashboardFilter;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\Schema\Builder as SchemaBuilder;
 use Illuminate\Support\Facades\DB;
@@ -107,6 +108,7 @@ class CreativeDeskDashboardDataValidator
         'kpis' => [
             'id' => false,
             'user_id' => false,
+            'kpi_type' => false,
             'app' => false,
             'type' => false,
             'work_date' => false,
@@ -150,7 +152,7 @@ class CreativeDeskDashboardDataValidator
             [['creative_status', 'archived'], false],
         ],
         'kpis' => [
-            [['user_id', 'app', 'type', 'work_date'], true],
+            [['user_id', 'kpi_type', 'app', 'type', 'work_date'], true],
             [['app', 'type', 'work_date'], false],
             [['upload_date'], false],
         ],
@@ -621,7 +623,7 @@ class CreativeDeskDashboardDataValidator
         $check = 'Integritas referensi logis app dan tipe pada calendar_plans dan kpis';
 
         if (! $this->hasColumns($schema, 'calendar_plans', ['app', 'type'])
-            || ! $this->hasColumns($schema, 'kpis', ['app', 'type'])
+            || ! $this->hasColumns($schema, 'kpis', ['app', 'type', 'kpi_type'])
             || ! $this->hasColumns($schema, 'options', ['id', 'key'])) {
             return $this->result('target_logical_refs', $check, self::SKIP, 'Tabel atau kolom calendar_plans/kpis/options belum lengkap');
         }
@@ -654,6 +656,16 @@ class CreativeDeskDashboardDataValidator
         $invalidKpiTypes = $db->table('kpis')->whereNotIn('type', self::CONTENT_TYPES)->count();
         if ($invalidKpiTypes > 0) {
             $issues[] = "kpis.type tidak valid: {$invalidKpiTypes}";
+        }
+
+        $invalidKpiKinds = $db->table('kpis')
+            ->where(function ($query) {
+                $query->whereNull('kpi_type')
+                    ->orWhereNotIn('kpi_type', CreativeDeskDashboardFilter::KPI_TYPES);
+            })
+            ->count();
+        if ($invalidKpiKinds > 0) {
+            $issues[] = "kpis.kpi_type tidak valid: {$invalidKpiKinds}";
         }
 
         if ($issues !== []) {
@@ -717,7 +729,7 @@ class CreativeDeskDashboardDataValidator
         $check = 'Keunikan grain dan deteksi record duplikat';
 
         if (! $this->hasColumns($schema, 'calendar_plans', ['app', 'type', 'date'])
-            || ! $this->hasColumns($schema, 'kpis', ['user_id', 'app', 'type', 'work_date'])
+            || ! $this->hasColumns($schema, 'kpis', ['user_id', 'kpi_type', 'app', 'type', 'work_date'])
             || ! $this->hasColumns($schema, 'contents', ['type', 'type_no'])) {
             return $this->result('duplicate_grain', $check, self::SKIP, 'Tabel atau kolom grain calendar_plans/kpis/contents belum lengkap');
         }
@@ -735,13 +747,13 @@ class CreativeDeskDashboardDataValidator
         }
 
         $kpiDupes = $db->table('kpis')
-            ->select('user_id', 'app', 'type', 'work_date')
-            ->groupBy('user_id', 'app', 'type', 'work_date')
+            ->select('user_id', 'kpi_type', 'app', 'type', 'work_date')
+            ->groupBy('user_id', 'kpi_type', 'app', 'type', 'work_date')
             ->havingRaw('COUNT(*) > 1')
             ->get()
             ->count();
         if ($kpiDupes > 0) {
-            $duplicates[] = "kpis(user_id,app,type,work_date): {$kpiDupes} grup";
+            $duplicates[] = "kpis(user_id,kpi_type,app,type,work_date): {$kpiDupes} grup";
         }
 
         $contentDupes = $db->table('contents')
@@ -765,31 +777,13 @@ class CreativeDeskDashboardDataValidator
         $check = 'Sinkronisasi target calendar_plans vs SUM KPI Marketing (asumsi DECISION-01)';
 
         if (! $this->hasColumns($schema, 'calendar_plans', ['app', 'type', 'date', 'amount'])
-            || ! $this->hasColumns($schema, 'kpis', ['user_id', 'app', 'type', 'work_date', 'amount'])
-            || ! $this->hasColumns($schema, 'accounts', ['id', 'division_id'])
-            || ! $this->hasColumns($schema, 'divisions', ['id', 'code_division', 'name'])) {
-            return $this->result('kpi_plan_overlap', $check, self::SKIP, 'Tabel atau kolom calendar_plans/kpis/accounts/divisions belum lengkap');
+            || ! $this->hasColumns($schema, 'kpis', ['user_id', 'kpi_type', 'app', 'type', 'work_date', 'amount'])) {
+            return $this->result('kpi_plan_overlap', $check, self::SKIP, 'Tabel atau kolom calendar_plans/kpis belum lengkap');
         }
 
-        $marketingDivisionIds = $db->table('divisions')
-            ->get(['id', 'code_division', 'name'])
-            ->filter(fn (object $division) => $this->isMarketingDivision($division))
-            ->pluck('id')
-            ->all();
-
-        if ($marketingDivisionIds === []) {
-            return $this->result(
-                'kpi_plan_overlap',
-                $check,
-                self::SKIP,
-                'Divisi Marketing (code_division=MKT atau name=Marketing) belum tersedia di divisions; pemeriksaan selisih calendar_plans vs KPI Marketing (asumsi DECISION-01) dilewati',
-            );
-        }
-
-        // Pre-aggregate Marketing KPIs by slot so the query stays compatible with MySQL ONLY_FULL_GROUP_BY.
+        // Pre-aggregate Marketing KPIs by stored kpi_type so staff division transfers never skew historical sync checks.
         $marketingKpiSlots = $db->table('kpis as k')
-            ->join('accounts as a', 'a.id', '=', 'k.user_id')
-            ->whereIn('a.division_id', $marketingDivisionIds)
+            ->where('k.kpi_type', CreativeDeskDashboardFilter::KPI_TYPE_MARKETING)
             ->select('k.app', 'k.type', 'k.work_date', DB::raw('SUM(k.amount) as marketing_kpi_sum'))
             ->groupBy('k.app', 'k.type', 'k.work_date');
 
@@ -948,14 +942,18 @@ class CreativeDeskDashboardDataValidator
 
     private function isMarketingDivision(object $division): bool
     {
-        return strtoupper((string) $division->code_division) === 'MKT'
-            || strcasecmp((string) $division->name, 'Marketing') === 0;
+        return CreativeDeskDashboardFilter::isMarketingDivision(
+            $division->code_division !== null ? (string) $division->code_division : null,
+            $division->name !== null ? (string) $division->name : null,
+        );
     }
 
     private function isCreativeDivision(object $division): bool
     {
-        return strtoupper((string) $division->code_division) === 'CRT'
-            || strcasecmp((string) $division->name, 'Creative') === 0;
+        return CreativeDeskDashboardFilter::isCreativeDivision(
+            $division->code_division !== null ? (string) $division->code_division : null,
+            $division->name !== null ? (string) $division->name : null,
+        );
     }
 
     /**

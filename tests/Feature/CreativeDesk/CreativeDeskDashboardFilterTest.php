@@ -491,6 +491,7 @@ class CreativeDeskDashboardFilterTest extends TestCase
         DB::table('kpis')->insert([
             [
                 'user_id' => $marketingOne->id,
+                'kpi_type' => 'marketing',
                 'app' => 'app:1',
                 'type' => 'Video',
                 'work_date' => '2026-11-15',
@@ -501,6 +502,7 @@ class CreativeDeskDashboardFilterTest extends TestCase
             ],
             [
                 'user_id' => $marketingTwo->id,
+                'kpi_type' => 'marketing',
                 'app' => 'app:1',
                 'type' => 'Video',
                 'work_date' => '2026-11-15',
@@ -511,6 +513,7 @@ class CreativeDeskDashboardFilterTest extends TestCase
             ],
             [
                 'user_id' => $inactiveCreative->id,
+                'kpi_type' => 'creative',
                 'app' => 'app:1',
                 'type' => 'Video',
                 'work_date' => '2026-11-15',
@@ -521,6 +524,7 @@ class CreativeDeskDashboardFilterTest extends TestCase
             ],
             [
                 'user_id' => $noDivisionEditor->id,
+                'kpi_type' => 'creative',
                 'app' => 'app:1',
                 'type' => 'Video',
                 'work_date' => '2026-11-15',
