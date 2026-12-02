@@ -19,7 +19,23 @@ final class CreativeDeskDashboardFilter
 
     public const OPTION_KEY_APP = 'app';
 
+    public const OPTION_KEY_SCRIPT = 'script';
+
+    public const SCRIPT_READY_SEMANTIC = 'Ready';
+
     public const OPTION_KEY_STATUS = 'creative';
+
+    public const KPI_TYPE_MARKETING = 'marketing';
+
+    public const KPI_TYPE_CREATIVE = 'creative';
+
+    /**
+     * @var list<string>
+     */
+    public const KPI_TYPES = [
+        self::KPI_TYPE_MARKETING,
+        self::KPI_TYPE_CREATIVE,
+    ];
 
     public const STATUS_UI_LABEL = 'Status Produksi';
 
@@ -211,6 +227,18 @@ final class CreativeDeskDashboardFilter
             'division_ids' => $this->divisionIds,
             'editor_ids' => $this->editorIds,
         ];
+    }
+
+    public static function isMarketingDivision(?string $codeDivision, ?string $name): bool
+    {
+        return strtoupper((string) $codeDivision) === 'MKT'
+            || strcasecmp((string) $name, 'Marketing') === 0;
+    }
+
+    public static function isCreativeDivision(?string $codeDivision, ?string $name): bool
+    {
+        return strtoupper((string) $codeDivision) === 'CRT'
+            || strcasecmp((string) $name, 'Creative') === 0;
     }
 
     /**
