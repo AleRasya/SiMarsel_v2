@@ -1,0 +1,94 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { mapFilterOptions, toQueryString } from '../../resources/js/pages/creativedesk/filter-contract.js';
+import { loadCreativeDeskModule, plain } from './support/creativedesk-module.mjs';
+
+// http.js reads the CSRF meta tag on import, and api.js calls fetch: stub both.
+const calls = [];
+let reply = async () => ({ ok: true, status: 200, json: async () => ({ data: {} }) });
+const api = await loadCreativeDeskModule('api.js', {
+    document: { querySelector: () => ({ content: 'test-token' }) },
+    fetch: async (url, options) => {
+        calls.push({ url, options });
+
+        return reply();
+    },
+});
+const fetchDashboard = async (...args) => plain(await api.fetchDashboard(...args));
+const fetchFilterOptions = async () => plain(await api.fetchFilterOptions());
+const describeError = (error) => plain(api.describeError(error));
+
+const decode = (query) => decodeURIComponent(query);
+
+test('the filter follows the SAV-16 contract and leaves "Semua" out', () => {
+    assert.equal(toQueryString(), '');
+    assert.equal(decode(toQueryString({ month: '2026-11' })), 'month=2026-11');
+    assert.equal(
+        decode(toQueryString({
+            dateFrom: '2026-12-01',
+            dateTo: '2026-12-31',
+            apps: ['app:1', 'app:8'],
+            types: ['Video'],
+            statuses: ['creative:1'],
+            divisionIds: [1],
+            editorIds: [2],
+        })),
+        'date_from=2026-12-01&date_to=2026-12-31&apps[]=app:1&apps[]=app:8&types[]=Video&statuses[]=creative:1&division_ids[]=1&editor_ids[]=2',
+    );
+    assert.equal(decode(toQueryString({ apps: [], types: [null, ''], editorIds: [0] })), 'editor_ids[]=0');
+});
+
+test('duplicates are dropped because the backend rejects them', () => {
+    assert.equal(decode(toQueryString({ apps: ['app:1', 'app:1'] })), 'apps[]=app:1');
+});
+
+test('an ambiguous or half period is a programming error, not a request', () => {
+    assert.throws(() => toQueryString({ month: '2026-11', dateFrom: '2026-11-01', dateTo: '2026-11-30' }), TypeError);
+    assert.throws(() => toQueryString({ dateFrom: '2026-11-01' }), TypeError);
+});
+
+test('master options keep the contract ids and the nullable fields', () => {
+    const options = mapFilterOptions({
+        apps: [{ id: 'app:1', label: 'JadiASN' }],
+        types: ['Video', 'Carousel', 'Singlepost'],
+        statuses: [{ id: 'creative:1', label: 'Belum diedit' }],
+        status_label: 'Status Produksi',
+        divisions: [],
+        editors: [{ id: 5, fullname: 'Raka Mantan Editor', is_active: false, division_id: null, division: null }],
+        defaults: { mode: 'current_month', date_from: '2026-12-01', date_to: '2026-12-31' },
+    });
+
+    assert.deepEqual(options.apps, [{ value: 'app:1', label: 'JadiASN' }]);
+    assert.deepEqual(options.divisions, []);
+    assert.deepEqual(options.editors, [{ value: 5, label: 'Raka Mantan Editor', isActive: false, divisionId: null, division: null }]);
+    assert.equal(options.defaults.date_from, '2026-12-01');
+    assert.deepEqual(mapFilterOptions(null).apps, []);
+});
+
+test('requests go through the shared client with the filter query and resolve `data`', async () => {
+    calls.length = 0;
+    reply = async () => ({ ok: true, status: 200, json: async () => ({ data: { categories: [] } }) });
+
+    assert.deepEqual(await fetchDashboard('deadlines', { types: ['Video'] }), { categories: [] });
+    assert.equal(decode(calls[0].url), '/api/creative-desk/dashboard/deadlines?types[]=Video');
+    assert.equal(calls[0].options.headers['X-CSRF-TOKEN'], 'test-token');
+
+    reply = async () => ({ ok: true, status: 200, json: async () => ({ data: { apps: [{ id: 'app:1', label: 'JadiASN' }] } }) });
+    assert.deepEqual((await fetchFilterOptions()).apps, [{ value: 'app:1', label: 'JadiASN' }]);
+    assert.equal(calls[1].url, '/api/creative-desk/dashboard/filters');
+});
+
+test('failures become one shape a panel can show', async () => {
+    reply = async () => ({
+        ok: false,
+        status: 422,
+        json: async () => ({ message: 'Apps tidak ditemukan.', errors: { 'apps.0': ['Apps tidak ditemukan.'] } }),
+    });
+
+    const error = await fetchDashboard('deadlines', { apps: ['app:999'] }).catch((e) => e);
+    assert.deepEqual(describeError(error), { kind: 'validation', message: 'Apps tidak ditemukan.', fields: { 'apps.0': 'Apps tidak ditemukan.' } });
+
+    assert.equal(describeError(new TypeError('Failed to fetch')).kind, 'network');
+    assert.equal(describeError({ status: 401, data: {} }).kind, 'session');
+    assert.deepEqual(describeError({ status: 500, data: { message: 'SQLSTATE[...]' } }), { kind: 'server', message: 'Data gagal dimuat. Coba muat ulang.', fields: {} });
+});
