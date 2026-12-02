@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Account\AccountController;
 use App\Http\Controllers\Auth\AuthController;
+use App\Http\Controllers\CreativeDesk\ContentWorkflowController;
 use App\Http\Controllers\CreativeDesk\CreativeDeskDashboardDeadlineController;
 use App\Http\Controllers\CreativeDesk\CreativeDeskDashboardFilterController;
 use App\Http\Controllers\Division\DivisionController;
@@ -154,6 +155,23 @@ Route::middleware('auth')->group(function () {
     Route::prefix('creative-desk/dashboard')->name('api.creative-desk.dashboard.')->group(function () {
         Route::get('/filters', CreativeDeskDashboardFilterController::class)->name('filters');
         Route::get('/deadlines', CreativeDeskDashboardDeadlineController::class)->name('deadlines');
+    });
+
+    Route::prefix('creative-desk')->name('api.creative-desk.')->group(function () {
+        Route::get('/editor-candidates', [ContentWorkflowController::class, 'editorCandidates'])
+            ->name('editor-candidates');
+        Route::get('/contents/{content}/workflow', [ContentWorkflowController::class, 'show'])
+            ->whereNumber('content')
+            ->name('contents.workflow.show');
+        Route::patch('/contents/{content}/editor', [ContentWorkflowController::class, 'updateEditor'])
+            ->whereNumber('content')
+            ->name('contents.editor.update');
+        Route::patch('/contents/{content}/talent', [ContentWorkflowController::class, 'updateTalent'])
+            ->whereNumber('content')
+            ->name('contents.talent.update');
+        Route::patch('/contents/{content}/result-link', [ContentWorkflowController::class, 'updateResultLink'])
+            ->whereNumber('content')
+            ->name('contents.result-link.update');
     });
 
     Route::prefix('promo-analysis')->name('api.promo-analysis.')->group(function () {

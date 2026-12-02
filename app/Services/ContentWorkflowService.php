@@ -1,0 +1,150 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Account;
+use App\Models\Content;
+use App\Models\ContentEvent;
+use App\Models\Division;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\DB;
+
+class ContentWorkflowService
+{
+    /**
+     * @var list<string>
+     */
+    public const ELIGIBLE_DIVISION_CODES = ['MKT', 'CRT'];
+
+    /**
+     * @var list<string>
+     */
+    public const ELIGIBLE_DIVISION_NAMES = ['marketing', 'creative'];
+
+    /**
+     * Active SiMarsel accounts in Marketing or Creative divisions eligible for Editor assignment.
+     *
+     * @return Collection<int, Account>
+     */
+    public function editorCandidates(): Collection
+    {
+        return Account::query()
+            ->with('division')
+            ->where('is_active', true)
+            ->whereNotNull('division_id')
+            ->whereHas('division', fn (Builder $query) => $this->applyEligibleDivisionFilter($query))
+            ->orderBy('fullname')
+            ->orderBy('id')
+            ->get();
+    }
+
+    public function isEligibleEditorAccount(?Account $account): bool
+    {
+        if ($account === null || ! $account->is_active || $account->division_id === null) {
+            return false;
+        }
+
+        $division = $account->relationLoaded('division') ? $account->division : $account->division()->first();
+
+        return $division !== null && $this->isEligibleDivision($division);
+    }
+
+    public function show(Content $content): Content
+    {
+        return $this->loadWorkflowRelations($content);
+    }
+
+    public function assignEditor(Content $content, int $editorAccountId, Account $actor): Content
+    {
+        return DB::transaction(function () use ($content, $editorAccountId, $actor): Content {
+            $previousEditorId = $content->editor_account_id;
+
+            if ($previousEditorId !== $editorAccountId) {
+                $content->forceFill([
+                    'editor_account_id' => $editorAccountId,
+                ])->save();
+
+                ContentEvent::create([
+                    'content_id' => $content->id,
+                    'user_id' => $actor->id,
+                    'field' => 'editor_account_id',
+                    'from_value' => $previousEditorId === null ? null : (string) $previousEditorId,
+                    'to_value' => (string) $editorAccountId,
+                    'reason' => null,
+                    'at' => now(),
+                ]);
+            }
+
+            return $this->loadWorkflowRelations($content->fresh());
+        });
+    }
+
+    public function updateTalent(Content $content, ?string $talentNameOptionId): Content
+    {
+        if ($content->talent_name !== $talentNameOptionId) {
+            $content->forceFill([
+                'talent_name' => $talentNameOptionId,
+            ])->save();
+        }
+
+        return $this->loadWorkflowRelations($content->fresh());
+    }
+
+    public function updateResultLink(Content $content, string $link, Account $actor): Content
+    {
+        return DB::transaction(function () use ($content, $link, $actor): Content {
+            $previousLink = $content->link;
+
+            if ($previousLink !== $link) {
+                $now = now();
+
+                $content->forceFill([
+                    'link' => $link,
+                    'link_at' => $now,
+                ])->save();
+
+                ContentEvent::create([
+                    'content_id' => $content->id,
+                    'user_id' => $actor->id,
+                    'field' => 'link',
+                    'from_value' => $previousLink,
+                    'to_value' => $link,
+                    'reason' => null,
+                    'at' => $now,
+                ]);
+            }
+
+            return $this->loadWorkflowRelations($content->fresh());
+        });
+    }
+
+    private function loadWorkflowRelations(Content $content): Content
+    {
+        return $content->load([
+            'editor.division',
+            'talentNameOption',
+            'creativeStatusOption',
+            'events' => fn ($query) => $query
+                ->where('field', 'editor_account_id')
+                ->with('actor')
+                ->orderByDesc('at')
+                ->orderByDesc('id'),
+        ]);
+    }
+
+    private function applyEligibleDivisionFilter(Builder $query): void
+    {
+        $query->where(function (Builder $divisionQuery) {
+            $divisionQuery
+                ->whereRaw('UPPER(code_division) IN (?, ?)', self::ELIGIBLE_DIVISION_CODES)
+                ->orWhereRaw('LOWER(name) IN (?, ?)', self::ELIGIBLE_DIVISION_NAMES);
+        });
+    }
+
+    private function isEligibleDivision(Division $division): bool
+    {
+        return in_array(strtoupper((string) $division->code_division), self::ELIGIBLE_DIVISION_CODES, true)
+            || in_array(strtolower((string) $division->name), self::ELIGIBLE_DIVISION_NAMES, true);
+    }
+}

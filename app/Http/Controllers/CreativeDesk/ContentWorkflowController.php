@@ -1,0 +1,64 @@
+<?php
+
+namespace App\Http\Controllers\CreativeDesk;
+
+use App\Http\Controllers\Controller;
+use App\Http\Requests\CreativeDesk\UpdateContentEditorRequest;
+use App\Http\Requests\CreativeDesk\UpdateContentResultLinkRequest;
+use App\Http\Requests\CreativeDesk\UpdateContentTalentRequest;
+use App\Http\Resources\ContentEditorCandidateResource;
+use App\Http\Resources\ContentWorkflowResource;
+use App\Models\Content;
+use App\Services\ContentWorkflowService;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+
+class ContentWorkflowController extends Controller
+{
+    public function __construct(private ContentWorkflowService $workflowService) {}
+
+    public function editorCandidates(): AnonymousResourceCollection
+    {
+        return ContentEditorCandidateResource::collection(
+            $this->workflowService->editorCandidates(),
+        );
+    }
+
+    public function show(Content $content): ContentWorkflowResource
+    {
+        return ContentWorkflowResource::make(
+            $this->workflowService->show($content),
+        );
+    }
+
+    public function updateEditor(UpdateContentEditorRequest $request, Content $content): ContentWorkflowResource
+    {
+        $updated = $this->workflowService->assignEditor(
+            $content,
+            (int) $request->validated('editor_account_id'),
+            $request->user(),
+        );
+
+        return ContentWorkflowResource::make($updated);
+    }
+
+    public function updateTalent(UpdateContentTalentRequest $request, Content $content): ContentWorkflowResource
+    {
+        $updated = $this->workflowService->updateTalent(
+            $content,
+            $request->validated('talent_name'),
+        );
+
+        return ContentWorkflowResource::make($updated);
+    }
+
+    public function updateResultLink(UpdateContentResultLinkRequest $request, Content $content): ContentWorkflowResource
+    {
+        $updated = $this->workflowService->updateResultLink(
+            $content,
+            $request->validated('link'),
+            $request->user(),
+        );
+
+        return ContentWorkflowResource::make($updated);
+    }
+}
