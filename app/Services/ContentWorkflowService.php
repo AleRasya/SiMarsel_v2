@@ -58,15 +58,16 @@ class ContentWorkflowService
     public function assignEditor(Content $content, int $editorAccountId, Account $actor): Content
     {
         return DB::transaction(function () use ($content, $editorAccountId, $actor): Content {
-            $previousEditorId = $content->editor_account_id;
+            $locked = Content::query()->lockForUpdate()->findOrFail($content->id);
+            $previousEditorId = $locked->editor_account_id;
 
             if ($previousEditorId !== $editorAccountId) {
-                $content->forceFill([
+                $locked->forceFill([
                     'editor_account_id' => $editorAccountId,
                 ])->save();
 
                 ContentEvent::create([
-                    'content_id' => $content->id,
+                    'content_id' => $locked->id,
                     'user_id' => $actor->id,
                     'field' => 'editor_account_id',
                     'from_value' => $previousEditorId === null ? null : (string) $previousEditorId,
@@ -76,7 +77,7 @@ class ContentWorkflowService
                 ]);
             }
 
-            return $this->loadWorkflowRelations($content->fresh());
+            return $this->loadWorkflowRelations($locked->fresh());
         });
     }
 
@@ -94,18 +95,19 @@ class ContentWorkflowService
     public function updateResultLink(Content $content, string $link, Account $actor): Content
     {
         return DB::transaction(function () use ($content, $link, $actor): Content {
-            $previousLink = $content->link;
+            $locked = Content::query()->lockForUpdate()->findOrFail($content->id);
+            $previousLink = $locked->link;
 
             if ($previousLink !== $link) {
                 $now = now();
 
-                $content->forceFill([
+                $locked->forceFill([
                     'link' => $link,
                     'link_at' => $now,
                 ])->save();
 
                 ContentEvent::create([
-                    'content_id' => $content->id,
+                    'content_id' => $locked->id,
                     'user_id' => $actor->id,
                     'field' => 'link',
                     'from_value' => $previousLink,
@@ -115,7 +117,7 @@ class ContentWorkflowService
                 ]);
             }
 
-            return $this->loadWorkflowRelations($content->fresh());
+            return $this->loadWorkflowRelations($locked->fresh());
         });
     }
 

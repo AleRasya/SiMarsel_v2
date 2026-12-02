@@ -8,9 +8,11 @@ use App\Models\ContentEvent;
 use App\Models\Division;
 use App\Models\Option;
 use App\Models\Role;
+use App\Services\ContentWorkflowService;
 use Database\Seeders\CreativeDeskOptionSeeder;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class ContentEditorAssignmentTest extends TestCase
@@ -366,6 +368,64 @@ class ContentEditorAssignmentTest extends TestCase
                 'link' => 'https://drive.google.com/file/d/missing',
             ])
             ->assertStatus(404);
+    }
+
+    public function test_assign_editor_reads_previous_value_from_locked_database_row_not_stale_model(): void
+    {
+        $content = Content::factory()->create(['editor_account_id' => null]);
+        $staleModel = Content::findOrFail($content->id);
+
+        // Concurrent DB update happens after route binding loaded $staleModel.
+        DB::table('contents')
+            ->where('id', $content->id)
+            ->update(['editor_account_id' => $this->creativeEditor->id]);
+
+        $service = app(ContentWorkflowService::class);
+
+        // Passing the same ID already stored in DB must be a no-op despite staleModel holding null.
+        $service->assignEditor($staleModel, $this->creativeEditor->id, $this->actor);
+        $this->assertSame(0, ContentEvent::query()->where('content_id', $content->id)->count());
+
+        // Passing a new ID must log from_value from the locked DB row, not staleModel's null.
+        $service->assignEditor($staleModel, $this->marketingEditor->id, $this->actor);
+
+        $event = ContentEvent::query()
+            ->where('content_id', $content->id)
+            ->where('field', 'editor_account_id')
+            ->sole();
+
+        $this->assertSame((string) $this->creativeEditor->id, $event->from_value);
+        $this->assertSame((string) $this->marketingEditor->id, $event->to_value);
+    }
+
+    public function test_update_result_link_reads_previous_value_from_locked_database_row_not_stale_model(): void
+    {
+        $content = Content::factory()->create(['link' => null]);
+        $staleModel = Content::findOrFail($content->id);
+
+        $concurrentLink = 'https://drive.google.com/file/d/concurrent-v1';
+        $nextLink = 'https://drive.google.com/file/d/concurrent-v2';
+
+        DB::table('contents')
+            ->where('id', $content->id)
+            ->update(['link' => $concurrentLink]);
+
+        $service = app(ContentWorkflowService::class);
+
+        // Passing the same link already stored in DB must be a no-op despite staleModel holding null.
+        $service->updateResultLink($staleModel, $concurrentLink, $this->actor);
+        $this->assertSame(0, ContentEvent::query()->where('content_id', $content->id)->count());
+
+        // Passing a different link must log from_value from the locked DB row, not staleModel's null.
+        $service->updateResultLink($staleModel, $nextLink, $this->actor);
+
+        $event = ContentEvent::query()
+            ->where('content_id', $content->id)
+            ->where('field', 'link')
+            ->sole();
+
+        $this->assertSame($concurrentLink, $event->from_value);
+        $this->assertSame($nextLink, $event->to_value);
     }
 
     private function createAccount(string $fullname, string $username, ?int $divisionId, bool $isActive): Account
