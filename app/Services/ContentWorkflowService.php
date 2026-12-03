@@ -131,6 +131,50 @@ class ContentWorkflowService
         });
     }
 
+    public function updateDeadline(Content $content, string $uploadDate, ?string $reason, Account $actor): Content
+    {
+        return DB::transaction(function () use ($content, $uploadDate, $reason, $actor): Content {
+            $locked = Content::query()->lockForUpdate()->findOrFail($content->id);
+            $this->assertNotArchived($locked);
+
+            $previousUploadDate = $locked->upload_date?->toDateString();
+
+            if ($previousUploadDate === $uploadDate) {
+                return $this->loadWorkflowRelations($locked->fresh());
+            }
+
+            $storedReason = null;
+
+            if ($previousUploadDate !== null) {
+                $trimmedReason = $reason === null ? '' : trim($reason);
+
+                if ($trimmedReason === '') {
+                    throw ValidationException::withMessages([
+                        'reason' => ['Alasan perubahan deadline wajib diisi.'],
+                    ]);
+                }
+
+                $storedReason = $trimmedReason;
+            }
+
+            $locked->forceFill([
+                'upload_date' => $uploadDate,
+            ])->save();
+
+            ContentEvent::create([
+                'content_id' => $locked->id,
+                'user_id' => $actor->id,
+                'field' => 'upload_date',
+                'from_value' => $previousUploadDate,
+                'to_value' => $uploadDate,
+                'reason' => $storedReason,
+                'at' => now(),
+            ]);
+
+            return $this->loadWorkflowRelations($locked->fresh());
+        });
+    }
+
     private function assertNotArchived(Content $content): void
     {
         if ($content->archived) {
@@ -142,7 +186,7 @@ class ContentWorkflowService
 
     private function loadWorkflowRelations(Content $content): Content
     {
-        return $content->load([
+        $content->load([
             'editor.division',
             'talentNameOption',
             'creativeStatusOption',
@@ -152,6 +196,19 @@ class ContentWorkflowService
                 ->orderByDesc('at')
                 ->orderByDesc('id'),
         ]);
+
+        // Loaded separately from the filtered events relation so assignment_history stays isolated.
+        $deadlineEvents = ContentEvent::query()
+            ->where('content_id', $content->id)
+            ->where('field', 'upload_date')
+            ->with('actor')
+            ->orderByDesc('at')
+            ->orderByDesc('id')
+            ->get();
+
+        $content->setRelation('deadlineEvents', $deadlineEvents);
+
+        return $content;
     }
 
     private function applyEligibleDivisionFilter(Builder $query): void
