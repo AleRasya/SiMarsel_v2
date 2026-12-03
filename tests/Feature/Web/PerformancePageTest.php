@@ -142,17 +142,16 @@ class PerformancePageTest extends TestCase
 
         $this->assertSame(7, substr_count($html, 'x-show="salesSummaryLoading"'), 'Every Ringkasan Sales value turns into shimmer bars.');
         $this->assertSame(7, substr_count($html, 'x-show="!salesSummaryLoading"'));
-        $this->assertSame(3, substr_count($html, 'x-show="contributionLoading"'), 'Two contribution tile values shimmer, its table shows a spinner.');
-        $this->assertSame(18, substr_count($html, 'animate-shimmer'));
+        $this->assertSame(14, substr_count($html, 'animate-shimmer'));
         $response->assertDontSee('blur-[2px]', false);
 
-        foreach (['contributionLoading', 'paymentLoading'] as $state) {
+        foreach (['paymentLoading'] as $state) {
             $response->assertSee('x-show="'.$state.'"', false);
         }
         $response->assertSee('x-show="trendLoading && !hasPoints"', false);
         $response->assertSee('x-show="hourlyLoading && !hasSlots"', false);
         $response->assertSee('x-show="listLoading"', false);
-        $this->assertSame(6, substr_count($html, 'size-8 animate-spin'), 'Two tables and their first-load placeholders, the transaction list and its detail panel.');
+        $this->assertSame(5, substr_count($html, 'size-8 animate-spin'), 'Contribution loading, payment-method loading and refresh, the transaction list and its detail panel.');
         $response->assertDontSee('Loading && contributionState', false);
     }
 
@@ -220,27 +219,47 @@ class PerformancePageTest extends TestCase
             ->assertOk()
             ->assertSee('Kontribusi Platform')
             ->assertSee('x-data="performanceContribution"', false)
-            ->assertSee('@performance-filter.window="loadContribution($event.detail)"', false)
+            ->assertSee('@performance-filter.window="applyContributionFilter($event.detail)"', false)
             ->assertDontSee('contributionCanvas', false)
-            ->assertSeeInOrder(['>Platform</th>', '>Revenue</th>', '>Transaksi</th>', '>Pengguna</th>', '>Contribution (%)</th>'], false)
+            ->assertDontSee('role="tooltip"', false)
             ->assertSeeInOrder(['Analisis Tren &amp; Performa', 'Kontribusi Platform'], false);
     }
 
-    public function test_platform_contribution_shows_summary_progress_bar_tooltip_and_states(): void
+    public function test_platform_contribution_has_an_accessible_mode_switch(): void
     {
         $this->actingAs($this->employee)
             ->get('/dashboard')
             ->assertOk()
-            ->assertSeeInOrder(['Total Revenue', 'Platform', 'Jumlah platform yang tercakup dalam hasil filter'])
-            ->assertSee('x-text="contributionRevenue"', false)
-            ->assertSee('x-text="contributionPlatformCount"', false)
-            ->assertSee(':style="{ width: row.width }"', false)
-            ->assertSee('@mouseenter="showTip(row, $event)"', false)
-            ->assertSee('role="tooltip"', false)
+            ->assertSeeInOrder(['id="performance-contribution-title"', 'role="radiogroup" aria-label="Mode Kontribusi Platform"', 'x-for="mode in contributionModes"', 'type="radio" name="platform-contribution-mode"', ':checked="isContributionMode(mode.value)"', '@change="setContributionMode(mode.value)"'], false);
+    }
+
+    public function test_platform_contribution_table_pins_platform_and_shows_comparison_under_each_value(): void
+    {
+        $this->actingAs($this->employee)
+            ->get('/dashboard')
+            ->assertOk()
+            ->assertSeeInOrder(['id="platform-contribution-table"', 'class="overflow-x-auto', 'x-for="column in contributionColumns"', "'sticky left-0 z-10 w-40 bg-soft'", 'x-text="column.basis"'], false)
+            ->assertSeeInOrder(['x-for="row in contributionRows"', 'class="sticky left-0 z-10 w-40 bg-surface', 'x-for="cell in row.cells"', 'x-text="cell.value"', 'x-text="cell.note"'], false)
+            ->assertSee('x-text="ratioNote"', false);
+    }
+
+    public function test_platform_contribution_status_details_open_with_a_keyboard_button_in_transaksi_mode(): void
+    {
+        $this->actingAs($this->employee)
+            ->get('/dashboard')
+            ->assertOk()
+            ->assertSeeInOrder(['type="button"', 'x-show="canShowStatusDetails"', 'aria-controls="platform-contribution-table"', ':aria-expanded="statusDetailsShown.toString()"', '@click="toggleStatusDetails()"', 'Tampilkan Rincian Status'], false)
+            ->assertSeeInOrder(['x-show="statusDetailsShown"', 'Rincian Status', 'Kelompok tanggal dibuat', 'x-for="status in row.statuses"'], false);
+    }
+
+    public function test_platform_contribution_shows_loading_and_error_states(): void
+    {
+        $this->actingAs($this->employee)
+            ->get('/dashboard')
+            ->assertOk()
             ->assertSee("contributionState === 'loading'", false)
-            ->assertSee("contributionState === 'empty'", false)
             ->assertSee("contributionState === 'error'", false)
-            ->assertSee('@click="retryContribution()"', false);
+            ->assertSee('x-text="contributionError"', false);
     }
 
     public function test_performance_page_has_payment_method_section_after_platform_contribution(): void
