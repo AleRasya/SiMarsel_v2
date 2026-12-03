@@ -151,7 +151,7 @@ class PerformancePageTest extends TestCase
         $response->assertSee('x-show="trendLoading && !hasPoints"', false);
         $response->assertSee('x-show="hourlyLoading && !hasSlots"', false);
         $response->assertSee('x-show="listLoading"', false);
-        $this->assertSame(5, substr_count($html, 'size-8 animate-spin'), 'Contribution loading, payment-method loading and refresh, the transaction list and its detail panel.');
+        $this->assertSame(9, substr_count($html, 'size-8 animate-spin'));
         $response->assertDontSee('Loading && contributionState', false);
     }
 
@@ -260,6 +260,76 @@ class PerformancePageTest extends TestCase
             ->assertSee("contributionState === 'loading'", false)
             ->assertSee("contributionState === 'error'", false)
             ->assertSee('x-text="contributionError"', false);
+    }
+
+    public function test_transaction_status_chart_shows_bars_with_purchases_and_claims_and_the_subtotal_under_it(): void
+    {
+        $this->actingAs($this->employee)
+            ->get('/dashboard')
+            ->assertOk()
+            ->assertSee('x-data="performanceTransactionStatus"', false)
+            ->assertSee('@performance-filter.window="applyStatusFilter($event.detail)"', false)
+            ->assertSeeInOrder([
+                'data-dashboard-section="transaction-status"',
+                'id="dashboard-transaction-status-title"',
+                'id="transaction-status-chart"',
+                'x-for="bar in statusBars"',
+                'x-text="bar.label"',
+                'x-text="bar.value"',
+                'x-text="bar.share"',
+                'x-text="bar.breakdown"',
+                'x-text="statusNominalLabel"',
+                'x-text="bar.nominal"',
+                'data-transaction-status-subtotal',
+                'x-text="statusSubtotal.label"',
+                'x-text="statusUnknownNote"',
+            ], false)
+            ->assertSee("statusState === 'loading'", false)
+            ->assertSee("statusState === 'error'", false)
+            ->assertSee('x-text="statusError"', false);
+    }
+
+    public function test_composition_bar_details_open_on_focus_and_tap(): void
+    {
+        $this->actingAs($this->employee)
+            ->get('/dashboard')
+            ->assertOk()
+            ->assertSeeInOrder([':aria-controls="`transaction-status-detail-${bar.key}`"', '@focus="openStatusDetail(bar.key)"', '@click="openStatusDetail(bar.key)"', 'x-show="isStatusDetailOpen(bar.key)"'], false)
+            ->assertSeeInOrder([':aria-controls="`product-type-detail-${bar.id}`"', '@focus="openProductTypeDetail(bar.id)"', '@click="openProductTypeDetail(bar.id)"', 'x-show="isProductTypeDetailOpen(bar.id)"'], false);
+    }
+
+    public function test_each_composition_chart_has_its_own_labelled_comparison_toggle(): void
+    {
+        $this->actingAs($this->employee)
+            ->get('/dashboard')
+            ->assertOk()
+            ->assertSeeInOrder(['data-dashboard-section="transaction-status"', 'aria-label="Tampilkan Pembanding Status Transaksi"', 'aria-controls="transaction-status-chart"', ':aria-pressed="statusComparisonShown.toString()"', '@click="toggleStatusComparison()"'], false)
+            ->assertSeeInOrder(['data-dashboard-section="product-type"', 'aria-label="Tampilkan Pembanding Perdana vs Perpanjangan"', 'aria-controls="product-type-chart"', ':aria-pressed="productTypeComparisonShown.toString()"', '@click="toggleProductTypeComparison()"'], false)
+            ->assertSee('x-show="statusComparisonVisible"', false)
+            ->assertSee('x-show="productTypeComparisonVisible"', false);
+    }
+
+    public function test_product_type_chart_has_a_labelled_metric_choice_and_conversion_under_the_chart(): void
+    {
+        $this->actingAs($this->employee)
+            ->get('/dashboard')
+            ->assertOk()
+            ->assertSee('x-data="performanceProductType"', false)
+            ->assertSee('@performance-filter.window="applyProductTypeFilter($event.detail)"', false)
+            ->assertSeeInOrder([
+                'id="dashboard-product-type-title"',
+                'role="radiogroup" aria-label="Metrik Perdana vs Perpanjangan"',
+                ':aria-checked="isProductTypeMetric(metric.value).toString()"',
+                '@click="setProductTypeMetric(metric.value)"',
+                'id="product-type-chart"',
+                'x-for="bar in productTypeBars"',
+                'data-product-type-conversion',
+                'Konversi per Tipe',
+                'x-for="conversion in productTypeConversions"',
+                'x-text="conversion.detail"',
+                'x-text="conversion.note"',
+            ], false)
+            ->assertSee("productTypeState === 'error'", false);
     }
 
     public function test_performance_page_has_payment_method_section_after_platform_contribution(): void
