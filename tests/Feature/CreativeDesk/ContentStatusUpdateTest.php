@@ -125,6 +125,23 @@ class ContentStatusUpdateTest extends TestCase
         $this->assertSame('talent:2', $cNew1->fresh()->talent_status);
         $this->assertSame('creative:3', $cNew2->fresh()->creative_status);
         $this->assertSame('talent:3', $cNew2->fresh()->talent_status);
+
+        // Verify rollback down() remaps without overwriting newly mapped target IDs:
+        // Syuting/Editing/QC/Revisi -> creative:1 (Belum diedit), Upload/Tayang -> creative:2 (Done),
+        // Dijadwalkan/Berjalan -> talent:1 (Belum take), Selesai -> talent:2 (Done), Tidak Diperlukan -> talent:3 (Tidak perlu).
+        $cUpload = Content::factory()->create(['creative_status' => 'creative:6', 'talent_status' => 'talent:4']);
+        $cTayang = Content::factory()->create(['creative_status' => 'creative:7', 'talent_status' => 'talent:5']);
+
+        $migration->down();
+
+        $this->assertSame('creative:1', $cNew1->fresh()->creative_status);
+        $this->assertSame('talent:1', $cNew1->fresh()->talent_status);
+        $this->assertSame('creative:1', $cNew2->fresh()->creative_status);
+        $this->assertSame('talent:1', $cNew2->fresh()->talent_status);
+        $this->assertSame('creative:2', $cUpload->fresh()->creative_status);
+        $this->assertSame('talent:2', $cUpload->fresh()->talent_status);
+        $this->assertSame('creative:2', $cTayang->fresh()->creative_status);
+        $this->assertSame('talent:3', $cTayang->fresh()->talent_status);
     }
 
     public function test_guest_receives_401_and_missing_content_returns_404(): void

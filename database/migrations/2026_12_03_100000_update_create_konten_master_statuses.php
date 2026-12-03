@@ -131,12 +131,16 @@ return new class extends Migration
 
         DB::transaction(function () use ($now): void {
             DB::table('contents')
+                ->whereIn('creative_status', ['creative:2', 'creative:3', 'creative:4', 'creative:5'])
+                ->update(['creative_status' => 'creative:1']);
+
+            DB::table('contents')
                 ->whereIn('creative_status', ['creative:6', 'creative:7'])
                 ->update(['creative_status' => 'creative:2']);
 
             DB::table('contents')
-                ->whereIn('creative_status', ['creative:3', 'creative:4', 'creative:5'])
-                ->update(['creative_status' => 'creative:1']);
+                ->whereIn('talent_status', ['talent:2', 'talent:3'])
+                ->update(['talent_status' => 'talent:1']);
 
             DB::table('contents')
                 ->where('talent_status', 'talent:4')
@@ -145,10 +149,6 @@ return new class extends Migration
             DB::table('contents')
                 ->where('talent_status', 'talent:5')
                 ->update(['talent_status' => 'talent:3']);
-
-            DB::table('contents')
-                ->whereIn('talent_status', ['talent:2', 'talent:3'])
-                ->update(['talent_status' => 'talent:1']);
 
             foreach (self::LEGACY_OPTIONS as $key => $items) {
                 foreach ($items as $item) {
