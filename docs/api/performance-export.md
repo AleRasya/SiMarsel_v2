@@ -31,7 +31,7 @@ File langsung diunduh dengan nama `performa_{date_from}_{date_to}.xlsx`, contohn
 | Tren | Periode, Tanggal Mulai, Tanggal Akhir, Revenue, Transactions, Downloader, Conversion (%), User Baru, Repeat Order | `/trend` untuk semua metric |
 | Downloader | Periode Aktif, Downloader, Periode Pembanding, Downloader Pembanding, Perubahan (%); lalu Total dan tabel Platform, Downloader, Persentase (%). Hanya untuk request dengan `preset` | `/trend/downloaders` dengan `granularity` default |
 | Metode Pembayaran | Metode Pembayaran, Jumlah Transaksi, Revenue, Persentase Transaksi (%), Persentase Kontribusi (%) | `/payment-methods` |
-| Kontribusi Platform | Peringkat, Platform, Revenue, Transaksi, Pembeli Unik, Persentase Kontribusi (%) | `/platform-contribution` |
+| Kontribusi Platform | Peringkat, Platform, Revenue, Transaksi, Pembeli Unik, Persentase Kontribusi (%) | `PlatformContributionService::contribution()` |
 | Waktu Pembelian | Rentang Waktu, Jam Mulai, Jam Akhir, Jumlah Transaksi, Persentase (%) | `/purchase-times` |
 
 - Rincian sheet **Tren** mengikuti rincian default filter: harian untuk default, rentang tanggal, dan bulan; bulanan untuk tahun dan rentang tahun. Rentang tanggal yang lebih dari 366 hari diekspor per bulan.

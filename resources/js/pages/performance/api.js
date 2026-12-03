@@ -38,10 +38,6 @@ export function fetchDownloaderTrend(query, { granularity = null } = {}) {
     return get('trend/downloaders', query, { granularity });
 }
 
-export function fetchPlatformContribution(query) {
-    return get('platform-contribution', query);
-}
-
 export function fetchPlatformTransactionMetrics(query) {
     return get('platform-contribution/transaction-metrics', query);
 }
