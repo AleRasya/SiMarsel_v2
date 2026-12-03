@@ -82,7 +82,7 @@ function createKonten() {
         },
 
         get activeTableStatusContent() {
-            if (!this.tableStatusMenu.open || this.tableStatusMenu.contentId === null) {
+            if (this.tableStatusMenu.contentId === null) {
                 return null;
             }
             return this.contents.find((item) => item.id === this.tableStatusMenu.contentId) ?? null;
@@ -122,7 +122,7 @@ function createKonten() {
 
         closeTableStatusMenu() {
             if (this.tableStatusMenu.open) {
-                this.tableStatusMenu = { open: false, contentId: null, top: 0, left: 0, placeAbove: false };
+                this.tableStatusMenu.open = false;
             }
         },
 
