@@ -142,17 +142,16 @@ class PerformancePageTest extends TestCase
 
         $this->assertSame(7, substr_count($html, 'x-show="salesSummaryLoading"'), 'Every Ringkasan Sales value turns into shimmer bars.');
         $this->assertSame(7, substr_count($html, 'x-show="!salesSummaryLoading"'));
-        $this->assertSame(1, substr_count($html, 'x-show="contributionLoading"'), 'The contribution table shows a spinner while it reloads.');
         $this->assertSame(14, substr_count($html, 'animate-shimmer'));
         $response->assertDontSee('blur-[2px]', false);
 
-        foreach (['contributionLoading', 'paymentLoading'] as $state) {
+        foreach (['paymentLoading'] as $state) {
             $response->assertSee('x-show="'.$state.'"', false);
         }
         $response->assertSee('x-show="trendLoading && !hasPoints"', false);
         $response->assertSee('x-show="hourlyLoading && !hasSlots"', false);
         $response->assertSee('x-show="listLoading"', false);
-        $this->assertSame(6, substr_count($html, 'size-8 animate-spin'), 'Two tables and their first-load placeholders, the transaction list and its detail panel.');
+        $this->assertSame(5, substr_count($html, 'size-8 animate-spin'), 'Contribution loading, payment-method loading and refresh, the transaction list and its detail panel.');
         $response->assertDontSee('Loading && contributionState', false);
     }
 
@@ -231,7 +230,7 @@ class PerformancePageTest extends TestCase
         $this->actingAs($this->employee)
             ->get('/dashboard')
             ->assertOk()
-            ->assertSeeInOrder(['id="performance-contribution-title"', 'role="radiogroup" aria-label="Mode Kontribusi Platform"', 'x-for="mode in contributionModes"', 'role="radio"', ':aria-checked="isContributionMode(mode.value).toString()"', '@click="setContributionMode(mode.value)"'], false);
+            ->assertSeeInOrder(['id="performance-contribution-title"', 'role="radiogroup" aria-label="Mode Kontribusi Platform"', 'x-for="mode in contributionModes"', 'type="radio" name="platform-contribution-mode"', ':checked="isContributionMode(mode.value)"', '@change="setContributionMode(mode.value)"'], false);
     }
 
     public function test_platform_contribution_table_pins_platform_and_shows_comparison_under_each_value(): void

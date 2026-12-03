@@ -181,6 +181,8 @@ Route::middleware('auth')->group(function () {
         ->name('api.performance.payment-methods');
     Route::get('/performance/platform-contribution', PlatformContributionController::class)
         ->name('api.performance.platform-contribution');
+    Route::get('/performance/platform-contribution/transaction-metrics', [PlatformContributionController::class, 'transactionMetrics'])
+        ->name('api.performance.platform-contribution.transaction-metrics');
     Route::get('/performance/products', ProductPerformanceController::class)
         ->name('api.performance.products');
     Route::get('/performance/purchase-times', PurchaseTimeDistributionController::class)

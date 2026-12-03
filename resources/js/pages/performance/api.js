@@ -42,6 +42,10 @@ export function fetchPlatformContribution(query) {
     return get('platform-contribution', query);
 }
 
+export function fetchPlatformTransactionMetrics(query) {
+    return get('platform-contribution/transaction-metrics', query);
+}
+
 export function fetchPaymentMethods(query) {
     return get('payment-methods', query);
 }

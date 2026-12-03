@@ -34,6 +34,19 @@ class PlatformContributionTest extends TestCase
         Platform::factory()->create(['slug' => 'app-c', 'name' => 'App C']);
     }
 
+    public function test_transaction_metrics_endpoint_requires_a_preset_and_uses_the_selected_platform(): void
+    {
+        $url = self::URL.'/transaction-metrics';
+
+        $this->actingAs($this->manager)->getJson($url)->assertUnprocessable()->assertJsonValidationErrors('preset');
+
+        $this->getJson($url.'?preset=today&platforms%5B%5D=app-a')
+            ->assertOk()
+            ->assertJsonCount(1, 'data.platforms')
+            ->assertJsonPath('data.platforms.0.slug', 'app-a')
+            ->assertJsonStructure(['data' => ['platforms' => [['total_transactions', 'success_payments', 'status_breakdown', 'downloaders', 'success_per_downloader_percentage', 'revenue_comparison']]]]);
+    }
+
     private function transaction(Platform $platform, string $date, ?string $email, ?int $customerId, float $nominal, MarkazTransactionStatus $status = MarkazTransactionStatus::Success): void
     {
         Transaction::factory()->for($platform)->create([

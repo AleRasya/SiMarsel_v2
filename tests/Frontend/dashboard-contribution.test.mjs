@@ -196,3 +196,27 @@ test('columns name their date basis, and the ratio is explained as a volume comp
     component.setContributionMode('downloader');
     assert.match(component.ratioNote, /perbandingan volume/);
 });
+
+test('default data source sends the full filter, and retry can recover to an empty state', async () => {
+    const urls = [];
+    const { default: createContribution } = await loadPerformanceModule('contribution.js', {
+        ...browser,
+        fetch: async (url) => {
+            urls.push(url);
+
+            return urls.length === 1
+                ? { ok: false, status: 503, json: async () => ({ message: 'Unavailable' }) }
+                : { ok: true, json: async () => ({ data: { platforms: [] } }) };
+        },
+    });
+    const component = createContribution();
+    const query = 'preset=date_range&platforms%5B%5D=app-a&date_from=2026-11-01&date_to=2026-11-02&comparison=none';
+
+    component.applyContributionFilter(query);
+    await flush();
+    assert.equal(component.contributionState, 'error');
+
+    await component.loadContribution();
+    assert.equal(component.contributionState, 'empty');
+    assert.deepEqual(urls, Array(2).fill('/api/performance/platform-contribution/transaction-metrics?' + query));
+});

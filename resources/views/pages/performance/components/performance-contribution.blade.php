@@ -19,15 +19,14 @@
 
         <div class="{{ $group }} self-start" role="radiogroup" aria-label="Mode Kontribusi Platform">
             <template x-for="mode in contributionModes" :key="mode.value">
-                <button
-                    type="button"
-                    role="radio"
-                    class="{{ $pill }}"
-                    :class="isContributionMode(mode.value) ? 'bg-white text-ink shadow-sm' : 'text-muted hover:text-ink'"
-                    :aria-checked="isContributionMode(mode.value).toString()"
-                    @click="setContributionMode(mode.value)"
-                    x-text="mode.label"
-                ></button>
+                <label>
+                    <input class="peer sr-only" type="radio" name="platform-contribution-mode"
+                        :value="mode.value" :checked="isContributionMode(mode.value)"
+                        @change="setContributionMode(mode.value)">
+                    <span class="{{ $pill }} cursor-pointer text-muted peer-focus-visible:outline-2 peer-focus-visible:outline-primary"
+                        :class="isContributionMode(mode.value) && 'bg-white text-ink shadow-sm'"
+                        x-text="mode.label"></span>
+                </label>
             </template>
         </div>
     </div>
@@ -40,7 +39,12 @@
     {{-- Error --}}
     <div x-show="contributionState === 'error'" x-cloak class="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3" role="alert">
         <p class="text-sm text-red-700" x-text="contributionError"></p>
+        <button type="button" class="{{ $button }} mt-3" @click="loadContribution()">Muat Ulang</button>
     </div>
+
+    <p x-show="contributionState === 'empty'" x-cloak class="mt-4 text-sm text-muted" role="status">
+        Tidak ada data kontribusi platform untuk filter yang dipilih.
+    </p>
 
     {{-- Table --}}
     <div x-show="contributionState === 'ready'" x-cloak class="mt-4">
@@ -60,7 +64,6 @@
 
         {{-- The Platform column stays pinned while the other columns scroll on phones. --}}
         <div class="relative mt-3 rounded-lg border border-line">
-            @include('pages.performance.components.loading-spinner', ['show' => 'contributionLoading'])
 
             <div
                 id="platform-contribution-table"

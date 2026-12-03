@@ -15,7 +15,7 @@ import { createRequestTracker } from './filter';
  * Reloads whenever the global filter dispatches `performance-filter`. The mode and the status details are local
  * state: switching them never changes the filter nor reloads the data.
  *
- * `resolve(query)` returns the contribution response (fixtures until the backend is integrated).
+ * `resolve(query)` returns the contribution response.
  */
 export default function performanceContribution({ resolve = resolveContribution } = {}) {
     const track = createRequestTracker();
@@ -41,7 +41,9 @@ export default function performanceContribution({ resolve = resolveContribution 
         get contributionState() {
             if (this.contributionError) return 'error';
 
-            return this.contributionLoading && this.contribution === null ? 'loading' : 'ready';
+            if (this.contributionLoading) return 'loading';
+
+            return this.contribution?.platforms?.length ? 'ready' : 'empty';
         },
 
         /** Status details belong to the Transaksi mode only. */
