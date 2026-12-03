@@ -172,7 +172,15 @@ class CreativeDeskDashboardFilterTest extends TestCase
         $this->assertSame(['Video', 'Carousel', 'Singlepost'], $data['types']);
 
         $statusIds = array_column($data['statuses'], 'id');
-        $this->assertSame(['creative:1', 'creative:2'], $statusIds);
+        $this->assertSame([
+            'creative:1',
+            'creative:2',
+            'creative:3',
+            'creative:4',
+            'creative:5',
+            'creative:6',
+            'creative:7',
+        ], $statusIds);
         $this->assertSame('Status Produksi', $data['status_label']);
 
         $this->assertSame([], $data['divisions']);

@@ -88,15 +88,15 @@ class CreateKontenSchemaTest extends TestCase
         $this->assertSame(10, DB::table('options')->where('key', 'app')->count());
         $this->assertSame(2, DB::table('options')->where('key', 'talentName')->count());
         $this->assertSame(2, DB::table('options')->where('key', 'script')->count());
-        $this->assertSame(3, DB::table('options')->where('key', 'talent')->count());
-        $this->assertSame(2, DB::table('options')->where('key', 'creative')->count());
+        $this->assertSame(5, DB::table('options')->where('key', 'talent')->count());
+        $this->assertSame(7, DB::table('options')->where('key', 'creative')->count());
         $this->assertSame(3, DB::table('options')->where('key', 'qc')->count());
         $this->assertSame(3, DB::table('options')->where('key', 'priority')->count());
 
         DB::table('options')->where('id', 'app:1')->update(['label' => 'JadiASN Custom']);
         $this->seed(CreativeDeskOptionSeeder::class);
 
-        $this->assertSame(25, DB::table('options')->count());
+        $this->assertSame(32, DB::table('options')->count());
         $this->assertSame('JadiASN Custom', DB::table('options')->where('id', 'app:1')->value('label'));
     }
 

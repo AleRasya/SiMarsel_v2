@@ -40,10 +40,17 @@ class ContentWorkflowResource extends JsonResource
                 'id' => $this->talentNameOption->id,
                 'label' => $this->talentNameOption->label,
             ] : null,
+            'talent_status' => $this->talent_status,
+            'talent_status_option' => $this->talentStatusOption !== null ? [
+                'id' => $this->talentStatusOption->id,
+                'label' => $this->talentStatusOption->label,
+                'semantic' => $this->talentStatusOption->semantic,
+            ] : null,
             'link' => $this->link,
             'link_at' => $this->link_at?->toIso8601String(),
             'upload_date' => $this->upload_date?->toDateString(),
             'creative_status' => $this->creative_status,
+            'creative_done_at' => $this->creative_done_at?->toIso8601String(),
             'status_label' => 'Status Produksi',
             'creative_status_option' => $this->creativeStatusOption !== null ? [
                 'id' => $this->creativeStatusOption->id,
@@ -67,6 +74,17 @@ class ContentWorkflowResource extends JsonResource
                     'to_value' => $event->to_value,
                     'reason' => $event->reason,
                     'is_initial' => $event->from_value === null,
+                    'user_id' => $event->user_id,
+                    'actor_fullname' => $event->actor?->fullname,
+                    'at' => $event->at?->toIso8601String(),
+                ])->values()->all()
+                : [],
+            'creative_status_history' => $this->relationLoaded('creativeStatusEvents')
+                ? $this->getRelation('creativeStatusEvents')->map(fn (ContentEvent $event) => [
+                    'id' => $event->id,
+                    'field' => $event->field,
+                    'from_value' => $event->from_value,
+                    'to_value' => $event->to_value,
                     'user_id' => $event->user_id,
                     'actor_fullname' => $event->actor?->fullname,
                     'at' => $event->at?->toIso8601String(),

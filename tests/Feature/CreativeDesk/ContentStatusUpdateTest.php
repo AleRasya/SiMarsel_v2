@@ -1,0 +1,491 @@
+<?php
+
+namespace Tests\Feature\CreativeDesk;
+
+use App\Models\Account;
+use App\Models\Content;
+use App\Models\ContentEvent;
+use App\Models\Division;
+use App\Models\Option;
+use App\Models\Role;
+use Carbon\CarbonImmutable;
+use Database\Seeders\CreativeDeskOptionSeeder;
+use Database\Seeders\RoleSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Tests\TestCase;
+
+class ContentStatusUpdateTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private Account $employee;
+
+    private Account $editor;
+
+    private Division $creativeDivision;
+
+    private Division $otherDivision;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        config(['app.timezone' => 'Asia/Jakarta']);
+        $this->travelTo(CarbonImmutable::create(2026, 12, 3, 10, 0, 0, 'Asia/Jakarta'));
+
+        $this->seed([
+            RoleSeeder::class,
+            CreativeDeskOptionSeeder::class,
+        ]);
+
+        $employeeRoleId = Role::where('code_role', Role::EMPLOYEE)->value('id');
+        $this->creativeDivision = Division::create(['code_division' => 'CRT', 'name' => 'Creative']);
+        $this->otherDivision = Division::create(['code_division' => 'OPS', 'name' => 'Operations']);
+
+        $this->employee = Account::create([
+            'role_id' => $employeeRoleId,
+            'division_id' => $this->otherDivision->id,
+            'fullname' => 'Rina Operations',
+            'username' => 'rina.ops',
+            'password' => 'Secret123!',
+            'is_active' => true,
+        ]);
+
+        $this->editor = Account::create([
+            'role_id' => $employeeRoleId,
+            'division_id' => $this->creativeDivision->id,
+            'fullname' => 'Dimas Editor',
+            'username' => 'dimas.edt',
+            'password' => 'Secret123!',
+            'is_active' => true,
+        ]);
+    }
+
+    public function test_migration_remaps_legacy_master_statuses_safely_and_is_idempotent(): void
+    {
+        $migration = require database_path('migrations/2026_12_03_100000_update_create_konten_master_statuses.php');
+
+        // Roll back to legacy master options first.
+        $migration->down();
+
+        $this->assertSame('Belum diedit', DB::table('options')->where('id', 'creative:1')->value('label'));
+        $this->assertSame('Done', DB::table('options')->where('id', 'creative:2')->value('label'));
+        $this->assertSame('Belum take', DB::table('options')->where('id', 'talent:1')->value('label'));
+        $this->assertSame('Done', DB::table('options')->where('id', 'talent:2')->value('label'));
+        $this->assertSame('Tidak perlu', DB::table('options')->where('id', 'talent:3')->value('label'));
+
+        $c1 = Content::factory()->create([
+            'creative_status' => 'creative:1',
+            'talent_status' => 'talent:1',
+        ]);
+        $c2 = Content::factory()->create([
+            'creative_status' => 'creative:2',
+            'talent_status' => 'talent:2',
+        ]);
+        $c3 = Content::factory()->create([
+            'creative_status' => 'creative:2',
+            'talent_status' => 'talent:3',
+        ]);
+
+        // Run up() against legacy options + legacy contents.
+        $migration->up();
+
+        $this->assertSame('creative:1', $c1->fresh()->creative_status);
+        $this->assertSame('talent:1', $c1->fresh()->talent_status);
+
+        $this->assertSame('creative:6', $c2->fresh()->creative_status);
+        $this->assertSame('talent:4', $c2->fresh()->talent_status);
+
+        $this->assertSame('creative:6', $c3->fresh()->creative_status);
+        $this->assertNull($c3->fresh()->talent_status);
+
+        $this->assertSame(
+            ['Skrip', 'Syuting', 'Editing', 'QC', 'Revisi', 'Upload', 'Tayang'],
+            DB::table('options')->where('key', 'creative')->orderBy('sort')->pluck('label')->all(),
+        );
+        $this->assertSame(
+            ['Menunggu', 'Dijadwalkan', 'Berjalan', 'Selesai', 'Tidak Diperlukan'],
+            DB::table('options')->where('key', 'talent')->orderBy('sort')->pluck('label')->all(),
+        );
+
+        // Create content with new creative:2 (Syuting), talent:2 (Dijadwalkan), talent:3 (Berjalan) and re-run up().
+        $cNew1 = Content::factory()->create([
+            'creative_status' => 'creative:2',
+            'talent_status' => 'talent:2',
+        ]);
+        $cNew2 = Content::factory()->create([
+            'creative_status' => 'creative:3',
+            'talent_status' => 'talent:3',
+        ]);
+
+        $migration->up();
+
+        $this->assertSame('creative:2', $cNew1->fresh()->creative_status);
+        $this->assertSame('talent:2', $cNew1->fresh()->talent_status);
+        $this->assertSame('creative:3', $cNew2->fresh()->creative_status);
+        $this->assertSame('talent:3', $cNew2->fresh()->talent_status);
+    }
+
+    public function test_guest_receives_401_and_missing_content_returns_404(): void
+    {
+        $content = Content::factory()->create();
+
+        $this->patchJson("/api/creative-desk/contents/{$content->id}/creative-status", ['creative_status' => 'creative:2'])
+            ->assertUnauthorized()
+            ->assertJson(['message' => 'Silakan login terlebih dahulu.']);
+
+        $this->patchJson("/api/creative-desk/contents/{$content->id}/talent-status", ['talent_status' => 'talent:2'])
+            ->assertUnauthorized()
+            ->assertJson(['message' => 'Silakan login terlebih dahulu.']);
+
+        $this->actingAs($this->employee);
+
+        $this->patchJson('/api/creative-desk/contents/999999/creative-status', ['creative_status' => 'creative:2'])
+            ->assertNotFound();
+
+        $this->patchJson('/api/creative-desk/contents/999999/talent-status', ['talent_status' => 'talent:2'])
+            ->assertNotFound();
+    }
+
+    public function test_creative_status_allows_free_transitions_logs_history_and_skips_noop(): void
+    {
+        $content = Content::factory()->create([
+            'creative_status' => 'creative:1',
+            'talent_status' => 'talent:1',
+            'talent_name' => 'talentName:1',
+            'editor_account_id' => $this->editor->id,
+            'upload_date' => '2026-12-15',
+        ]);
+
+        // Any logged-in user (even outside Creative/Marketing) can update Status Produksi freely.
+        $this->actingAs($this->employee)
+            ->patchJson("/api/creative-desk/contents/{$content->id}/creative-status", [
+                'creative_status' => 'creative:4',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.creative_status', 'creative:4')
+            ->assertJsonPath('data.creative_status_option.label', 'QC')
+            ->assertJsonPath('data.creative_done_at', null)
+            ->assertJsonPath('data.talent_status', 'talent:1')
+            ->assertJsonPath('data.talent_name', 'talentName:1')
+            ->assertJsonCount(1, 'data.creative_status_history')
+            ->assertJsonPath('data.creative_status_history.0.field', 'creative_status')
+            ->assertJsonPath('data.creative_status_history.0.from_value', 'creative:1')
+            ->assertJsonPath('data.creative_status_history.0.to_value', 'creative:4')
+            ->assertJsonPath('data.creative_status_history.0.user_id', $this->employee->id)
+            ->assertJsonPath('data.creative_status_history.0.actor_fullname', 'Rina Operations');
+
+        // Sending the same status is a no-op and does not add a duplicate event.
+        $this->actingAs($this->employee)
+            ->patchJson("/api/creative-desk/contents/{$content->id}/creative-status", [
+                'creative_status' => 'creative:4',
+            ])
+            ->assertOk()
+            ->assertJsonCount(1, 'data.creative_status_history');
+
+        $this->assertSame(1, ContentEvent::where('content_id', $content->id)->where('field', 'creative_status')->count());
+
+        // Transition backwards freely: QC -> Revisi -> Editing.
+        $this->travel(5)->minutes();
+        $this->actingAs($this->editor)
+            ->patchJson("/api/creative-desk/contents/{$content->id}/creative-status", [
+                'creative_status' => 'creative:5',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.creative_status', 'creative:5')
+            ->assertJsonPath('data.creative_status_option.label', 'Revisi')
+            ->assertJsonCount(2, 'data.creative_status_history')
+            ->assertJsonPath('data.creative_status_history.0.from_value', 'creative:4')
+            ->assertJsonPath('data.creative_status_history.0.to_value', 'creative:5')
+            ->assertJsonPath('data.creative_status_history.0.user_id', $this->editor->id);
+
+        // assignment_history and deadline_history remain isolated.
+        $workflow = $this->actingAs($this->employee)
+            ->getJson("/api/creative-desk/contents/{$content->id}/workflow")
+            ->assertOk()
+            ->json('data');
+
+        $this->assertSame([], $workflow['assignment_history']);
+        $this->assertSame([], $workflow['deadline_history']);
+        $this->assertCount(2, $workflow['creative_status_history']);
+    }
+
+    public function test_creative_done_at_lifecycle_and_creative_kpi_realization(): void
+    {
+        $content = Content::factory()->create([
+            'app' => 'app:1',
+            'type' => 'Video',
+            'created_date' => '2026-12-03',
+            'upload_date' => '2026-12-10',
+            'creative_status' => 'creative:1',
+            'creative_done_at' => null,
+            'editor_account_id' => $this->editor->id,
+        ]);
+
+        // Move to Editing: creative_done_at stays null, not counted in Creative KPI.
+        $this->actingAs($this->editor)
+            ->patchJson("/api/creative-desk/contents/{$content->id}/creative-status", [
+                'creative_status' => 'creative:3',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.creative_done_at', null);
+
+        $kpiBefore = $this->actingAs($this->editor)
+            ->getJson('/api/creative-desk/dashboard/kpi?month=2026-12&editor_ids[]='.$this->editor->id)
+            ->assertOk()
+            ->json('data.individual');
+        $this->assertSame([], $kpiBefore);
+
+        // Move to Upload (creative:6): sets creative_done_at and counts in Creative KPI.
+        $uploadAt = CarbonImmutable::create(2026, 12, 3, 11, 30, 0, 'Asia/Jakarta');
+        $this->travelTo($uploadAt);
+
+        $this->actingAs($this->editor)
+            ->patchJson("/api/creative-desk/contents/{$content->id}/creative-status", [
+                'creative_status' => 'creative:6',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.creative_done_at', $uploadAt->toIso8601String());
+
+        $kpiAtUpload = $this->actingAs($this->editor)
+            ->getJson('/api/creative-desk/dashboard/kpi?month=2026-12&editor_ids[]='.$this->editor->id)
+            ->assertOk()
+            ->json('data.individual');
+        $this->assertCount(1, $kpiAtUpload);
+        $this->assertSame('creative', $kpiAtUpload[0]['kpi_type']);
+        $this->assertSame(1, $kpiAtUpload[0]['realization']);
+
+        // Move from Upload (creative:6) to Tayang (creative:7) later: preserves original creative_done_at.
+        $this->travelTo(CarbonImmutable::create(2026, 12, 4, 15, 0, 0, 'Asia/Jakarta'));
+
+        $this->actingAs($this->editor)
+            ->patchJson("/api/creative-desk/contents/{$content->id}/creative-status", [
+                'creative_status' => 'creative:7',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.creative_done_at', $uploadAt->toIso8601String());
+
+        // Move back to Revisi (creative:5): clears creative_done_at to null and removes from Creative KPI.
+        $this->actingAs($this->editor)
+            ->patchJson("/api/creative-desk/contents/{$content->id}/creative-status", [
+                'creative_status' => 'creative:5',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.creative_done_at', null);
+
+        $this->assertNull($content->fresh()->creative_done_at);
+
+        $kpiAfterRevert = $this->actingAs($this->editor)
+            ->getJson('/api/creative-desk/dashboard/kpi?month=2026-12&editor_ids[]='.$this->editor->id)
+            ->assertOk()
+            ->json('data.individual');
+        $this->assertSame([], $kpiAfterRevert);
+
+        // Jump directly to Tayang (creative:7) when creative_done_at is null: sets new timestamp.
+        $directTayangAt = CarbonImmutable::create(2026, 12, 5, 9, 0, 0, 'Asia/Jakarta');
+        $this->travelTo($directTayangAt);
+
+        $this->actingAs($this->editor)
+            ->patchJson("/api/creative-desk/contents/{$content->id}/creative-status", [
+                'creative_status' => 'creative:7',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.creative_done_at', $directTayangAt->toIso8601String());
+    }
+
+    public function test_creative_status_rejects_invalid_archived_and_wrong_key_options(): void
+    {
+        Option::factory()->archived()->create([
+            'id' => 'creative:archived',
+            'key' => 'creative',
+            'label' => 'Arsip Status',
+            'semantic' => 'Arsip',
+            'sort' => 99,
+        ]);
+
+        $content = Content::factory()->create(['creative_status' => 'creative:1']);
+        $archivedContent = Content::factory()->archived()->create(['creative_status' => 'creative:1']);
+
+        $this->actingAs($this->employee);
+
+        $this->patchJson("/api/creative-desk/contents/{$content->id}/creative-status", [])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['creative_status']);
+
+        $this->patchJson("/api/creative-desk/contents/{$content->id}/creative-status", ['creative_status' => null])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['creative_status']);
+
+        $this->patchJson("/api/creative-desk/contents/{$content->id}/creative-status", ['creative_status' => ''])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['creative_status']);
+
+        $this->patchJson("/api/creative-desk/contents/{$content->id}/creative-status", ['creative_status' => 'talent:1'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['creative_status']);
+
+        $this->patchJson("/api/creative-desk/contents/{$content->id}/creative-status", ['creative_status' => 'creative:archived'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['creative_status']);
+
+        $this->patchJson("/api/creative-desk/contents/{$content->id}/creative-status", ['creative_status' => 'creative:999'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['creative_status']);
+
+        $this->patchJson("/api/creative-desk/contents/{$archivedContent->id}/creative-status", ['creative_status' => 'creative:2'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['content' => 'Konten sudah diarsipkan dan tidak dapat diubah.']);
+
+        $this->assertSame('creative:1', $archivedContent->fresh()->creative_status);
+        $this->assertSame(0, ContentEvent::where('content_id', $archivedContent->id)->count());
+    }
+
+    public function test_talent_status_updates_on_video_clears_with_explicit_null_and_stays_isolated_from_talent_name(): void
+    {
+        $video = Content::factory()->create([
+            'type' => 'Video',
+            'talent_status' => null,
+            'talent_name' => 'talentName:1',
+            'creative_status' => 'creative:1',
+        ]);
+
+        $this->actingAs($this->employee);
+
+        foreach ([
+            'talent:1' => 'Menunggu',
+            'talent:2' => 'Dijadwalkan',
+            'talent:3' => 'Berjalan',
+            'talent:4' => 'Selesai',
+            'talent:5' => 'Tidak Diperlukan',
+        ] as $optionId => $expectedLabel) {
+            $this->patchJson("/api/creative-desk/contents/{$video->id}/talent-status", [
+                'talent_status' => $optionId,
+            ])
+                ->assertOk()
+                ->assertJsonPath('data.talent_status', $optionId)
+                ->assertJsonPath('data.talent_status_option.label', $expectedLabel)
+                ->assertJsonPath('data.talent_name', 'talentName:1')
+                ->assertJsonPath('data.creative_status', 'creative:1');
+        }
+
+        // Updating talent_name via PATCH /talent must not touch talent_status.
+        $this->patchJson("/api/creative-desk/contents/{$video->id}/talent", [
+            'talent_name' => 'talentName:2',
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.talent_name', 'talentName:2')
+            ->assertJsonPath('data.talent_status', 'talent:5');
+
+        // Clearing talent_status via explicit JSON null works and leaves talent_name intact.
+        $this->patchJson("/api/creative-desk/contents/{$video->id}/talent-status", [
+            'talent_status' => null,
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.talent_status', null)
+            ->assertJsonPath('data.talent_status_option', null)
+            ->assertJsonPath('data.talent_name', 'talentName:2');
+    }
+
+    public function test_talent_status_rejects_non_video_archived_blank_missing_and_invalid_options(): void
+    {
+        Option::factory()->archived()->create([
+            'id' => 'talent:archived',
+            'key' => 'talent',
+            'label' => 'Arsip Take',
+            'semantic' => 'Arsip',
+            'sort' => 99,
+        ]);
+
+        $video = Content::factory()->create(['type' => 'Video', 'talent_status' => 'talent:1']);
+        $carousel = Content::factory()->create(['type' => 'Carousel', 'talent_status' => null]);
+        $singlepost = Content::factory()->create(['type' => 'Singlepost', 'talent_status' => null]);
+        $archivedVideo = Content::factory()->archived()->create(['type' => 'Video', 'talent_status' => 'talent:1']);
+
+        $this->actingAs($this->employee);
+
+        // Non-Video rejected with 422 (both option ID and explicit null).
+        $this->patchJson("/api/creative-desk/contents/{$carousel->id}/talent-status", ['talent_status' => 'talent:1'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['talent_status' => 'Status Take hanya berlaku untuk konten bertipe Video.']);
+
+        $this->patchJson("/api/creative-desk/contents/{$singlepost->id}/talent-status", ['talent_status' => null])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['talent_status' => 'Status Take hanya berlaku untuk konten bertipe Video.']);
+
+        // Missing field, blank, whitespace rejected with 422.
+        $this->patchJson("/api/creative-desk/contents/{$video->id}/talent-status", [])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['talent_status']);
+
+        $this->patchJson("/api/creative-desk/contents/{$video->id}/talent-status", ['talent_status' => ''])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['talent_status']);
+
+        $this->patchJson("/api/creative-desk/contents/{$video->id}/talent-status", ['talent_status' => '   '])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['talent_status']);
+
+        // Wrong key, archived option, nonexistent option rejected with 422.
+        $this->patchJson("/api/creative-desk/contents/{$video->id}/talent-status", ['talent_status' => 'creative:1'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['talent_status']);
+
+        $this->patchJson("/api/creative-desk/contents/{$video->id}/talent-status", ['talent_status' => 'talentName:1'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['talent_status']);
+
+        $this->patchJson("/api/creative-desk/contents/{$video->id}/talent-status", ['talent_status' => 'talent:archived'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['talent_status']);
+
+        $this->patchJson("/api/creative-desk/contents/{$video->id}/talent-status", ['talent_status' => 'talent:999'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['talent_status']);
+
+        // Archived content rejected with 422.
+        $this->patchJson("/api/creative-desk/contents/{$archivedVideo->id}/talent-status", ['talent_status' => 'talent:2'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['content' => 'Konten sudah diarsipkan dan tidak dapat diubah.']);
+
+        $this->assertSame('talent:1', $video->fresh()->talent_status);
+        $this->assertSame('talent:1', $archivedVideo->fresh()->talent_status);
+    }
+
+    public function test_production_queue_reflects_status_updates_and_excludes_tayang(): void
+    {
+        $content = Content::factory()->create([
+            'created_date' => '2026-12-03',
+            'upload_date' => '2026-12-10',
+            'creative_status' => 'creative:1',
+            'published_date' => null,
+        ]);
+
+        $this->actingAs($this->employee);
+
+        // Starts in Skrip.
+        $this->getJson('/api/creative-desk/dashboard/production-queue?month=2026-12')
+            ->assertOk()
+            ->assertJsonPath('data.total', 1)
+            ->assertJsonPath('data.groups.0.count', 1);
+
+        // Move to Syuting -> enters Editing bucket.
+        $this->patchJson("/api/creative-desk/contents/{$content->id}/creative-status", ['creative_status' => 'creative:2'])
+            ->assertOk();
+
+        $this->getJson('/api/creative-desk/dashboard/production-queue?month=2026-12')
+            ->assertOk()
+            ->assertJsonPath('data.total', 1)
+            ->assertJsonPath('data.groups.1.count', 1);
+
+        // Move to Tayang -> excluded from production queue entirely.
+        $this->patchJson("/api/creative-desk/contents/{$content->id}/creative-status", ['creative_status' => 'creative:7'])
+            ->assertOk();
+
+        $this->getJson('/api/creative-desk/dashboard/production-queue?month=2026-12')
+            ->assertOk()
+            ->assertJsonPath('data.total', 0)
+            ->assertJsonPath('data.mapped_total', 0)
+            ->assertJsonPath('data.unmapped_count', 0);
+    }
+}

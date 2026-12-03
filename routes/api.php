@@ -179,6 +179,12 @@ Route::middleware('auth')->group(function () {
         Route::patch('/contents/{content}/deadline', [ContentWorkflowController::class, 'updateDeadline'])
             ->whereNumber('content')
             ->name('contents.deadline.update');
+        Route::patch('/contents/{content}/creative-status', [ContentWorkflowController::class, 'updateCreativeStatus'])
+            ->whereNumber('content')
+            ->name('contents.creative-status.update');
+        Route::patch('/contents/{content}/talent-status', [ContentWorkflowController::class, 'updateTalentStatus'])
+            ->whereNumber('content')
+            ->name('contents.talent-status.update');
     });
 
     Route::prefix('promo-analysis')->name('api.promo-analysis.')->group(function () {

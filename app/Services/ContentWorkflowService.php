@@ -6,6 +6,7 @@ use App\Models\Account;
 use App\Models\Content;
 use App\Models\ContentEvent;
 use App\Models\Division;
+use App\Models\Option;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
@@ -22,6 +23,13 @@ class ContentWorkflowService
      * @var list<string>
      */
     public const ELIGIBLE_DIVISION_NAMES = ['marketing', 'creative'];
+
+    /**
+     * Status Produksi semantics that qualify as completed for Creative KPI (creative_done_at).
+     *
+     * @var list<string>
+     */
+    private const CREATIVE_DONE_SEMANTICS = ['Upload', 'Tayang'];
 
     /**
      * Active SiMarsel accounts in Marketing or Creative divisions eligible for Editor assignment.
@@ -175,6 +183,71 @@ class ContentWorkflowService
         });
     }
 
+    public function updateCreativeStatus(Content $content, string $creativeStatusOptionId, Account $actor): Content
+    {
+        return DB::transaction(function () use ($content, $creativeStatusOptionId, $actor): Content {
+            $locked = Content::query()->lockForUpdate()->findOrFail($content->id);
+            $this->assertNotArchived($locked);
+
+            $previousStatus = $locked->creative_status;
+
+            if ($previousStatus !== $creativeStatusOptionId) {
+                $now = now();
+                $semantic = Option::query()
+                    ->where('id', $creativeStatusOptionId)
+                    ->where('key', 'creative')
+                    ->value('semantic');
+
+                $isDoneStage = in_array((string) $semantic, self::CREATIVE_DONE_SEMANTICS, true)
+                    || in_array($creativeStatusOptionId, ['creative:6', 'creative:7'], true);
+
+                // Preserve first completion timestamp across Upload -> Tayang; clear when returning to Skrip..Revisi.
+                $creativeDoneAt = $isDoneStage
+                    ? ($locked->creative_done_at ?? $now)
+                    : null;
+
+                $locked->forceFill([
+                    'creative_status' => $creativeStatusOptionId,
+                    'creative_done_at' => $creativeDoneAt,
+                ])->save();
+
+                ContentEvent::create([
+                    'content_id' => $locked->id,
+                    'user_id' => $actor->id,
+                    'field' => 'creative_status',
+                    'from_value' => $previousStatus,
+                    'to_value' => $creativeStatusOptionId,
+                    'reason' => null,
+                    'at' => $now,
+                ]);
+            }
+
+            return $this->loadWorkflowRelations($locked->fresh());
+        });
+    }
+
+    public function updateTalentStatus(Content $content, ?string $talentStatusOptionId): Content
+    {
+        return DB::transaction(function () use ($content, $talentStatusOptionId): Content {
+            $locked = Content::query()->lockForUpdate()->findOrFail($content->id);
+            $this->assertNotArchived($locked);
+
+            if ($locked->type !== 'Video') {
+                throw ValidationException::withMessages([
+                    'talent_status' => ['Status Take hanya berlaku untuk konten bertipe Video.'],
+                ]);
+            }
+
+            if ($locked->talent_status !== $talentStatusOptionId) {
+                $locked->forceFill([
+                    'talent_status' => $talentStatusOptionId,
+                ])->save();
+            }
+
+            return $this->loadWorkflowRelations($locked->fresh());
+        });
+    }
+
     private function assertNotArchived(Content $content): void
     {
         if ($content->archived) {
@@ -189,6 +262,7 @@ class ContentWorkflowService
         $content->load([
             'editor.division',
             'talentNameOption',
+            'talentStatusOption',
             'creativeStatusOption',
             'events' => fn ($query) => $query
                 ->where('field', 'editor_account_id')
@@ -207,6 +281,16 @@ class ContentWorkflowService
             ->get();
 
         $content->setRelation('deadlineEvents', $deadlineEvents);
+
+        $creativeStatusEvents = ContentEvent::query()
+            ->where('content_id', $content->id)
+            ->where('field', 'creative_status')
+            ->with('actor')
+            ->orderByDesc('at')
+            ->orderByDesc('id')
+            ->get();
+
+        $content->setRelation('creativeStatusEvents', $creativeStatusEvents);
 
         return $content;
     }

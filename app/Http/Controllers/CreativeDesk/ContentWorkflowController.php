@@ -3,10 +3,12 @@
 namespace App\Http\Controllers\CreativeDesk;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\CreativeDesk\UpdateContentCreativeStatusRequest;
 use App\Http\Requests\CreativeDesk\UpdateContentDeadlineRequest;
 use App\Http\Requests\CreativeDesk\UpdateContentEditorRequest;
 use App\Http\Requests\CreativeDesk\UpdateContentResultLinkRequest;
 use App\Http\Requests\CreativeDesk\UpdateContentTalentRequest;
+use App\Http\Requests\CreativeDesk\UpdateContentTalentStatusRequest;
 use App\Http\Resources\ContentEditorCandidateResource;
 use App\Http\Resources\ContentWorkflowResource;
 use App\Models\Content;
@@ -72,6 +74,27 @@ class ContentWorkflowController extends Controller
             $request->validated('upload_date'),
             $request->validated('reason'),
             $request->user(),
+        );
+
+        return ContentWorkflowResource::make($updated);
+    }
+
+    public function updateCreativeStatus(UpdateContentCreativeStatusRequest $request, Content $content): ContentWorkflowResource
+    {
+        $updated = $this->workflowService->updateCreativeStatus(
+            $content,
+            $request->validated('creative_status'),
+            $request->user(),
+        );
+
+        return ContentWorkflowResource::make($updated);
+    }
+
+    public function updateTalentStatus(UpdateContentTalentStatusRequest $request, Content $content): ContentWorkflowResource
+    {
+        $updated = $this->workflowService->updateTalentStatus(
+            $content,
+            $request->validated('talent_status'),
         );
 
         return ContentWorkflowResource::make($updated);

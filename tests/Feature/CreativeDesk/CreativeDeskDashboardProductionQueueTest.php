@@ -105,50 +105,42 @@ class CreativeDeskDashboardProductionQueueTest extends TestCase
             ->assertJsonPath('data.mapped_total', 0)
             ->assertJsonPath('data.unmapped_count', 0)
             ->assertJsonPath('data.groups', [
-                ['key' => 'script', 'label' => 'Skrip', 'count' => 0, 'criteria' => ['script_semantic' => 'Draft', 'creative_semantic' => ['Belum'], 'qc_semantic' => '']],
-                ['key' => 'editing', 'label' => 'Editing', 'count' => 0, 'criteria' => ['script_semantic' => 'Ready', 'creative_semantic' => ['Belum'], 'qc_semantic' => '']],
-                ['key' => 'qc', 'label' => 'QC', 'count' => 0, 'criteria' => ['script_semantic' => 'Ready', 'creative_semantic' => ['Done'], 'qc_semantic' => '']],
-                ['key' => 'revision', 'label' => 'Revisi', 'count' => 0, 'criteria' => ['script_semantic' => 'Ready', 'creative_semantic' => ['Belum', 'Done'], 'qc_semantic' => 'Revisi']],
-                ['key' => 'upload', 'label' => 'Upload', 'count' => 0, 'criteria' => ['script_semantic' => 'Ready', 'creative_semantic' => ['Done'], 'qc_semantic' => 'Done']],
+                ['key' => 'script', 'label' => 'Skrip', 'count' => 0, 'criteria' => ['creative_semantic' => ['Skrip']]],
+                ['key' => 'editing', 'label' => 'Editing', 'count' => 0, 'criteria' => ['creative_semantic' => ['Syuting', 'Editing']]],
+                ['key' => 'qc', 'label' => 'QC', 'count' => 0, 'criteria' => ['creative_semantic' => ['QC']]],
+                ['key' => 'revision', 'label' => 'Revisi', 'count' => 0, 'criteria' => ['creative_semantic' => ['Revisi']]],
+                ['key' => 'upload', 'label' => 'Upload', 'count' => 0, 'criteria' => ['creative_semantic' => ['Upload']]],
             ]);
     }
 
-    public function test_groups_all_five_stages_mutually_exclusively_including_null_deadline_null_editor_and_video_pending_talent(): void
+    public function test_groups_all_five_stages_mutually_exclusively_and_excludes_tayang_published_and_archived(): void
     {
-        // Skrip: Draft + Belum + Belum QC, including null upload_date and null editor_account_id.
+        // Skrip (creative:1), including null upload_date and null editor_account_id.
         $this->insertContent([
-            'title' => 'Skrip draft tanpa deadline dan editor',
+            'title' => 'Skrip tanpa deadline dan editor',
             'upload_date' => null,
             'editor_account_id' => null,
-            'script_status' => 'script:1',
             'creative_status' => 'creative:1',
-            'qc_status' => 'qc:1',
         ]);
 
-        // Editing: Video with Ready script and Belum take talent enters Editing (talent_status is ignored).
+        // Editing group combines Syuting (creative:2) and Editing (creative:3); talent_status is ignored.
         $this->insertContent([
-            'title' => 'Video belum take talent',
+            'title' => 'Video tahap syuting',
             'type' => 'Video',
-            'script_status' => 'script:2',
             'talent_status' => 'talent:1',
-            'creative_status' => 'creative:1',
-            'qc_status' => 'qc:1',
+            'creative_status' => 'creative:2',
         ]);
         $this->insertContent([
-            'title' => 'Carousel editing',
+            'title' => 'Carousel tahap editing',
             'type' => 'Carousel',
-            'script_status' => 'script:2',
-            'talent_status' => 'talent:3',
-            'creative_status' => 'creative:1',
-            'qc_status' => 'qc:1',
+            'talent_status' => null,
+            'creative_status' => 'creative:3',
         ]);
 
-        // QC: Ready + Done + Belum QC.
+        // QC (creative:4).
         $qcContentId = $this->insertContent([
             'title' => 'Menunggu QC',
-            'script_status' => 'script:2',
-            'creative_status' => 'creative:2',
-            'qc_status' => 'qc:1',
+            'creative_status' => 'creative:4',
         ]);
 
         // Multiple events on one content must not duplicate its queue count.
@@ -156,9 +148,9 @@ class CreativeDeskDashboardProductionQueueTest extends TestCase
             [
                 'content_id' => $qcContentId,
                 'user_id' => $this->marketingStaff->id,
-                'field' => 'script_status',
-                'from_value' => 'script:1',
-                'to_value' => 'script:2',
+                'field' => 'creative_status',
+                'from_value' => 'creative:1',
+                'to_value' => 'creative:3',
                 'reason' => null,
                 'at' => '2026-12-05 09:00:00',
             ],
@@ -166,51 +158,48 @@ class CreativeDeskDashboardProductionQueueTest extends TestCase
                 'content_id' => $qcContentId,
                 'user_id' => $this->editorActive->id,
                 'field' => 'creative_status',
-                'from_value' => 'creative:1',
-                'to_value' => 'creative:2',
+                'from_value' => 'creative:3',
+                'to_value' => 'creative:4',
                 'reason' => null,
                 'at' => '2026-12-06 11:00:00',
             ],
         ]);
 
-        // Revisi: Ready + Revisi with both creative Done and creative Belum.
+        // Revisi (creative:5).
         $this->insertContent([
-            'title' => 'Revisi creative done',
-            'script_status' => 'script:2',
-            'creative_status' => 'creative:2',
-            'qc_status' => 'qc:3',
+            'title' => 'Revisi audio',
+            'creative_status' => 'creative:5',
         ]);
         $this->insertContent([
-            'title' => 'Revisi creative belum',
-            'script_status' => 'script:2',
-            'creative_status' => 'creative:1',
-            'qc_status' => 'qc:3',
+            'title' => 'Revisi teks',
+            'creative_status' => 'creative:5',
         ]);
 
-        // Upload: Ready + Done + QC Done, unpublished (published_url/published_by alone do not exclude).
+        // Upload (creative:6), unpublished (published_url/published_by alone do not exclude).
         $this->insertContent([
             'title' => 'Siap upload',
-            'script_status' => 'script:2',
-            'creative_status' => 'creative:2',
-            'qc_status' => 'qc:2',
+            'creative_status' => 'creative:6',
             'published_date' => null,
             'published_url' => 'https://example.com/draft-preview',
             'published_by' => $this->admin->id,
         ]);
 
+        // Excluded: Tayang (creative:7) even when published_date is still null.
+        $this->insertContent([
+            'title' => 'Status sudah tayang',
+            'creative_status' => 'creative:7',
+            'published_date' => null,
+        ]);
+
         // Excluded: published content (published_date filled) and archived content.
         $this->insertContent([
-            'title' => 'Sudah tayang',
-            'script_status' => 'script:2',
-            'creative_status' => 'creative:2',
-            'qc_status' => 'qc:2',
+            'title' => 'Sudah tayang dengan published_date',
+            'creative_status' => 'creative:6',
             'published_date' => '2026-12-09',
         ]);
         $this->insertContent([
             'title' => 'Arsip aktif',
-            'script_status' => 'script:1',
             'creative_status' => 'creative:1',
-            'qc_status' => 'qc:1',
             'archived' => true,
         ]);
 
@@ -238,11 +227,11 @@ class CreativeDeskDashboardProductionQueueTest extends TestCase
         }
     }
 
-    public function test_inconsistent_and_unknown_status_combinations_go_to_unmapped_without_forcing_into_buckets(): void
+    public function test_unknown_creative_semantic_goes_to_unmapped_without_forcing_into_buckets(): void
     {
         DB::table('options')->insert([
-            'id' => 'qc:hold',
-            'key' => 'qc',
+            'id' => 'creative:hold',
+            'key' => 'creative',
             'label' => 'Hold',
             'semantic' => 'Hold',
             'sort' => 99,
@@ -252,28 +241,20 @@ class CreativeDeskDashboardProductionQueueTest extends TestCase
             'updated_at' => now(),
         ]);
 
-        // Inconsistent 1: Draft script but creative Done.
-        $this->insertContent(['script_status' => 'script:1', 'creative_status' => 'creative:2', 'qc_status' => 'qc:1']);
-        // Inconsistent 2: Draft script but QC Done.
-        $this->insertContent(['script_status' => 'script:1', 'creative_status' => 'creative:1', 'qc_status' => 'qc:2']);
-        // Inconsistent 3: Draft script with QC Revisi stays unmapped.
-        $this->insertContent(['script_status' => 'script:1', 'creative_status' => 'creative:2', 'qc_status' => 'qc:3']);
-        // Inconsistent 4: Ready script, creative Belum, but QC Done.
-        $this->insertContent(['script_status' => 'script:2', 'creative_status' => 'creative:1', 'qc_status' => 'qc:2']);
-        // Unknown semantic: qc:hold.
-        $this->insertContent(['script_status' => 'script:2', 'creative_status' => 'creative:2', 'qc_status' => 'qc:hold']);
-
-        // Valid content alongside anomalies.
-        $this->insertContent(['script_status' => 'script:1', 'creative_status' => 'creative:1', 'qc_status' => 'qc:1']);
+        $this->insertContent(['creative_status' => 'creative:hold']);
+        $this->insertContent(['creative_status' => 'creative:hold']);
+        $this->insertContent(['creative_status' => 'creative:1']);
+        // Tayang is excluded, not counted as unmapped.
+        $this->insertContent(['creative_status' => 'creative:7']);
 
         $data = $this->actingAs($this->admin)
             ->getJson(self::ENDPOINT.'?month=2026-12')
             ->assertOk()
             ->json('data');
 
-        $this->assertSame(6, $data['total']);
+        $this->assertSame(3, $data['total']);
         $this->assertSame(1, $data['mapped_total']);
-        $this->assertSame(5, $data['unmapped_count']);
+        $this->assertSame(2, $data['unmapped_count']);
         $this->assertSame([
             'script' => 1,
             'editing' => 0,
@@ -286,45 +267,19 @@ class CreativeDeskDashboardProductionQueueTest extends TestCase
     public function test_resolves_custom_option_ids_by_semantic_instead_of_hardcoded_ids(): void
     {
         DB::table('options')->insert([
-            [
-                'id' => 'script:custom_ready',
-                'key' => 'script',
-                'label' => 'Skrip Siap Custom',
-                'semantic' => 'Ready',
-                'sort' => 90,
-                'archived' => false,
-                'category' => 'Custom',
-                'created_at' => now(),
-                'updated_at' => now(),
-            ],
-            [
-                'id' => 'creative:custom_done',
-                'key' => 'creative',
-                'label' => 'Edit Selesai Custom',
-                'semantic' => 'Done',
-                'sort' => 90,
-                'archived' => false,
-                'category' => 'Custom',
-                'created_at' => now(),
-                'updated_at' => now(),
-            ],
-            [
-                'id' => 'qc:custom_rev',
-                'key' => 'qc',
-                'label' => 'Revisi Custom',
-                'semantic' => 'Revisi',
-                'sort' => 90,
-                'archived' => false,
-                'category' => 'Custom',
-                'created_at' => now(),
-                'updated_at' => now(),
-            ],
+            'id' => 'creative:custom_rev',
+            'key' => 'creative',
+            'label' => 'Revisi Custom',
+            'semantic' => 'Revisi',
+            'sort' => 90,
+            'archived' => false,
+            'category' => 'Custom',
+            'created_at' => now(),
+            'updated_at' => now(),
         ]);
 
         $this->insertContent([
-            'script_status' => 'script:custom_ready',
-            'creative_status' => 'creative:custom_done',
-            'qc_status' => 'qc:custom_rev',
+            'creative_status' => 'creative:custom_rev',
         ]);
 
         $data = $this->actingAs($this->admin)
@@ -339,68 +294,58 @@ class CreativeDeskDashboardProductionQueueTest extends TestCase
 
     public function test_applies_upload_date_period_with_created_date_fallback_and_shared_filters_while_retaining_inactive_editors(): void
     {
-        // Q1 case 1: upload_date inside Dec, created_date in Nov -> INCLUDED (backlog with Dec deadline).
+        // Case 1: upload_date inside Dec, created_date in Nov -> INCLUDED (Editing via Syuting).
         $this->insertContent([
             'title' => 'Backlog Nov deadline Des',
             'created_date' => '2026-11-25',
             'upload_date' => '2026-12-03',
             'app' => 'app:1',
             'type' => 'Video',
-            'script_status' => 'script:2',
-            'creative_status' => 'creative:1',
-            'qc_status' => 'qc:1',
+            'creative_status' => 'creative:2',
             'editor_account_id' => $this->editorInactive->id,
         ]);
 
-        // Q1 case 2: upload_date outside Dec (Nov 30), created_date inside Dec -> EXCLUDED.
+        // Case 2: upload_date outside Dec (Nov 30), created_date inside Dec -> EXCLUDED.
         $this->insertContent([
             'title' => 'Upload Nov created Des',
             'created_date' => '2026-12-02',
             'upload_date' => '2026-11-30',
             'app' => 'app:1',
             'type' => 'Video',
-            'script_status' => 'script:2',
-            'creative_status' => 'creative:1',
-            'qc_status' => 'qc:1',
+            'creative_status' => 'creative:3',
             'editor_account_id' => $this->editorActive->id,
         ]);
 
-        // Q1 case 3: upload_date NULL, created_date inside Dec -> INCLUDED (enters Skrip).
+        // Case 3: upload_date NULL, created_date inside Dec -> INCLUDED (enters Skrip).
         $this->insertContent([
-            'title' => 'Draft tanpa deadline dibuat Des',
+            'title' => 'Skrip tanpa deadline dibuat Des',
             'created_date' => '2026-12-02',
             'upload_date' => null,
             'app' => 'app:1',
             'type' => 'Video',
-            'script_status' => 'script:1',
             'creative_status' => 'creative:1',
-            'qc_status' => 'qc:1',
             'editor_account_id' => null,
         ]);
 
-        // Q1 case 4: upload_date NULL, created_date outside Dec (Nov 28) -> EXCLUDED.
+        // Case 4: upload_date NULL, created_date outside Dec (Nov 28) -> EXCLUDED.
         $this->insertContent([
-            'title' => 'Draft tanpa deadline dibuat Nov',
+            'title' => 'Skrip tanpa deadline dibuat Nov',
             'created_date' => '2026-11-28',
             'upload_date' => null,
             'app' => 'app:1',
             'type' => 'Video',
-            'script_status' => 'script:1',
             'creative_status' => 'creative:1',
-            'qc_status' => 'qc:1',
             'editor_account_id' => null,
         ]);
 
-        // Upper inclusive boundary: upload_date on last day of Dec (Dec 31) -> INCLUDED.
+        // Upper inclusive boundary: upload_date on last day of Dec (Dec 31) -> INCLUDED (QC).
         $this->insertContent([
             'title' => 'Batas akhir Des',
             'created_date' => '2026-12-10',
             'upload_date' => '2026-12-31',
             'app' => 'app:2',
             'type' => 'Carousel',
-            'script_status' => 'script:2',
-            'creative_status' => 'creative:2',
-            'qc_status' => 'qc:1',
+            'creative_status' => 'creative:4',
             'editor_account_id' => $this->editorActive->id,
         ]);
 
@@ -411,9 +356,7 @@ class CreativeDeskDashboardProductionQueueTest extends TestCase
             'upload_date' => '2027-01-01',
             'app' => 'app:1',
             'type' => 'Video',
-            'script_status' => 'script:2',
-            'creative_status' => 'creative:2',
-            'qc_status' => 'qc:1',
+            'creative_status' => 'creative:4',
             'editor_account_id' => $this->editorActive->id,
         ]);
 
@@ -454,9 +397,9 @@ class CreativeDeskDashboardProductionQueueTest extends TestCase
             array_column($filtered['groups'], 'count', 'key'),
         );
 
-        // Filter statuses[] = creative:2 + division_ids[] = CRT -> only Dec 31 QC row matches.
+        // Filter statuses[] = creative:4 + division_ids[] = CRT -> only Dec 31 QC row matches.
         $byStatusAndDivision = $this->actingAs($this->admin)
-            ->getJson(self::ENDPOINT.'?month=2026-12&statuses[]=creative:2&division_ids[]='.$this->creative->id)
+            ->getJson(self::ENDPOINT.'?month=2026-12&statuses[]=creative:4&division_ids[]='.$this->creative->id)
             ->assertOk()
             ->json('data');
 
@@ -469,25 +412,44 @@ class CreativeDeskDashboardProductionQueueTest extends TestCase
 
     public function test_endpoint_counts_match_direct_sql_query_for_same_filters(): void
     {
+        DB::table('options')->insert([
+            'id' => 'creative:hold',
+            'key' => 'creative',
+            'label' => 'Hold',
+            'semantic' => 'Hold',
+            'sort' => 99,
+            'archived' => false,
+            'category' => 'Hold',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
         $rows = [
             // Fallback NULL upload_date with Dec created_date -> Skrip.
-            ['app' => 'app:1', 'type' => 'Video', 'created_date' => '2026-12-02', 'upload_date' => null, 'script_status' => 'script:1', 'creative_status' => 'creative:1', 'qc_status' => 'qc:1', 'editor_account_id' => $this->editorActive->id, 'published_date' => null, 'archived' => false],
-            // Backlog Nov created_date with Dec upload_date -> Editing.
-            ['app' => 'app:1', 'type' => 'Video', 'created_date' => '2026-11-25', 'upload_date' => '2026-12-03', 'script_status' => 'script:2', 'creative_status' => 'creative:1', 'qc_status' => 'qc:1', 'editor_account_id' => $this->editorInactive->id, 'published_date' => null, 'archived' => false],
-            ['app' => 'app:1', 'type' => 'Video', 'created_date' => '2026-12-04', 'upload_date' => '2026-12-10', 'script_status' => 'script:2', 'creative_status' => 'creative:2', 'qc_status' => 'qc:1', 'editor_account_id' => $this->editorActive->id, 'published_date' => null, 'archived' => false],
-            ['app' => 'app:1', 'type' => 'Video', 'created_date' => '2026-12-04', 'upload_date' => '2026-12-12', 'script_status' => 'script:2', 'creative_status' => 'creative:2', 'qc_status' => 'qc:3', 'editor_account_id' => $this->editorActive->id, 'published_date' => null, 'archived' => false],
-            ['app' => 'app:1', 'type' => 'Video', 'created_date' => '2026-12-04', 'upload_date' => '2026-12-15', 'script_status' => 'script:2', 'creative_status' => 'creative:2', 'qc_status' => 'qc:2', 'editor_account_id' => $this->editorActive->id, 'published_date' => null, 'archived' => false],
+            ['app' => 'app:1', 'type' => 'Video', 'created_date' => '2026-12-02', 'upload_date' => null, 'creative_status' => 'creative:1', 'editor_account_id' => $this->editorActive->id, 'published_date' => null, 'archived' => false],
+            // Backlog Nov created_date with Dec upload_date -> Editing (via Syuting).
+            ['app' => 'app:1', 'type' => 'Video', 'created_date' => '2026-11-25', 'upload_date' => '2026-12-03', 'creative_status' => 'creative:2', 'editor_account_id' => $this->editorInactive->id, 'published_date' => null, 'archived' => false],
+            // Editing.
+            ['app' => 'app:1', 'type' => 'Video', 'created_date' => '2026-12-04', 'upload_date' => '2026-12-08', 'creative_status' => 'creative:3', 'editor_account_id' => $this->editorActive->id, 'published_date' => null, 'archived' => false],
+            // QC.
+            ['app' => 'app:1', 'type' => 'Video', 'created_date' => '2026-12-04', 'upload_date' => '2026-12-10', 'creative_status' => 'creative:4', 'editor_account_id' => $this->editorActive->id, 'published_date' => null, 'archived' => false],
+            // Revisi.
+            ['app' => 'app:1', 'type' => 'Video', 'created_date' => '2026-12-04', 'upload_date' => '2026-12-12', 'creative_status' => 'creative:5', 'editor_account_id' => $this->editorActive->id, 'published_date' => null, 'archived' => false],
+            // Upload.
+            ['app' => 'app:1', 'type' => 'Video', 'created_date' => '2026-12-04', 'upload_date' => '2026-12-15', 'creative_status' => 'creative:6', 'editor_account_id' => $this->editorActive->id, 'published_date' => null, 'archived' => false],
+            // Excluded: Tayang.
+            ['app' => 'app:1', 'type' => 'Video', 'created_date' => '2026-12-04', 'upload_date' => '2026-12-15', 'creative_status' => 'creative:7', 'editor_account_id' => $this->editorActive->id, 'published_date' => null, 'archived' => false],
             // Unmapped anomaly.
-            ['app' => 'app:1', 'type' => 'Video', 'created_date' => '2026-12-04', 'upload_date' => '2026-12-15', 'script_status' => 'script:1', 'creative_status' => 'creative:2', 'qc_status' => 'qc:1', 'editor_account_id' => $this->editorActive->id, 'published_date' => null, 'archived' => false],
+            ['app' => 'app:1', 'type' => 'Video', 'created_date' => '2026-12-04', 'upload_date' => '2026-12-15', 'creative_status' => 'creative:hold', 'editor_account_id' => $this->editorActive->id, 'published_date' => null, 'archived' => false],
             // Excluded: upload_date in Nov even though created_date in Dec.
-            ['app' => 'app:1', 'type' => 'Video', 'created_date' => '2026-12-05', 'upload_date' => '2026-11-30', 'script_status' => 'script:2', 'creative_status' => 'creative:1', 'qc_status' => 'qc:1', 'editor_account_id' => $this->editorActive->id, 'published_date' => null, 'archived' => false],
+            ['app' => 'app:1', 'type' => 'Video', 'created_date' => '2026-12-05', 'upload_date' => '2026-11-30', 'creative_status' => 'creative:2', 'editor_account_id' => $this->editorActive->id, 'published_date' => null, 'archived' => false],
             // Excluded: upload_date NULL and created_date in Nov.
-            ['app' => 'app:1', 'type' => 'Video', 'created_date' => '2026-11-28', 'upload_date' => null, 'script_status' => 'script:1', 'creative_status' => 'creative:1', 'qc_status' => 'qc:1', 'editor_account_id' => $this->editorActive->id, 'published_date' => null, 'archived' => false],
+            ['app' => 'app:1', 'type' => 'Video', 'created_date' => '2026-11-28', 'upload_date' => null, 'creative_status' => 'creative:1', 'editor_account_id' => $this->editorActive->id, 'published_date' => null, 'archived' => false],
             // Excluded: published and archived.
-            ['app' => 'app:1', 'type' => 'Video', 'created_date' => '2026-12-04', 'upload_date' => '2026-12-15', 'script_status' => 'script:2', 'creative_status' => 'creative:2', 'qc_status' => 'qc:2', 'editor_account_id' => $this->editorActive->id, 'published_date' => '2026-12-09', 'archived' => false],
-            ['app' => 'app:1', 'type' => 'Video', 'created_date' => '2026-12-04', 'upload_date' => '2026-12-15', 'script_status' => 'script:2', 'creative_status' => 'creative:1', 'qc_status' => 'qc:1', 'editor_account_id' => $this->editorActive->id, 'published_date' => null, 'archived' => true],
+            ['app' => 'app:1', 'type' => 'Video', 'created_date' => '2026-12-04', 'upload_date' => '2026-12-15', 'creative_status' => 'creative:6', 'editor_account_id' => $this->editorActive->id, 'published_date' => '2026-12-09', 'archived' => false],
+            ['app' => 'app:1', 'type' => 'Video', 'created_date' => '2026-12-04', 'upload_date' => '2026-12-15', 'creative_status' => 'creative:1', 'editor_account_id' => $this->editorActive->id, 'published_date' => null, 'archived' => true],
             // Excluded by app/type filter.
-            ['app' => 'app:2', 'type' => 'Carousel', 'created_date' => '2026-12-04', 'upload_date' => '2026-12-15', 'script_status' => 'script:1', 'creative_status' => 'creative:1', 'qc_status' => 'qc:1', 'editor_account_id' => $this->editorActive->id, 'published_date' => null, 'archived' => false],
+            ['app' => 'app:2', 'type' => 'Carousel', 'created_date' => '2026-12-04', 'upload_date' => '2026-12-15', 'creative_status' => 'creative:1', 'editor_account_id' => $this->editorActive->id, 'published_date' => null, 'archived' => false],
         ];
 
         foreach ($rows as $i => $row) {
@@ -497,21 +459,19 @@ class CreativeDeskDashboardProductionQueueTest extends TestCase
         $query = '?month=2026-12&apps[]=app:1&types[]=Video&division_ids[]='.$this->creative->id;
         $api = $this->actingAs($this->admin)->getJson(self::ENDPOINT.$query)->assertOk()->json('data');
 
-        // Independent raw SQL baseline until Worksheet Create Konten (SAV-11 / SAV-51) connects to live data on dev.
         $sql = DB::selectOne(
             "SELECT
                 COUNT(DISTINCT c.id) AS total,
-                COALESCE(SUM(CASE WHEN os.semantic = 'Draft' AND oc.semantic = 'Belum' AND oq.semantic = '' THEN 1 ELSE 0 END), 0) AS script_cnt,
-                COALESCE(SUM(CASE WHEN os.semantic = 'Ready' AND oc.semantic = 'Belum' AND oq.semantic = '' THEN 1 ELSE 0 END), 0) AS editing_cnt,
-                COALESCE(SUM(CASE WHEN os.semantic = 'Ready' AND oc.semantic = 'Done' AND oq.semantic = '' THEN 1 ELSE 0 END), 0) AS qc_cnt,
-                COALESCE(SUM(CASE WHEN os.semantic = 'Ready' AND oc.semantic IN ('Belum', 'Done') AND oq.semantic = 'Revisi' THEN 1 ELSE 0 END), 0) AS revision_cnt,
-                COALESCE(SUM(CASE WHEN os.semantic = 'Ready' AND oc.semantic = 'Done' AND oq.semantic = 'Done' THEN 1 ELSE 0 END), 0) AS upload_cnt
+                COALESCE(SUM(CASE WHEN oc.semantic = 'Skrip' THEN 1 ELSE 0 END), 0) AS script_cnt,
+                COALESCE(SUM(CASE WHEN oc.semantic IN ('Syuting', 'Editing') THEN 1 ELSE 0 END), 0) AS editing_cnt,
+                COALESCE(SUM(CASE WHEN oc.semantic = 'QC' THEN 1 ELSE 0 END), 0) AS qc_cnt,
+                COALESCE(SUM(CASE WHEN oc.semantic = 'Revisi' THEN 1 ELSE 0 END), 0) AS revision_cnt,
+                COALESCE(SUM(CASE WHEN oc.semantic = 'Upload' THEN 1 ELSE 0 END), 0) AS upload_cnt
             FROM contents c
-            LEFT JOIN options os ON os.id = c.script_status AND os.key = 'script'
             LEFT JOIN options oc ON oc.id = c.creative_status AND oc.key = 'creative'
-            LEFT JOIN options oq ON oq.id = c.qc_status AND oq.key = 'qc'
             WHERE c.archived = 0
               AND c.published_date IS NULL
+              AND (oc.semantic IS NULL OR oc.semantic <> 'Tayang')
               AND (
                   (c.upload_date >= '2026-12-01' AND c.upload_date < '2027-01-01')
                   OR (c.upload_date IS NULL AND c.created_date >= '2026-12-01' AND c.created_date < '2027-01-01')

@@ -34,7 +34,7 @@ class ContentFactory extends Factory
             'talent_name' => null,
             'creative_status' => fn () => Option::firstOrCreate(
                 ['id' => 'creative:1'],
-                ['key' => 'creative', 'label' => 'Belum diedit', 'semantic' => 'Belum', 'sort' => 0, 'archived' => false],
+                ['key' => 'creative', 'label' => 'Skrip', 'semantic' => 'Skrip', 'sort' => 0, 'archived' => false],
             )->id,
             'qc_status' => fn () => Option::firstOrCreate(
                 ['id' => 'qc:1'],
