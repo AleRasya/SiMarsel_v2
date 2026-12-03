@@ -36,6 +36,7 @@ function createKonten() {
         confirmLeaveOpen: false,
         pendingRowDelete: null,
         openMenu: null,
+        tableStatusMenu: { open: false, contentId: null, top: 0, left: 0, placeAbove: false },
         workflowState: 'idle',
         workflowError: '',
         editorCandidatesLoading: false,
@@ -68,14 +69,66 @@ function createKonten() {
             window.addEventListener('creative-desk:theme-changed', (event) => {
                 this.darkMode = Boolean(event?.detail?.darkMode);
             });
+            window.addEventListener('resize', () => this.closeTableStatusMenu());
+            window.addEventListener(
+                'scroll',
+                (event) => {
+                    if (this.tableStatusMenu.open && !event.target?.closest?.('[data-table-status-popover]')) {
+                        this.closeTableStatusMenu();
+                    }
+                },
+                true,
+            );
+        },
+
+        get activeTableStatusContent() {
+            if (!this.tableStatusMenu.open || this.tableStatusMenu.contentId === null) {
+                return null;
+            }
+            return this.contents.find((item) => item.id === this.tableStatusMenu.contentId) ?? null;
         },
 
         toggleMenu(name) {
+            this.closeTableStatusMenu();
             this.openMenu = this.openMenu === name ? null : name;
+        },
+
+        toggleTableStatusMenu(contentId, triggerEl) {
+            if (this.tableStatusMenu.open && this.tableStatusMenu.contentId === contentId) {
+                this.closeTableStatusMenu();
+                return;
+            }
+            this.openMenu = null;
+            const rect = triggerEl.getBoundingClientRect();
+            const menuWidth = 224;
+            const estimatedHeight = 276;
+            const viewportHeight = window.innerHeight || 800;
+            const viewportWidth = window.innerWidth || 1280;
+            const spaceBelow = viewportHeight - rect.bottom - 12;
+            const placeAbove = spaceBelow < estimatedHeight && rect.top > spaceBelow;
+            const top = placeAbove
+                ? Math.max(8, rect.top - estimatedHeight - 6)
+                : Math.min(viewportHeight - estimatedHeight - 8, rect.bottom + 6);
+            const left = Math.max(8, Math.min(rect.left, viewportWidth - menuWidth - 8));
+
+            this.tableStatusMenu = {
+                open: true,
+                contentId,
+                top,
+                left,
+                placeAbove,
+            };
+        },
+
+        closeTableStatusMenu() {
+            if (this.tableStatusMenu.open) {
+                this.tableStatusMenu = { open: false, contentId: null, top: 0, left: 0, placeAbove: false };
+            }
         },
 
         closeMenus() {
             this.openMenu = null;
+            this.closeTableStatusMenu();
         },
 
         selectFilter(key, value) {
@@ -312,17 +365,17 @@ function createKonten() {
         updateContentCreativeStatus(contentId, statusId) {
             const idx = this.contents.findIndex((item) => item.id === contentId);
             if (idx === -1 || this.contents[idx].archived) {
-                this.openMenu = null;
+                this.closeMenus();
                 return;
             }
             const statusObj = this.options.creativeStatuses.find((st) => st.id === statusId);
             if (!statusObj) {
                 this.workflowState = 'error';
                 this.workflowError = 'Nilai Status Produksi tidak valid.';
-                this.openMenu = null;
+                this.closeMenus();
                 return;
             }
-            this.openMenu = null;
+            this.closeMenus();
             this.contents[idx] = applyCreativeStatus(this.contents[idx], statusId, this.options.creativeStatuses);
             showToast({
                 title: 'Status Produksi diperbarui',

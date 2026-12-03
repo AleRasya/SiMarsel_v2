@@ -579,10 +579,10 @@
         {{-- Desktop Table --}}
         <div
             x-show="filteredContents.length > 0"
-            class="hidden rounded-xl border lg:block"
+            class="hidden overflow-hidden rounded-xl border lg:block"
             :class="darkMode ? 'border-tile-line bg-[#151B22]' : 'border-tile-line bg-white'"
         >
-            <div class="overflow-x-auto xl:overflow-visible">
+            <div class="overflow-x-auto">
                 <table class="w-full border-collapse text-left text-xs">
                     <thead>
                         <tr
@@ -641,16 +641,15 @@
                                 </td>
 
                                 <td
-                                    class="relative px-3 py-3 whitespace-nowrap"
+                                    class="px-3 py-3 whitespace-nowrap"
                                     @click.stop
-                                    @click.outside="if (openMenu === 'ws-status-' + item.id) openMenu = null"
                                 >
                                     <template x-if="!item.archived">
                                         <div>
                                             <button
                                                 type="button"
-                                                @click.stop="toggleMenu('ws-status-' + item.id)"
-                                                :aria-expanded="openMenu === 'ws-status-' + item.id"
+                                                @click.stop="toggleTableStatusMenu(item.id, $el)"
+                                                :aria-expanded="tableStatusMenu.open && tableStatusMenu.contentId === item.id"
                                                 aria-haspopup="listbox"
                                                 aria-label="Ubah Status Produksi"
                                                 class="group inline-flex flex-col items-start rounded-md px-1.5 py-1 -mx-1.5 -my-1 text-left transition-colors"
@@ -666,7 +665,7 @@
                                                         }"
                                                         x-text="creativeStatusObj(item.creative_status).label"
                                                     ></span>
-                                                    <x-icon name="chevron-down" class="size-3 text-tile-sub transition-transform duration-150" ::class="openMenu === 'ws-status-' + item.id ? 'rotate-180' : ''" />
+                                                    <x-icon name="chevron-down" class="size-3 text-tile-sub transition-transform duration-150" ::class="tableStatusMenu.open && tableStatusMenu.contentId === item.id ? 'rotate-180' : ''" />
                                                 </span>
                                                 <span class="mt-1 flex items-center gap-1" aria-hidden="true">
                                                     <template x-for="dot in 7" :key="dot">
@@ -681,51 +680,6 @@
                                                     </template>
                                                 </span>
                                             </button>
-
-                                            <div
-                                                x-show="openMenu === 'ws-status-' + item.id"
-                                                x-cloak
-                                                x-transition:enter="transition ease-[cubic-bezier(0.16,1,0.3,1)] duration-150 origin-top-left"
-                                                x-transition:enter-start="opacity-0 scale-[0.96] -translate-y-1"
-                                                x-transition:enter-end="opacity-100 scale-100 translate-y-0"
-                                                x-transition:leave="transition ease-in duration-100 origin-top-left"
-                                                x-transition:leave-start="opacity-100 scale-100 translate-y-0"
-                                                x-transition:leave-end="opacity-0 scale-[0.96] -translate-y-1"
-                                                class="absolute left-3 z-40 mt-1.5 w-56 rounded-[10px] border border-tile-line p-[6px] shadow-[0_12px_32px_rgba(23,33,43,0.16)]"
-                                                :class="darkMode ? 'bg-[#141B23]' : 'bg-white'"
-                                                role="listbox"
-                                                aria-label="Pilih Status Produksi"
-                                            >
-                                                <div class="max-h-[210px] space-y-0.5 overflow-y-auto">
-                                                    <template x-for="st in options.creativeStatuses" :key="st.id">
-                                                        <button
-                                                            type="button"
-                                                            role="option"
-                                                            :aria-selected="item.creative_status === st.id"
-                                                            @click.stop="updateContentCreativeStatus(item.id, st.id)"
-                                                            class="grid w-full grid-cols-[16px_minmax(0,1fr)_auto] items-center gap-2 rounded-[7px] px-2 py-[7px] text-left transition-colors"
-                                                            :class="item.creative_status === st.id
-                                                                ? 'bg-tile font-medium'
-                                                                : (darkMode ? 'text-[#E8EDF2] hover:bg-[#1B232C]' : 'text-[#17212B] hover:bg-[#F5F7FA]')"
-                                                        >
-                                                            <span class="flex size-4 items-center justify-center">
-                                                                <x-icon name="check" x-show="item.creative_status === st.id" class="size-3.5" aria-hidden="true" />
-                                                            </span>
-                                                            <span class="truncate text-[13px]" x-text="st.label"></span>
-                                                            <span class="inline-flex items-center gap-0.5" aria-hidden="true">
-                                                                <template x-for="dot in 7" :key="dot">
-                                                                    <span
-                                                                        class="size-1.5 rounded-full"
-                                                                        :class="dot <= st.stage
-                                                                            ? (st.semantic === 'danger' ? 'bg-[#DC2626]' : 'bg-[#3D5A80]')
-                                                                            : (darkMode ? 'bg-[#334155]' : 'bg-[#CBD5E1]')"
-                                                                    ></span>
-                                                                </template>
-                                                            </span>
-                                                        </button>
-                                                    </template>
-                                                </div>
-                                            </div>
                                         </div>
                                     </template>
 
@@ -848,6 +802,59 @@
             </div>
         </div>
 
+        {{-- Floating Status Produksi Popover for Desktop Table (rendered outside overflow container) --}}
+        <template x-teleport="body">
+            <div
+                data-table-status-popover
+                x-show="tableStatusMenu.open && activeTableStatusContent"
+                x-cloak
+                @click.stop
+                @click.outside="closeTableStatusMenu()"
+                @keydown.escape.window="closeTableStatusMenu()"
+                :style="`top: ${tableStatusMenu.top}px; left: ${tableStatusMenu.left}px;`"
+                x-transition:enter="transition ease-[cubic-bezier(0.16,1,0.3,1)] duration-150"
+                x-transition:enter-start="opacity-0 scale-[0.96]"
+                x-transition:enter-end="opacity-100 scale-100"
+                x-transition:leave="transition ease-in duration-100"
+                x-transition:leave-start="opacity-100 scale-100"
+                x-transition:leave-end="opacity-0 scale-[0.96]"
+                class="fixed z-50 w-56 rounded-[10px] border border-tile-line p-[6px] shadow-[0_12px_32px_rgba(23,33,43,0.16)]"
+                :class="darkMode ? 'bg-[#141B23] text-[#E8EDF2]' : 'bg-white text-[#17212B]'"
+                role="listbox"
+                aria-label="Pilih Status Produksi"
+            >
+                <div class="space-y-0.5">
+                    <template x-for="st in options.creativeStatuses" :key="st.id">
+                        <button
+                            type="button"
+                            role="option"
+                            :aria-selected="activeTableStatusContent && activeTableStatusContent.creative_status === st.id"
+                            @click.stop="if (activeTableStatusContent) updateContentCreativeStatus(activeTableStatusContent.id, st.id)"
+                            class="grid w-full grid-cols-[16px_minmax(0,1fr)_auto] items-center gap-2 rounded-[7px] px-2 py-[7px] text-left transition-colors"
+                            :class="activeTableStatusContent && activeTableStatusContent.creative_status === st.id
+                                ? 'bg-tile font-medium'
+                                : (darkMode ? 'text-[#E8EDF2] hover:bg-[#1B232C]' : 'text-[#17212B] hover:bg-[#F5F7FA]')"
+                        >
+                            <span class="flex size-4 items-center justify-center">
+                                <x-icon name="check" x-show="activeTableStatusContent && activeTableStatusContent.creative_status === st.id" class="size-3.5" aria-hidden="true" />
+                            </span>
+                            <span class="truncate text-[13px]" x-text="st.label"></span>
+                            <span class="inline-flex items-center gap-0.5" aria-hidden="true">
+                                <template x-for="dot in 7" :key="dot">
+                                    <span
+                                        class="size-1.5 rounded-full"
+                                        :class="dot <= st.stage
+                                            ? (st.semantic === 'danger' ? 'bg-[#DC2626]' : 'bg-[#3D5A80]')
+                                            : (darkMode ? 'bg-[#334155]' : 'bg-[#CBD5E1]')"
+                                    ></span>
+                                </template>
+                            </span>
+                        </button>
+                    </template>
+                </div>
+            </div>
+        </template>
+
         {{-- Mobile Responsive Cards --}}
         <div x-show="filteredContents.length > 0" class="space-y-3 lg:hidden">
             <template x-for="item in paginatedContents" :key="`m-${item.id}`">
@@ -897,7 +904,7 @@
                                         role="listbox"
                                         aria-label="Pilih Status Produksi"
                                     >
-                                        <div class="max-h-[210px] space-y-0.5 overflow-y-auto">
+                                        <div class="space-y-0.5">
                                             <template x-for="st in options.creativeStatuses" :key="st.id">
                                                 <button
                                                     type="button"

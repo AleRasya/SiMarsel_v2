@@ -291,7 +291,7 @@
                                 role="listbox"
                                 aria-label="Pilih Status Produksi"
                             >
-                                <div class="max-h-[210px] space-y-0.5 overflow-y-auto">
+                                <div class="space-y-0.5">
                                     <template x-for="st in options.creativeStatuses" :key="st.id">
                                         <button
                                             type="button"
