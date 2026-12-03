@@ -1,28 +1,36 @@
 import Alpine from 'alpinejs';
+import { describeError, fetchFilterOptions } from './api';
+import { ALL, activeCount, defaultState, fromUrlQuery, presetOf, toContractFilter, toUrlQuery } from './filter-state';
 import { PRESETS, calendarDays, formatRange, monthLabel, pickDate, presetRange, shiftMonth } from './period';
 
+// Values match the SAV-16 contract so they go to the URL and API unchanged.
 export const CONTENT_TYPES = [
-    { value: 'all', label: 'Semua' },
+    { value: ALL, label: 'Semua' },
     { value: 'Video', label: 'Video' },
     { value: 'Carousel', label: 'Carousel' },
     { value: 'Singlepost', label: 'Singlepost' },
 ];
 
-// UI of the Dashboard shell (SAV-18). The filter here is display state only:
-// options, URL state, reset and the API calls belong to SAV-19.
+// Event every panel integration listens to; detail = { filter (contract filter), query }.
+export const FILTER_EVENT = 'creativedesk-filter-change';
+// Master options for panel-level controls (Divisi, Editor); detail = mapped /filters options.
+export const OPTIONS_EVENT = 'creativedesk-filter-options';
+
+// Dashboard shell (SAV-18) with global filter wiring (SAV-19): options from /filters, URL state, reset,
+// and one filter-change event for all panels.
 Alpine.data('creativeDeskDashboard', (today) => {
     let onThemeChange = null;
+    const defaults = defaultState(today);
 
     return {
         darkMode: document.documentElement.getAttribute('data-ck-theme') === 'dark',
         contentTypes: CONTENT_TYPES,
         presets: PRESETS,
-        // shortcut: no app options until SAV-19 loads them from the API.
         apps: [],
-        type: 'all',
-        app: null,
+        optionsError: null,
+        defaults,
+        ...fromUrlQuery(window.location.search, defaults),
         preset: 'this_month',
-        ...presetRange('this_month', today),
         picking: false,
         month: today.slice(0, 7),
         open: null,
@@ -36,6 +44,12 @@ Alpine.data('creativeDeskDashboard', (today) => {
                 this.darkMode = Boolean(event?.detail?.darkMode);
             };
             window.addEventListener('creative-desk:theme-changed', onThemeChange);
+
+            this.preset = presetOf(this.from, this.to, today);
+            this.month = this.to.slice(0, 7);
+            this.$watch(() => [this.type, this.app, this.from, this.to, this.picking].join('|'), () => this.apply());
+            this.loadOptions();
+            this.$nextTick(() => this.apply());
         },
 
         destroy() {
@@ -43,6 +57,48 @@ Alpine.data('creativeDeskDashboard', (today) => {
                 window.removeEventListener('creative-desk:theme-changed', onThemeChange);
                 onThemeChange = null;
             }
+        },
+
+        async loadOptions() {
+            this.optionsError = null;
+
+            try {
+                const options = await fetchFilterOptions();
+                this.apps = options.apps;
+                // An app from the URL that the backend no longer offers falls back to "Semua".
+                if (this.app && !this.apps.some((item) => item.value === this.app)) {
+                    this.app = null;
+                }
+                window.dispatchEvent(new CustomEvent(OPTIONS_EVENT, { detail: options }));
+            } catch (error) {
+                this.optionsError = describeError(error).message;
+            }
+        },
+
+        get filter() {
+            return toContractFilter(this);
+        },
+
+        get activeFilters() {
+            return activeCount(this, this.defaults);
+        },
+
+        // Keep the URL in step (refresh keeps the filter) and tell every panel; skipped mid range pick.
+        apply() {
+            if (this.picking) return;
+
+            const query = toUrlQuery(this, this.defaults);
+            window.history.replaceState(window.history.state, '', `${window.location.pathname}${query ? `?${query}` : ''}`);
+            window.dispatchEvent(new CustomEvent(FILTER_EVENT, { detail: { filter: this.filter, query } }));
+        },
+
+        reset() {
+            Object.assign(this, this.defaults, {
+                preset: 'this_month',
+                picking: false,
+                month: this.defaults.to.slice(0, 7),
+            });
+            this.close();
         },
 
         selectType(value) {

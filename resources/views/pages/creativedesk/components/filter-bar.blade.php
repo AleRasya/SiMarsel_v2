@@ -33,7 +33,7 @@
         </template>
     </div>
 
-    <div class="flex items-center gap-1.5 sm:gap-2" @keydown.escape="close(true)">
+    <div class="flex flex-wrap items-center gap-1.5 sm:gap-2" @keydown.escape="close(true)">
         {{-- Apps --}}
         <div class="relative" @click.outside="open === 'apps' && close()">
             <button
@@ -58,9 +58,20 @@
                 x-cloak
                 role="listbox"
                 aria-label="Apps"
-                class="absolute left-0 z-20 mt-2 w-56 rounded-xl border border-tile-line p-1.5 shadow-lg sm:right-0 sm:left-auto"
+                class="absolute left-0 z-20 mt-2 max-h-80 w-56 overflow-y-auto rounded-xl border border-tile-line p-1.5 shadow-lg sm:right-0 sm:left-auto"
                 :class="darkMode ? 'bg-[#151B22]' : 'bg-white'"
             >
+                <div x-show="optionsError" class="px-3 py-2 text-xs" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'" role="status">
+                    <span x-text="optionsError"></span>
+                    <button
+                        type="button"
+                        class="mt-1 block font-semibold hover:underline"
+                        :class="darkMode ? 'text-[#8FB0D6]' : 'text-[#3D5A80]'"
+                        @click="loadOptions()"
+                    >
+                        Muat ulang opsi
+                    </button>
+                </div>
                 <button
                     type="button"
                     role="option"
@@ -195,5 +206,19 @@
                 </div>
             </div>
         </div>
+
+        {{-- Reset: counts only Tipe, Apps and Periode (SAV-19) --}}
+        <button
+            type="button"
+            x-show="activeFilters > 0"
+            x-cloak
+            class="ml-auto inline-flex h-11 items-center rounded-lg px-2 text-sm font-semibold whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 sm:ml-0 sm:h-9"
+            :class="darkMode
+                ? 'text-[#8FB0D6] hover:bg-[#151B22] focus-visible:outline-[#8FB0D6]'
+                : 'text-[#3D5A80] hover:bg-white focus-visible:outline-[#3D5A80]'"
+            @click="reset()"
+        >
+            <span class="hidden sm:inline">Reset filter</span><span class="sm:hidden">Reset</span>&nbsp;(<span x-text="activeFilters"></span>)
+        </button>
     </div>
 </div>
