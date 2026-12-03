@@ -6,6 +6,7 @@ use App\Enums\TaskPriority;
 use App\Enums\TaskStatus;
 use App\Exceptions\DuplicateTaskSubmissionException;
 use App\Exceptions\TaskVersionConflictException;
+use App\Http\Requests\Task\StoreTaskEvidenceRequest;
 use App\Models\Account;
 use App\Models\Division;
 use App\Models\Platform;
@@ -713,6 +714,12 @@ class TaskService
             'priorities' => collect(TaskPriority::cases())
                 ->map(fn (TaskPriority $priority) => ['value' => $priority->value, 'label' => $priority->label()])
                 ->all(),
+            // The evidence upload limits, so the form shows and checks the same ones the server enforces.
+            'evidence' => [
+                'extensions' => StoreTaskEvidenceRequest::MIMES,
+                'max_kilobytes' => StoreTaskEvidenceRequest::maxKilobytes(),
+                'max_size_label' => StoreTaskEvidenceRequest::maxSizeLabel(),
+            ],
         ];
     }
 
