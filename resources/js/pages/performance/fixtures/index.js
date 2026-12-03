@@ -30,6 +30,23 @@ export {
     todaySalesSummary,
     zeroComparisonSalesSummary,
 } from './sales-summary';
+export {
+    divisorProducts,
+    divisorSearchedProducts,
+    divisorSecondPageProducts,
+    emptyProducts,
+    failedGroupPurchaseProducts,
+    firstPageProducts,
+    groupPurchaseProducts,
+    noMatchProducts,
+    paidOnlyProducts,
+    productSortedProducts,
+    sameNameProducts,
+    secondPageProducts,
+    unavailableProducts,
+    unsuccessfulDetailProducts,
+    zeroDivisorProducts,
+} from './product-performance';
 export { noMatchingDayPeakHours, todayPeakHours, weekPeakHours } from './peak-hours';
 export { transactionDetails, transactionListResponse, transactionOptions, transactionRows } from './transaction-list';
 export {

@@ -103,12 +103,9 @@
                     @include('pages.performance.components.performance-payment-method')
                 </section>
 
-                {{-- 8. Performa Produk: the table is built in FIX-11-FE-01. --}}
+                {{-- 8. Performa Produk: eight columns with search, sort, pagination and status details (FIX-11-FE-01). --}}
                 <section data-dashboard-section="product-performance" class="{{ $card }} mt-4 min-w-0 p-5" aria-labelledby="dashboard-product-performance-title">
-                    @include('pages.performance.components.dashboard-slot', [
-                        'key' => 'product-performance',
-                        'title' => 'Performa Produk',
-                    ])
+                    @include('pages.performance.components.performance-product-performance')
                 </section>
 
                 {{-- 9. Jam Ramai Pembelian --}}
