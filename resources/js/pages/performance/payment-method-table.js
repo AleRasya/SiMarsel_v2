@@ -78,15 +78,22 @@ function provisionalNote(active) {
 }
 
 /** Active value, then the comparison (or the backend note in its place) and the change right under it. */
-function cellOf(metric, row, comparisonMessage) {
+function cellOf(metric, row, comparisonMessage, isTrimmed) {
     const hasComparison = Boolean(row.comparison);
+    const change = row.changes?.[metric.key];
+    const activeBasis = change?.active_basis_value;
+    const comparisonBasis = change?.comparison_basis_value;
+    const hasMatchedValues = isTrimmed && activeBasis != null && comparisonBasis != null;
 
     return {
         key: metric.key,
         value: metric.format(metricOf(row.active, metric.key)),
         comparison: hasComparison ? metric.format(metricOf(row.comparison, metric.key)) : comparisonMessage,
         hasComparison,
-        change: changeOf(row.changes?.[metric.key]),
+        changeBasis: hasMatchedValues
+            ? `${metric.format({ value: activeBasis, available: true })} vs ${metric.format({ value: comparisonBasis, available: true })}`
+            : '',
+        change: isTrimmed && !hasMatchedValues ? NO_CHANGE : changeOf(change),
         note: metric.key === 'conversion' ? provisionalNote(row.active) : '',
     };
 }
@@ -125,13 +132,13 @@ function methodLabel(row) {
  * Rows in backend order. `comparisonMessage` is `method_comparison.comparison.message`, shown in place of every
  * comparison when only the comparison is missing.
  */
-export function paymentMethodRows(rows, comparisonMessage) {
+export function paymentMethodRows(rows, comparisonMessage, isTrimmed) {
     const missing = comparisonMessage || COMPARISON_UNAVAILABLE;
 
     return (rows ?? []).map((row) => ({
         key: row.key ?? 'unassigned',
         name: methodLabel(row),
-        cells: METRICS.map((metric) => cellOf(metric, row, missing)),
+        cells: METRICS.map((metric) => cellOf(metric, row, missing, isTrimmed)),
         details: [totalDetail(row.active), unsuccessfulDetail(row.active)],
     }));
 }

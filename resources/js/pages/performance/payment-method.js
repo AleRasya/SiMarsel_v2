@@ -23,7 +23,11 @@ export default function performancePaymentMethod({ resolve = resolvePaymentMetho
         paymentOpenDetails: [],
 
         get paymentRows() {
-            return paymentMethodRows(this.payment?.rows, this.payment?.comparison?.message);
+            return paymentMethodRows(
+                this.payment?.rows,
+                this.payment?.comparison?.message,
+                this.payment?.change_basis?.is_trimmed === true,
+            );
         },
 
         /** The backend message: no transaction for the filter, or the active period data is not available yet. */

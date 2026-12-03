@@ -93,10 +93,15 @@
                                             <span x-text="cell.comparison"></span>
                                         </template>
                                     </span>
-                                    <span x-show="cell.change.text" class="performance-value block text-xs font-semibold text-ink">
-                                        <span x-show="cell.change.symbol" aria-hidden="true" x-text="cell.change.symbol"></span>
-                                        <span x-show="cell.change.label" class="sr-only" x-text="cell.change.label"></span>
-                                        <span x-text="cell.change.text"></span>
+                                    <span x-show="cell.changeBasis || cell.change.text" class="mt-1 block text-xs">
+                                        <span x-show="cell.changeBasis" class="block text-muted">
+                                            Periode setara: <span class="performance-value" x-text="cell.changeBasis"></span>
+                                        </span>
+                                        <span x-show="cell.change.text" class="performance-value block font-semibold text-ink">
+                                            <span x-show="cell.change.symbol" aria-hidden="true" x-text="cell.change.symbol"></span>
+                                            <span x-show="cell.change.label" class="sr-only" x-text="cell.change.label"></span>
+                                            <span x-text="cell.change.text"></span>
+                                        </span>
                                     </span>
                                 </td>
                             </template>

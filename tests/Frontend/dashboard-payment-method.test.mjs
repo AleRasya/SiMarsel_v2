@@ -188,3 +188,28 @@ test('the source reads method_comparison of GET /api/performance/payment-methods
     assert.deepEqual(plain(table), plain(fixtures.claimSplitPaymentMethod));
     assert.equal(await resolvePaymentMethod('preset=today', () => Promise.resolve({ data: { method_comparison: null } })), null);
 });
+
+test('A trimmed comparison displays the matched pair alongside its change and preserves both period totals', async () => {
+    const response = plain(fixtures.comparedPaymentMethod);
+    response.change_basis = { is_trimmed: true };
+    const qris = response.rows.find(({ name }) => name === 'QRIS');
+    qris.active.total_transactions = 120;
+    qris.comparison.total_transactions = 100;
+    qris.changes.total_transactions = {
+        value: 0,
+        unit: 'percent',
+        trend: 'same',
+        active_basis_value: 100,
+        comparison_basis_value: 100,
+    };
+
+    const { component } = await mount({ resolve: respondWith(response) });
+    const row = rowNamed(component, 'QRIS');
+    const total = cell(row, 'total_transactions');
+
+    assert.equal(total.value, '120');
+    assert.equal(total.comparison, '100');
+    assert.equal(total.changeBasis, '100 vs 100');
+    assert.match(total.change.text, /0%/);
+    assert.equal(cell(row, 'revenue').change.text, '', 'a trimmed delta without its basis pair stays hidden');
+});
