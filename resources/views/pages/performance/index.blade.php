@@ -10,13 +10,6 @@
     $exportButton = 'inline-flex h-9 items-center justify-center rounded-lg border border-line bg-white px-3 text-sm font-semibold text-ink hover:bg-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary';
 
     $platformOptions = $platforms->map(fn ($platform) => ['value' => $platform->slug, 'label' => $platform->name])->values();
-
-    $paymentMethod = [
-        'parameters' => [
-            ['value' => 'revenue', 'label' => 'Revenue'],
-            ['value' => 'transactions', 'label' => 'Transaksi'],
-        ],
-    ];
 @endphp
 
 @section('page')

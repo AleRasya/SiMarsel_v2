@@ -58,3 +58,14 @@ export {
     statusDetailContribution,
     todayContribution,
 } from './contribution';
+
+export {
+    claimSplitPaymentMethod,
+    comparedPaymentMethod,
+    emptyPaymentMethod,
+    missingComparisonPaymentMethod,
+    normalizedPaymentMethod,
+    paidOutsideCreatedPaymentMethod,
+    provisionalPaymentMethod,
+    unsuccessfulDetailPaymentMethod,
+} from './payment-method';
