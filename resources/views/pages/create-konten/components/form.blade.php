@@ -106,43 +106,120 @@
                 </div>
 
                 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    {{-- Apps --}}
-                    <div>
+                    {{-- Apps (Versi A Popover) --}}
+                    <div class="relative" @click.outside="if (openMenu === 'form-app') openMenu = null">
                         <label class="mb-1.5 block text-xs font-medium" :class="darkMode ? 'text-[#CBD5E1]' : 'text-[#334155]'">
                             Apps <span class="text-[#DC2626]">*</span>
                         </label>
-                        <select
-                            x-model="form.app"
-                            @change="markDirty(); delete formErrors.app"
-                            class="h-10 w-full rounded-lg border px-3 text-sm focus:border-[#3D5A80] focus:outline-none"
+                        <button
+                            type="button"
+                            @click="toggleMenu('form-app')"
+                            :aria-expanded="openMenu === 'form-app'"
+                            aria-haspopup="listbox"
+                            aria-label="Pilih Apps"
+                            class="flex h-10 w-full items-center justify-between gap-2 rounded-lg border px-3 text-left text-sm transition-colors focus:border-[#3D5A80] focus:outline-none"
                             :class="[
                                 darkMode ? 'border-field-line bg-field text-[#E8EDF2]' : 'border-field-line bg-field text-[#17212B]',
+                                openMenu === 'form-app' ? 'border-[#3D5A80]' : '',
                                 formErrors.app ? 'border-[#DC2626]' : ''
                             ]"
                         >
-                            <option value="">Pilih Apps</option>
-                            <template x-for="appOpt in options.apps" :key="appOpt.id">
-                                <option :value="appOpt.id" x-text="appOpt.label"></option>
-                            </template>
-                        </select>
+                            <span :class="!form.app ? 'text-tile-sub' : ''" x-text="form.app ? optionLabel('apps', form.app, 'Pilih Apps') : 'Pilih Apps'"></span>
+                            <x-icon name="chevron-down" class="size-4 text-tile-sub transition-transform duration-150" ::class="openMenu === 'form-app' ? 'rotate-180' : ''" />
+                        </button>
+
+                        <div
+                            x-show="openMenu === 'form-app'"
+                            x-cloak
+                            x-transition:enter="transition ease-[cubic-bezier(0.16,1,0.3,1)] duration-150 origin-top"
+                            x-transition:enter-start="opacity-0 scale-[0.96] -translate-y-1"
+                            x-transition:enter-end="opacity-100 scale-100 translate-y-0"
+                            x-transition:leave="transition ease-in duration-100 origin-top"
+                            x-transition:leave-start="opacity-100 scale-100 translate-y-0"
+                            x-transition:leave-end="opacity-0 scale-[0.96] -translate-y-1"
+                            class="absolute left-0 z-40 mt-1.5 w-full rounded-[10px] border border-tile-line p-[6px] shadow-[0_12px_32px_rgba(23,33,43,0.16)]"
+                            :class="darkMode ? 'bg-[#141B23]' : 'bg-white'"
+                            role="listbox"
+                            aria-label="Daftar Apps"
+                        >
+                            <div class="max-h-[210px] space-y-0.5 overflow-y-auto">
+                                <template x-for="appOpt in options.apps" :key="appOpt.id">
+                                    <button
+                                        type="button"
+                                        role="option"
+                                        :aria-selected="form.app === appOpt.id"
+                                        @click="selectFormField('app', appOpt.id)"
+                                        class="grid w-full grid-cols-[16px_minmax(0,1fr)] items-center gap-2 rounded-[7px] px-2 py-[7px] text-left transition-colors"
+                                        :class="form.app === appOpt.id
+                                            ? 'bg-tile font-medium'
+                                            : (darkMode ? 'text-[#E8EDF2] hover:bg-[#1B232C]' : 'text-[#17212B] hover:bg-[#F5F7FA]')"
+                                    >
+                                        <span class="flex size-4 items-center justify-center">
+                                            <x-icon name="check" x-show="form.app === appOpt.id" class="size-3.5" aria-hidden="true" />
+                                        </span>
+                                        <span class="truncate text-[13px]" x-text="appOpt.label"></span>
+                                    </button>
+                                </template>
+                            </div>
+                        </div>
                         <p x-show="formErrors.app" class="mt-1 text-xs text-[#DC2626]" x-text="formErrors.app"></p>
                     </div>
 
-                    {{-- Prioritas --}}
-                    <div>
+                    {{-- Prioritas (Versi A Popover) --}}
+                    <div class="relative" @click.outside="if (openMenu === 'form-priority') openMenu = null">
                         <label class="mb-1.5 block text-xs font-medium" :class="darkMode ? 'text-[#CBD5E1]' : 'text-[#334155]'">
                             Prioritas
                         </label>
-                        <select
-                            x-model="form.priority"
-                            @change="markDirty()"
-                            class="h-10 w-full rounded-lg border px-3 text-sm focus:border-[#3D5A80] focus:outline-none"
-                            :class="darkMode ? 'border-field-line bg-field text-[#E8EDF2]' : 'border-field-line bg-field text-[#17212B]'"
+                        <button
+                            type="button"
+                            @click="toggleMenu('form-priority')"
+                            :aria-expanded="openMenu === 'form-priority'"
+                            aria-haspopup="listbox"
+                            aria-label="Pilih Prioritas"
+                            class="flex h-10 w-full items-center justify-between gap-2 rounded-lg border px-3 text-left text-sm transition-colors focus:border-[#3D5A80] focus:outline-none"
+                            :class="[
+                                darkMode ? 'border-field-line bg-field text-[#E8EDF2]' : 'border-field-line bg-field text-[#17212B]',
+                                openMenu === 'form-priority' ? 'border-[#3D5A80]' : ''
+                            ]"
                         >
-                            <template x-for="prio in options.priorities" :key="prio.id">
-                                <option :value="prio.id" x-text="prio.label"></option>
-                            </template>
-                        </select>
+                            <span x-text="optionLabel('priorities', form.priority)"></span>
+                            <x-icon name="chevron-down" class="size-4 text-tile-sub transition-transform duration-150" ::class="openMenu === 'form-priority' ? 'rotate-180' : ''" />
+                        </button>
+
+                        <div
+                            x-show="openMenu === 'form-priority'"
+                            x-cloak
+                            x-transition:enter="transition ease-[cubic-bezier(0.16,1,0.3,1)] duration-150 origin-top"
+                            x-transition:enter-start="opacity-0 scale-[0.96] -translate-y-1"
+                            x-transition:enter-end="opacity-100 scale-100 translate-y-0"
+                            x-transition:leave="transition ease-in duration-100 origin-top"
+                            x-transition:leave-start="opacity-100 scale-100 translate-y-0"
+                            x-transition:leave-end="opacity-0 scale-[0.96] -translate-y-1"
+                            class="absolute left-0 z-40 mt-1.5 w-full rounded-[10px] border border-tile-line p-[6px] shadow-[0_12px_32px_rgba(23,33,43,0.16)]"
+                            :class="darkMode ? 'bg-[#141B23]' : 'bg-white'"
+                            role="listbox"
+                            aria-label="Daftar Prioritas"
+                        >
+                            <div class="max-h-[210px] space-y-0.5 overflow-y-auto">
+                                <template x-for="prio in options.priorities" :key="prio.id">
+                                    <button
+                                        type="button"
+                                        role="option"
+                                        :aria-selected="form.priority === prio.id"
+                                        @click="selectFormField('priority', prio.id)"
+                                        class="grid w-full grid-cols-[16px_minmax(0,1fr)] items-center gap-2 rounded-[7px] px-2 py-[7px] text-left transition-colors"
+                                        :class="form.priority === prio.id
+                                            ? 'bg-tile font-medium'
+                                            : (darkMode ? 'text-[#E8EDF2] hover:bg-[#1B232C]' : 'text-[#17212B] hover:bg-[#F5F7FA]')"
+                                    >
+                                        <span class="flex size-4 items-center justify-center">
+                                            <x-icon name="check" x-show="form.priority === prio.id" class="size-3.5" aria-hidden="true" />
+                                        </span>
+                                        <span class="truncate text-[13px]" x-text="prio.label"></span>
+                                    </button>
+                                </template>
+                            </div>
+                        </div>
                     </div>
 
                     {{-- Judul Konten --}}
@@ -164,23 +241,103 @@
                         <p x-show="formErrors.title" class="mt-1 text-xs text-[#DC2626]" x-text="formErrors.title"></p>
                     </div>
 
-                    {{-- Deadline --}}
-                    <div>
+                    {{-- Deadline (Animated Mini Calendar Popover matching Worksheet) --}}
+                    <div class="relative" @click.outside="if (openMenu === 'form-deadline') openMenu = null">
                         <label class="mb-1.5 block text-xs font-medium" :class="darkMode ? 'text-[#CBD5E1]' : 'text-[#334155]'">
                             Deadline (opsional, WIB)
                         </label>
-                        <input
-                            type="date"
-                            x-model="form.upload_date"
-                            @change="markDirty(); delete formErrors.upload_date"
-                            class="h-10 w-full rounded-lg border px-3 text-sm focus:border-[#3D5A80] focus:outline-none"
+                        <button
+                            type="button"
+                            @click="openDeadlinePicker()"
+                            :aria-expanded="openMenu === 'form-deadline'"
+                            aria-haspopup="dialog"
+                            aria-label="Pilih tanggal deadline"
+                            class="flex h-10 w-full items-center justify-between gap-2 rounded-lg border px-3 text-left text-sm transition-colors focus:border-[#3D5A80] focus:outline-none"
                             :class="[
                                 darkMode ? 'border-field-line bg-field text-[#E8EDF2]' : 'border-field-line bg-field text-[#17212B]',
+                                openMenu === 'form-deadline' ? 'border-[#3D5A80]' : '',
                                 formErrors.upload_date ? 'border-[#DC2626]' : ''
                             ]"
-                        />
+                        >
+                            <span class="inline-flex min-w-0 items-center gap-2">
+                                <x-icon name="calendar" class="size-4 shrink-0 text-tile-sub" />
+                                <span class="truncate" :class="!form.upload_date ? 'text-tile-sub' : ''" x-text="form.upload_date ? readableDate(form.upload_date) : 'Pilih tanggal deadline'"></span>
+                            </span>
+                            <x-icon name="chevron-down" class="size-4 shrink-0 text-tile-sub transition-transform duration-150" ::class="openMenu === 'form-deadline' ? 'rotate-180' : ''" />
+                        </button>
+
+                        <div
+                            x-show="openMenu === 'form-deadline'"
+                            x-cloak
+                            x-transition:enter="transition ease-[cubic-bezier(0.16,1,0.3,1)] duration-150 origin-top-left"
+                            x-transition:enter-start="opacity-0 scale-[0.96] -translate-y-1"
+                            x-transition:enter-end="opacity-100 scale-100 translate-y-0"
+                            x-transition:leave="transition ease-in duration-100 origin-top-left"
+                            x-transition:leave-start="opacity-100 scale-100 translate-y-0"
+                            x-transition:leave-end="opacity-0 scale-[0.96] -translate-y-1"
+                            class="absolute left-0 z-40 mt-1.5 w-[280px] max-w-[90vw] overflow-hidden rounded-[10px] border border-tile-line shadow-[0_12px_32px_rgba(23,33,43,0.16)]"
+                            :class="darkMode ? 'bg-[#141B23]' : 'bg-white'"
+                        >
+                            <div class="p-3">
+                                <div class="mb-2.5 flex items-center justify-between">
+                                    <button
+                                        type="button"
+                                        @click="shiftCalendarMonth(-1)"
+                                        aria-label="Bulan sebelumnya"
+                                        class="inline-grid size-7 place-items-center rounded-md text-tile-sub transition-colors"
+                                        :class="darkMode ? 'hover:bg-[#1B232C] hover:text-[#E8EDF2]' : 'hover:bg-[#F5F7FA] hover:text-[#17212B]'"
+                                    >
+                                        <x-icon name="chevron-left" class="size-4" />
+                                    </button>
+                                    <span class="text-xs font-semibold" x-text="calendarMonthLabel"></span>
+                                    <button
+                                        type="button"
+                                        @click="shiftCalendarMonth(1)"
+                                        aria-label="Bulan berikutnya"
+                                        class="inline-grid size-7 place-items-center rounded-md text-tile-sub transition-colors"
+                                        :class="darkMode ? 'hover:bg-[#1B232C] hover:text-[#E8EDF2]' : 'hover:bg-[#F5F7FA] hover:text-[#17212B]'"
+                                    >
+                                        <x-icon name="chevron-right" class="size-4" />
+                                    </button>
+                                </div>
+
+                                <div class="mb-1.5 grid grid-cols-7 text-center text-[10px] font-medium text-tile-sub">
+                                    <span>Sn</span><span>Sl</span><span>Rb</span><span>Km</span><span>Jm</span><span>Sb</span><span>Mg</span>
+                                </div>
+
+                                <div class="grid grid-cols-7 gap-0.5 text-center text-xs tabular-nums">
+                                    <template x-for="blank in calendarLeadingBlanks" :key="'b-' + blank">
+                                        <span></span>
+                                    </template>
+                                    <template x-for="cell in calendarDays" :key="cell.iso">
+                                        <button
+                                            type="button"
+                                            @click="pickFormDeadline(cell.iso)"
+                                            class="inline-flex h-7 items-center justify-center rounded-md text-xs transition-colors"
+                                            :class="form.upload_date === cell.iso
+                                                ? (darkMode ? 'bg-[#8FB0D6] text-[#151B22] font-bold' : 'bg-[#3D5A80] text-white font-bold')
+                                                : (darkMode ? 'text-[#E8EDF2] hover:bg-[#1B232C]' : 'text-[#17212B] hover:bg-[#F5F7FA]')"
+                                            x-text="cell.day"
+                                        ></button>
+                                    </template>
+                                </div>
+                            </div>
+
+                            <div class="flex items-center justify-between border-t border-tile-line bg-tile px-3 py-2 text-[11px]">
+                                <span class="text-tile-sub">Zona waktu WIB</span>
+                                <button
+                                    type="button"
+                                    x-show="form.upload_date"
+                                    @click="pickFormDeadline('')"
+                                    class="font-semibold text-[#DC2626] hover:underline"
+                                >
+                                    Kosongkan
+                                </button>
+                            </div>
+                        </div>
+
                         <p x-show="formErrors.upload_date" class="mt-1 text-xs text-[#DC2626]" x-text="formErrors.upload_date"></p>
-                        <p x-show="!formErrors.upload_date" class="mt-1 text-[11px]" :class="darkMode ? 'text-[#64748B]' : 'text-[#64748B]'">
+                        <p x-show="!formErrors.upload_date" class="mt-1 text-[11px] text-tile-sub">
                             Boleh dikosongkan jika jadwal tayang belum ditetapkan.
                         </p>
                     </div>
@@ -225,37 +382,133 @@
                 >
                     <h2 class="mb-4 text-sm font-semibold">Talent &amp; konsep Video</h2>
                     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        <div>
+                        {{-- Talent (Versi A Popover) --}}
+                        <div class="relative" @click.outside="if (openMenu === 'form-talent') openMenu = null">
                             <label class="mb-1.5 block text-xs font-medium" :class="darkMode ? 'text-[#CBD5E1]' : 'text-[#334155]'">
                                 Talent (Model / On-Camera)
                             </label>
-                            <select
-                                x-model="form.talent_name"
-                                @change="markDirty()"
-                                class="h-10 w-full rounded-lg border px-3 text-sm focus:border-[#3D5A80] focus:outline-none"
-                                :class="darkMode ? 'border-field-line bg-field text-[#E8EDF2]' : 'border-field-line bg-field text-[#17212B]'"
+                            <button
+                                type="button"
+                                @click="toggleMenu('form-talent')"
+                                :aria-expanded="openMenu === 'form-talent'"
+                                aria-haspopup="listbox"
+                                aria-label="Pilih Talent"
+                                class="flex h-10 w-full items-center justify-between gap-2 rounded-lg border px-3 text-left text-sm transition-colors focus:border-[#3D5A80] focus:outline-none"
+                                :class="[
+                                    darkMode ? 'border-field-line bg-field text-[#E8EDF2]' : 'border-field-line bg-field text-[#17212B]',
+                                    openMenu === 'form-talent' ? 'border-[#3D5A80]' : ''
+                                ]"
                             >
-                                <option value="">Belum dipilih</option>
-                                <template x-for="tal in options.talentNames" :key="tal.id">
-                                    <option :value="tal.id" x-text="tal.label"></option>
-                                </template>
-                            </select>
+                                <span :class="!form.talent_name ? 'text-tile-sub' : ''" x-text="optionLabel('talentNames', form.talent_name, 'Belum dipilih')"></span>
+                                <x-icon name="chevron-down" class="size-4 text-tile-sub transition-transform duration-150" ::class="openMenu === 'form-talent' ? 'rotate-180' : ''" />
+                            </button>
+
+                            <div
+                                x-show="openMenu === 'form-talent'"
+                                x-cloak
+                                x-transition:enter="transition ease-[cubic-bezier(0.16,1,0.3,1)] duration-150 origin-top"
+                                x-transition:enter-start="opacity-0 scale-[0.96] -translate-y-1"
+                                x-transition:enter-end="opacity-100 scale-100 translate-y-0"
+                                x-transition:leave="transition ease-in duration-100 origin-top"
+                                x-transition:leave-start="opacity-100 scale-100 translate-y-0"
+                                x-transition:leave-end="opacity-0 scale-[0.96] -translate-y-1"
+                                class="absolute left-0 z-40 mt-1.5 w-full rounded-[10px] border border-tile-line p-[6px] shadow-[0_12px_32px_rgba(23,33,43,0.16)]"
+                                :class="darkMode ? 'bg-[#141B23]' : 'bg-white'"
+                                role="listbox"
+                                aria-label="Daftar Talent"
+                            >
+                                <div class="max-h-[210px] space-y-0.5 overflow-y-auto">
+                                    <button
+                                        type="button"
+                                        role="option"
+                                        :aria-selected="!form.talent_name"
+                                        @click="selectFormField('talent_name', '')"
+                                        class="grid w-full grid-cols-[16px_minmax(0,1fr)] items-center gap-2 rounded-[7px] px-2 py-[7px] text-left transition-colors"
+                                        :class="!form.talent_name
+                                            ? 'bg-tile font-medium'
+                                            : (darkMode ? 'text-[#E8EDF2] hover:bg-[#1B232C]' : 'text-[#17212B] hover:bg-[#F5F7FA]')"
+                                    >
+                                        <span class="flex size-4 items-center justify-center">
+                                            <x-icon name="check" x-show="!form.talent_name" class="size-3.5" aria-hidden="true" />
+                                        </span>
+                                        <span class="truncate text-[13px] text-tile-sub">Belum dipilih</span>
+                                    </button>
+                                    <template x-for="tal in options.talentNames" :key="tal.id">
+                                        <button
+                                            type="button"
+                                            role="option"
+                                            :aria-selected="form.talent_name === tal.id"
+                                            @click="selectFormField('talent_name', tal.id)"
+                                            class="grid w-full grid-cols-[16px_minmax(0,1fr)] items-center gap-2 rounded-[7px] px-2 py-[7px] text-left transition-colors"
+                                            :class="form.talent_name === tal.id
+                                                ? 'bg-tile font-medium'
+                                                : (darkMode ? 'text-[#E8EDF2] hover:bg-[#1B232C]' : 'text-[#17212B] hover:bg-[#F5F7FA]')"
+                                        >
+                                            <span class="flex size-4 items-center justify-center">
+                                                <x-icon name="check" x-show="form.talent_name === tal.id" class="size-3.5" aria-hidden="true" />
+                                            </span>
+                                            <span class="truncate text-[13px]" x-text="tal.label"></span>
+                                        </button>
+                                    </template>
+                                </div>
+                            </div>
                         </div>
 
-                        <div>
+                        {{-- Status Take (Versi A Popover) --}}
+                        <div class="relative" @click.outside="if (openMenu === 'form-talent-status') openMenu = null">
                             <label class="mb-1.5 block text-xs font-medium" :class="darkMode ? 'text-[#CBD5E1]' : 'text-[#334155]'">
                                 Status Take
                             </label>
-                            <select
-                                x-model="form.talent_status"
-                                @change="markDirty()"
-                                class="h-10 w-full rounded-lg border px-3 text-sm focus:border-[#3D5A80] focus:outline-none"
-                                :class="darkMode ? 'border-field-line bg-field text-[#E8EDF2]' : 'border-field-line bg-field text-[#17212B]'"
+                            <button
+                                type="button"
+                                @click="toggleMenu('form-talent-status')"
+                                :aria-expanded="openMenu === 'form-talent-status'"
+                                aria-haspopup="listbox"
+                                aria-label="Pilih Status Take"
+                                class="flex h-10 w-full items-center justify-between gap-2 rounded-lg border px-3 text-left text-sm transition-colors focus:border-[#3D5A80] focus:outline-none"
+                                :class="[
+                                    darkMode ? 'border-field-line bg-field text-[#E8EDF2]' : 'border-field-line bg-field text-[#17212B]',
+                                    openMenu === 'form-talent-status' ? 'border-[#3D5A80]' : ''
+                                ]"
                             >
-                                <template x-for="ts in options.talentStatuses" :key="ts.id">
-                                    <option :value="ts.id" x-text="ts.label"></option>
-                                </template>
-                            </select>
+                                <span x-text="optionLabel('talentStatuses', form.talent_status)"></span>
+                                <x-icon name="chevron-down" class="size-4 text-tile-sub transition-transform duration-150" ::class="openMenu === 'form-talent-status' ? 'rotate-180' : ''" />
+                            </button>
+
+                            <div
+                                x-show="openMenu === 'form-talent-status'"
+                                x-cloak
+                                x-transition:enter="transition ease-[cubic-bezier(0.16,1,0.3,1)] duration-150 origin-top"
+                                x-transition:enter-start="opacity-0 scale-[0.96] -translate-y-1"
+                                x-transition:enter-end="opacity-100 scale-100 translate-y-0"
+                                x-transition:leave="transition ease-in duration-100 origin-top"
+                                x-transition:leave-start="opacity-100 scale-100 translate-y-0"
+                                x-transition:leave-end="opacity-0 scale-[0.96] -translate-y-1"
+                                class="absolute left-0 z-40 mt-1.5 w-full rounded-[10px] border border-tile-line p-[6px] shadow-[0_12px_32px_rgba(23,33,43,0.16)]"
+                                :class="darkMode ? 'bg-[#141B23]' : 'bg-white'"
+                                role="listbox"
+                                aria-label="Daftar Status Take"
+                            >
+                                <div class="max-h-[210px] space-y-0.5 overflow-y-auto">
+                                    <template x-for="ts in options.talentStatuses" :key="ts.id">
+                                        <button
+                                            type="button"
+                                            role="option"
+                                            :aria-selected="form.talent_status === ts.id"
+                                            @click="selectFormField('talent_status', ts.id)"
+                                            class="grid w-full grid-cols-[16px_minmax(0,1fr)] items-center gap-2 rounded-[7px] px-2 py-[7px] text-left transition-colors"
+                                            :class="form.talent_status === ts.id
+                                                ? 'bg-tile font-medium'
+                                                : (darkMode ? 'text-[#E8EDF2] hover:bg-[#1B232C]' : 'text-[#17212B] hover:bg-[#F5F7FA]')"
+                                        >
+                                            <span class="flex size-4 items-center justify-center">
+                                                <x-icon name="check" x-show="form.talent_status === ts.id" class="size-3.5" aria-hidden="true" />
+                                            </span>
+                                            <span class="truncate text-[13px]" x-text="ts.label"></span>
+                                        </button>
+                                    </template>
+                                </div>
+                            </div>
                         </div>
 
                         <div class="sm:col-span-2">
