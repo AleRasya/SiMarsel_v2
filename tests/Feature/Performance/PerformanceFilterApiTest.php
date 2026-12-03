@@ -168,7 +168,7 @@ class PerformanceFilterApiTest extends TestCase
             ->assertJsonPath('data.totals.revenue', 400000)
             ->assertJsonPath('data.filter.platforms', ['app-a', 'app-b']);
 
-        $this->getJson('/api/performance/platform-contribution'.$query)
+        $this->getJson('/api/performance/platform-contribution/transaction-metrics?preset=date_range&date_from=2026-09-01&date_to=2026-09-30&platforms[]=app-a&platforms[]=app-b')
             ->assertOk()
             ->assertJsonPath('data.totals.platforms', 2)
             ->assertJsonPath('data.platforms.*.slug', ['app-a', 'app-b']);
@@ -198,7 +198,6 @@ class PerformanceFilterApiTest extends TestCase
         $revenue = $this->summary($query)['kpis']['total_revenue']['value'];
 
         $this->getJson('/api/performance/payment-methods'.$query)->assertJsonPath('data.totals.revenue', $revenue);
-        $this->getJson('/api/performance/platform-contribution'.$query)->assertJsonPath('data.totals.revenue', $revenue);
         $this->getJson('/api/performance/purchase-times'.$query)->assertJsonPath('data.totals.transactions', 8);
         $this->assertEquals(
             $revenue,

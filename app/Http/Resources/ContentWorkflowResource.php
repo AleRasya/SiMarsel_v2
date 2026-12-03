@@ -1,0 +1,77 @@
+<?php
+
+namespace App\Http\Resources;
+
+use App\Models\Content;
+use App\Models\ContentEvent;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+
+/**
+ * @mixin Content
+ */
+class ContentWorkflowResource extends JsonResource
+{
+    /**
+     * @return array<string, mixed>
+     */
+    public function toArray(Request $request): array
+    {
+        return [
+            'id' => $this->id,
+            'title' => $this->title,
+            'archived' => (bool) $this->archived,
+            'editor_account_id' => $this->editor_account_id,
+            'editor_label' => $this->editor?->fullname ?? 'Belum ada Editor',
+            'editor' => $this->editor !== null ? [
+                'id' => $this->editor->id,
+                'fullname' => $this->editor->fullname,
+                'username' => $this->editor->username,
+                'is_active' => (bool) $this->editor->is_active,
+                'division_id' => $this->editor->division_id,
+                'division' => $this->editor->division !== null ? [
+                    'id' => $this->editor->division->id,
+                    'code_division' => $this->editor->division->code_division,
+                    'name' => $this->editor->division->name,
+                ] : null,
+            ] : null,
+            'talent_name' => $this->talent_name,
+            'talent' => $this->talentNameOption !== null ? [
+                'id' => $this->talentNameOption->id,
+                'label' => $this->talentNameOption->label,
+            ] : null,
+            'link' => $this->link,
+            'link_at' => $this->link_at?->toIso8601String(),
+            'upload_date' => $this->upload_date?->toDateString(),
+            'creative_status' => $this->creative_status,
+            'status_label' => 'Status Produksi',
+            'creative_status_option' => $this->creativeStatusOption !== null ? [
+                'id' => $this->creativeStatusOption->id,
+                'label' => $this->creativeStatusOption->label,
+                'semantic' => $this->creativeStatusOption->semantic,
+            ] : null,
+            'assignment_history' => $this->events->map(fn (ContentEvent $event) => [
+                'id' => $event->id,
+                'field' => $event->field,
+                'from_value' => $event->from_value,
+                'to_value' => $event->to_value,
+                'user_id' => $event->user_id,
+                'actor_fullname' => $event->actor?->fullname,
+                'at' => $event->at?->toIso8601String(),
+            ])->values()->all(),
+            'deadline_history' => $this->relationLoaded('deadlineEvents')
+                ? $this->getRelation('deadlineEvents')->map(fn (ContentEvent $event) => [
+                    'id' => $event->id,
+                    'field' => $event->field,
+                    'from_value' => $event->from_value,
+                    'to_value' => $event->to_value,
+                    'reason' => $event->reason,
+                    'is_initial' => $event->from_value === null,
+                    'user_id' => $event->user_id,
+                    'actor_fullname' => $event->actor?->fullname,
+                    'at' => $event->at?->toIso8601String(),
+                ])->values()->all()
+                : [],
+        ];
+    }
+}

@@ -345,3 +345,74 @@ export function formatReadableDate(isoDate) {
     const date = new Date(Date.UTC(year, month - 1, day));
     return `${days[date.getUTCDay()]}, ${day} ${months[month - 1]} ${year}`;
 }
+
+export function validateResultLink(url) {
+    const trimmed = String(url ?? '').trim();
+    if (!trimmed) {
+        return null;
+    }
+    if (!/^https?:\/\//i.test(trimmed)) {
+        return 'Link Hasil harus diawali http:// atau https://.';
+    }
+    try {
+        const parsed = new URL(trimmed);
+        if ((parsed.protocol !== 'http:' && parsed.protocol !== 'https:') || !parsed.hostname) {
+            return 'Link Hasil harus diawali http:// atau https://.';
+        }
+        return null;
+    } catch {
+        return 'Format URL Link Hasil tidak valid.';
+    }
+}
+
+export function applyEditorAssignment(content, editorAccountId, candidates = []) {
+    if (!content) {
+        return content;
+    }
+    if (editorAccountId === null || editorAccountId === '') {
+        return { ...content, editor_account_id: null };
+    }
+    const numericId = Number(editorAccountId);
+    const exists = candidates.some((candidate) => candidate.id === numericId);
+    if (!exists) {
+        return content;
+    }
+    return { ...content, editor_account_id: numericId };
+}
+
+export function applyResultLink(content, link, timestamp = null) {
+    if (!content) {
+        return content;
+    }
+    const trimmed = String(link ?? '').trim();
+    return {
+        ...content,
+        link: trimmed || null,
+        link_at: trimmed ? (timestamp ?? 'Baru saja') : null,
+    };
+}
+
+export function applyCreativeStatus(content, statusId, statuses = []) {
+    if (!content) {
+        return content;
+    }
+    const valid = statuses.some((status) => status.id === statusId);
+    if (!valid) {
+        return content;
+    }
+    return { ...content, creative_status: statusId };
+}
+
+export function applyTalentUpdate(content, talentName, talentStatus) {
+    if (!content) {
+        return content;
+    }
+    if (content.type !== 'Video') {
+        return { ...content, talent_name: null, talent_status: null };
+    }
+    return {
+        ...content,
+        talent_name: talentName || null,
+        talent_status: talentStatus || null,
+    };
+}

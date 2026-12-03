@@ -1,5 +1,5 @@
 /**
- * Shared Dashboard fixtures (FIX-02-FE-01, FIX-05-FE-01, FIX-06-FE-01, FIX-08-FE-01, FIX-10-FE-01, FIX-12-FE-01, FIX-13-FE-01) for building components before the endpoints exist.
+ * Shared Dashboard fixtures for building components before the endpoints exist.
  * Swap them for the API response once the backend is integrated.
  */
 
@@ -32,6 +32,33 @@ export {
 } from './sales-summary';
 export { noMatchingDayPeakHours, todayPeakHours, weekPeakHours } from './peak-hours';
 export { transactionDetails, transactionListResponse, transactionOptions, transactionRows } from './transaction-list';
+export {
+    claimOnOtherStatus,
+    claimSplitStatus,
+    emptyCompleteStatus,
+    hundredStatus,
+    missingComparisonStatus,
+    unavailableStatus,
+} from './transaction-status';
+export {
+    missingComparisonProductType,
+    mixedProductType,
+    singlePurchaseProductType,
+    twoTypeProductType,
+} from './product-type';
+export {
+    claimRatioContribution,
+    crossDayContribution,
+    downloaderRatioContribution,
+    hundredCreatedContribution,
+    provisionalContribution,
+    rankedContribution,
+    singlePlatformContribution,
+    splitContribution,
+    statusDetailContribution,
+    todayContribution,
+} from './contribution';
+
 export {
     claimSplitPaymentMethod,
     comparedPaymentMethod,

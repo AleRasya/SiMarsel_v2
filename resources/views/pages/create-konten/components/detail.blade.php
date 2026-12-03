@@ -1,3 +1,11 @@
+@php
+    $typeIcons = [
+        'Video' => 'video',
+        'Carousel' => 'carousel',
+        'Singlepost' => 'image',
+    ];
+@endphp
+
 <template x-if="selectedContent">
     <div class="space-y-5">
         {{-- Archived Info Banner --}}
@@ -29,16 +37,18 @@
                 </button>
                 <h1 class="text-xl font-semibold tracking-tight sm:text-2xl" x-text="selectedContent.title"></h1>
                 <div class="mt-2 flex flex-wrap items-center gap-2 text-xs">
-                    <span
-                        class="inline-flex items-center rounded-md px-2 py-0.5 font-medium"
-                        :class="darkMode ? 'bg-[#1D2835] text-[#93C5FD]' : 'bg-[#EFF6FF] text-[#1D4ED8]'"
-                        x-text="selectedContent.type"
-                    ></span>
-                    <span :class="darkMode ? 'text-[#94A3B8]' : 'text-[#64748B]'" x-text="optionLabel('apps', selectedContent.app)"></span>
-                    <span :class="darkMode ? 'text-[#475569]' : 'text-[#CBD5E1]'">/</span>
+                    <span class="inline-flex items-center gap-1.5 text-tile-sub">
+                        @foreach ($typeIcons as $typeName => $iconName)
+                            <x-icon :name="$iconName" x-show="selectedContent.type === '{{ $typeName }}'" class="size-3.5" aria-hidden="true" />
+                        @endforeach
+                        <span x-text="selectedContent.type"></span>
+                    </span>
+                    <span class="text-tile-sub" aria-hidden="true">·</span>
+                    <span class="text-tile-sub" x-text="optionLabel('apps', selectedContent.app)"></span>
+                    <span class="text-tile-sub" aria-hidden="true">·</span>
                     <span class="inline-flex items-center gap-1.5 font-medium">
                         <span class="inline-flex items-center gap-0.5">
-                            <template x-for="dot in 5" :key="dot">
+                            <template x-for="dot in 7" :key="dot">
                                 <span
                                     class="h-1.5 w-1.5 rounded-full"
                                     :class="dot <= creativeStatusObj(selectedContent.creative_status).stage
@@ -78,7 +88,7 @@
             <div class="space-y-5">
                 {{-- Info Publikasi (when published) --}}
                 <section
-                    x-show="selectedContent.published_url || selectedContent.creative_status === 'creative:6'"
+                    x-show="selectedContent.published_url || selectedContent.creative_status === 'creative:7'"
                     class="rounded-2xl border p-5"
                     :class="darkMode ? 'border-[#14532D] bg-[#0F241A]' : 'border-[#BBF7D0] bg-[#F0FDF4]'"
                 >
@@ -102,68 +112,374 @@
                     </div>
                 </section>
 
-                {{-- Kontrol Produksi & Penugasan --}}
+                {{-- Kontrol Produksi & Penugasan (SAV-40) --}}
                 <section
                     class="rounded-2xl border border-tile-line p-5"
                     :class="darkMode ? 'bg-[#141B23]' : 'bg-white'"
                 >
-                    <h2 class="mb-4 text-sm font-semibold">Kontrol produksi &amp; penugasan</h2>
+                    <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+                        <h2 class="text-sm font-semibold">Kontrol produksi &amp; penugasan</h2>
+                        <span
+                            x-show="workflowState === 'saving'"
+                            x-cloak
+                            class="inline-flex items-center gap-1.5 text-xs text-tile-sub"
+                        >
+                            <svg class="size-3.5 animate-spin" viewBox="0 0 24 24" fill="none"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 0 1 8-8v4a4 4 0 0 0-4 4H4z"/></svg>
+                            <span>Menyimpan perubahan...</span>
+                        </span>
+                    </div>
+
+                    {{-- Workflow Error State --}}
+                    <div
+                        x-show="workflowState === 'error' && workflowError"
+                        x-cloak
+                        role="alert"
+                        class="mb-4 flex items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-xs"
+                        :class="darkMode ? 'border-[#7F1D1D] bg-[#2B1418] text-[#FCA5A5]' : 'border-[#FECACA] bg-[#FEF2F2] text-[#B91C1C]'"
+                    >
+                        <span x-text="workflowError"></span>
+                        <button
+                            type="button"
+                            @click="retryWorkflow()"
+                            class="shrink-0 rounded-md border px-2.5 py-1 text-[11px] font-semibold"
+                            :class="darkMode ? 'border-[#FCA5A5]/40 text-[#FCA5A5]' : 'border-[#FCA5A5] text-[#B91C1C]'"
+                        >
+                            Coba lagi
+                        </button>
+                    </div>
+
                     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                        <div class="rounded-xl border border-tile-line bg-tile p-3">
-                            <p class="text-[11px] text-tile-label">Editor &amp; Divisi</p>
-                            <p class="mt-1 text-sm font-medium">
-                                <span x-text="editorObj(selectedContent.editor_account_id)?.fullname ?? 'Belum ditugaskan'"></span>
-                                <span
-                                    x-show="editorObj(selectedContent.editor_account_id)?.active === false"
-                                    class="ml-1 rounded bg-[#FEF2F2] px-1.5 py-0.5 text-[10px] font-medium text-[#DC2626]"
+                        {{-- Tile 1: Editor Picker & Division (Versi A) --}}
+                        <div class="relative rounded-xl border border-tile-line bg-tile p-3" @click.outside="if (openMenu === 'detail-editor') openMenu = null">
+                            <div class="flex items-center justify-between gap-2">
+                                <p class="text-[11px] text-tile-label">Editor &amp; Divisi</p>
+                                <button
+                                    type="button"
+                                    x-show="!selectedContent.archived"
+                                    @click="toggleMenu('detail-editor')"
+                                    :disabled="workflowState === 'saving'"
+                                    :aria-expanded="openMenu === 'detail-editor'"
+                                    aria-haspopup="listbox"
+                                    aria-label="Pilih Editor"
+                                    class="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold transition-colors disabled:opacity-50"
+                                    :class="darkMode ? 'text-[#8FB0D6] hover:bg-white/10' : 'text-[#3D5A80] hover:bg-black/5'"
                                 >
-                                    Nonaktif
-                                </span>
-                            </p>
-                            <p class="mt-0.5 text-xs text-tile-sub" x-text="editorObj(selectedContent.editor_account_id)?.division_name ?? 'Belum ada divisi'"></p>
+                                    <span x-text="selectedContent.editor_account_id ? 'Ubah' : 'Pilih'"></span>
+                                    <svg class="size-3 transition-transform duration-150" :class="openMenu === 'detail-editor' ? 'rotate-180' : ''" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                                </button>
+                            </div>
+
+                            <p
+                                class="mt-1 text-sm font-medium"
+                                :class="!editorObj(selectedContent.editor_account_id) || editorObj(selectedContent.editor_account_id)?.active === false ? 'text-tile-sub' : ''"
+                                x-text="editorObj(selectedContent.editor_account_id)?.fullname ?? 'Belum ditugaskan'"
+                            ></p>
+
+                            <p
+                                class="mt-0.5 text-xs text-tile-sub"
+                                x-text="editorObj(selectedContent.editor_account_id)
+                                    ? (editorObj(selectedContent.editor_account_id)?.active === false
+                                        ? `${editorObj(selectedContent.editor_account_id)?.division_name ?? 'Tanpa Divisi'} · Nonaktif`
+                                        : (editorObj(selectedContent.editor_account_id)?.division_name ?? 'Tanpa Divisi'))
+                                    : 'Belum ada divisi'"
+                            ></p>
+
+                            {{-- Editor Picker Popover (Versi A) --}}
+                            <div
+                                x-show="openMenu === 'detail-editor'"
+                                x-cloak
+                                x-transition:enter="transition ease-[cubic-bezier(0.16,1,0.3,1)] duration-150 origin-top-left"
+                                x-transition:enter-start="opacity-0 scale-[0.96] -translate-y-1"
+                                x-transition:enter-end="opacity-100 scale-100 translate-y-0"
+                                x-transition:leave="transition ease-in duration-100 origin-top-left"
+                                x-transition:leave-start="opacity-100 scale-100 translate-y-0"
+                                x-transition:leave-end="opacity-0 scale-[0.96] -translate-y-1"
+                                class="absolute left-0 z-40 mt-2 w-full rounded-[10px] border border-tile-line p-[6px] shadow-[0_12px_32px_rgba(23,33,43,0.16)]"
+                                :class="darkMode ? 'bg-[#141B23]' : 'bg-white'"
+                                role="listbox"
+                                aria-label="Daftar kandidat Editor"
+                            >
+                                <div x-show="editorCandidatesLoading" class="px-2 py-2.5 text-xs text-tile-sub">
+                                    Memuat kandidat Editor...
+                                </div>
+
+                                <div x-show="!editorCandidatesLoading && editorCandidates.length === 0" class="px-2 py-2.5 text-xs text-tile-sub">
+                                    <p class="font-semibold" :class="darkMode ? 'text-[#E8EDF2]' : 'text-[#17212B]'">Tidak ada kandidat Editor yang tersedia</p>
+                                    <p class="mt-0.5 text-[11px]">Daftar kandidat mengikuti akun aktif dari sistem.</p>
+                                </div>
+
+                                <div x-show="!editorCandidatesLoading && editorCandidates.length > 0">
+                                    <div class="max-h-[210px] space-y-0.5 overflow-y-auto">
+                                        <template x-for="cand in editorCandidates" :key="cand.id">
+                                            <button
+                                                type="button"
+                                                role="option"
+                                                :aria-selected="selectedContent.editor_account_id === cand.id"
+                                                @click="assignEditor(cand.id)"
+                                                class="grid w-full grid-cols-[16px_minmax(0,1fr)_auto] items-center gap-2 rounded-[7px] px-2 py-[7px] text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#3D5A80]"
+                                                :class="selectedContent.editor_account_id === cand.id
+                                                    ? 'bg-tile font-medium'
+                                                    : (darkMode ? 'text-[#E8EDF2] hover:bg-[#1B232C]' : 'text-[#17212B] hover:bg-[#F5F7FA]')"
+                                            >
+                                                <span class="flex size-4 items-center justify-center">
+                                                    <x-icon name="check" x-show="selectedContent.editor_account_id === cand.id" class="size-3.5" aria-hidden="true" />
+                                                </span>
+                                                <span class="truncate text-[13px]" x-text="cand.fullname"></span>
+                                                <span class="text-right text-xs text-tile-sub" x-text="cand.division_name ?? 'Tanpa Divisi'"></span>
+                                            </button>
+                                        </template>
+                                    </div>
+
+                                    <div x-show="selectedContent.editor_account_id !== null" class="mt-1 border-t border-tile-line pt-1">
+                                        <button
+                                            type="button"
+                                            role="option"
+                                            aria-selected="false"
+                                            @click="assignEditor(null)"
+                                            class="grid w-full grid-cols-[16px_minmax(0,1fr)] items-center gap-2 rounded-[7px] px-2 py-[7px] text-left text-[13px] font-medium text-[#DC2626] transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#DC2626]"
+                                            :class="darkMode ? 'hover:bg-[#1B232C]' : 'hover:bg-[#F5F7FA]'"
+                                        >
+                                            <x-icon name="user-minus" class="size-4" aria-hidden="true" />
+                                            <span>Kosongkan penugasan</span>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
 
+                        {{-- Tile 2: Deadline (WIB) - read-only in SAV-40 (edit dialog is SAV-44) --}}
                         <div class="rounded-xl border border-tile-line bg-tile p-3">
                             <p class="text-[11px] text-tile-label">Deadline (WIB)</p>
                             <p class="mt-1 text-sm font-medium" x-text="readableDate(selectedContent.upload_date)"></p>
                             <p class="mt-0.5 text-xs" :class="selectedContent.deadline_state === 'overdue' ? 'text-[#DC2626]' : 'text-tile-sub'" x-text="selectedContent.deadline_note"></p>
                         </div>
 
-                        <div class="rounded-xl border border-tile-line bg-tile p-3">
-                            <p class="text-[11px] text-tile-label">Status Produksi</p>
+                        {{-- Tile 3: Status Produksi (contents.creative_status) --}}
+                        <div class="relative rounded-xl border border-tile-line bg-tile p-3" @click.outside="if (openMenu === 'detail-status') openMenu = null">
+                            <div class="flex items-center justify-between gap-2">
+                                <p class="text-[11px] text-tile-label">Status Produksi</p>
+                                <button
+                                    type="button"
+                                    x-show="!selectedContent.archived"
+                                    @click="toggleMenu('detail-status')"
+                                    :disabled="workflowState === 'saving'"
+                                    :aria-expanded="openMenu === 'detail-status'"
+                                    aria-haspopup="listbox"
+                                    aria-label="Ubah Status Produksi"
+                                    class="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold transition-colors disabled:opacity-50"
+                                    :class="darkMode ? 'text-[#8FB0D6] hover:bg-white/10' : 'text-[#3D5A80] hover:bg-black/5'"
+                                >
+                                    <span>Ubah</span>
+                                    <svg class="size-3 transition-transform duration-150" :class="openMenu === 'detail-status' ? 'rotate-180' : ''" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                                </button>
+                            </div>
                             <p class="mt-1 text-sm font-medium" x-text="creativeStatusObj(selectedContent.creative_status).label"></p>
                             <p class="mt-0.5 text-xs text-tile-sub" x-text="'Skrip: ' + optionLabel('scriptStatuses', selectedContent.script_status)"></p>
+
+                            {{-- Status Produksi Popover (Versi A) --}}
+                            <div
+                                x-show="openMenu === 'detail-status'"
+                                x-cloak
+                                x-transition:enter="transition ease-[cubic-bezier(0.16,1,0.3,1)] duration-150 origin-top-left"
+                                x-transition:enter-start="opacity-0 scale-[0.96] -translate-y-1"
+                                x-transition:enter-end="opacity-100 scale-100 translate-y-0"
+                                x-transition:leave="transition ease-in duration-100 origin-top-left"
+                                x-transition:leave-start="opacity-100 scale-100 translate-y-0"
+                                x-transition:leave-end="opacity-0 scale-[0.96] -translate-y-1"
+                                class="absolute left-0 z-40 mt-2 w-full rounded-[10px] border border-tile-line p-[6px] shadow-[0_12px_32px_rgba(23,33,43,0.16)]"
+                                :class="darkMode ? 'bg-[#141B23]' : 'bg-white'"
+                                role="listbox"
+                                aria-label="Pilih Status Produksi"
+                            >
+                                <div class="space-y-0.5">
+                                    <template x-for="st in options.creativeStatuses" :key="st.id">
+                                        <button
+                                            type="button"
+                                            role="option"
+                                            :aria-selected="selectedContent.creative_status === st.id"
+                                            @click="updateCreativeStatus(st.id)"
+                                            class="grid w-full grid-cols-[16px_minmax(0,1fr)_auto] items-center gap-2 rounded-[7px] px-2 py-[7px] text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#3D5A80]"
+                                            :class="selectedContent.creative_status === st.id
+                                                ? 'bg-tile font-medium'
+                                                : (darkMode ? 'text-[#E8EDF2] hover:bg-[#1B232C]' : 'text-[#17212B] hover:bg-[#F5F7FA]')"
+                                        >
+                                            <span class="flex size-4 items-center justify-center">
+                                                <x-icon name="check" x-show="selectedContent.creative_status === st.id" class="size-3.5" aria-hidden="true" />
+                                            </span>
+                                            <span class="truncate text-[13px]" x-text="st.label"></span>
+                                            <span class="inline-flex items-center gap-0.5" aria-hidden="true">
+                                                <template x-for="dot in 7" :key="dot">
+                                                    <span
+                                                        class="size-1.5 rounded-full"
+                                                        :class="dot <= st.stage
+                                                            ? (st.semantic === 'danger' ? 'bg-[#DC2626]' : 'bg-[#3D5A80]')
+                                                            : (darkMode ? 'bg-[#334155]' : 'bg-[#CBD5E1]')"
+                                                    ></span>
+                                                </template>
+                                            </span>
+                                        </button>
+                                    </template>
+                                </div>
+                            </div>
                         </div>
 
-                        <div x-show="selectedContent.type === 'Video'" class="rounded-xl border border-tile-line bg-tile p-3">
-                            <p class="text-[11px] text-tile-label">Talent &amp; Status Take</p>
+                        {{-- Tile 4: Talent (Model / On-Camera, Video only) --}}
+                        <div x-show="selectedContent.type === 'Video'" class="relative rounded-xl border border-tile-line bg-tile p-3" @click.outside="if (openMenu === 'detail-talent') openMenu = null">
+                            <div class="flex items-center justify-between gap-2">
+                                <p class="text-[11px] text-tile-label">Talent (Model / On-Camera)</p>
+                                <button
+                                    type="button"
+                                    x-show="!selectedContent.archived"
+                                    @click="toggleMenu('detail-talent')"
+                                    :disabled="workflowState === 'saving'"
+                                    :aria-expanded="openMenu === 'detail-talent'"
+                                    aria-haspopup="listbox"
+                                    aria-label="Ubah Talent"
+                                    class="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold transition-colors disabled:opacity-50"
+                                    :class="darkMode ? 'text-[#8FB0D6] hover:bg-white/10' : 'text-[#3D5A80] hover:bg-black/5'"
+                                >
+                                    <span>Ubah</span>
+                                    <svg class="size-3 transition-transform duration-150" :class="openMenu === 'detail-talent' ? 'rotate-180' : ''" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                                </button>
+                            </div>
                             <p class="mt-1 text-sm font-medium" x-text="optionLabel('talentNames', selectedContent.talent_name, 'Belum dipilih')"></p>
-                            <p class="mt-0.5 text-xs text-tile-sub" x-text="optionLabel('talentStatuses', selectedContent.talent_status)"></p>
+                            <p class="mt-0.5 text-xs text-tile-sub" x-text="'Status Take: ' + optionLabel('talentStatuses', selectedContent.talent_status)"></p>
+
+                            {{-- Talent Popover (Versi A) --}}
+                            <div
+                                x-show="openMenu === 'detail-talent'"
+                                x-cloak
+                                x-transition:enter="transition ease-[cubic-bezier(0.16,1,0.3,1)] duration-150 origin-top-left"
+                                x-transition:enter-start="opacity-0 scale-[0.96] -translate-y-1"
+                                x-transition:enter-end="opacity-100 scale-100 translate-y-0"
+                                x-transition:leave="transition ease-in duration-100 origin-top-left"
+                                x-transition:leave-start="opacity-100 scale-100 translate-y-0"
+                                x-transition:leave-end="opacity-0 scale-[0.96] -translate-y-1"
+                                class="absolute left-0 z-40 mt-2 w-full rounded-[10px] border border-tile-line p-[6px] shadow-[0_12px_32px_rgba(23,33,43,0.16)]"
+                                :class="darkMode ? 'bg-[#141B23]' : 'bg-white'"
+                                role="listbox"
+                                aria-label="Pilih Talent dan Status Take"
+                            >
+                                <p class="px-2 pt-1 pb-1 text-[10px] font-semibold uppercase tracking-wider text-tile-label">Model / On-Camera</p>
+                                <div class="space-y-0.5">
+                                    <template x-for="tal in options.talentNames" :key="tal.id">
+                                        <button
+                                            type="button"
+                                            role="option"
+                                            :aria-selected="selectedContent.talent_name === tal.id"
+                                            @click="updateTalent(tal.id, selectedContent.talent_status)"
+                                            class="grid w-full grid-cols-[16px_minmax(0,1fr)] items-center gap-2 rounded-[7px] px-2 py-[7px] text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#3D5A80]"
+                                            :class="selectedContent.talent_name === tal.id
+                                                ? 'bg-tile font-medium'
+                                                : (darkMode ? 'text-[#E8EDF2] hover:bg-[#1B232C]' : 'text-[#17212B] hover:bg-[#F5F7FA]')"
+                                        >
+                                            <span class="flex size-4 items-center justify-center">
+                                                <x-icon name="check" x-show="selectedContent.talent_name === tal.id" class="size-3.5" aria-hidden="true" />
+                                            </span>
+                                            <span class="truncate text-[13px]" x-text="tal.label"></span>
+                                        </button>
+                                    </template>
+                                </div>
+
+                                <div class="mt-1 border-t border-tile-line pt-1">
+                                    <p class="px-2 pt-1 pb-1 text-[10px] font-semibold uppercase tracking-wider text-tile-label">Status Take</p>
+                                    <div class="space-y-0.5">
+                                        <template x-for="ts in options.talentStatuses" :key="ts.id">
+                                            <button
+                                                type="button"
+                                                role="option"
+                                                :aria-selected="selectedContent.talent_status === ts.id"
+                                                @click="updateTalent(selectedContent.talent_name, ts.id)"
+                                                class="grid w-full grid-cols-[16px_minmax(0,1fr)] items-center gap-2 rounded-[7px] px-2 py-[7px] text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#3D5A80]"
+                                                :class="selectedContent.talent_status === ts.id
+                                                    ? 'bg-tile font-medium'
+                                                    : (darkMode ? 'text-[#E8EDF2] hover:bg-[#1B232C]' : 'text-[#17212B] hover:bg-[#F5F7FA]')"
+                                            >
+                                                <span class="flex size-4 items-center justify-center">
+                                                    <x-icon name="check" x-show="selectedContent.talent_status === ts.id" class="size-3.5" aria-hidden="true" />
+                                                </span>
+                                                <span class="truncate text-[13px]" x-text="ts.label"></span>
+                                            </button>
+                                        </template>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
 
+                        {{-- Tile 5: Status QC --}}
                         <div class="rounded-xl border border-tile-line bg-tile p-3">
                             <p class="text-[11px] text-tile-label">Status QC</p>
                             <p class="mt-1 text-sm font-medium" x-text="optionLabel('qcStatuses', selectedContent.qc_status)"></p>
                             <p class="mt-0.5 text-xs text-tile-sub" x-text="'Prioritas: ' + optionLabel('priorities', selectedContent.priority)"></p>
                         </div>
 
+                        {{-- Tile 6: Link Hasil (Exactly 1 URL field per content) --}}
                         <div class="rounded-xl border border-tile-line bg-tile p-3">
-                            <p class="text-[11px] text-tile-label">Link Hasil</p>
-                            <template x-if="selectedContent.link">
-                                <div class="mt-1 flex items-center justify-between gap-2">
-                                    <span class="truncate text-xs font-medium text-[#3D5A80]" x-text="selectedContent.link"></span>
-                                    <a
-                                        :href="selectedContent.link"
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        class="shrink-0 rounded-md border border-tile-line px-2 py-0.5 text-[11px] font-medium"
-                                        :class="darkMode ? 'text-[#E8EDF2]' : 'text-[#17212B]'"
+                            <div class="flex items-center justify-between gap-2">
+                                <p class="text-[11px] text-tile-label">Link Hasil</p>
+                                <button
+                                    type="button"
+                                    x-show="!selectedContent.archived && !linkEditorOpen"
+                                    @click="openLinkEditor()"
+                                    :disabled="workflowState === 'saving'"
+                                    aria-label="Kelola Link Hasil"
+                                    class="rounded-md px-1.5 py-0.5 text-[11px] font-semibold transition-colors disabled:opacity-50"
+                                    :class="darkMode ? 'text-[#8FB0D6] hover:bg-white/10' : 'text-[#3D5A80] hover:bg-black/5'"
+                                    x-text="selectedContent.link ? 'Ubah' : 'Isi Link'"
+                                ></button>
+                            </div>
+
+                            <div x-show="!linkEditorOpen">
+                                <template x-if="selectedContent.link">
+                                    <div class="mt-1 flex items-center justify-between gap-2">
+                                        <span class="truncate text-xs font-medium" :class="darkMode ? 'text-[#8FB0D6]' : 'text-[#3D5A80]'" x-text="selectedContent.link"></span>
+                                        <a
+                                            :href="selectedContent.link"
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            class="shrink-0 rounded-md border border-tile-line px-2 py-0.5 text-[11px] font-medium"
+                                            :class="darkMode ? 'text-[#E8EDF2]' : 'text-[#17212B]'"
+                                        >
+                                            Buka
+                                        </a>
+                                    </div>
+                                </template>
+                                <p x-show="!selectedContent.link" class="mt-1 text-xs text-tile-sub">Belum ada Link Hasil</p>
+                            </div>
+
+                            <div x-show="linkEditorOpen" x-cloak class="mt-1.5 space-y-2">
+                                <input
+                                    type="url"
+                                    x-model="linkDraft"
+                                    @keydown.enter.prevent="saveResultLink()"
+                                    @keydown.escape.prevent="cancelLinkEditor()"
+                                    placeholder="https://drive.google.com/..."
+                                    aria-label="URL Link Hasil"
+                                    class="h-8 w-full rounded-lg border px-2.5 text-xs focus:border-[#3D5A80] focus:outline-none"
+                                    :class="[
+                                        darkMode ? 'border-tile-line bg-[#141B23] text-[#E8EDF2] placeholder:text-[#64748B]' : 'border-tile-line bg-white text-[#17212B] placeholder:text-[#94A3B8]',
+                                        linkError ? 'border-[#DC2626]' : ''
+                                    ]"
+                                />
+                                <p x-show="linkError" class="text-[11px] text-[#DC2626]" x-text="linkError"></p>
+                                <div class="flex items-center justify-end gap-1.5">
+                                    <button
+                                        type="button"
+                                        @click="cancelLinkEditor()"
+                                        class="rounded-md border border-tile-line px-2 py-1 text-[11px] font-medium"
+                                        :class="darkMode ? 'text-[#CBD5E1]' : 'text-[#334155]'"
                                     >
-                                        Buka
-                                    </a>
+                                        Batal
+                                    </button>
+                                    <button
+                                        type="button"
+                                        @click="saveResultLink()"
+                                        class="rounded-md bg-[#3D5A80] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#324B6B]"
+                                    >
+                                        Simpan
+                                    </button>
                                 </div>
-                            </template>
-                            <p x-show="!selectedContent.link" class="mt-1 text-xs text-tile-sub">Belum ada Link Hasil</p>
+                            </div>
                         </div>
                     </div>
                 </section>
@@ -324,7 +640,10 @@
                     </div>
                     <div class="flex items-center justify-between gap-2">
                         <dt :class="darkMode ? 'text-[#94A3B8]' : 'text-[#64748B]'">Divisi</dt>
-                        <dd class="text-right font-medium" x-text="editorObj(selectedContent.editor_account_id)?.division_name ?? 'Belum ada divisi'"></dd>
+                        <dd
+                            class="text-right font-medium"
+                            x-text="editorObj(selectedContent.editor_account_id) ? (editorObj(selectedContent.editor_account_id)?.division_name ?? 'Tanpa Divisi') : 'Belum ada divisi'"
+                        ></dd>
                     </div>
                     <div x-show="selectedContent.type === 'Video'" class="flex items-center justify-between gap-2">
                         <dt :class="darkMode ? 'text-[#94A3B8]' : 'text-[#64748B]'">Talent</dt>

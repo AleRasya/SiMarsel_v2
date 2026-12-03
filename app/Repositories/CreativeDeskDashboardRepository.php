@@ -226,6 +226,48 @@ class CreativeDeskDashboardRepository
     }
 
     /**
+     * Period on upload_date; contents without a deadline fall back to created_date.
+     */
+    public function applyUploadDatePeriodWithCreatedFallback(Builder $query, CreativeDeskDashboardFilter $filter): Builder
+    {
+        return $query->where(function (Builder $q) use ($filter) {
+            $q->where(fn (Builder $w) => $this->applyDatePeriod($w, 'contents.upload_date', $filter))
+                ->orWhere(function (Builder $w) use ($filter) {
+                    $w->whereNull('contents.upload_date');
+                    $this->applyDatePeriod($w, 'contents.created_date', $filter);
+                });
+        });
+    }
+
+    /**
+     * Workflow option semantics keyed by [options.key][options.id] for script, creative, and qc.
+     *
+     * @return array<string, array<string, string>>
+     */
+    public function workflowOptionSemantics(): array
+    {
+        $rows = DB::table('options')
+            ->whereIn('key', [
+                CreativeDeskDashboardFilter::OPTION_KEY_SCRIPT,
+                CreativeDeskDashboardFilter::OPTION_KEY_STATUS,
+                CreativeDeskDashboardFilter::OPTION_KEY_QC,
+            ])
+            ->get(['id', 'key', 'semantic']);
+
+        $map = [
+            CreativeDeskDashboardFilter::OPTION_KEY_SCRIPT => [],
+            CreativeDeskDashboardFilter::OPTION_KEY_STATUS => [],
+            CreativeDeskDashboardFilter::OPTION_KEY_QC => [],
+        ];
+
+        foreach ($rows as $row) {
+            $map[(string) $row->key][(string) $row->id] = (string) $row->semantic;
+        }
+
+        return $map;
+    }
+
+    /**
      * Option IDs for script Ready status resolved via semantic instead of hardcoded IDs.
      *
      * @return list<string>
