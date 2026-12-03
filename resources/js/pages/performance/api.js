@@ -38,12 +38,26 @@ export function fetchDownloaderTrend(query, { granularity = null } = {}) {
     return get('trend/downloaders', query, { granularity });
 }
 
-export function fetchPlatformContribution(query) {
-    return get('platform-contribution', query);
+export function fetchPlatformTransactionMetrics(query) {
+    return get('platform-contribution/transaction-metrics', query);
 }
 
 export function fetchPaymentMethods(query) {
     return get('payment-methods', query);
+}
+
+/**
+ * Status Transaksi (FIX-09, docs/api/transaction-composition.md).
+ */
+export function fetchTransactionStatuses(query) {
+    return get('transaction-statuses', query);
+}
+
+/**
+ * Perdana vs Perpanjangan (FIX-09). The metric is `success_payments` (default) or `revenue`.
+ */
+export function fetchProductTypes(query, { metric = null } = {}) {
+    return get('product-types', query, { metric });
 }
 
 /**
