@@ -92,3 +92,23 @@ test('failures become one shape a panel can show', async () => {
     assert.equal(describeError({ status: 401, data: {} }).kind, 'session');
     assert.deepEqual(describeError({ status: 500, data: { message: 'SQLSTATE[...]' } }), { kind: 'server', message: 'Data gagal dimuat. Coba muat ulang.', fields: {} });
 });
+
+test('invalid filter errors from toQueryString are described as filter errors, not network failures', async () => {
+    calls.length = 0;
+
+    const halfRangeError = await fetchDashboard('deadlines', { dateFrom: '2026-12-01' }).catch((e) => e);
+    assert.equal(calls.length, 0);
+    assert.deepEqual(describeError(halfRangeError), {
+        kind: 'filter',
+        message: 'A Dashboard date range needs both dateFrom and dateTo.',
+        fields: {},
+    });
+
+    const mixedPeriodError = await fetchDashboard('kpi', { month: '2026-12', dateFrom: '2026-12-01', dateTo: '2026-12-31' }).catch((e) => e);
+    assert.equal(calls.length, 0);
+    assert.deepEqual(describeError(mixedPeriodError), {
+        kind: 'filter',
+        message: 'A Dashboard filter takes either month or dateFrom/dateTo, not both.',
+        fields: {},
+    });
+});

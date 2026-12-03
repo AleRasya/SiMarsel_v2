@@ -1,7 +1,7 @@
 // CreativeDesk Dashboard API client (SAV-17). Uses the shared http() client (session auth, CSRF, JSON errors)
 // and the shared filter contract, so every panel sends the same parameters.
 import { errorMessage, http, validationErrors } from '../../http';
-import { mapFilterOptions, toQueryString } from './filter-contract';
+import { INVALID_FILTER_CODE, mapFilterOptions, toQueryString } from './filter-contract';
 
 const BASE = '/api/creative-desk/dashboard';
 
@@ -19,8 +19,13 @@ export async function fetchFilterOptions() {
     return mapFilterOptions(await fetchDashboard('filters'));
 }
 
-// One shape for every failure a panel can show: validation (422), session (401/419), network or server.
+// One shape for every failure a panel can show: filter (invalid client filter), validation (422),
+// session (401/419), network or server.
 export function describeError(error) {
+    if (error?.code === INVALID_FILTER_CODE) {
+        return { kind: 'filter', message: error.message || 'Filter tidak valid.', fields: {} };
+    }
+
     if (!('status' in Object(error))) {
         return { kind: 'network', message: 'Tidak dapat terhubung ke server. Periksa koneksi lalu coba lagi.', fields: {} };
     }

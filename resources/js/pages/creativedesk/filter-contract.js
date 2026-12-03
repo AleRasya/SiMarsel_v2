@@ -15,17 +15,23 @@ const ARRAYS = [
 
 const present = (value) => value !== null && value !== undefined && value !== '';
 
+export const INVALID_FILTER_CODE = 'INVALID_FILTER';
+
+function invalidFilter(message) {
+    return Object.assign(new TypeError(message), { code: INVALID_FILTER_CODE });
+}
+
 // The query string every Dashboard endpoint takes. Empty values are left out (no value = "Semua");
 // duplicates are dropped because the backend answers 422 on them.
 export function toQueryString(filter = {}) {
     const { month, dateFrom, dateTo } = filter;
 
     if (present(month) && (present(dateFrom) || present(dateTo))) {
-        throw new TypeError('A Dashboard filter takes either month or dateFrom/dateTo, not both.');
+        throw invalidFilter('A Dashboard filter takes either month or dateFrom/dateTo, not both.');
     }
 
     if (present(dateFrom) !== present(dateTo)) {
-        throw new TypeError('A Dashboard date range needs both dateFrom and dateTo.');
+        throw invalidFilter('A Dashboard date range needs both dateFrom and dateTo.');
     }
 
     const params = new URLSearchParams();
