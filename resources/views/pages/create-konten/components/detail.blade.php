@@ -367,7 +367,7 @@
                                             type="button"
                                             role="option"
                                             :aria-selected="selectedContent.talent_name === tal.id"
-                                            @click="updateTalent(tal.id, selectedContent.talent_status || 'talent:1')"
+                                            @click="updateTalent(tal.id, selectedContent.talent_status)"
                                             class="grid w-full grid-cols-[16px_minmax(0,1fr)] items-center gap-2 rounded-[7px] px-2 py-[7px] text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#3D5A80]"
                                             :class="selectedContent.talent_name === tal.id
                                                 ? 'bg-tile font-medium'

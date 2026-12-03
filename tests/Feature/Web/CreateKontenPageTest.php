@@ -63,7 +63,8 @@ class CreateKontenPageTest extends TestCase
                 ->assertSee('Ubah Status Produksi')
                 ->assertSee('Talent (Model / On-Camera)')
                 ->assertSee('Kelola Link Hasil')
-                ->assertSee('URL Link Hasil');
+                ->assertSee('URL Link Hasil')
+                ->assertSee('updateContentCreativeStatus(', false);
         }
     }
 }

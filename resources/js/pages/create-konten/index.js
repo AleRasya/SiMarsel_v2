@@ -309,6 +309,27 @@ function createKonten() {
             );
         },
 
+        updateContentCreativeStatus(contentId, statusId) {
+            const idx = this.contents.findIndex((item) => item.id === contentId);
+            if (idx === -1 || this.contents[idx].archived) {
+                this.openMenu = null;
+                return;
+            }
+            const statusObj = this.options.creativeStatuses.find((st) => st.id === statusId);
+            if (!statusObj) {
+                this.workflowState = 'error';
+                this.workflowError = 'Nilai Status Produksi tidak valid.';
+                this.openMenu = null;
+                return;
+            }
+            this.openMenu = null;
+            this.contents[idx] = applyCreativeStatus(this.contents[idx], statusId, this.options.creativeStatuses);
+            showToast({
+                title: 'Status Produksi diperbarui',
+                text: `Status diubah ke ${statusObj.label}.`,
+            });
+        },
+
         updateCreativeStatus(statusId) {
             const statusObj = this.options.creativeStatuses.find((st) => st.id === statusId);
             if (!statusObj) {

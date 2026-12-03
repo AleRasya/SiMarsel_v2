@@ -579,10 +579,10 @@
         {{-- Desktop Table --}}
         <div
             x-show="filteredContents.length > 0"
-            class="hidden overflow-hidden rounded-xl border lg:block"
+            class="hidden rounded-xl border lg:block"
             :class="darkMode ? 'border-tile-line bg-[#151B22]' : 'border-tile-line bg-white'"
         >
-            <div class="overflow-x-auto">
+            <div class="overflow-x-auto xl:overflow-visible">
                 <table class="w-full border-collapse text-left text-xs">
                     <thead>
                         <tr
@@ -640,29 +640,121 @@
                                     ></p>
                                 </td>
 
-                                <td class="px-3 py-3 whitespace-nowrap">
-                                    <p
-                                        class="font-semibold"
-                                        :class="{
-                                            'text-[#CF0F47]': !darkMode && creativeStatusObj(item.creative_status).semantic === 'danger',
-                                            'text-[#FF6B8E]': darkMode && creativeStatusObj(item.creative_status).semantic === 'danger',
-                                            'text-[#2F6F4F]': !darkMode && creativeStatusObj(item.creative_status).semantic === 'success',
-                                            'text-[#7CC49C]': darkMode && creativeStatusObj(item.creative_status).semantic === 'success',
-                                        }"
-                                        x-text="creativeStatusObj(item.creative_status).label"
-                                    ></p>
-                                    <div class="mt-1 flex items-center gap-1" aria-hidden="true">
-                                        <template x-for="dot in 5" :key="dot">
-                                            <span
-                                                class="size-1.5 rounded-full"
-                                                :class="dot <= creativeStatusObj(item.creative_status).stage
-                                                    ? (creativeStatusObj(item.creative_status).semantic === 'danger'
-                                                        ? (darkMode ? 'bg-[#FF6B8E]' : 'bg-[#CF0F47]')
-                                                        : (darkMode ? 'bg-[#8FB0D6]' : 'bg-[#3D5A80]'))
-                                                    : (darkMode ? 'bg-[#26303A]' : 'bg-[#E2E7EC]')"
-                                            ></span>
-                                        </template>
-                                    </div>
+                                <td
+                                    class="relative px-3 py-3 whitespace-nowrap"
+                                    @click.stop
+                                    @click.outside="if (openMenu === 'ws-status-' + item.id) openMenu = null"
+                                >
+                                    <template x-if="!item.archived">
+                                        <div>
+                                            <button
+                                                type="button"
+                                                @click.stop="toggleMenu('ws-status-' + item.id)"
+                                                :aria-expanded="openMenu === 'ws-status-' + item.id"
+                                                aria-haspopup="listbox"
+                                                aria-label="Ubah Status Produksi"
+                                                class="group inline-flex flex-col items-start rounded-md px-1.5 py-1 -mx-1.5 -my-1 text-left transition-colors"
+                                                :class="darkMode ? 'hover:bg-white/5' : 'hover:bg-black/5'"
+                                            >
+                                                <span class="inline-flex items-center gap-1 font-semibold">
+                                                    <span
+                                                        :class="{
+                                                            'text-[#CF0F47]': !darkMode && creativeStatusObj(item.creative_status).semantic === 'danger',
+                                                            'text-[#FF6B8E]': darkMode && creativeStatusObj(item.creative_status).semantic === 'danger',
+                                                            'text-[#2F6F4F]': !darkMode && creativeStatusObj(item.creative_status).semantic === 'success',
+                                                            'text-[#7CC49C]': darkMode && creativeStatusObj(item.creative_status).semantic === 'success',
+                                                        }"
+                                                        x-text="creativeStatusObj(item.creative_status).label"
+                                                    ></span>
+                                                    <x-icon name="chevron-down" class="size-3 text-tile-sub transition-transform duration-150" ::class="openMenu === 'ws-status-' + item.id ? 'rotate-180' : ''" />
+                                                </span>
+                                                <span class="mt-1 flex items-center gap-1" aria-hidden="true">
+                                                    <template x-for="dot in 5" :key="dot">
+                                                        <span
+                                                            class="size-1.5 rounded-full"
+                                                            :class="dot <= creativeStatusObj(item.creative_status).stage
+                                                                ? (creativeStatusObj(item.creative_status).semantic === 'danger'
+                                                                    ? (darkMode ? 'bg-[#FF6B8E]' : 'bg-[#CF0F47]')
+                                                                    : (darkMode ? 'bg-[#8FB0D6]' : 'bg-[#3D5A80]'))
+                                                                : (darkMode ? 'bg-[#26303A]' : 'bg-[#E2E7EC]')"
+                                                        ></span>
+                                                    </template>
+                                                </span>
+                                            </button>
+
+                                            <div
+                                                x-show="openMenu === 'ws-status-' + item.id"
+                                                x-cloak
+                                                x-transition:enter="transition ease-[cubic-bezier(0.16,1,0.3,1)] duration-150 origin-top-left"
+                                                x-transition:enter-start="opacity-0 scale-[0.96] -translate-y-1"
+                                                x-transition:enter-end="opacity-100 scale-100 translate-y-0"
+                                                x-transition:leave="transition ease-in duration-100 origin-top-left"
+                                                x-transition:leave-start="opacity-100 scale-100 translate-y-0"
+                                                x-transition:leave-end="opacity-0 scale-[0.96] -translate-y-1"
+                                                class="absolute left-3 z-40 mt-1.5 w-56 rounded-[10px] border border-tile-line p-[6px] shadow-[0_12px_32px_rgba(23,33,43,0.16)]"
+                                                :class="darkMode ? 'bg-[#141B23]' : 'bg-white'"
+                                                role="listbox"
+                                                aria-label="Pilih Status Produksi"
+                                            >
+                                                <div class="max-h-[210px] space-y-0.5 overflow-y-auto">
+                                                    <template x-for="st in options.creativeStatuses" :key="st.id">
+                                                        <button
+                                                            type="button"
+                                                            role="option"
+                                                            :aria-selected="item.creative_status === st.id"
+                                                            @click.stop="updateContentCreativeStatus(item.id, st.id)"
+                                                            class="grid w-full grid-cols-[16px_minmax(0,1fr)_auto] items-center gap-2 rounded-[7px] px-2 py-[7px] text-left transition-colors"
+                                                            :class="item.creative_status === st.id
+                                                                ? 'bg-tile font-medium'
+                                                                : (darkMode ? 'text-[#E8EDF2] hover:bg-[#1B232C]' : 'text-[#17212B] hover:bg-[#F5F7FA]')"
+                                                        >
+                                                            <span class="flex size-4 items-center justify-center">
+                                                                <x-icon name="check" x-show="item.creative_status === st.id" class="size-3.5" aria-hidden="true" />
+                                                            </span>
+                                                            <span class="truncate text-[13px]" x-text="st.label"></span>
+                                                            <span class="inline-flex items-center gap-0.5" aria-hidden="true">
+                                                                <template x-for="dot in 5" :key="dot">
+                                                                    <span
+                                                                        class="size-1.5 rounded-full"
+                                                                        :class="dot <= st.stage
+                                                                            ? (st.semantic === 'danger' ? 'bg-[#DC2626]' : 'bg-[#3D5A80]')
+                                                                            : (darkMode ? 'bg-[#334155]' : 'bg-[#CBD5E1]')"
+                                                                    ></span>
+                                                                </template>
+                                                            </span>
+                                                        </button>
+                                                    </template>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </template>
+
+                                    <template x-if="item.archived">
+                                        <div>
+                                            <p
+                                                class="font-semibold"
+                                                :class="{
+                                                    'text-[#CF0F47]': !darkMode && creativeStatusObj(item.creative_status).semantic === 'danger',
+                                                    'text-[#FF6B8E]': darkMode && creativeStatusObj(item.creative_status).semantic === 'danger',
+                                                    'text-[#2F6F4F]': !darkMode && creativeStatusObj(item.creative_status).semantic === 'success',
+                                                    'text-[#7CC49C]': darkMode && creativeStatusObj(item.creative_status).semantic === 'success',
+                                                }"
+                                                x-text="creativeStatusObj(item.creative_status).label"
+                                            ></p>
+                                            <div class="mt-1 flex items-center gap-1" aria-hidden="true">
+                                                <template x-for="dot in 5" :key="dot">
+                                                    <span
+                                                        class="size-1.5 rounded-full"
+                                                        :class="dot <= creativeStatusObj(item.creative_status).stage
+                                                            ? (creativeStatusObj(item.creative_status).semantic === 'danger'
+                                                                ? (darkMode ? 'bg-[#FF6B8E]' : 'bg-[#CF0F47]')
+                                                                : (darkMode ? 'bg-[#8FB0D6]' : 'bg-[#3D5A80]'))
+                                                            : (darkMode ? 'bg-[#26303A]' : 'bg-[#E2E7EC]')"
+                                                    ></span>
+                                                </template>
+                                            </div>
+                                        </div>
+                                    </template>
                                 </td>
 
                                 <td class="px-3 py-3 whitespace-nowrap" x-text="optionLabel('scriptStatuses', item.script_status)"></td>
@@ -766,13 +858,88 @@
                 >
                     <div class="flex items-center justify-between gap-2 text-[11px]">
                         <span class="font-semibold" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'" x-text="`${item.code} · ${optionLabel('apps', item.app)} · ${item.type}`"></span>
-                        <span
-                            class="font-bold"
-                            :class="creativeStatusObj(item.creative_status).semantic === 'danger' || item.deadline_state === 'overdue'
-                                ? (darkMode ? 'text-[#FF6B8E]' : 'text-[#CF0F47]')
-                                : (darkMode ? 'text-[#8FB0D6]' : 'text-[#3D5A80]')"
-                            x-text="creativeStatusObj(item.creative_status).label"
-                        ></span>
+                        <div
+                            class="relative"
+                            @click.stop
+                            @click.outside="if (openMenu === 'ws-m-status-' + item.id) openMenu = null"
+                        >
+                            <template x-if="!item.archived">
+                                <div>
+                                    <button
+                                        type="button"
+                                        @click.stop="toggleMenu('ws-m-status-' + item.id)"
+                                        :aria-expanded="openMenu === 'ws-m-status-' + item.id"
+                                        aria-haspopup="listbox"
+                                        aria-label="Ubah Status Produksi"
+                                        class="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-bold transition-colors"
+                                        :class="[
+                                            creativeStatusObj(item.creative_status).semantic === 'danger' || item.deadline_state === 'overdue'
+                                                ? (darkMode ? 'text-[#FF6B8E]' : 'text-[#CF0F47]')
+                                                : (darkMode ? 'text-[#8FB0D6]' : 'text-[#3D5A80]'),
+                                            darkMode ? 'hover:bg-white/10' : 'hover:bg-black/5'
+                                        ]"
+                                    >
+                                        <span x-text="creativeStatusObj(item.creative_status).label"></span>
+                                        <x-icon name="chevron-down" class="size-3 transition-transform duration-150" ::class="openMenu === 'ws-m-status-' + item.id ? 'rotate-180' : ''" />
+                                    </button>
+
+                                    <div
+                                        x-show="openMenu === 'ws-m-status-' + item.id"
+                                        x-cloak
+                                        x-transition:enter="transition ease-[cubic-bezier(0.16,1,0.3,1)] duration-150 origin-top-right"
+                                        x-transition:enter-start="opacity-0 scale-[0.96] -translate-y-1"
+                                        x-transition:enter-end="opacity-100 scale-100 translate-y-0"
+                                        x-transition:leave="transition ease-in duration-100 origin-top-right"
+                                        x-transition:leave-start="opacity-100 scale-100 translate-y-0"
+                                        x-transition:leave-end="opacity-0 scale-[0.96] -translate-y-1"
+                                        class="absolute right-0 z-40 mt-1.5 w-52 rounded-[10px] border border-tile-line p-[6px] shadow-[0_12px_32px_rgba(23,33,43,0.16)]"
+                                        :class="darkMode ? 'bg-[#141B23]' : 'bg-white'"
+                                        role="listbox"
+                                        aria-label="Pilih Status Produksi"
+                                    >
+                                        <div class="max-h-[210px] space-y-0.5 overflow-y-auto">
+                                            <template x-for="st in options.creativeStatuses" :key="st.id">
+                                                <button
+                                                    type="button"
+                                                    role="option"
+                                                    :aria-selected="item.creative_status === st.id"
+                                                    @click.stop="updateContentCreativeStatus(item.id, st.id)"
+                                                    class="grid w-full grid-cols-[16px_minmax(0,1fr)_auto] items-center gap-2 rounded-[7px] px-2 py-[7px] text-left transition-colors"
+                                                    :class="item.creative_status === st.id
+                                                        ? 'bg-tile font-medium'
+                                                        : (darkMode ? 'text-[#E8EDF2] hover:bg-[#1B232C]' : 'text-[#17212B] hover:bg-[#F5F7FA]')"
+                                                >
+                                                    <span class="flex size-4 items-center justify-center">
+                                                        <x-icon name="check" x-show="item.creative_status === st.id" class="size-3.5" aria-hidden="true" />
+                                                    </span>
+                                                    <span class="truncate text-[13px]" x-text="st.label"></span>
+                                                    <span class="inline-flex items-center gap-0.5" aria-hidden="true">
+                                                        <template x-for="dot in 5" :key="dot">
+                                                            <span
+                                                                class="size-1.5 rounded-full"
+                                                                :class="dot <= st.stage
+                                                                    ? (st.semantic === 'danger' ? 'bg-[#DC2626]' : 'bg-[#3D5A80]')
+                                                                    : (darkMode ? 'bg-[#334155]' : 'bg-[#CBD5E1]')"
+                                                            ></span>
+                                                        </template>
+                                                    </span>
+                                                </button>
+                                            </template>
+                                        </div>
+                                    </div>
+                                </div>
+                            </template>
+
+                            <template x-if="item.archived">
+                                <span
+                                    class="font-bold"
+                                    :class="creativeStatusObj(item.creative_status).semantic === 'danger' || item.deadline_state === 'overdue'
+                                        ? (darkMode ? 'text-[#FF6B8E]' : 'text-[#CF0F47]')
+                                        : (darkMode ? 'text-[#8FB0D6]' : 'text-[#3D5A80]')"
+                                    x-text="creativeStatusObj(item.creative_status).label"
+                                ></span>
+                            </template>
+                        </div>
                     </div>
 
                     <h2 class="text-sm font-bold" x-text="item.title"></h2>

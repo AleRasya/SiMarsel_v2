@@ -351,9 +351,12 @@ export function validateResultLink(url) {
     if (!trimmed) {
         return null;
     }
+    if (!/^https?:\/\//i.test(trimmed)) {
+        return 'Link Hasil harus diawali http:// atau https://.';
+    }
     try {
         const parsed = new URL(trimmed);
-        if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+        if ((parsed.protocol !== 'http:' && parsed.protocol !== 'https:') || !parsed.hostname) {
             return 'Link Hasil harus diawali http:// atau https://.';
         }
         return null;

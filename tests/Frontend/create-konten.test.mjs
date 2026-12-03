@@ -137,6 +137,10 @@ test('validateResultLink allows empty or http/https URLs and rejects invalid one
     assert.equal(validateResultLink('   '), null);
     assert.equal(validateResultLink('https://drive.google.com/file/d/abc'), null);
     assert.equal(validateResultLink('http://example.com/hasil'), null);
+    assert.ok(validateResultLink('http:abc'));
+    assert.ok(validateResultLink('https:abc'));
+    assert.ok(validateResultLink('http://'));
+    assert.ok(validateResultLink('ftp://example.com/hasil'));
     assert.ok(validateResultLink('not-a-url'));
     assert.ok(validateResultLink('javascript:alert(1)'));
 });
@@ -183,6 +187,11 @@ test('applyCreativeStatus only accepts existing statuses and applyTalentUpdate r
     const updatedVideo = applyTalentUpdate(video, 'talentName:2', 'talent:1');
     assert.equal(updatedVideo.talent_name, 'talentName:2');
     assert.equal(updatedVideo.talent_status, 'talent:1');
+
+    const videoWithoutTakeStatus = { ...video, talent_name: null, talent_status: null };
+    const onlyTalentChanged = applyTalentUpdate(videoWithoutTakeStatus, 'talentName:1', videoWithoutTakeStatus.talent_status);
+    assert.equal(onlyTalentChanged.talent_name, 'talentName:1');
+    assert.equal(onlyTalentChanged.talent_status, null);
 
     const untouchedCarousel = applyTalentUpdate(carousel, 'talentName:1', 'talent:1');
     assert.equal(untouchedCarousel.talent_name, null);
