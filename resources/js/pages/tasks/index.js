@@ -49,7 +49,6 @@ import {
     evidenceAccept,
     evidenceHint,
     evidenceKind,
-    evidenceLockReason,
     evidenceRules,
     evidenceTitle,
     fileError,
@@ -1023,7 +1022,10 @@ Alpine.data('taskDetail', () => ({
     confirmingDelete: false,
     deleting: false,
 
-    evidenceForm: { type: 'file', file: null, url: '', note: '' },
+    evidenceForm: { type: 'file', url: '', note: '' },
+    evidenceFiles: [],
+    evidenceFileSequence: 0,
+    evidenceSession: 0,
     evidenceErrors: {},
     sendingEvidence: false,
     confirmingEvidenceId: null,
@@ -1051,6 +1053,11 @@ Alpine.data('taskDetail', () => ({
 
     reset() {
         Object.assign(this, { task: null, state: 'idle', editing: false, confirmingDelete: false, assigneeState: 'idle', reviewMode: null, reviewNote: '', reviewError: '', evidences: [], evidenceErrors: {}, confirmingEvidenceId: null, activities: [], activityState: 'idle', activityError: '', comments: [], commentState: 'idle', commentError: '', commentForm: { content: '', parentId: null }, commentFormError: '', commentSend: null, sendingComment: false });
+        this.evidenceSession += 1;
+        this.evidenceFiles = [];
+        this.evidenceForm = { type: 'file', url: '', note: '' };
+        this.sendingEvidence = false;
+        this.evidenceDragging = false;
         this.activityRequest += 1;
         this.commentRequest += 1;
     },
@@ -1369,14 +1376,15 @@ Alpine.data('taskDetail', () => ({
     },
 
     get canSubmitEvidence() {
-        return Boolean(this.task) && this.evidenceLock === '';
+        return this.task?.can_submit_evidence === true;
     },
 
     // Alasan form evidence tidak tersedia (bukan PIC aktif, atau status tidak lagi menerima evidence); '' bila tersedia.
     get evidenceLock() {
-        if (!this.task) return '';
+        if (!this.task || this.canSubmitEvidence) return '';
+        if (!this.isPicOfTask) return 'Hanya PIC aktif tugas ini yang dapat menambahkan evidence.';
 
-        return evidenceLockReason({ isPic: this.isPicOfTask, status: this.task.status, statusLabel: statusOf(this.task.status).label });
+        return 'Evidence tidak dapat ditambahkan saat tugas berstatus ' + statusOf(this.task.status).label + '.';
     },
 
     // --- Edit informasi utama (TASK-03 C) -----------------------------------------------------
@@ -1675,83 +1683,113 @@ Alpine.data('taskDetail', () => ({
         return evidenceHint(this.evidenceRules);
     },
 
-    get evidenceFileSize() {
-        return this.evidenceForm.file ? formatFileSize(this.evidenceForm.file.size) : '';
-    },
-
     evidenceKind,
     evidenceTitle,
     documentLabel,
     formatFileSize,
     linkHost,
 
-    // Evidence milik pengguna yang sedang melihat (ditandai "Anda" agar tidak tertukar pada tugas Multi-PIC).
     isOwnEvidence(evidence) {
         return evidence.submitter?.id !== undefined && evidence.submitter?.id === this.user?.id;
     },
 
-    setEvidenceFile(file) {
-        this.evidenceForm.file = file ?? null;
+    addEvidenceFiles(files) {
+        if (this.sendingEvidence) return;
+
         this.evidenceErrors = {};
-        // Kesalahan format atau ukuran langsung terlihat saat file dipilih, bukan baru setelah Kirim.
-        if (file) {
-            const error = fileError(file, this.evidenceRules);
-            if (error) this.evidenceErrors = { file: error };
+        for (const file of files) {
+            this.evidenceFiles.push({
+                id: ++this.evidenceFileSequence,
+                file,
+                error: fileError(file, this.evidenceRules) ?? '',
+            });
         }
     },
 
     pickEvidence(event) {
-        this.setEvidenceFile(event.target.files[0] ?? null);
+        this.addEvidenceFiles(event.target.files ?? []);
+        event.target.value = '';
     },
 
     dropEvidence(event) {
         this.evidenceDragging = false;
-        if (this.sendingEvidence) return;
-        this.evidenceForm.type = 'file';
-        this.setEvidenceFile(event.dataTransfer?.files?.[0] ?? null);
+        this.addEvidenceFiles(event.dataTransfer?.files ?? []);
     },
 
-    clearEvidenceFile() {
-        this.evidenceForm.file = null;
-        this.evidenceErrors = {};
-        if (this.$refs.evidenceFile) this.$refs.evidenceFile.value = '';
-    },
-
-    validateEvidence() {
-        const errors = {};
-        const { type, file, url } = this.evidenceForm;
-
-        if (type === 'file') {
-            const error = fileError(file, this.evidenceRules);
-            if (error) errors.file = error;
-        } else if (!isValidUrl(url.trim())) {
-            errors.url = 'Masukkan tautan lengkap yang valid, diawali http:// atau https://.';
-        }
-
-        this.evidenceErrors = errors;
-
-        return !Object.keys(errors).length;
+    removeQueuedEvidence(id) {
+        this.evidenceFiles = this.evidenceFiles.filter((item) => item.id !== id);
     },
 
     async sendEvidence() {
-        if (this.sendingEvidence || !this.validateEvidence()) return;
+        if (this.sendingEvidence || !this.canSubmitEvidence) return;
 
+        const { type, note } = this.evidenceForm;
+        const url = this.evidenceForm.url.trim();
+        this.evidenceErrors = {};
+
+        if (type === 'link' && !isValidUrl(url)) {
+            this.evidenceErrors = { url: 'Masukkan tautan lengkap yang valid, diawali http:// atau https://.' };
+            return;
+        }
+        if (type === 'file' && !this.evidenceFiles.length) {
+            this.evidenceErrors = { file: 'Pilih file evidence.' };
+            return;
+        }
+
+        const id = this.task.id;
+        const session = this.evidenceSession;
+        const isCurrent = () => this.evidenceSession === session && this.task?.id === id;
+        const items = type === 'file' ? [...this.evidenceFiles] : [null];
+        let saved = 0;
+        let refreshPermissions = false;
         this.sendingEvidence = true;
-        const { type, file, url, note } = this.evidenceForm;
 
         try {
-            const { data, message } = await submitEvidence(this.task.id, { file: type === 'file' ? file : null, url: type === 'link' ? url.trim() : '', note: note.trim() });
-            this.evidences = [data, ...this.evidences.filter(({ id }) => id !== data.id)];
-            this.applyTask({ evidence_count: (this.task.evidence_count ?? 0) + 1 });
-            this.evidenceForm = { type, file: null, url: '', note: '' };
-            if (this.$refs.evidenceFile) this.$refs.evidenceFile.value = '';
-            showToast({ title: 'Evidence terkirim', text: message ?? 'Bukti pekerjaan berhasil disimpan.' });
-            await this.refreshDetail();
-        } catch (error) {
-            if (error?.status === 422) this.evidenceErrors = validationErrors(error);
-            else notifyFailure(error, 'Evidence gagal dikirim.');
+            for (const item of items) {
+                if (item) {
+                    item.error = fileError(item.file, this.evidenceRules) ?? '';
+                    if (item.error) continue;
+                }
+
+                try {
+                    const { data } = await submitEvidence(id, { file: item?.file ?? null, url: item ? '' : url, note: note.trim() });
+                    if (!isCurrent()) return;
+
+                    this.evidences = [data, ...this.evidences.filter((evidence) => evidence.id !== data.id)];
+                    this.applyTask({ evidence_count: (this.task.evidence_count ?? 0) + 1 });
+                    if (item) this.removeQueuedEvidence(item.id);
+                    else this.evidenceForm.url = '';
+                    saved += 1;
+                } catch (error) {
+                    if (!isCurrent()) return;
+
+                    const errors = error?.status === 422 ? validationErrors(error) : {};
+                    const message = errors.file ?? errors.evidence ?? errors.note
+                        ?? errorMessage(error, 'Evidence gagal dikirim.');
+                    if (item) {
+                        item.error = message;
+                    } else if (error?.status === 422) {
+                        this.evidenceErrors = errors;
+                    } else {
+                        notifyFailure(error, 'Evidence gagal dikirim.');
+                    }
+                    if (error?.status === 403 || errors.evidence) {
+                        this.evidenceErrors.evidence = message;
+                        refreshPermissions = true;
+                        break;
+                    }
+                }
+            }
+
+            if (saved) {
+                showToast({ title: 'Evidence terkirim', text: `${saved} evidence berhasil disimpan.` });
+                if (type === 'link' || !this.evidenceFiles.length) this.evidenceForm.note = '';
+            }
+            if (saved || refreshPermissions) {
+                await this.refreshDetail(saved ? undefined : 'Detail tugas gagal diperbarui.');
+            }
         } finally {
-            this.sendingEvidence = false;
+            if (isCurrent()) this.sendingEvidence = false;
         }
     },
 }));

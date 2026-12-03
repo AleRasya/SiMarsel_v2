@@ -224,6 +224,8 @@ Semua PIC aktif menjalankan workflow bersama; satu PIC dapat memindahkan status 
 
 **Evidence (TASK-06)**
 - Hanya PIC aktif (siapa pun di antara PIC tugas itu) yang boleh mengirim evidence, saat status `backlog`, `todo`, atau `in_progress`, tanpa harus mengubah status tugas. Semua akun aktif dapat melihat, mengunduh, dan membuka preview-nya.
+- Task Detail mengembalikan `can_submit_evidence` sebagai dasar UI untuk membuka form. Izin diperiksa ulang pada setiap request upload.
+- File yang dipilih bersama tetap dikirim satu per request. File sukses langsung tampil dan file gagal tetap ada di antrean dengan pesan validasi masing-masing.
 - Satu evidence berisi `file` **atau** `url`, tidak keduanya. `note` opsional, maks. 2000 karakter.
 - File yang diterima (TASK-18): PDF, DOC, DOCX, JPG, JPEG, PNG. Jenis file dideteksi dari isinya, bukan dari ekstensi atau tipe yang dikirim browser, dan harus sama dengan ekstensi nama file. File PDF yang diganti namanya menjadi `.png`, atau file skrip, ditolak `422` di `errors.file`. Evidence lama berformat lain (WEBP, XLS/XLSX, PPT/PPTX, ZIP) tetap dapat dilihat dan diunduh.
 - Batas ukuran mengikuti konfigurasi `tasklist.evidence.max_kilobytes` (env `TASK_EVIDENCE_MAX_KB`, default 10240 = 10 MB); pesan error menyebut batas yang berlaku. Batas ini harus tidak lebih besar dari `upload_max_filesize` dan `post_max_size` PHP.

@@ -29,19 +29,27 @@
                 :class="evidenceDragging ? 'border-primary bg-primary/5' : (evidenceErrors.file ? 'border-red-400 bg-red-50/40' : 'border-line bg-soft hover:border-primary')"
                 @dragover.prevent="evidenceDragging = true" @dragleave.prevent="evidenceDragging = false" @drop.prevent="dropEvidence($event)">
                 <x-icon name="upload" class="size-5 text-label" />
-                <span class="font-semibold text-ink">Pilih file atau seret ke sini</span>
+                <span class="font-semibold text-ink">Pilih atau seret file ke sini</span>
                 <span class="text-xs text-muted" x-text="evidenceHint"></span>
-                <input id="evidence-file" x-ref="evidenceFile" type="file" class="sr-only" :accept="evidenceAccept" :disabled="sendingEvidence" :aria-invalid="Boolean(evidenceErrors.file)" aria-describedby="evidence-file-status" @change="pickEvidence($event)">
+                <input id="evidence-file" x-ref="evidenceFile" type="file" multiple class="sr-only" :accept="evidenceAccept" :disabled="sendingEvidence" :aria-invalid="Boolean(evidenceErrors.file)" aria-describedby="evidence-file-status" @change="pickEvidence($event)">
             </label>
             <div id="evidence-file-status" aria-live="polite">
-                <div x-show="evidenceForm.file" x-cloak class="mt-2 flex items-center gap-2 rounded-lg border border-line bg-white px-3 py-2 text-sm">
-                    <x-icon name="file" class="size-4 text-label" />
-                    <span class="min-w-0 flex-1 truncate font-semibold text-ink" x-text="evidenceForm.file?.name"></span>
-                    <span class="shrink-0 text-xs text-muted" x-text="evidenceFileSize"></span>
-                    <button type="button" class="shrink-0 rounded-md p-1 text-muted hover:bg-soft hover:text-ink focus-visible:outline-2 focus-visible:outline-primary" :disabled="sendingEvidence" aria-label="Hapus file terpilih" @click="clearEvidenceFile()">
-                        <x-icon name="close" class="size-4" />
-                    </button>
-                </div>
+                <ul x-show="evidenceFiles.length" x-cloak class="mt-2 space-y-2" aria-label="File siap dikirim">
+                    <template x-for="item in evidenceFiles" :key="item.id">
+                        <li class="rounded-lg border border-line bg-white px-3 py-2 text-sm">
+                            <div class="flex items-center gap-2">
+                                <x-icon name="file" class="size-4 shrink-0 text-label" />
+                                <span class="min-w-0 flex-1 truncate font-semibold text-ink" x-text="item.file.name"></span>
+                                <span class="shrink-0 text-xs text-muted" x-text="formatFileSize(item.file.size)"></span>
+                                <button type="button" class="rounded-md p-1 text-muted hover:bg-soft focus-visible:outline-2 focus-visible:outline-primary"
+                                    :disabled="sendingEvidence" :aria-label="`Keluarkan ${item.file.name}`" @click="removeQueuedEvidence(item.id)">
+                                    <x-icon name="close" class="size-4" />
+                                </button>
+                            </div>
+                            <p x-show="item.error" class="{{ $errorClass }}" x-text="item.error"></p>
+                        </li>
+                    </template>
+                </ul>
                 <p x-show="evidenceErrors.file" x-cloak x-text="evidenceErrors.file" class="{{ $errorClass }}" role="alert"></p>
             </div>
         </div>

@@ -60,18 +60,3 @@ export function linkHost(url) {
         return '';
     }
 }
-
-/**
- * Alasan form evidence tidak tersedia untuk pengguna ini, atau '' bila form boleh tampil.
- * `submittable` mengikuti TaskEvidenceService::SUBMITTABLE_STATUSES.
- */
-export const SUBMITTABLE_STATUSES = Object.freeze(['backlog', 'todo', 'in_progress']);
-
-export function evidenceLockReason({ isPic, status, statusLabel }) {
-    if (!isPic) return 'Hanya PIC aktif tugas ini yang dapat menambahkan evidence. Anda tetap dapat melihat dan membuka evidence yang ada.';
-    if (!SUBMITTABLE_STATUSES.includes(status)) {
-        return `Evidence tidak dapat ditambahkan saat tugas berstatus ${statusLabel}. Evidence yang sudah ada tetap tersimpan dan dapat dibuka.`;
-    }
-
-    return '';
-}

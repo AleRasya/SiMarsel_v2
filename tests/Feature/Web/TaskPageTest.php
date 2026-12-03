@@ -75,7 +75,7 @@ class TaskPageTest extends TestCase
                 ->assertSee('data-task-evidence', false)
                 ->assertSee('data-evidence-empty', false)
                 ->assertSee('data-evidence-lock', false)
-                ->assertSee('Pilih file atau seret ke sini')
+                ->assertSee('Pilih atau seret file ke sini')
                 ->assertSee('data-task-comments', false)
                 ->assertSee('x-text="comment.content"', false)
                 ->assertSee('Belum ada komentar.')

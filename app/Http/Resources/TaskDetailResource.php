@@ -3,6 +3,7 @@
 namespace App\Http\Resources;
 
 use App\Enums\TaskStatus;
+use App\Services\TaskEvidenceService;
 use Illuminate\Http\Request;
 
 class TaskDetailResource extends TaskResource
@@ -43,6 +44,8 @@ class TaskDetailResource extends TaskResource
             'history' => TaskActivityResource::collection($this->whenLoaded('activities', fn () => $this->activities, [])),
             'reviews' => TaskReviewResource::collection($this->whenLoaded('reviews', fn () => $this->reviews, [])),
             'last_review' => $this->whenLoaded('reviews', fn () => $this->reviews->isEmpty() ? null : TaskReviewResource::make($this->reviews->first()), null),
+            'can_submit_evidence' => $request->user()->can('submitEvidence', $this->resource)
+                && TaskEvidenceService::acceptsUploads($this->resource),
             'can_comment' => $this->resource->acceptsCommentFrom($request->user()),
             'editable_fields' => $editableFields,
             'next_statuses' => in_array('status', $editableFields, true)

@@ -133,6 +133,7 @@ const task = (overrides = {}) => ({
     deadline: '2026-11-20',
     requires_review: false,
     evidence_required: false,
+    can_submit_evidence: true,
     evidence_count: 0,
     can_view_detail: true,
     version: 4,
@@ -2029,7 +2030,7 @@ test('A Manager or Supervisor who sees an On QA task without the review permissi
 });
 
 test('The detail explains a read-only task, and a PIC keeps evidence access while no longer read-only', async () => {
-    let current = task({ pics: [{ id: 11, fullname: 'Staff Baru' }], ...readOnly, can_review: false, editable_fields: [], next_statuses: [] });
+    let current = task({ pics: [{ id: 11, fullname: 'Staff Baru' }], ...readOnly, can_submit_evidence: false, can_review: false, editable_fields: [], next_statuses: [] });
     const { board, detail: createDetail } = await tasklistPage({
         'GET /api/tasks': () => ({ json: { data: [current], meta: { status_counts: {} } } }),
         'GET /api/tasks/7': () => ({ json: { data: current } }),
@@ -2041,7 +2042,7 @@ test('The detail explains a read-only task, and a PIC keeps evidence access whil
     assert.equal(detail.isReadOnlyThis, true);
     assert.equal(detail.canAssignThis, false);
 
-    current = { ...current, pics: [{ id: PIC.id, fullname: 'Staff Marketing' }], editable_fields: ['status'] };
+    current = { ...current, pics: [{ id: PIC.id, fullname: 'Staff Marketing' }], can_submit_evidence: true, editable_fields: ['status'] };
     await detail.open(7);
     assert.equal(detail.isReadOnlyThis, false);
     assert.equal(detail.canSubmitEvidence, true);
@@ -2136,7 +2137,8 @@ test('With the default config, the PIC sends a file and a link as evidence and t
     assert.equal(panel.evidences.length, 0);
 
     const file = { name: 'desain-final.pdf', size: 1024 };
-    panel.evidenceForm = { type: 'file', file, url: '', note: 'Versi final' };
+    panel.evidenceForm = { type: 'file', url: '', note: 'Versi final' };
+    panel.addEvidenceFiles([file]);
     await panel.sendEvidence();
 
     panel.evidenceForm = { type: 'link', file: null, url: ' https://drive.example.com/banner ', note: '' };
@@ -2168,7 +2170,7 @@ test('Evidence uploaded but the next detail request fails: the history shows a c
     let detailFails = false;
     const { board, detail: createDetail, requests, toasts } = await tasklistPage({
         'GET /api/tasks': () => ({ json: { data: [task({ status: 'in_progress' })], meta: { status_counts: {} } } }),
-        'GET /api/tasks/7': () => (detailFails ? { status: 500, json: { message: 'Server Error' } } : { json: { data: task({ status: 'in_progress', evidence: [], history }) } }),
+        'GET /api/tasks/7': () => (detailFails ? { status: 500, json: { message: 'Server Error' } } : { json: { data: task({ status: 'in_progress', can_submit_evidence: true, evidence: [], history }) } }),
         'GET /api/tasks/7/activities': () => ({ json: { data: history } }),
         'POST /api/tasks/7/evidences': () => {
             history = [submitted, created];
@@ -2182,7 +2184,7 @@ test('Evidence uploaded but the next detail request fails: the history shows a c
     await detail.open(7);
     assert.deepEqual([...detail.activities].map(({ id }) => id), [1]);
 
-    detail.evidenceForm = { type: 'file', file: { name: 'desain-final.pdf', size: 1024 }, url: '', note: '' };
+    detail.addEvidenceFiles([{ name: 'desain-final.pdf', size: 1024 }]);
     await detail.sendEvidence();
 
     // The upload succeeded: the evidence shows, but the history could not be refreshed and says so.
@@ -2665,20 +2667,19 @@ test('The evidence form follows the backend limits from meta and rejects a wrong
     assert.equal(panel.evidenceAccept, '.pdf,.png');
     assert.equal(panel.evidenceHint, 'PDF, PNG · maks. 500 KB');
 
-    panel.setEvidenceFile({ name: 'laporan.xlsx', size: 100 });
-    assert.match(panel.evidenceErrors.file, /Jenis file tidak didukung/);
-    panel.setEvidenceFile({ name: 'foto.png', size: 600 * 1024 });
-    assert.equal(panel.evidenceErrors.file, 'Ukuran file maksimal 500 KB.');
-    panel.setEvidenceFile({ name: 'foto.png', size: 400 * 1024 });
-    assert.deepEqual({ ...panel.evidenceErrors }, {});
+    panel.addEvidenceFiles([{ name: 'laporan.xlsx', size: 100 }, { name: 'foto.png', size: 600 * 1024 }]);
+    assert.match(panel.evidenceFiles[0].error, /Jenis file tidak didukung/);
+    assert.equal(panel.evidenceFiles[1].error, 'Ukuran file maksimal 500 KB.');
+    panel.addEvidenceFiles([{ name: 'foto.png', size: 400 * 1024 }]);
+    assert.equal(panel.evidenceFiles[2].error, '');
+    panel.removeQueuedEvidence(panel.evidenceFiles[2].id);
 
-    panel.setEvidenceFile({ name: 'laporan.xlsx', size: 100 });
     await panel.sendEvidence();
     assert.equal(requests.filter(({ method, url }) => method === 'POST' && url === '/api/tasks/7/evidences').length, 0, 'an invalid file is not sent');
 });
 
 test('The evidence form explains why it is hidden: not a PIC, or a status that no longer accepts evidence', async () => {
-    let current = task({ status: 'ready_review', evidence: [] });
+    let current = task({ status: 'ready_review', can_submit_evidence: false, evidence: [] });
     const { board, detail: createDetail } = await tasklistPage({
         'GET /api/tasks': () => ({ json: { data: [current], meta: { status_counts: {} } } }),
         'GET /api/tasks/7': () => ({ json: { data: current } }),
@@ -2691,11 +2692,11 @@ test('The evidence form explains why it is hidden: not a PIC, or a status that n
     assert.equal(panel.canSubmitEvidence, false);
     assert.match(panel.evidenceLock, /tidak dapat ditambahkan saat tugas berstatus/);
 
-    current = task({ status: 'backlog', evidence: [] });
+    current = task({ status: 'backlog', can_submit_evidence: true, evidence: [] });
     await panel.open(7);
     assert.equal(panel.canSubmitEvidence, true, 'Back Log accepts evidence, as the backend does');
 
-    current = task({ status: 'in_progress', pics: [{ id: 999, fullname: 'PIC Lain' }], evidence: [] });
+    current = task({ status: 'in_progress', can_submit_evidence: false, pics: [{ id: 999, fullname: 'PIC Lain' }], evidence: [] });
     await panel.open(7);
     assert.equal(panel.canSubmitEvidence, false);
     assert.match(panel.evidenceLock, /Hanya PIC aktif/);
@@ -2720,4 +2721,42 @@ test('Evidence of every PIC is listed once and only the own one is marked', asyn
     assert.equal(panel.evidenceKind(other), 'link');
     assert.equal(panel.formatFileSize(1536), '2 KB');
     assert.equal(panel.formatFileSize(5.5 * 1024 * 1024), '5.5 MB');
+});
+
+test('A multi-file drop submits each file and only retries a file rejected by the backend', async () => {
+    const saved = [];
+    const attempted = [];
+    let rejectImage = true;
+    const { board, detail: createDetail } = await tasklistPage({
+        'GET /api/tasks': () => ({ json: { data: [task()], meta: { status_counts: {} } } }),
+        'GET /api/tasks/7': () => ({ json: { data: task({ evidence: [...saved], evidence_count: saved.length, history: [] }) } }),
+        'POST /api/tasks/7/evidences': (body) => {
+            const name = body.fields.file.name;
+            attempted.push(name);
+            if (name === 'foto.png' && rejectImage) {
+                return { status: 422, json: { errors: { file: ['Isi file tidak cocok.'] } } };
+            }
+
+            const evidence = ownEvidence(saved.length + 1, name);
+            saved.unshift(evidence);
+            return { status: 201, json: { data: evidence } };
+        },
+    }, PIC);
+    board.detailId = 7;
+    const panel = createDetail();
+    await panel.open(7);
+
+    const files = [{ name: 'laporan.pdf', size: 1024 }, { name: 'foto.png', size: 1024 }];
+    panel.dropEvidence({ dataTransfer: { files } });
+    await Promise.all([panel.sendEvidence(), panel.sendEvidence()]);
+
+    assert.deepEqual(attempted, ['laporan.pdf', 'foto.png']);
+    assert.deepEqual([...panel.evidences].map(({ file_name }) => file_name), ['laporan.pdf']);
+    assert.deepEqual([...panel.evidenceFiles].map(({ file, error }) => [file.name, error]), [['foto.png', 'Isi file tidak cocok.']]);
+
+    rejectImage = false;
+    await panel.sendEvidence();
+    assert.deepEqual(attempted, ['laporan.pdf', 'foto.png', 'foto.png']);
+    assert.deepEqual([...panel.evidences].map(({ file_name }) => file_name), ['foto.png', 'laporan.pdf']);
+    assert.equal(panel.evidenceFiles.length, 0);
 });

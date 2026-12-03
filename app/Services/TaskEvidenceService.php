@@ -177,6 +177,11 @@ class TaskEvidenceService
         abort_unless(Storage::disk(self::DISK)->exists($evidence->file_path), 404);
     }
 
+    public static function acceptsUploads(Task $task): bool
+    {
+        return in_array($task->status, self::SUBMITTABLE_STATUSES, true);
+    }
+
     /**
      * @throws AuthorizationException
      * @throws ValidationException
@@ -187,7 +192,7 @@ class TaskEvidenceService
             throw new AuthorizationException;
         }
 
-        if (! in_array($task->status, self::SUBMITTABLE_STATUSES, true)) {
+        if (! self::acceptsUploads($task)) {
             throw ValidationException::withMessages([
                 'evidence' => "Evidence hanya dapat dikirim saat tugas berstatus Back Log, To Do, atau On Process, bukan {$task->status->label()}.",
             ]);
