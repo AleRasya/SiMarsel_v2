@@ -166,9 +166,9 @@ function createKonten() {
                 if (byType[item.type] !== undefined) {
                     byType[item.type] += 1;
                 }
-                if (item.creative_status === 'creative:6') {
+                if (item.creative_status === 'creative:7') {
                     published += 1;
-                } else if (item.creative_status === 'creative:4') {
+                } else if (item.creative_status === 'creative:5') {
                     revision += 1;
                 } else {
                     inProgress += 1;

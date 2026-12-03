@@ -669,7 +669,7 @@
                                                     <x-icon name="chevron-down" class="size-3 text-tile-sub transition-transform duration-150" ::class="openMenu === 'ws-status-' + item.id ? 'rotate-180' : ''" />
                                                 </span>
                                                 <span class="mt-1 flex items-center gap-1" aria-hidden="true">
-                                                    <template x-for="dot in 5" :key="dot">
+                                                    <template x-for="dot in 7" :key="dot">
                                                         <span
                                                             class="size-1.5 rounded-full"
                                                             :class="dot <= creativeStatusObj(item.creative_status).stage
@@ -713,7 +713,7 @@
                                                             </span>
                                                             <span class="truncate text-[13px]" x-text="st.label"></span>
                                                             <span class="inline-flex items-center gap-0.5" aria-hidden="true">
-                                                                <template x-for="dot in 5" :key="dot">
+                                                                <template x-for="dot in 7" :key="dot">
                                                                     <span
                                                                         class="size-1.5 rounded-full"
                                                                         :class="dot <= st.stage
@@ -742,7 +742,7 @@
                                                 x-text="creativeStatusObj(item.creative_status).label"
                                             ></p>
                                             <div class="mt-1 flex items-center gap-1" aria-hidden="true">
-                                                <template x-for="dot in 5" :key="dot">
+                                                <template x-for="dot in 7" :key="dot">
                                                     <span
                                                         class="size-1.5 rounded-full"
                                                         :class="dot <= creativeStatusObj(item.creative_status).stage
@@ -914,7 +914,7 @@
                                                     </span>
                                                     <span class="truncate text-[13px]" x-text="st.label"></span>
                                                     <span class="inline-flex items-center gap-0.5" aria-hidden="true">
-                                                        <template x-for="dot in 5" :key="dot">
+                                                        <template x-for="dot in 7" :key="dot">
                                                             <span
                                                                 class="size-1.5 rounded-full"
                                                                 :class="dot <= st.stage

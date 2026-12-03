@@ -178,11 +178,14 @@ test('applyCreativeStatus only accepts existing statuses and applyTalentUpdate r
     const video = structuredClone(INITIAL_CONTENTS.find((c) => c.type === 'Video'));
     const carousel = structuredClone(INITIAL_CONTENTS.find((c) => c.type === 'Carousel'));
 
-    const validStatus = applyCreativeStatus(video, 'creative:4', INITIAL_OPTIONS.creativeStatuses);
-    assert.equal(validStatus.creative_status, 'creative:4');
+    const validStatus = applyCreativeStatus(video, 'creative:7', INITIAL_OPTIONS.creativeStatuses);
+    assert.equal(validStatus.creative_status, 'creative:7');
 
-    const invalidStatus = applyCreativeStatus(validStatus, 'creative:99', INITIAL_OPTIONS.creativeStatuses);
-    assert.equal(invalidStatus.creative_status, 'creative:4');
+    const freeJumpStatus = applyCreativeStatus(validStatus, 'creative:2', INITIAL_OPTIONS.creativeStatuses);
+    assert.equal(freeJumpStatus.creative_status, 'creative:2');
+
+    const invalidStatus = applyCreativeStatus(freeJumpStatus, 'creative:99', INITIAL_OPTIONS.creativeStatuses);
+    assert.equal(invalidStatus.creative_status, 'creative:2');
 
     const updatedVideo = applyTalentUpdate(video, 'talentName:2', 'talent:1');
     assert.equal(updatedVideo.talent_name, 'talentName:2');
@@ -196,4 +199,21 @@ test('applyCreativeStatus only accepts existing statuses and applyTalentUpdate r
     const untouchedCarousel = applyTalentUpdate(carousel, 'talentName:1', 'talent:1');
     assert.equal(untouchedCarousel.talent_name, null);
     assert.equal(untouchedCarousel.talent_status, null);
+});
+
+test('status lists match final labels and new content defaults to Skrip and Menunggu', () => {
+    assert.deepEqual(
+        INITIAL_OPTIONS.creativeStatuses.map((s) => s.label),
+        ['Skrip', 'Syuting', 'Editing', 'QC', 'Revisi', 'Upload', 'Tayang'],
+    );
+    assert.deepEqual(
+        INITIAL_OPTIONS.talentStatuses.map((s) => s.label),
+        ['Menunggu', 'Dijadwalkan', 'Berjalan', 'Selesai', 'Tidak Diperlukan'],
+    );
+
+    const newVideo = createEmptyForm('Video');
+    assert.equal(newVideo.talent_status, 'talent:1');
+    assert.equal(INITIAL_OPTIONS.creativeStatuses[0].id, 'creative:1');
+    assert.equal(INITIAL_OPTIONS.creativeStatuses[0].label, 'Skrip');
+    assert.equal(INITIAL_OPTIONS.talentStatuses[0].label, 'Menunggu');
 });

@@ -48,7 +48,7 @@
                     <span class="text-tile-sub" aria-hidden="true">·</span>
                     <span class="inline-flex items-center gap-1.5 font-medium">
                         <span class="inline-flex items-center gap-0.5">
-                            <template x-for="dot in 5" :key="dot">
+                            <template x-for="dot in 7" :key="dot">
                                 <span
                                     class="h-1.5 w-1.5 rounded-full"
                                     :class="dot <= creativeStatusObj(selectedContent.creative_status).stage
@@ -88,7 +88,7 @@
             <div class="space-y-5">
                 {{-- Info Publikasi (when published) --}}
                 <section
-                    x-show="selectedContent.published_url || selectedContent.creative_status === 'creative:6'"
+                    x-show="selectedContent.published_url || selectedContent.creative_status === 'creative:7'"
                     class="rounded-2xl border p-5"
                     :class="darkMode ? 'border-[#14532D] bg-[#0F241A]' : 'border-[#BBF7D0] bg-[#F0FDF4]'"
                 >
@@ -308,7 +308,7 @@
                                             </span>
                                             <span class="truncate text-[13px]" x-text="st.label"></span>
                                             <span class="inline-flex items-center gap-0.5" aria-hidden="true">
-                                                <template x-for="dot in 5" :key="dot">
+                                                <template x-for="dot in 7" :key="dot">
                                                     <span
                                                         class="size-1.5 rounded-full"
                                                         :class="dot <= st.stage
