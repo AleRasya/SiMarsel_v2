@@ -3,6 +3,7 @@ import test from 'node:test';
 import { INITIAL_CONTENTS, INITIAL_OPTIONS } from '../../resources/js/pages/create-konten/fixtures.js';
 import {
     applyCreativeStatus,
+    applyDeadlineUpdate,
     applyEditorAssignment,
     applyResultLink,
     applyTalentUpdate,
@@ -14,7 +15,9 @@ import {
     filterContents,
     formatReadableDate,
     hasActiveFilters,
+    isInitialDeadlineEvent,
     validateContentForm,
+    validateDeadlineChange,
     validateResultLink,
 } from '../../resources/js/pages/create-konten/state.js';
 
@@ -216,4 +219,118 @@ test('status lists match final labels and new content defaults to Skrip and Menu
     assert.equal(INITIAL_OPTIONS.creativeStatuses[0].id, 'creative:1');
     assert.equal(INITIAL_OPTIONS.creativeStatuses[0].label, 'Skrip');
     assert.equal(INITIAL_OPTIONS.talentStatuses[0].label, 'Menunggu');
+});
+
+test('validateDeadlineChange differentiates initial assignment, required reason on change, unchanged date, and invalid dates', () => {
+    const initial = validateDeadlineChange(null, '2026-12-05', '');
+    assert.equal(initial.status, 'valid');
+    assert.equal(initial.mode, 'initial');
+    assert.equal(initial.reason, null);
+
+    const unchanged = validateDeadlineChange('2026-11-28', '2026-11-28', '');
+    assert.equal(unchanged.status, 'unchanged');
+
+    const emptyReason = validateDeadlineChange('2026-11-28', '2026-12-03', '');
+    assert.equal(emptyReason.status, 'invalid');
+    assert.ok(emptyReason.errors.reason);
+
+    const spacesReason = validateDeadlineChange('2026-11-28', '2026-12-03', '     ');
+    assert.equal(spacesReason.status, 'invalid');
+    assert.ok(spacesReason.errors.reason);
+
+    const validChange = validateDeadlineChange('2026-11-28', '2026-12-03', '  Jadwal studio mundur  ');
+    assert.equal(validChange.status, 'valid');
+    assert.equal(validChange.mode, 'change');
+    assert.equal(validChange.reason, 'Jadwal studio mundur');
+
+    const badDate = validateDeadlineChange(null, '2026-02-31', '');
+    assert.equal(badDate.status, 'invalid');
+    assert.ok(badDate.errors.date);
+});
+
+test('applyDeadlineUpdate logs initial and changed deadline events without mutating other fields or archived content', () => {
+    const withoutDeadline = structuredClone(INITIAL_CONTENTS.find((c) => c.code === '#V-014'));
+    const initialResult = applyDeadlineUpdate(
+        withoutDeadline,
+        '2026-12-04',
+        '',
+        { name: 'Pengguna Contoh', active: true },
+        '2026-11-30 10:00 WIB',
+        '2026-11-30',
+    );
+    assert.equal(initialResult.changed, true);
+    assert.equal(initialResult.mode, 'initial');
+    assert.equal(initialResult.content.upload_date, '2026-12-04');
+    assert.equal(initialResult.content.published_date, withoutDeadline.published_date);
+    assert.equal(initialResult.content.events.length, 1);
+    assert.equal(initialResult.event.field, 'upload_date');
+    assert.equal(initialResult.event.from_value, null);
+    assert.equal(initialResult.event.to_value, '2026-12-04');
+    assert.equal(initialResult.event.reason, null);
+    assert.equal(isInitialDeadlineEvent(initialResult.event), true);
+
+    const withDeadline = structuredClone(INITIAL_CONTENTS.find((c) => c.code === '#V-012'));
+    const originalNonDeadlineEvent = withDeadline.events.find((e) => e.field === 'creative_status');
+    const unchangedResult = applyDeadlineUpdate(withDeadline, withDeadline.upload_date, 'Tidak berubah');
+    assert.equal(unchangedResult.changed, false);
+    assert.equal(unchangedResult.status, 'unchanged');
+    assert.equal(unchangedResult.content.events.length, withDeadline.events.length);
+
+    const changeResult = applyDeadlineUpdate(
+        withDeadline,
+        '2026-12-05',
+        '  Menunggu revisi naskah  ',
+        { name: 'Editor 01', active: true },
+        '2026-11-30 11:00 WIB',
+        '2026-11-30',
+    );
+    assert.equal(changeResult.changed, true);
+    assert.equal(changeResult.mode, 'change');
+    assert.equal(changeResult.content.upload_date, '2026-12-05');
+    assert.equal(changeResult.event.from_value, '2026-11-28');
+    assert.equal(changeResult.event.to_value, '2026-12-05');
+    assert.equal(changeResult.event.reason, 'Menunggu revisi naskah');
+    assert.equal(isInitialDeadlineEvent(changeResult.event), false);
+    assert.deepEqual(
+        changeResult.content.events.find((e) => e.field === 'creative_status'),
+        originalNonDeadlineEvent,
+    );
+
+    const archived = structuredClone(INITIAL_CONTENTS.find((c) => c.archived));
+    const archivedResult = applyDeadlineUpdate(archived, '2026-12-10', 'Coba ubah arsip');
+    assert.equal(archivedResult.changed, false);
+    assert.equal(archivedResult.status, 'blocked');
+    assert.equal(archivedResult.content.upload_date, archived.upload_date);
+});
+
+test('validateContentForm in edit mode enforces deadline reason on change and strict Link Hasil URL', () => {
+    const existing = INITIAL_CONTENTS.find((c) => c.code === '#V-012');
+    const editForm = contentToForm(existing);
+
+    // Unchanged deadline passes without reason
+    assert.deepEqual(validateContentForm(editForm), {});
+
+    // Changed deadline with spaces-only reason is rejected
+    editForm.upload_date = '2026-12-08';
+    editForm.deadline_reason = '   ';
+    const errMissingReason = validateContentForm(editForm);
+    assert.ok(errMissingReason.deadline_reason);
+
+    // Valid reason + invalid Link Hasil is rejected on link only
+    editForm.deadline_reason = 'Penyesuaian jadwal studio';
+    editForm.link = 'http:abc';
+    const errBadLink = validateContentForm(editForm);
+    assert.equal(errBadLink.deadline_reason, undefined);
+    assert.ok(errBadLink.link);
+
+    // Valid reason + valid Link Hasil passes
+    editForm.link = 'https://drive.google.com/file/d/baru';
+    assert.deepEqual(validateContentForm(editForm), {});
+
+    // Initial deadline assignment in edit mode passes without reason
+    const noDeadlineItem = INITIAL_CONTENTS.find((c) => c.code === '#V-014');
+    const initialEditForm = contentToForm(noDeadlineItem);
+    initialEditForm.upload_date = '2026-12-09';
+    initialEditForm.deadline_reason = '';
+    assert.deepEqual(validateContentForm(initialEditForm), {});
 });

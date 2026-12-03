@@ -64,7 +64,14 @@ class CreateKontenPageTest extends TestCase
                 ->assertSee('Talent (Model / On-Camera)')
                 ->assertSee('Kelola Link Hasil')
                 ->assertSee('URL Link Hasil')
-                ->assertSee('updateContentCreativeStatus(', false);
+                ->assertSee('updateContentCreativeStatus(', false)
+                ->assertSee('ck-deadline-dialog-title', false)
+                ->assertSee('ck-edit-deadline-input', false)
+                ->assertSee('ck-edit-deadline-reason', false)
+                ->assertSee('ck-edit-link-input', false)
+                ->assertSee('Pilih Editor pada Edit Konten')
+                ->assertSee('Alasan perubahan deadline')
+                ->assertSee('Deadline pertama kali ditetapkan');
         }
     }
 }
