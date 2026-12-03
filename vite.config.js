@@ -15,6 +15,7 @@ export default defineConfig({
                 'resources/js/pages/performance/index.js',
                 'resources/js/pages/tasks/index.js',
                 'resources/js/pages/promo/index.js',
+                'resources/js/pages/creativedesk/dashboard.js',
                 'resources/js/pages/create-konten/index.js',
             ],
             refresh: true,

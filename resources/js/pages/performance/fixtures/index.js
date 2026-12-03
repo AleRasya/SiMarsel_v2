@@ -1,5 +1,5 @@
 /**
- * Shared Dashboard fixtures (FIX-02-FE-01, FIX-05-FE-01, FIX-06-FE-01, FIX-08-FE-01, FIX-09-FE-01, FIX-09-FE-02, FIX-12-FE-01, FIX-13-FE-01) for building components before the endpoints exist.
+ * Shared Dashboard fixtures for building components before the endpoints exist.
  * Swap them for the API response once the backend is integrated.
  */
 
@@ -46,3 +46,15 @@ export {
     singlePurchaseProductType,
     twoTypeProductType,
 } from './product-type';
+export {
+    claimRatioContribution,
+    crossDayContribution,
+    downloaderRatioContribution,
+    hundredCreatedContribution,
+    provisionalContribution,
+    rankedContribution,
+    singlePlatformContribution,
+    splitContribution,
+    statusDetailContribution,
+    todayContribution,
+} from './contribution';

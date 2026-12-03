@@ -547,6 +547,7 @@ Table calendar_plans {
 Table kpis {
   id bigint [pk, increment]
   user_id bigint [not null]
+  kpi_type varchar(20) [not null]
   app varchar(64) [not null]
   type varchar(20) [not null]
   work_date date [not null]
@@ -556,7 +557,7 @@ Table kpis {
   updated_at timestamp [null]
 
   indexes {
-    (user_id, app, type, work_date) [unique, name: 'kpis_user_app_type_work_date_unique']
+    (user_id, kpi_type, app, type, work_date) [unique, name: 'kpis_user_kpi_type_app_type_work_date_unique']
     (app, type, work_date) [name: 'kpis_app_type_work_date_index']
     upload_date [name: 'kpis_upload_date_index']
   }

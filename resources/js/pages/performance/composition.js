@@ -32,11 +32,14 @@ export function barWidth(share) {
 export function shareChange(value) {
     if (value === null || value === undefined) return '';
 
-    const rounded = Math.round(Number(value) * 10) / 10;
+    const change = Number(value);
+    const magnitude = Math.abs(change);
 
-    if (rounded === 0) return 'Tidak berubah';
+    if (change === 0) return 'Tidak berubah';
 
-    return `${rounded > 0 ? 'Naik' : 'Turun'} ${points.format(Math.abs(rounded))} poin persentase`;
+    const amount = magnitude < 0.1 ? 'kurang dari 0,1' : points.format(magnitude);
+
+    return `${change > 0 ? 'Naik' : 'Turun'} ${amount} poin persentase`;
 }
 
 /** Comparison side of one bar: its share, bar width and the change of the active share against it. */

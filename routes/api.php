@@ -2,8 +2,11 @@
 
 use App\Http\Controllers\Account\AccountController;
 use App\Http\Controllers\Auth\AuthController;
+use App\Http\Controllers\CreativeDesk\ContentWorkflowController;
 use App\Http\Controllers\CreativeDesk\CreativeDeskDashboardDeadlineController;
 use App\Http\Controllers\CreativeDesk\CreativeDeskDashboardFilterController;
+use App\Http\Controllers\CreativeDesk\CreativeDeskDashboardKpiController;
+use App\Http\Controllers\CreativeDesk\CreativeDeskDashboardProductionQueueController;
 use App\Http\Controllers\Division\DivisionController;
 use App\Http\Controllers\Markaz\MarkazIntegrationController;
 use App\Http\Controllers\Performance\DashboardReportController;
@@ -153,7 +156,29 @@ Route::middleware('auth')->group(function () {
 
     Route::prefix('creative-desk/dashboard')->name('api.creative-desk.dashboard.')->group(function () {
         Route::get('/filters', CreativeDeskDashboardFilterController::class)->name('filters');
+        Route::get('/kpi', CreativeDeskDashboardKpiController::class)->name('kpi');
         Route::get('/deadlines', CreativeDeskDashboardDeadlineController::class)->name('deadlines');
+        Route::get('/production-queue', CreativeDeskDashboardProductionQueueController::class)->name('production-queue');
+    });
+
+    Route::prefix('creative-desk')->name('api.creative-desk.')->group(function () {
+        Route::get('/editor-candidates', [ContentWorkflowController::class, 'editorCandidates'])
+            ->name('editor-candidates');
+        Route::get('/contents/{content}/workflow', [ContentWorkflowController::class, 'show'])
+            ->whereNumber('content')
+            ->name('contents.workflow.show');
+        Route::patch('/contents/{content}/editor', [ContentWorkflowController::class, 'updateEditor'])
+            ->whereNumber('content')
+            ->name('contents.editor.update');
+        Route::patch('/contents/{content}/talent', [ContentWorkflowController::class, 'updateTalent'])
+            ->whereNumber('content')
+            ->name('contents.talent.update');
+        Route::patch('/contents/{content}/result-link', [ContentWorkflowController::class, 'updateResultLink'])
+            ->whereNumber('content')
+            ->name('contents.result-link.update');
+        Route::patch('/contents/{content}/deadline', [ContentWorkflowController::class, 'updateDeadline'])
+            ->whereNumber('content')
+            ->name('contents.deadline.update');
     });
 
     Route::prefix('promo-analysis')->name('api.promo-analysis.')->group(function () {
@@ -179,8 +204,8 @@ Route::middleware('auth')->group(function () {
         ->name('api.performance.trend');
     Route::get('/performance/payment-methods', PaymentMethodDistributionController::class)
         ->name('api.performance.payment-methods');
-    Route::get('/performance/platform-contribution', PlatformContributionController::class)
-        ->name('api.performance.platform-contribution');
+    Route::get('/performance/platform-contribution/transaction-metrics', [PlatformContributionController::class, 'transactionMetrics'])
+        ->name('api.performance.platform-contribution.transaction-metrics');
     Route::get('/performance/products', ProductPerformanceController::class)
         ->name('api.performance.products');
     Route::get('/performance/purchase-times', PurchaseTimeDistributionController::class)

@@ -24,7 +24,7 @@ class LegacyProductRoutesTest extends TestCase
         '/api/performance/summary?date_from=2026-09-01&date_to=2026-09-30',
         '/api/performance/trend?date_from=2026-09-01&date_to=2026-09-30&metric=revenue&period=daily',
         '/api/performance/payment-methods?date_from=2026-09-01&date_to=2026-09-30',
-        '/api/performance/platform-contribution?date_from=2026-09-01&date_to=2026-09-30',
+        '/api/performance/platform-contribution/transaction-metrics?preset=date_range&date_from=2026-09-01&date_to=2026-09-30',
         '/api/performance/purchase-times?date_from=2026-09-01&date_to=2026-09-30',
     ];
 

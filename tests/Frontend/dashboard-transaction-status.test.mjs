@@ -196,3 +196,11 @@ test('a failed load shows the error and drops the previous bars', async () => {
     assert.equal(component.transactionStatus, null);
     assert.ok(component.statusError);
 });
+
+test('Small share changes retain their direction in both composition charts', async () => {
+    const { shareChange } = await loadPerformanceModule('composition.js');
+
+    assert.equal(shareChange(0.04), 'Naik kurang dari 0,1 poin persentase');
+    assert.equal(shareChange(-0.04), 'Turun kurang dari 0,1 poin persentase');
+    assert.equal(shareChange(0), 'Tidak berubah');
+});

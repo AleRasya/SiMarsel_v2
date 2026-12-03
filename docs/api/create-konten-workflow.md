@@ -1,0 +1,187 @@
+# Kontrak API Create Konten: Workflow, Editor, Talent, Link Hasil & Deadline
+
+Kontrak backend untuk pengelolaan kandidat Editor, assignment Editor, informasi Talent, Link Hasil (`SAV-12` / `SAV-39`), serta pengisian/perubahan deadline dan History (`SAV-13` / `SAV-43`) pada modul Create Konten.
+
+Seluruh endpoint berada di bawah middleware `auth` existing SiMarsel (**wajib login**, tanpa penambahan role atau permission baru). Aturan sesi dan CSRF mengikuti [authentication.md](authentication.md).
+
+## 1. Hasil Audit Layer Aplikasi Existing (Technical Note 1)
+
+Audit sebelum implementasi pada `routes/api.php`, `app/Http/Controllers/CreativeDesk/`, `app/Http/Requests/CreativeDesk/`, `app/Http/Resources/`, `app/Services/`, `app/Repositories/`, dan `bootstrap/app.php`:
+
+- **Model & schema:** `App\Models\Content`, `App\Models\ContentEvent` (tabel `events`), `App\Models\Option`, `App\Models\Account`, dan `App\Models\Division` sudah tersedia dari `SAV-35`, `SAV-36`, dan `SAV-42`. Kolom Editor kanonis di schema adalah `contents.editor_account_id` (`bigint unsigned null`, FK ke `accounts.id` `ON DELETE RESTRICT`), sesuai keputusan `SAV-48` (`GAP-02`).
+- **Route & controller CreativeDesk existing:** `routes/api.php` baru memiliki grup `creative-desk/dashboard` (`GET /filters`, `GET /deadlines`) milik modul Dashboard (`SAV-3`/`SAV-6`). Belum ada endpoint tulis untuk assignment Editor, Talent, atau Link Hasil.
+- **Pola kelayakan divisi existing:** `App\Services\CreativeDeskDashboardDataValidator` mengenali divisi Marketing (`code_division = 'MKT'` atau `name = 'Marketing'`, case-insensitive) dan Creative (`code_division = 'CRT'` atau `name = 'Creative'`, case-insensitive). `App\Repositories\CreativeDeskDashboardRepository::editorOptions()` dipakai khusus filter Dashboard (menyertakan akun nonaktif berhistori). Modul Dashboard tidak diubah oleh `SAV-39`.
+- **Autentikasi & error JSON:** `routes/api.php` melindungi seluruh grup dengan `middleware('auth')`; `bootstrap/app.php` memasang cookie/session/CSRF pada grup `api` serta merender `401`, `403`, `404`, dan `422` sebagai JSON.
+- **Audit deadline & FK `events.content_id` (`SAV-13` / `SAV-43`):** sebelum implementasi `SAV-43`, tidak ada kode di `app/` maupun `routes/` yang menulis `contents.upload_date` (kolom hanya dibaca read-only oleh modul Dashboard). Pada `database/migrations/2026_11_25_100002_create_events_table.php` baris 13, foreign key `events.content_id` sudah menggunakan `->constrained('contents')->restrictOnDelete()` (`ON DELETE RESTRICT`, bukan `CASCADE`), dan `events.reason` (`2026_11_25_110000_add_reason_to_events_table.php`) sudah nullable dengan index `(content_id, field)` serta `(content_id, at)`. Tidak ada perubahan FK atau tabel History baru.
+
+## 2. Keputusan Desain
+
+1. **Riwayat assignment memakai tabel `events` (`App\Models\ContentEvent`):**
+   - Setiap perubahan `contents.editor_account_id` dicatat dalam satu transaksi database (`DB::transaction`) ke tabel `events` dengan `field = 'editor_account_id'`, `from_value` (ID lama atau `null`), `to_value` (ID baru), `user_id` (akun login), `reason = null`, dan `at = now()`. Baris `contents` dibaca ulang dengan row lock (`lockForUpdate()`) di dalam transaksi agar nilai lama (`from_value`) dan pengecekan no-op selalu konsisten dengan database saat ada perubahan bersamaan. Jika nilai tidak berubah, event baru tidak dibuat.
+   - Setiap perubahan `contents.link` juga membaca ulang baris `contents` dengan `lockForUpdate()` dan mencatat ke tabel `events` (`field = 'link'`) dalam transaksi yang sama dengan pembaruan `contents.link` dan `contents.link_at`.
+   - **Catatan gap untuk tinjauan `SAV-48`:** `events` menyimpan ID akun sebagai teks (`from_value`/`to_value`), bukan snapshot nama/divisi historis. Karena penghapusan fisik akun berhistori dicegah (`ON DELETE RESTRICT`), nama/divisi tetap dapat dibaca dari `accounts` dan `divisions`; namun jika akun berpindah divisi di masa depan, tabel `events` tidak menyimpan snapshot divisi saat assignment terjadi.
+2. **Konten arsip (`archived = true`) bersifat read-only:** `GET /api/creative-desk/contents/{content}/workflow` tetap dapat dibuka (`200 OK`), sedangkan ketiga endpoint mutasi (`PATCH /editor`, `PATCH /talent`, `PATCH /result-link`) memverifikasi status `archived` di dalam `DB::transaction()` setelah `lockForUpdate()` dan menolak perubahan dengan HTTP `422` (`"Konten sudah diarsipkan dan tidak dapat diubah."`) tanpa mengubah data maupun menambah event.
+3. **Lepas Editor (`editor_account_id: null`) pada konten aktif:** `PATCH /editor` hanya memproses pelepasan Editor jika dikirim sebagai request JSON eksplisit `{"editor_account_id": null}`, mencatat riwayat (`from_value = "<id lama>"`, `to_value = null`) ke `events`, menjaga `creative_status` tetap sama, dan menampilkan `editor_label: "Belum ada Editor"`. Request tanpa field `editor_account_id` (`{}`), string kosong (`""`), string berisi spasi/tab (`"   "`, `"\t"`), maupun request non-JSON yang berujung `null` ditolak `422`; mengirim JSON `null` saat konten sudah tanpa Editor bersifat no-op.
+4. **Editor historis nonaktif:** `GET /api/creative-desk/editor-candidates` hanya mengembalikan akun aktif divisi Marketing/Creative, sedangkan `GET /api/creative-desk/contents/{content}/workflow` tetap menampilkan nama, `is_active: false`, dan divisi Editor historis yang sudah tercatat pada konten.
+5. **Talent bukan akun:** `contents.talent_name` hanya menerima ID opsi aktif dari `options` dengan `key = 'talentName'` atau `null`.
+6. **Status Produksi tetap:** tidak ada endpoint pada `SAV-39` maupun `SAV-43` yang mengubah `contents.creative_status` atau menambah nilai status/transisi baru.
+7. **Deadline & History (`SAV-13` / `SAV-43`):**
+   - Sumber deadline adalah `contents.upload_date` (`YYYY-MM-DD`). Nilai lama selalu dibaca dari baris terkunci (`lockForUpdate()`) di dalam `DB::transaction()`.
+   - Pengisian pertama (`upload_date` sebelumnya `NULL`): menyimpan tanggal baru dan mencatat event `field = 'upload_date'`, `from_value = null`, `to_value = "<tanggal baru>"`, `reason = null`, `user_id = akun login`, `at = now()`. Jika klien mengirim `reason` pada pengisian pertama, nilai tersebut diabaikan (tetap disimpan `NULL`).
+   - Perubahan deadline (`upload_date` sebelumnya terisi dan berbeda): wajib menyertakan `reason` non-kosong (kosong/spasi/tab ditolak `422`), disimpan setelah `trim()`.
+   - Tanggal sama dengan deadline saat ini: no-op (`200 OK`), tidak membuat event baru.
+   - Menghapus deadline (`upload_date: null`) ditolak `422`; konten `archived = true` ditolak `422` (`"Konten sudah diarsipkan dan tidak dapat diubah."`).
+   - Jika insert `events` gagal, transaksi di-rollback sehingga `contents.upload_date` tidak berubah.
+   - Riwayat deadline dimuat terpisah (`ContentEvent::where('field', 'upload_date')`) ke relasi `deadlineEvents` agar `assignment_history` (`field = 'editor_account_id'`) tetap terisolasi.
+
+## 3. Daftar Endpoint
+
+| Method | Endpoint | Route Name | Fungsi |
+|---|---|---|---|
+| `GET` | `/api/creative-desk/editor-candidates` | `api.creative-desk.editor-candidates` | Daftar kandidat Editor aktif divisi Marketing atau Creative |
+| `GET` | `/api/creative-desk/contents/{content}/workflow` | `api.creative-desk.contents.workflow.show` | Detail Editor (termasuk historis nonaktif), Talent, Link Hasil, Status Produksi, dan riwayat assignment |
+| `PATCH` | `/api/creative-desk/contents/{content}/editor` | `api.creative-desk.contents.editor.update` | Assign atau ganti Editor konten + catat riwayat di `events` |
+| `PATCH` | `/api/creative-desk/contents/{content}/talent` | `api.creative-desk.contents.talent.update` | Isi, ubah, atau kosongkan Talent (`options.key = 'talentName'`) |
+| `PATCH` | `/api/creative-desk/contents/{content}/result-link` | `api.creative-desk.contents.result-link.update` | Isi atau ubah satu Link Hasil (`contents.link`, `contents.link_at`) tanpa mengubah field lain |
+| `PATCH` | `/api/creative-desk/contents/{content}/deadline` | `api.creative-desk.contents.deadline.update` | Isi atau ubah deadline (`contents.upload_date`) + wajib alasan saat ubah + catat event `upload_date` |
+
+## 4. Kontrak Request & Response
+
+### 4.1 `GET /api/creative-desk/editor-candidates`
+
+Mengembalikan akun SiMarsel dengan `is_active = true` dan `division` termasuk Marketing (`MKT`/`Marketing`) atau Creative (`CRT`/`Creative`), urut `fullname ASC, id ASC`. Jika belum ada kandidat yang memenuhi syarat, mengembalikan `200 OK` dengan `"data": []`.
+
+```json
+{
+    "data": [
+        {
+            "id": 2,
+            "fullname": "Dimas Creative",
+            "username": "dimas.crt",
+            "is_active": true,
+            "division_id": 2,
+            "division": {
+                "id": 2,
+                "code_division": "CRT",
+                "name": "Creative"
+            }
+        }
+    ]
+}
+```
+
+### 4.2 `GET /api/creative-desk/contents/{content}/workflow`
+
+Mengembalikan status workflow konten saat ini, termasuk Editor historis yang sudah nonaktif (`is_active: false`) dan riwayat assignment (`events.field = 'editor_account_id'`, terbaru terlebih dahulu).
+
+```json
+{
+    "data": {
+        "id": 1,
+        "title": "Video Promosi ASN",
+        "archived": false,
+        "editor_account_id": 2,
+        "editor_label": "Dimas Creative",
+        "editor": {
+            "id": 2,
+            "fullname": "Dimas Creative",
+            "username": "dimas.crt",
+            "is_active": true,
+            "division_id": 2,
+            "division": {
+                "id": 2,
+                "code_division": "CRT",
+                "name": "Creative"
+            }
+        },
+        "talent_name": "talentName:1",
+        "talent": {
+            "id": "talentName:1",
+            "label": "Talent 1"
+        },
+        "link": "https://drive.google.com/file/d/result-v1/view",
+        "link_at": "2026-12-02T09:15:00+07:00",
+        "upload_date": "2026-12-15",
+        "creative_status": "creative:1",
+        "status_label": "Status Produksi",
+        "creative_status_option": {
+            "id": "creative:1",
+            "label": "Belum diedit",
+            "semantic": "Belum"
+        },
+        "assignment_history": [
+            {
+                "id": 1,
+                "field": "editor_account_id",
+                "from_value": null,
+                "to_value": "2",
+                "user_id": 1,
+                "actor_fullname": "Rina Coordinator",
+                "at": "2026-12-02T09:14:00+07:00"
+            }
+        ],
+        "deadline_history": [
+            {
+                "id": 3,
+                "field": "upload_date",
+                "from_value": "2026-12-10",
+                "to_value": "2026-12-15",
+                "reason": "Menunggu revisi audio",
+                "is_initial": false,
+                "user_id": 1,
+                "actor_fullname": "Rina Coordinator",
+                "at": "2026-12-03T09:20:00+07:00"
+            },
+            {
+                "id": 2,
+                "field": "upload_date",
+                "from_value": null,
+                "to_value": "2026-12-10",
+                "reason": null,
+                "is_initial": true,
+                "user_id": 4,
+                "actor_fullname": "Budi Former",
+                "at": "2026-12-01T08:00:00+07:00"
+            }
+        ]
+    }
+}
+```
+
+### 4.3 `PATCH /api/creative-desk/contents/{content}/editor`
+
+- Request body: `{"editor_account_id": 2}` atau `{"editor_account_id": null}` (lepas Editor)
+- Validasi (`UpdateContentEditorRequest`): `present`, `nullable`, `integer`, `min:1`. Pelepasan Editor hanya diterima lewat body JSON eksplisit `{"editor_account_id": null}`; request tanpa key `editor_account_id`, string kosong (`""`), string berisi spasi/tab, maupun request non-JSON yang berujung `null` ditolak `422`. Jika non-null, akun wajib ada, `is_active = true`, dan divisi Marketing/Creative. Ditolak `422` jika konten berstatus `archived = true`.
+- Response `200 OK`: format sama dengan `ContentWorkflowResource` (`editor_label` bernilai `"Belum ada Editor"` saat `editor_account_id = null`).
+
+### 4.4 `PATCH /api/creative-desk/contents/{content}/talent`
+
+- Request body: `{"talent_name": "talentName:1"}` atau `{"talent_name": null}`
+- Validasi (`UpdateContentTalentRequest`): `present`, `nullable`, `string`, `max:64`; jika non-null wajib ada di `options` dengan `key = 'talentName'` dan `archived = false`.
+- Response `200 OK`: format sama dengan `ContentWorkflowResource`.
+
+### 4.5 `PATCH /api/creative-desk/contents/{content}/result-link`
+
+- Request body: `{"link": "https://drive.google.com/file/d/result-v1/view"}`
+- Validasi (`UpdateContentResultLinkRequest`): spasi tepi di-trim, `required`, `string`, `url:http,https`, `max:2048`.
+- Efek: hanya mengubah `contents.link` dan `contents.link_at` serta mencatat event `field = 'link'`. Tidak mengubah field konten lain maupun `creative_status`.
+- Response `200 OK`: format sama dengan `ContentWorkflowResource`.
+
+### 4.6 `PATCH /api/creative-desk/contents/{content}/deadline`
+
+- Request body:
+  - Pengisian pertama (`upload_date` sebelumnya `null`): `{"upload_date": "2026-12-10"}` (field `reason` bersifat opsional dan diabaikan menjadi `null` jika ikut dikirim).
+  - Perubahan deadline (`upload_date` sebelumnya terisi): `{"upload_date": "2026-12-15", "reason": "Menunggu revisi audio"}`.
+- Validasi (`UpdateContentDeadlineRequest` + `ContentWorkflowService`):
+  - `upload_date`: `required`, `string`, `date_format:Y-m-d` (`null`, kosong, atau format lain ditolak `422`).
+  - `reason`: `nullable`, `string`, `max:1000`; wajib non-kosong setelah `trim()` jika `upload_date` di database sebelumnya sudah terisi dan nilainya berubah.
+  - Ditolak `422` jika konten berstatus `archived = true`.
+- Efek: hanya mengubah `contents.upload_date` dan mencatat 1 baris di `events` (`field = 'upload_date'`) dalam satu `DB::transaction()` (rollback jika insert event gagal). Tidak mengubah `published_date`, `created_date`, `creative_status`, `editor_account_id`, maupun event lama.
+- Response `200 OK`: format sama dengan `ContentWorkflowResource` (termasuk `upload_date` dan `deadline_history`).
+
+## 5. Error Response
+
+- `401 Unauthorized`: guest mengakses endpoint tanpa sesi login (`{"message": "Silakan login terlebih dahulu."}`).
+- `404 Not Found`: `{content}` tidak ditemukan (`{"message": "Data tidak ditemukan."}`).
+- `419 Page Expired`: request `PATCH` tanpa header/token CSRF yang valid.
+- `422 Unprocessable Entity`: konten berstatus `archived = true` (`"Konten sudah diarsipkan dan tidak dapat diubah."`); field `editor_account_id` tidak disertakan, bernilai kosong/spasi/tab, atau request non-JSON berujung `null`; akun Editor tidak ditemukan/nonaktif/bukan divisi Marketing atau Creative/tanpa divisi; `talent_name` bukan opsi aktif `key = 'talentName'`; `link` bukan URL `http`/`https` yang valid; `upload_date` tidak diisi/`null`/bukan format `YYYY-MM-DD`; atau `reason` kosong/hanya spasi saat mengubah deadline yang sudah terisi.
