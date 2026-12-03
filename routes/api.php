@@ -6,6 +6,7 @@ use App\Http\Controllers\CreativeDesk\ContentWorkflowController;
 use App\Http\Controllers\CreativeDesk\CreativeDeskDashboardDeadlineController;
 use App\Http\Controllers\CreativeDesk\CreativeDeskDashboardFilterController;
 use App\Http\Controllers\CreativeDesk\CreativeDeskDashboardKpiController;
+use App\Http\Controllers\CreativeDesk\CreativeDeskDashboardProductionQueueController;
 use App\Http\Controllers\Division\DivisionController;
 use App\Http\Controllers\Markaz\MarkazIntegrationController;
 use App\Http\Controllers\Performance\DashboardReportController;
@@ -157,6 +158,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/filters', CreativeDeskDashboardFilterController::class)->name('filters');
         Route::get('/kpi', CreativeDeskDashboardKpiController::class)->name('kpi');
         Route::get('/deadlines', CreativeDeskDashboardDeadlineController::class)->name('deadlines');
+        Route::get('/production-queue', CreativeDeskDashboardProductionQueueController::class)->name('production-queue');
     });
 
     Route::prefix('creative-desk')->name('api.creative-desk.')->group(function () {
