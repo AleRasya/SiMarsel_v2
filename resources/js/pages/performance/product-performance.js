@@ -133,6 +133,13 @@ export default function performanceProductPerformance({ resolve = resolveProduct
                 const data = await resolve(this.productQuery, this.productControls);
                 if (!isCurrent()) return;
 
+                const { total, current_page: currentPage, last_page: lastPage } = data?.pagination ?? {};
+                if (total > 0 && lastPage >= 1 && currentPage > lastPage && this.productPage > lastPage) {
+                    this.productPage = lastPage;
+                    await this.loadProducts();
+                    return;
+                }
+
                 this.products = data;
             } catch (error) {
                 if (!isCurrent()) return;

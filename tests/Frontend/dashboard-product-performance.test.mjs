@@ -312,3 +312,40 @@ test('FE AC-03: the table reads the Dashboard path GET /api/performance/products
     assert.deepEqual(initial, { 'platforms[]': 'app-a', preset: 'last_7_days', sort: 'revenue', page: '1' }, 'an empty search is not sent');
     assert.deepEqual(searched, { ...initial, search: 'Produk A' });
 });
+
+test('A vanished page reloads the last available page with the same filter, search and sort', async () => {
+    const second = plain(fixtures.secondPageProducts);
+    const first = plain(fixtures.firstPageProducts);
+    let shrunk = false;
+    const { component, calls } = await mount(({ page }) => {
+        if (page === 3 && shrunk) {
+            return { ...second, rows: [], pagination: { ...second.pagination, current_page: 3, last_page: 2 } };
+        }
+        if (page === 3) {
+            return { ...second, pagination: { ...second.pagination, current_page: 3, last_page: 3 } };
+        }
+        if (page === 2) return second;
+
+        return { ...first, pagination: { ...first.pagination, last_page: 3 } };
+    });
+
+    component.productSearch = 'Paket';
+    component.searchProducts();
+    component.sortProducts('product');
+    await flush();
+    component.goToProductPage(3);
+    await flush();
+    assert.equal(component.productPagination.current, 3);
+
+    shrunk = true;
+    component.retryProducts();
+    await flush();
+
+    assert.deepEqual(calls.slice(-2), [
+        { query: QUERY, controls: { search: 'Paket', sort: 'product', page: 3 } },
+        { query: QUERY, controls: { search: 'Paket', sort: 'product', page: 2 } },
+    ]);
+    assert.equal(component.productPagination.page, 'Halaman 2 dari 2');
+    assert.equal(component.productState, 'ready');
+    assert.equal(component.productLoading, false);
+});
