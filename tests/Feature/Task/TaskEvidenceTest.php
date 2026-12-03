@@ -53,6 +53,27 @@ class TaskEvidenceTest extends TestCase
         $this->otherStaff = $this->account(Role::EMPLOYEE, 'mkt.other', $this->marketing);
     }
 
+    public function test_detail_reports_whether_the_viewer_can_submit_evidence(): void
+    {
+        $task = $this->task(TaskStatus::Backlog);
+
+        $this->actingAs($this->staff)
+            ->getJson("/api/tasks/{$task->id}")
+            ->assertOk()
+            ->assertJsonPath('data.can_submit_evidence', true);
+
+        $this->actingAs($this->otherStaff)
+            ->getJson("/api/tasks/{$task->id}")
+            ->assertOk()
+            ->assertJsonPath('data.can_submit_evidence', false);
+
+        $task->update(['status' => TaskStatus::Done]);
+        $this->actingAs($this->staff)
+            ->getJson("/api/tasks/{$task->id}")
+            ->assertOk()
+            ->assertJsonPath('data.can_submit_evidence', false);
+    }
+
     // Pengiriman evidence
 
     public function test_pic_submits_a_file_as_evidence(): void

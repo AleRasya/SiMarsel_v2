@@ -128,6 +128,18 @@ class TaskListingTest extends TestCase
             ->assertJsonPath('data.0.can_edit', true);
     }
 
+    public function test_meta_gives_the_evidence_upload_limits_the_form_enforces(): void
+    {
+        config(['tasklist.evidence.max_kilobytes' => 2048]);
+
+        $this->actingAs($this->staff)
+            ->getJson('/api/tasks/meta')
+            ->assertOk()
+            ->assertJsonPath('data.evidence.extensions', ['pdf', 'doc', 'docx', 'jpg', 'jpeg', 'png'])
+            ->assertJsonPath('data.evidence.max_kilobytes', 2048)
+            ->assertJsonPath('data.evidence.max_size_label', '2 MB');
+    }
+
     public function test_my_tasks_only_lists_tasks_the_account_is_an_active_pic_of(): void
     {
         $this->actingAs($this->staff)

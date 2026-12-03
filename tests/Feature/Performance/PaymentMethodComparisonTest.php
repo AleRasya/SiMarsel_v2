@@ -232,7 +232,11 @@ class PaymentMethodComparisonTest extends TestCase
         $this->assertSame('partial', $table['active']['availability']);
         $this->assertEquals(150000, $qris['active']['revenue']);
         $this->assertEquals(80000, $qris['comparison']['revenue']);
+        $this->assertEquals(100000, $qris['changes']['revenue']['active_basis_value']);
+        $this->assertEquals(80000, $qris['changes']['revenue']['comparison_basis_value']);
         $this->assertSame(25.0, (float) $qris['changes']['revenue']['value']);
+        $this->assertSame(1, $qris['changes']['total_transactions']['active_basis_value']);
+        $this->assertSame(1, $qris['changes']['total_transactions']['comparison_basis_value']);
         $this->assertSame(0.0, (float) $qris['changes']['total_transactions']['value']);
     }
 

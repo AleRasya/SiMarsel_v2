@@ -10,13 +10,6 @@
     $exportButton = 'inline-flex h-9 items-center justify-center rounded-lg border border-line bg-white px-3 text-sm font-semibold text-ink hover:bg-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary';
 
     $platformOptions = $platforms->map(fn ($platform) => ['value' => $platform->slug, 'label' => $platform->name])->values();
-
-    $paymentMethod = [
-        'parameters' => [
-            ['value' => 'revenue', 'label' => 'Revenue'],
-            ['value' => 'transactions', 'label' => 'Transaksi'],
-        ],
-    ];
 @endphp
 
 @section('page')
@@ -94,20 +87,14 @@
                     @include('pages.performance.components.performance-downloader')
                 </section>
 
-                {{-- 6. Status Transaksi & Perdana vs Perpanjangan: side by side when there is room, stacked on phones. --}}
+                {{-- 6. Status Transaksi & Perdana vs Perpanjangan (FIX-09): side by side when there is room, stacked on phones. --}}
                 <div class="mt-4 grid gap-4 lg:grid-cols-2">
                     <section data-dashboard-section="transaction-status" class="{{ $card }} min-w-0 p-5" aria-labelledby="dashboard-transaction-status-title">
-                        @include('pages.performance.components.dashboard-slot', [
-                            'key' => 'transaction-status',
-                            'title' => 'Status Transaksi',
-                        ])
+                        @include('pages.performance.components.performance-transaction-status')
                     </section>
 
                     <section data-dashboard-section="product-type" class="{{ $card }} min-w-0 p-5" aria-labelledby="dashboard-product-type-title">
-                        @include('pages.performance.components.dashboard-slot', [
-                            'key' => 'product-type',
-                            'title' => 'Perdana vs Perpanjangan',
-                        ])
+                        @include('pages.performance.components.performance-product-type')
                     </section>
                 </div>
 
