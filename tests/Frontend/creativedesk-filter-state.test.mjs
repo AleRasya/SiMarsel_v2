@@ -7,6 +7,104 @@ const today = '2026-12-01';
 const defaults = plain(state.defaultState(today));
 const decode = (query) => decodeURIComponent(query);
 
+const ALPINE_STUB = 'export default { data() {} };';
+
+async function mountDashboard({ search = '', apps = [{ id: 'app:1', label: 'JadiASN' }] } = {}) {
+    const listeners = new Map();
+    const dispatched = [];
+    const replaceCalls = [];
+    let currentUrl = `/creative-desk/dashboard${search}`;
+
+    class FakeCustomEvent {
+        constructor(type, init = {}) {
+            this.type = type;
+            this.detail = init.detail;
+        }
+    }
+
+    const windowStub = {
+        location: { pathname: '/creative-desk/dashboard', search },
+        history: {
+            state: null,
+            replaceState(_state, _title, nextUrl) {
+                replaceCalls.push(nextUrl);
+                currentUrl = nextUrl;
+                const queryIndex = nextUrl.indexOf('?');
+                windowStub.location.search = queryIndex >= 0 ? nextUrl.slice(queryIndex) : '';
+            },
+        },
+        localStorage: { getItem: () => null },
+        addEventListener(type, fn) {
+            if (!listeners.has(type)) listeners.set(type, new Set());
+            listeners.get(type).add(fn);
+        },
+        removeEventListener(type, fn) {
+            listeners.get(type)?.delete(fn);
+        },
+        dispatchEvent(event) {
+            dispatched.push({ type: event.type, detail: event.detail });
+            for (const fn of listeners.get(event.type) ?? []) {
+                fn(event);
+            }
+            return true;
+        },
+    };
+
+    const documentStub = {
+        documentElement: {
+            getAttribute: () => null,
+            setAttribute() {},
+        },
+        querySelector: () => ({ content: 'csrf-token' }),
+    };
+
+    const fetchStub = async () => ({
+        ok: true,
+        status: 200,
+        json: async () => ({ data: { apps, types: ['Video', 'Carousel', 'Singlepost'] } }),
+    });
+
+    const mod = await loadCreativeDeskModule(
+        'dashboard.js',
+        { window: windowStub, document: documentStub, CustomEvent: FakeCustomEvent, fetch: fetchStub },
+        { alpinejs: ALPINE_STUB },
+    );
+
+    const watchers = [];
+    const vm = mod.createCreativeDeskDashboard(today);
+    vm.$refs = {};
+    vm.$nextTick = (cb) => cb();
+    vm.$watch = (getter, cb) => {
+        watchers.push({ getter, cb, prev: getter() });
+    };
+
+    const flushWatchers = () => {
+        for (const watcher of watchers) {
+            const next = watcher.getter();
+            if (next !== watcher.prev) {
+                watcher.prev = next;
+                watcher.cb();
+            }
+        }
+    };
+
+    vm.init();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    return {
+        vm,
+        mod,
+        windowStub,
+        dispatched,
+        replaceCalls,
+        flushWatchers,
+        getUrl: () => currentUrl,
+        emit422(error) {
+            windowStub.dispatchEvent(new FakeCustomEvent(mod.FILTER_ERROR_EVENT, { detail: error }));
+        },
+    };
+}
+
 test('the default view is all types, all Apps and the current month', () => {
     assert.deepEqual(defaults, { type: 'all', app: null, from: '2026-12-01', to: '2026-12-31' });
     assert.equal(state.toUrlQuery(defaults, defaults), '');
@@ -22,51 +120,141 @@ test('the URL and the API share the SAV-16 parameters; "Semua" and the default p
     assert.deepEqual(plain(state.toContractFilter(defaults)), { dateFrom: '2026-12-01', dateTo: '2026-12-31', apps: [], types: [] });
 });
 
-test('reset counts only Tipe, Apps and Periode (plus unresolved URL errors)', () => {
+test('reset counts only Tipe, Apps and Periode (plus unresolved 422 errors)', () => {
     assert.equal(state.activeCount({ ...defaults, type: 'Video' }, defaults), 1);
     assert.equal(state.activeCount({ type: 'Video', app: 'app:1', from: '2026-11-01', to: '2026-11-30' }, defaults), 3);
     assert.equal(state.activeCount(defaults, defaults, { period: 'Tanggal mulai tidak valid.' }), 1);
     assert.equal(state.activeCount({ ...defaults, app: 'app:999' }, defaults, { app: 'App tidak tersedia. Pilih ulang.' }), 1);
 });
 
-test('valid URL parameters restore the filter cleanly', () => {
-    const parsed = plain(state.parseUrlQuery('?date_from=2026-11-01&date_to=2026-11-30&apps[]=app:1&types[]=Video', defaults, ['app:1']));
-
-    assert.deepEqual(parsed.state, { type: 'Video', app: 'app:1', from: '2026-11-01', to: '2026-11-30' });
-    assert.deepEqual(parsed.errors, { period: null, app: null });
+test('fromUrlQuery preserves URL parameters as-is so backend 422 validates dates and Apps', () => {
+    assert.deepEqual(
+        plain(state.fromUrlQuery('?date_from=2026-11-01&date_to=2026-11-30&apps[]=app:1&types[]=Video', defaults)),
+        { type: 'Video', app: 'app:1', from: '2026-11-01', to: '2026-11-30' },
+    );
+    assert.deepEqual(
+        plain(state.fromUrlQuery('?date_from=2026-02-30&date_to=2026-03-05&apps[]=app:999', defaults)),
+        { type: 'all', app: 'app:999', from: '2026-02-30', to: '2026-03-05' },
+    );
+    assert.deepEqual(
+        plain(state.fromUrlQuery('?date_from=2026-02-01', defaults)),
+        { type: 'all', app: null, from: '2026-02-01', to: '' },
+    );
 });
 
-test('invalid calendar dates in URL report an error instead of silently switching to current month', () => {
-    assert.equal(state.isValidDate('2026-02-28'), true);
-    assert.equal(state.isValidDate('2026-02-30'), false);
-    assert.equal(state.isValidDate('2024-02-29'), true);
-    assert.equal(state.isValidDate('2025-02-29'), false);
-
-    const badStart = plain(state.parseUrlQuery('?date_from=2026-02-30&date_to=2026-03-05', defaults));
-    assert.equal(badStart.errors.period, 'Tanggal mulai tidak valid.');
-
-    const badEnd = plain(state.parseUrlQuery('?date_from=2026-02-01&date_to=2026-02-30', defaults));
-    assert.equal(badEnd.errors.period, 'Tanggal akhir tidak valid.');
-
-    const halfRange = plain(state.parseUrlQuery('?date_from=2026-02-01', defaults));
-    assert.equal(halfRange.errors.period, 'Tanggal akhir tidak valid.');
-
-    const reversed = plain(state.parseUrlQuery('?date_from=2026-11-30&date_to=2026-11-01', defaults));
-    assert.equal(reversed.errors.period, 'Rentang tanggal tidak valid.');
+test('extractValidationErrors maps backend 422 responses for date and App fields', () => {
+    assert.deepEqual(
+        plain(state.extractValidationErrors({ status: 422, data: { errors: { date_from: ['Tanggal mulai harus berformat YYYY-MM-DD.'] } } })),
+        { period: 'Tanggal mulai tidak valid.', app: null },
+    );
+    assert.deepEqual(
+        plain(state.extractValidationErrors({ kind: 'validation', fields: { date_to: 'Tanggal akhir tidak boleh sebelum tanggal mulai.' } })),
+        { period: 'Tanggal akhir tidak valid.', app: null },
+    );
+    assert.deepEqual(
+        plain(state.extractValidationErrors({ kind: 'validation', fields: { 'apps.0': 'Apps tidak ditemukan.' } })),
+        { period: null, app: 'App tidak tersedia. Pilih ulang.' },
+    );
+    assert.deepEqual(
+        plain(state.extractValidationErrors({ kind: 'server', message: 'Server error', fields: {} })),
+        { period: null, app: null },
+    );
 });
 
-test('unavailable or malformed Apps in URL report an error and keep the app value instead of resetting to Semua Apps', () => {
-    const unavailable = plain(state.parseUrlQuery('?apps[]=app:999', defaults, ['app:1', 'app:2']));
-    assert.equal(unavailable.state.app, 'app:999');
-    assert.equal(unavailable.errors.app, 'App tidak tersedia. Pilih ulang.');
+test('422 invalid date shows concise message, keeps filter and URL intact, and allows recovery via pick or Reset', async () => {
+    const search = '?date_from=2026-02-30&date_to=2026-03-05';
+    const ctx = await mountDashboard({ search });
 
-    const malformed = plain(state.parseUrlQuery('?apps[]=invalid', defaults));
-    assert.equal(malformed.state.app, 'invalid');
-    assert.equal(malformed.errors.app, 'App tidak tersedia. Pilih ulang.');
+    assert.equal(ctx.vm.from, '2026-02-30');
+    assert.equal(ctx.vm.to, '2026-03-05');
+    assert.equal(ctx.replaceCalls.length, 0);
+    assert.equal(ctx.getUrl(), `/creative-desk/dashboard${search}`);
 
-    assert.equal(state.validateAppSelection('app:1', ['app:1', 'app:2']), null);
-    assert.equal(state.validateAppSelection('app:999', ['app:1', 'app:2']), 'App tidak tersedia. Pilih ulang.');
-    assert.equal(state.validateAppSelection(null, ['app:1']), null);
+    ctx.emit422({ kind: 'validation', fields: { date_from: 'Tanggal mulai harus berformat YYYY-MM-DD.' } });
+
+    assert.equal(ctx.vm.periodError, 'Tanggal mulai tidak valid.');
+    assert.equal(ctx.vm.hasFilterError, true);
+    assert.deepEqual(plain(ctx.vm.filterErrors), ['Tanggal mulai tidak valid.']);
+    assert.equal(ctx.vm.from, '2026-02-30');
+    assert.equal(ctx.vm.to, '2026-03-05');
+    assert.equal(ctx.replaceCalls.length, 0);
+    assert.equal(ctx.getUrl(), `/creative-desk/dashboard${search}`);
+    assert.equal(ctx.vm.activeFilters, 1);
+
+    // User fixes period by choosing a valid preset.
+    ctx.vm.selectPreset('last_month');
+    ctx.flushWatchers();
+
+    assert.equal(ctx.vm.periodError, null);
+    assert.equal(ctx.vm.hasFilterError, false);
+    assert.equal(ctx.vm.from, '2026-11-01');
+    assert.equal(ctx.vm.to, '2026-11-30');
+    assert.equal(ctx.replaceCalls.length, 1);
+    assert.equal(decode(ctx.getUrl()), '/creative-desk/dashboard?date_from=2026-11-01&date_to=2026-11-30');
+    assert.equal(ctx.dispatched.filter((e) => e.type === ctx.mod.FILTER_EVENT).length, 2);
+
+    // Trigger 422 on date_to and recover via Reset filter.
+    ctx.emit422({ status: 422, data: { errors: { date_to: ['Tanggal akhir harus berformat YYYY-MM-DD.'] } } });
+    assert.equal(ctx.vm.periodError, 'Tanggal akhir tidak valid.');
+
+    ctx.vm.reset();
+    ctx.flushWatchers();
+
+    assert.equal(ctx.vm.periodError, null);
+    assert.equal(ctx.vm.hasFilterError, false);
+    assert.equal(ctx.vm.from, defaults.from);
+    assert.equal(ctx.vm.to, defaults.to);
+    assert.equal(ctx.getUrl(), '/creative-desk/dashboard');
+    ctx.vm.destroy();
+});
+
+test('422 unavailable App shows concise message, keeps selection and URL intact, and allows recovery via selectApp or Reset', async () => {
+    const search = '?apps[]=app:999';
+    const ctx = await mountDashboard({ search, apps: [{ id: 'app:1', label: 'JadiASN' }] });
+
+    // Loading /filters options does NOT auto-reset the App or set client-side errors.
+    assert.equal(ctx.vm.optionsLoaded, true);
+    assert.equal(ctx.vm.app, 'app:999');
+    assert.equal(ctx.vm.appError, null);
+    assert.equal(ctx.replaceCalls.length, 0);
+    assert.equal(ctx.getUrl(), `/creative-desk/dashboard${search}`);
+
+    ctx.emit422({ kind: 'validation', fields: { 'apps.0': 'Apps tidak ditemukan.' } });
+
+    assert.equal(ctx.vm.appError, 'App tidak tersedia. Pilih ulang.');
+    assert.equal(ctx.vm.hasFilterError, true);
+    assert.deepEqual(plain(ctx.vm.filterErrors), ['App tidak tersedia. Pilih ulang.']);
+    assert.equal(ctx.vm.app, 'app:999');
+    assert.equal(ctx.vm.appLabel, 'App tidak tersedia');
+    assert.equal(ctx.replaceCalls.length, 0);
+    assert.equal(ctx.getUrl(), `/creative-desk/dashboard${search}`);
+    assert.equal(ctx.vm.activeFilters, 1);
+
+    // User fixes selection by choosing a valid App.
+    ctx.vm.selectApp('app:1');
+    ctx.flushWatchers();
+
+    assert.equal(ctx.vm.appError, null);
+    assert.equal(ctx.vm.hasFilterError, false);
+    assert.equal(ctx.vm.app, 'app:1');
+    assert.equal(ctx.vm.appLabel, 'JadiASN');
+    assert.equal(ctx.replaceCalls.length, 1);
+    assert.equal(decode(ctx.getUrl()), '/creative-desk/dashboard?apps[]=app:1');
+    assert.equal(ctx.dispatched.filter((e) => e.type === ctx.mod.FILTER_EVENT).length, 2);
+
+    // Trigger 422 again and recover via Reset filter.
+    ctx.emit422({ status: 422, data: { errors: { 'apps.0': ['Apps tidak ditemukan.'] } } });
+    assert.equal(ctx.vm.appError, 'App tidak tersedia. Pilih ulang.');
+
+    ctx.vm.reset();
+    ctx.flushWatchers();
+
+    assert.equal(ctx.vm.appError, null);
+    assert.equal(ctx.vm.hasFilterError, false);
+    assert.equal(ctx.vm.app, null);
+    assert.equal(ctx.vm.appLabel, 'Semua Apps');
+    assert.equal(ctx.getUrl(), '/creative-desk/dashboard');
+    ctx.vm.destroy();
 });
 
 test('the period control shows the preset a range matches', () => {

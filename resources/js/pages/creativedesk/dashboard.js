@@ -4,11 +4,11 @@ import {
     ALL,
     activeCount,
     defaultState,
-    parseUrlQuery,
+    extractValidationErrors,
+    fromUrlQuery,
     presetOf,
     toContractFilter,
     toUrlQuery,
-    validateAppSelection,
 } from './filter-state';
 import { PRESETS, calendarDays, formatRange, monthLabel, pickDate, presetRange, shiftMonth } from './period';
 
@@ -24,13 +24,23 @@ export const CONTENT_TYPES = [
 export const FILTER_EVENT = 'creativedesk-filter-change';
 // Master options for panel-level controls (Divisi, Editor); detail = mapped /filters options.
 export const OPTIONS_EVENT = 'creativedesk-filter-options';
+// Dispatched by panels when a Dashboard API returns 422; detail = raw 422 error or describeError() output.
+export const FILTER_ERROR_EVENT = 'creativedesk-filter-error';
 
-// Dashboard shell (SAV-18) with global filter wiring (SAV-19): options from /filters, URL state, validation,
-// reset, and one filter-change event for all panels.
-Alpine.data('creativeDeskDashboard', (today) => {
+const MONTH_PREFIX = /^\d{4}-(0[1-9]|1[0-2])/;
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+const safeMonth = (value, fallback) => (
+    typeof value === 'string' && MONTH_PREFIX.test(value) ? value.slice(0, 7) : fallback.slice(0, 7)
+);
+
+// Dashboard shell (SAV-18) with global filter wiring (SAV-19): options from /filters, URL state,
+// backend 422 error feedback without auto-reset, reset, and one filter-change event for all panels.
+export function createCreativeDeskDashboard(today) {
     let onThemeChange = null;
+    let onFilterError = null;
     const defaults = defaultState(today);
-    const parsed = parseUrlQuery(window.location.search, defaults);
+    const initial = fromUrlQuery(window.location.search, defaults);
 
     return {
         darkMode: document.documentElement.getAttribute('data-ck-theme') === 'dark',
@@ -40,12 +50,12 @@ Alpine.data('creativeDeskDashboard', (today) => {
         optionsLoaded: false,
         optionsError: null,
         defaults,
-        ...parsed.state,
-        periodError: parsed.errors.period,
-        appError: parsed.errors.app,
+        ...initial,
+        periodError: null,
+        appError: null,
         preset: 'this_month',
         picking: false,
-        month: today.slice(0, 7),
+        month: safeMonth(initial.to, today),
         open: null,
 
         init() {
@@ -58,24 +68,30 @@ Alpine.data('creativeDeskDashboard', (today) => {
             };
             window.addEventListener('creative-desk:theme-changed', onThemeChange);
 
-            this.preset = this.periodError ? 'custom' : presetOf(this.from, this.to, today);
-            this.month = this.to.slice(0, 7);
+            onFilterError = (event) => {
+                this.handleFilterError(event?.detail);
+            };
+            window.addEventListener(FILTER_ERROR_EVENT, onFilterError);
+
+            this.preset = presetOf(this.from, this.to, today);
+            this.month = safeMonth(this.to, today);
             this.$watch(
-                () => [this.type, this.app, this.from, this.to, this.picking, this.periodError, this.appError].join('|'),
-                () => this.apply(),
+                () => [this.type, this.app, this.from, this.to, this.picking].join('|'),
+                () => this.apply({ syncUrl: true }),
             );
             this.loadOptions();
-            this.$nextTick(() => {
-                if (!this.hasFilterError) {
-                    this.apply();
-                }
-            });
+            // Dispatch initial filter without rewriting URL so invalid URL params stay intact for backend 422.
+            this.$nextTick(() => this.apply({ syncUrl: false }));
         },
 
         destroy() {
             if (onThemeChange) {
                 window.removeEventListener('creative-desk:theme-changed', onThemeChange);
                 onThemeChange = null;
+            }
+            if (onFilterError) {
+                window.removeEventListener(FILTER_ERROR_EVENT, onFilterError);
+                onFilterError = null;
             }
         },
 
@@ -86,14 +102,23 @@ Alpine.data('creativeDeskDashboard', (today) => {
                 const options = await fetchFilterOptions();
                 this.apps = options.apps;
                 this.optionsLoaded = true;
-                // Keep an unavailable URL app intact and surface a message instead of silently resetting it.
-                this.appError = validateAppSelection(
-                    this.app,
-                    this.apps.map((item) => item.value),
-                );
                 window.dispatchEvent(new CustomEvent(OPTIONS_EVENT, { detail: options }));
             } catch (error) {
                 this.optionsError = describeError(error).message;
+            }
+        },
+
+        // Surface backend 422 messages in the filter area while keeping current selection and URL intact.
+        handleFilterError(error) {
+            const { period, app } = extractValidationErrors(error);
+
+            if (period) {
+                this.periodError = period;
+                this.preset = 'custom';
+            }
+
+            if (app) {
+                this.appError = app;
             }
         },
 
@@ -113,16 +138,27 @@ Alpine.data('creativeDeskDashboard', (today) => {
             return activeCount(this, this.defaults, { period: this.periodError, app: this.appError });
         },
 
-        // Keep the URL in step and tell every panel; skipped mid range pick or while a URL error is unresolved.
-        apply() {
-            if (this.picking || this.hasFilterError) return;
+        // Keep the URL in step (when changed by the user) and notify every panel; skipped mid range pick.
+        apply({ syncUrl = true } = {}) {
+            if (this.picking) return;
 
-            const query = toUrlQuery(this, this.defaults);
-            window.history.replaceState(window.history.state, '', `${window.location.pathname}${query ? `?${query}` : ''}`);
+            let query;
+            if (syncUrl) {
+                query = toUrlQuery(this, this.defaults);
+                window.history.replaceState(window.history.state, '', `${window.location.pathname}${query ? `?${query}` : ''}`);
+            } else {
+                query = window.location.search.replace(/^\?/, '');
+            }
+
             window.dispatchEvent(new CustomEvent(FILTER_EVENT, { detail: { filter: this.filter, query } }));
         },
 
         reset() {
+            const unchanged = this.type === this.defaults.type
+                && this.app === this.defaults.app
+                && this.from === this.defaults.from
+                && this.to === this.defaults.to;
+
             this.periodError = null;
             this.appError = null;
             Object.assign(this, this.defaults, {
@@ -131,6 +167,10 @@ Alpine.data('creativeDeskDashboard', (today) => {
                 month: this.defaults.to.slice(0, 7),
             });
             this.close();
+
+            if (unchanged) {
+                this.apply({ syncUrl: true });
+            }
         },
 
         selectType(value) {
@@ -151,8 +191,9 @@ Alpine.data('creativeDeskDashboard', (today) => {
 
             const found = this.apps.find((item) => item.value === this.app);
             if (found) return found.label;
+            if (this.appError) return 'App tidak tersedia';
 
-            return this.appError || this.optionsLoaded ? 'App tidak tersedia' : 'Memuat Apps…';
+            return this.optionsLoaded ? this.app : 'Memuat Apps…';
         },
 
         selectApp(value) {
@@ -162,7 +203,16 @@ Alpine.data('creativeDeskDashboard', (today) => {
         },
 
         get periodLabel() {
-            return this.periodError ? 'Periode tidak valid' : formatRange(this.from, this.to);
+            if (this.periodError) return 'Periode tidak valid';
+
+            if (ISO_DATE.test(this.from) && ISO_DATE.test(this.to)) {
+                const formatted = formatRange(this.from, this.to);
+                if (!formatted.includes('NaN') && !formatted.includes('undefined')) {
+                    return formatted;
+                }
+            }
+
+            return [this.from, this.to].filter(Boolean).join(' s/d ') || 'Periode tidak valid';
         },
 
         selectPreset(value) {
@@ -214,4 +264,6 @@ Alpine.data('creativeDeskDashboard', (today) => {
             }
         },
     };
-});
+}
+
+Alpine.data('creativeDeskDashboard', createCreativeDeskDashboard);
