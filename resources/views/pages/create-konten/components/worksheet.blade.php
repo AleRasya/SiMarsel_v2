@@ -757,14 +757,26 @@
                                 </td>
 
                                 <td class="px-4 py-3 text-right whitespace-nowrap" @click.stop>
-                                    <button
-                                        type="button"
-                                        @click="openEdit(item)"
-                                        class="font-semibold hover:underline"
-                                        :class="darkMode ? 'text-[#8FB0D6]' : 'text-[#3D5A80]'"
-                                    >
-                                        Edit
-                                    </button>
+                                    <template x-if="!item.archived">
+                                        <button
+                                            type="button"
+                                            @click="openEdit(item)"
+                                            class="font-semibold hover:underline"
+                                            :class="darkMode ? 'text-[#8FB0D6]' : 'text-[#3D5A80]'"
+                                        >
+                                            Edit
+                                        </button>
+                                    </template>
+                                    <template x-if="item.archived">
+                                        <button
+                                            type="button"
+                                            @click="openDetail(item.id)"
+                                            class="font-medium hover:underline"
+                                            :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'"
+                                        >
+                                            Detail
+                                        </button>
+                                    </template>
                                 </td>
                             </tr>
                         </template>
@@ -979,9 +991,16 @@
                         <template x-if="!item.link">
                             <span :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">Link Hasil: Belum ada</span>
                         </template>
-                        <button type="button" @click="openEdit(item)" class="font-semibold" :class="darkMode ? 'text-[#E8EDF2]' : 'text-[#17212B]'">
-                            Edit
-                        </button>
+                        <template x-if="!item.archived">
+                            <button type="button" @click="openEdit(item)" class="font-semibold" :class="darkMode ? 'text-[#E8EDF2]' : 'text-[#17212B]'">
+                                Edit
+                            </button>
+                        </template>
+                        <template x-if="item.archived">
+                            <button type="button" @click="openDetail(item.id)" class="font-medium" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">
+                                Detail
+                            </button>
+                        </template>
                     </div>
                 </article>
             </template>

@@ -72,6 +72,16 @@ class CreateKontenPageTest extends TestCase
                 ->assertSee('Pilih Editor pada Edit Konten')
                 ->assertSee('Alasan perubahan deadline')
                 ->assertSee('Deadline pertama kali ditetapkan');
+
+            $html = $this->actingAs($account)
+                ->get('/creative-desk/create-konten')
+                ->getContent();
+
+            $this->assertSame(
+                2,
+                preg_match_all('/<template\s+x-if="!item\.archived">[\s\S]*?@click="openEdit\(item\)"[\s\S]*?<\/template>/', $html),
+                'Worksheet Edit buttons on desktop and mobile must be hidden for archived content.',
+            );
         }
     }
 }

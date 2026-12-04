@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import test from 'node:test';
 import { INITIAL_CONTENTS, INITIAL_OPTIONS } from '../../resources/js/pages/create-konten/fixtures.js';
 import {
+    applyContentEdit,
     applyCreativeStatus,
     applyDeadlineUpdate,
     applyEditorAssignment,
@@ -333,4 +335,63 @@ test('validateContentForm in edit mode enforces deadline reason on change and st
     initialEditForm.upload_date = '2026-12-09';
     initialEditForm.deadline_reason = '';
     assert.deepEqual(validateContentForm(initialEditForm), {});
+});
+
+test('applyContentEdit rejects all changes on archived content even if form was opened before archiving', () => {
+    const activeItem = structuredClone(INITIAL_CONTENTS.find((c) => c.code === '#V-012'));
+    const editForm = contentToForm(activeItem);
+
+    // User edits Link Hasil, Deadline, Reason, Title, and Status while form is open
+    editForm.title = 'Judul diubah setelah arsip';
+    editForm.link = 'https://drive.google.com/file/d/link-baru-terlarang';
+    editForm.upload_date = '2026-12-15';
+    editForm.deadline_reason = 'Alasan perubahan';
+    editForm.creative_status = 'creative:6';
+
+    // Content becomes archived before user clicks Simpan Perubahan
+    const archivedBeforeSave = { ...activeItem, archived: true };
+    const result = applyContentEdit(
+        archivedBeforeSave,
+        editForm,
+        INITIAL_OPTIONS,
+        INITIAL_OPTIONS.editorCandidates,
+    );
+
+    assert.equal(result.saved, false);
+    assert.equal(result.blocked, true);
+    assert.equal(result.error, 'Konten sudah diarsipkan dan tidak dapat diubah.');
+    assert.equal(result.content.link, activeItem.link);
+    assert.equal(result.content.upload_date, activeItem.upload_date);
+    assert.equal(result.content.title, activeItem.title);
+    assert.equal(result.content.creative_status, activeItem.creative_status);
+    assert.equal(result.content.events.length, activeItem.events.length);
+
+    // Also verify already-archived fixture item is rejected
+    const archivedItem = structuredClone(INITIAL_CONTENTS.find((c) => c.archived));
+    const archivedForm = contentToForm(archivedItem);
+    archivedForm.link = 'https://drive.google.com/file/d/edit-arsip';
+    const archivedResult = applyContentEdit(
+        archivedItem,
+        archivedForm,
+        INITIAL_OPTIONS,
+        INITIAL_OPTIONS.editorCandidates,
+    );
+    assert.equal(archivedResult.saved, false);
+    assert.equal(archivedResult.blocked, true);
+    assert.equal(archivedResult.content.link, archivedItem.link);
+    assert.equal(archivedResult.content.upload_date, archivedItem.upload_date);
+});
+
+test('worksheet template hides Edit button for archived content on both desktop table and mobile cards', () => {
+    const worksheetMarkup = fs.readFileSync(
+        new URL('../../resources/views/pages/create-konten/components/worksheet.blade.php', import.meta.url),
+        'utf8',
+    );
+    const guardedEditMatches = worksheetMarkup.match(
+        /<template\s+x-if="!item\.archived">[\s\S]*?@click="openEdit\(item\)"[\s\S]*?<\/template>/g,
+    );
+    const totalEditCalls = worksheetMarkup.match(/@click="openEdit\(item\)"/g);
+
+    assert.equal(totalEditCalls?.length, 2);
+    assert.equal(guardedEditMatches?.length, 2);
 });

@@ -1,6 +1,7 @@
 import { showToast } from '../../components/toast';
 import { INITIAL_CONTENTS, INITIAL_OPTIONS } from './fixtures';
 import {
+    applyContentEdit,
     applyCreativeStatus,
     applyDeadlineUpdate,
     applyEditorAssignment,
@@ -309,6 +310,9 @@ function createKonten() {
         },
 
         openEdit(content) {
+            if (!content || content.archived) {
+                return;
+            }
             this.form = contentToForm(content);
             this.formErrors = {};
             this.formSubmitError = '';
@@ -731,6 +735,16 @@ function createKonten() {
         },
 
         submitForm() {
+            if (this.form.mode === 'edit' && this.form.id !== null) {
+                const target = this.contents.find((item) => item.id === this.form.id);
+                if (!target || target.archived) {
+                    this.formErrors = {};
+                    this.formSubmitError = 'Konten sudah diarsipkan dan tidak dapat diubah.';
+                    this.saving = false;
+                    return;
+                }
+            }
+
             this.formErrors = validateContentForm(this.form);
             if (Object.keys(this.formErrors).length > 0) {
                 this.formSubmitError = 'Konten gagal disimpan. Lengkapi kolom wajib di bawah lalu coba simpan lagi.';
@@ -744,39 +758,23 @@ function createKonten() {
             setTimeout(() => {
                 if (this.form.mode === 'edit' && this.form.id !== null) {
                     const idx = this.contents.findIndex((item) => item.id === this.form.id);
-                    if (idx !== -1) {
-                        const previous = this.contents[idx];
-                        let updated = {
-                            ...previous,
-                            ...payload,
-                            upload_date: previous.upload_date,
-                            deadline_state: previous.deadline_state,
-                            deadline_note: previous.deadline_note,
-                        };
-                        if (this.form.editor_account_id !== previous.editor_account_id) {
-                            updated = applyEditorAssignment(updated, this.form.editor_account_id, this.editorCandidates);
-                        }
-                        updated = applyCreativeStatus(updated, this.form.creative_status, this.options.creativeStatuses);
-                        updated = applyTalentUpdate(updated, this.form.talent_name, this.form.talent_status);
-                        const nextLink = String(this.form.link ?? '').trim();
-                        if (nextLink !== (previous.link ?? '')) {
-                            updated = applyResultLink(updated, nextLink, 'Baru saja');
-                        }
-                        if (this.form.upload_date && this.form.upload_date !== (previous.upload_date ?? '')) {
-                            const dlResult = applyDeadlineUpdate(
-                                updated,
-                                this.form.upload_date,
-                                this.form.deadline_reason,
-                                { name: 'Pengguna Contoh', active: true },
-                                'Baru saja',
-                            );
-                            if (dlResult.changed) {
-                                updated = dlResult.content;
-                            }
-                        }
-                        this.contents[idx] = updated;
-                        this.selectedId = updated.id;
+                    const previous = idx !== -1 ? this.contents[idx] : null;
+                    const editResult = applyContentEdit(
+                        previous,
+                        this.form,
+                        this.options,
+                        this.editorCandidates,
+                        { name: 'Pengguna Contoh', active: true },
+                        'Baru saja',
+                    );
+                    if (!editResult.saved) {
+                        this.saving = false;
+                        this.formErrors = editResult.errors ?? {};
+                        this.formSubmitError = editResult.error || 'Konten sudah diarsipkan dan tidak dapat diubah.';
+                        return;
                     }
+                    this.contents[idx] = editResult.content;
+                    this.selectedId = editResult.content.id;
                     showToast({ title: 'Perubahan tersimpan', text: 'Detail konten dan kontrol produksi diperbarui.' });
                 } else {
                     const nextId = Math.max(0, ...this.contents.map((item) => item.id)) + 1;

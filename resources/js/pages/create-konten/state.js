@@ -572,3 +572,76 @@ export function applyDeadlineUpdate(
 export function isInitialDeadlineEvent(ev) {
     return Boolean(ev && ev.field === 'upload_date' && !ev.from_value);
 }
+
+export function applyContentEdit(
+    existing,
+    form,
+    options = { creativeStatuses: [] },
+    editorCandidates = [],
+    actor = { name: 'Pengguna Contoh', active: true },
+    timestamp = 'Baru saja',
+    referenceDate = '2026-11-30',
+) {
+    if (!existing || existing.archived) {
+        return {
+            saved: false,
+            blocked: true,
+            error: 'Konten sudah diarsipkan dan tidak dapat diubah.',
+            errors: {},
+            content: existing,
+        };
+    }
+
+    const errors = validateContentForm(form);
+    if (Object.keys(errors).length > 0) {
+        return {
+            saved: false,
+            blocked: false,
+            error: 'Konten gagal disimpan. Lengkapi kolom wajib di bawah lalu coba simpan lagi.',
+            errors,
+            content: existing,
+        };
+    }
+
+    const payload = buildContentPayload(form);
+    let updated = {
+        ...existing,
+        ...payload,
+        upload_date: existing.upload_date,
+        deadline_state: existing.deadline_state,
+        deadline_note: existing.deadline_note,
+    };
+
+    if (form.editor_account_id !== existing.editor_account_id) {
+        updated = applyEditorAssignment(updated, form.editor_account_id, editorCandidates);
+    }
+    updated = applyCreativeStatus(updated, form.creative_status, options.creativeStatuses ?? []);
+    updated = applyTalentUpdate(updated, form.talent_name, form.talent_status);
+
+    const nextLink = String(form.link ?? '').trim();
+    if (nextLink !== (existing.link ?? '')) {
+        updated = applyResultLink(updated, nextLink, timestamp);
+    }
+
+    if (form.upload_date && form.upload_date !== (existing.upload_date ?? '')) {
+        const dlResult = applyDeadlineUpdate(
+            updated,
+            form.upload_date,
+            form.deadline_reason,
+            actor,
+            timestamp,
+            referenceDate,
+        );
+        if (dlResult.changed) {
+            updated = dlResult.content;
+        }
+    }
+
+    return {
+        saved: true,
+        blocked: false,
+        error: null,
+        errors: {},
+        content: updated,
+    };
+}
