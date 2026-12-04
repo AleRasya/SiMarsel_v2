@@ -26,6 +26,11 @@ export function createEmptyForm(type = 'Video') {
         title: '',
         priority: 'priority:1',
         upload_date: '',
+        original_upload_date: null,
+        deadline_reason: '',
+        editor_account_id: null,
+        creative_status: 'creative:1',
+        link: '',
         notes: '',
         talent_name: safeType === 'Video' ? 'talentName:1' : null,
         talent_status: safeType === 'Video' ? 'talent:1' : null,
@@ -98,11 +103,16 @@ export function contentToForm(content) {
     form.title = content.title;
     form.priority = content.priority;
     form.upload_date = content.upload_date ?? '';
+    form.original_upload_date = content.upload_date ?? null;
+    form.deadline_reason = '';
+    form.editor_account_id = content.editor_account_id ?? null;
+    form.creative_status = content.creative_status ?? 'creative:1';
+    form.link = content.link ?? '';
     form.notes = content.notes ?? '';
 
     if (content.type === 'Video') {
-        form.talent_name = content.talent_name ?? 'talentName:1';
-        form.talent_status = content.talent_status ?? 'talent:1';
+        form.talent_name = content.talent_name ?? null;
+        form.talent_status = content.talent_status ?? null;
         form.video = {
             concept: content.sheet?.concept ?? '',
             stages: (content.sheet?.stages ?? []).map((stage) => ({ ...stage })),
@@ -147,8 +157,30 @@ export function validateContentForm(form) {
         errors.type = 'Tipe konten tidak valid.';
     }
 
-    if (form.upload_date && !/^\d{4}-\d{2}-\d{2}$/.test(form.upload_date)) {
+    if (form.upload_date && !isValidIsoDate(form.upload_date)) {
         errors.upload_date = 'Format tanggal deadline harus YYYY-MM-DD.';
+    }
+
+    if (form.mode === 'edit') {
+        const linkError = validateResultLink(form.link);
+        if (linkError) {
+            errors.link = linkError;
+        }
+        if (form.original_upload_date && form.upload_date !== form.original_upload_date) {
+            const deadlineCheck = validateDeadlineChange(
+                form.original_upload_date,
+                form.upload_date,
+                form.deadline_reason,
+            );
+            if (deadlineCheck.status === 'invalid') {
+                if (deadlineCheck.errors.date) {
+                    errors.upload_date = deadlineCheck.errors.date;
+                }
+                if (deadlineCheck.errors.reason) {
+                    errors.deadline_reason = deadlineCheck.errors.reason;
+                }
+            }
+        }
     }
 
     return errors;
@@ -414,5 +446,202 @@ export function applyTalentUpdate(content, talentName, talentStatus) {
         ...content,
         talent_name: talentName || null,
         talent_status: talentStatus || null,
+    };
+}
+
+export function isValidIsoDate(value) {
+    const trimmed = String(value ?? '').trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+        return false;
+    }
+    const [year, month, day] = trimmed.split('-').map(Number);
+    const parsed = new Date(Date.UTC(year, month - 1, day));
+    return (
+        parsed.getUTCFullYear() === year &&
+        parsed.getUTCMonth() === month - 1 &&
+        parsed.getUTCDate() === day
+    );
+}
+
+export function computeDeadlineMeta(isoDate, referenceDate = '2026-11-30') {
+    if (!isoDate || !isValidIsoDate(isoDate)) {
+        return { deadline_state: 'none', deadline_note: 'Belum ditetapkan' };
+    }
+    const [y, m, d] = isoDate.split('-').map(Number);
+    const [ry, rm, rd] = referenceDate.split('-').map(Number);
+    const targetMs = Date.UTC(y, m - 1, d);
+    const refMs = Date.UTC(ry, rm - 1, rd);
+    const diffDays = Math.round((targetMs - refMs) / 86400000);
+
+    if (diffDays < 0) {
+        return { deadline_state: 'overdue', deadline_note: `Lewat ${Math.abs(diffDays)} hari` };
+    }
+    if (diffDays === 0) {
+        return { deadline_state: 'today', deadline_note: 'Hari ini' };
+    }
+    return { deadline_state: 'upcoming', deadline_note: `${diffDays} hari lagi` };
+}
+
+export function validateDeadlineChange(currentDate, nextDate, reason = '') {
+    const trimmedDate = String(nextDate ?? '').trim();
+    const errors = {};
+
+    if (!trimmedDate) {
+        errors.date = 'Tanggal deadline wajib diisi.';
+        return { status: 'invalid', errors };
+    }
+    if (!isValidIsoDate(trimmedDate)) {
+        errors.date = 'Format tanggal deadline harus YYYY-MM-DD yang valid.';
+        return { status: 'invalid', errors };
+    }
+
+    const normalizedCurrent = currentDate ? String(currentDate).trim() : null;
+    if (normalizedCurrent && trimmedDate === normalizedCurrent) {
+        return { status: 'unchanged', errors: {} };
+    }
+
+    const requiresReason = Boolean(normalizedCurrent);
+    const trimmedReason = String(reason ?? '').trim();
+    if (requiresReason && !trimmedReason) {
+        errors.reason = 'Alasan perubahan deadline wajib diisi.';
+        return { status: 'invalid', errors };
+    }
+
+    return {
+        status: 'valid',
+        mode: requiresReason ? 'change' : 'initial',
+        nextDate: trimmedDate,
+        reason: requiresReason ? trimmedReason : null,
+        errors: {},
+    };
+}
+
+export function applyDeadlineUpdate(
+    content,
+    nextDate,
+    reason = '',
+    actor = { name: 'Pengguna Contoh', active: true },
+    timestamp = 'Baru saja',
+    referenceDate = '2026-11-30',
+) {
+    if (!content || content.archived) {
+        return { changed: false, status: 'blocked', errors: {}, content, event: null };
+    }
+
+    const validation = validateDeadlineChange(content.upload_date, nextDate, reason);
+    if (validation.status !== 'valid') {
+        return {
+            changed: false,
+            status: validation.status,
+            errors: validation.errors,
+            content,
+            event: null,
+        };
+    }
+
+    const meta = computeDeadlineMeta(validation.nextDate, referenceDate);
+    const existingEvents = Array.isArray(content.events) ? content.events : [];
+    const nextEventId = existingEvents.reduce((max, ev) => Math.max(max, Number(ev.id) || 0), 0) + 1;
+    const event = {
+        id: nextEventId,
+        field: 'upload_date',
+        from_value: content.upload_date ?? null,
+        to_value: validation.nextDate,
+        reason: validation.reason,
+        actor_name: actor?.name || 'Pengguna Contoh',
+        actor_active: actor?.active !== false,
+        at: timestamp,
+    };
+
+    return {
+        changed: true,
+        status: 'valid',
+        mode: validation.mode,
+        errors: {},
+        event,
+        content: {
+            ...content,
+            upload_date: validation.nextDate,
+            deadline_state: meta.deadline_state,
+            deadline_note: meta.deadline_note,
+            events: [event, ...existingEvents],
+        },
+    };
+}
+
+export function isInitialDeadlineEvent(ev) {
+    return Boolean(ev && ev.field === 'upload_date' && !ev.from_value);
+}
+
+export function applyContentEdit(
+    existing,
+    form,
+    options = { creativeStatuses: [] },
+    editorCandidates = [],
+    actor = { name: 'Pengguna Contoh', active: true },
+    timestamp = 'Baru saja',
+    referenceDate = '2026-11-30',
+) {
+    if (!existing || existing.archived) {
+        return {
+            saved: false,
+            blocked: true,
+            error: 'Konten sudah diarsipkan dan tidak dapat diubah.',
+            errors: {},
+            content: existing,
+        };
+    }
+
+    const errors = validateContentForm(form);
+    if (Object.keys(errors).length > 0) {
+        return {
+            saved: false,
+            blocked: false,
+            error: 'Konten gagal disimpan. Lengkapi kolom wajib di bawah lalu coba simpan lagi.',
+            errors,
+            content: existing,
+        };
+    }
+
+    const payload = buildContentPayload(form);
+    let updated = {
+        ...existing,
+        ...payload,
+        upload_date: existing.upload_date,
+        deadline_state: existing.deadline_state,
+        deadline_note: existing.deadline_note,
+    };
+
+    if (form.editor_account_id !== existing.editor_account_id) {
+        updated = applyEditorAssignment(updated, form.editor_account_id, editorCandidates);
+    }
+    updated = applyCreativeStatus(updated, form.creative_status, options.creativeStatuses ?? []);
+    updated = applyTalentUpdate(updated, form.talent_name, form.talent_status);
+
+    const nextLink = String(form.link ?? '').trim();
+    if (nextLink !== (existing.link ?? '')) {
+        updated = applyResultLink(updated, nextLink, timestamp);
+    }
+
+    if (form.upload_date && form.upload_date !== (existing.upload_date ?? '')) {
+        const dlResult = applyDeadlineUpdate(
+            updated,
+            form.upload_date,
+            form.deadline_reason,
+            actor,
+            timestamp,
+            referenceDate,
+        );
+        if (dlResult.changed) {
+            updated = dlResult.content;
+        }
+    }
+
+    return {
+        saved: true,
+        blocked: false,
+        error: null,
+        errors: {},
+        content: updated,
     };
 }
