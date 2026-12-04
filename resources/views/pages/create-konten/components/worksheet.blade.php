@@ -767,16 +767,6 @@
                                             Edit
                                         </button>
                                     </template>
-                                    <template x-if="item.archived">
-                                        <button
-                                            type="button"
-                                            @click="openDetail(item.id)"
-                                            class="font-medium hover:underline"
-                                            :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'"
-                                        >
-                                            Detail
-                                        </button>
-                                    </template>
                                 </td>
                             </tr>
                         </template>
@@ -994,11 +984,6 @@
                         <template x-if="!item.archived">
                             <button type="button" @click="openEdit(item)" class="font-semibold" :class="darkMode ? 'text-[#E8EDF2]' : 'text-[#17212B]'">
                                 Edit
-                            </button>
-                        </template>
-                        <template x-if="item.archived">
-                            <button type="button" @click="openDetail(item.id)" class="font-medium" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">
-                                Detail
                             </button>
                         </template>
                     </div>
