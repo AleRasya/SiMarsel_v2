@@ -9,10 +9,11 @@ const decode = (query) => decodeURIComponent(query);
 
 const ALPINE_STUB = 'export default { data() {} };';
 
-async function mountDashboard({ search = '', apps = [{ id: 'app:1', label: 'JadiASN' }] } = {}) {
+async function mountDashboard({ search = '', apps = [{ id: 'app:1', label: 'JadiASN' }], onPanelFetch = null } = {}) {
     const listeners = new Map();
     const dispatched = [];
     const replaceCalls = [];
+    const fetchCalls = [];
     let currentUrl = `/creative-desk/dashboard${search}`;
 
     class FakeCustomEvent {
@@ -58,17 +59,26 @@ async function mountDashboard({ search = '', apps = [{ id: 'app:1', label: 'Jadi
         querySelector: () => ({ content: 'csrf-token' }),
     };
 
-    const fetchStub = async () => ({
-        ok: true,
-        status: 200,
-        json: async () => ({ data: { apps, types: ['Video', 'Carousel', 'Singlepost'] } }),
-    });
+    const fetchStub = async (url) => {
+        fetchCalls.push(url);
+        if (url === '/api/creative-desk/dashboard/filters') {
+            return {
+                ok: true,
+                status: 200,
+                json: async () => ({ data: { apps, types: ['Video', 'Carousel', 'Singlepost'] } }),
+            };
+        }
 
-    const mod = await loadCreativeDeskModule(
-        'dashboard.js',
-        { window: windowStub, document: documentStub, CustomEvent: FakeCustomEvent, fetch: fetchStub },
-        { alpinejs: ALPINE_STUB },
-    );
+        if (onPanelFetch) {
+            return onPanelFetch(url);
+        }
+
+        return { ok: true, status: 200, json: async () => ({ data: {} }) };
+    };
+
+    const globals = { window: windowStub, document: documentStub, CustomEvent: FakeCustomEvent, fetch: fetchStub };
+    const apiMod = await loadCreativeDeskModule('api.js', globals);
+    const mod = await loadCreativeDeskModule('dashboard.js', globals, { alpinejs: ALPINE_STUB });
 
     const watchers = [];
     const vm = mod.createCreativeDeskDashboard(today);
@@ -94,13 +104,27 @@ async function mountDashboard({ search = '', apps = [{ id: 'app:1', label: 'Jadi
     return {
         vm,
         mod,
+        apiMod,
         windowStub,
         dispatched,
         replaceCalls,
+        fetchCalls,
         flushWatchers,
         getUrl: () => currentUrl,
         emit422(error) {
             windowStub.dispatchEvent(new FakeCustomEvent(mod.FILTER_ERROR_EVENT, { detail: error }));
+        },
+        async requestPanel(path = 'deadlines') {
+            const latestFilter = dispatched.filter((e) => e.type === mod.FILTER_EVENT).at(-1)?.detail?.filter;
+            try {
+                return await apiMod.fetchDashboard(path, latestFilter);
+            } catch (error) {
+                const described = apiMod.describeError(error);
+                if (described.kind === 'validation') {
+                    windowStub.dispatchEvent(new FakeCustomEvent(mod.FILTER_ERROR_EVENT, { detail: described }));
+                }
+                return described;
+            }
         },
     };
 }
@@ -254,6 +278,74 @@ test('422 unavailable App shows concise message, keeps selection and URL intact,
     assert.equal(ctx.vm.app, null);
     assert.equal(ctx.vm.appLabel, 'Semua Apps');
     assert.equal(ctx.getUrl(), '/creative-desk/dashboard');
+    ctx.vm.destroy();
+});
+
+test('date_from without date_to is sent to backend, surfaces 422 without resetting filter or URL, and recovers on fix/reset', async () => {
+    const search = '?date_from=2026-02-01';
+    const ctx = await mountDashboard({
+        search,
+        onPanelFetch: () => ({
+            ok: false,
+            status: 422,
+            json: async () => ({ message: 'Tanggal akhir wajib diisi.', errors: { date_to: ['Tanggal akhir wajib diisi.'] } }),
+        }),
+    });
+
+    await ctx.requestPanel('deadlines');
+
+    const panelCalls = ctx.fetchCalls.filter((url) => url.startsWith('/api/creative-desk/dashboard/deadlines'));
+    assert.equal(panelCalls.length, 1);
+    assert.equal(decode(panelCalls[0]), '/api/creative-desk/dashboard/deadlines?date_from=2026-02-01');
+    assert.equal(ctx.vm.periodError, 'Tanggal akhir tidak valid.');
+    assert.equal(ctx.vm.hasFilterError, true);
+    assert.equal(ctx.vm.from, '2026-02-01');
+    assert.equal(ctx.vm.to, '');
+    assert.equal(ctx.replaceCalls.length, 0);
+    assert.equal(ctx.getUrl(), `/creative-desk/dashboard${search}`);
+    assert.equal(ctx.vm.activeFilters, 1);
+
+    ctx.vm.reset();
+    ctx.flushWatchers();
+
+    assert.equal(ctx.vm.periodError, null);
+    assert.equal(ctx.vm.from, defaults.from);
+    assert.equal(ctx.vm.to, defaults.to);
+    assert.equal(ctx.getUrl(), '/creative-desk/dashboard');
+    ctx.vm.destroy();
+});
+
+test('date_to without date_from is sent to backend, surfaces 422 without resetting filter or URL, and recovers on fix/reset', async () => {
+    const search = '?date_to=2026-02-28';
+    const ctx = await mountDashboard({
+        search,
+        onPanelFetch: () => ({
+            ok: false,
+            status: 422,
+            json: async () => ({ message: 'Tanggal mulai wajib diisi.', errors: { date_from: ['Tanggal mulai wajib diisi.'] } }),
+        }),
+    });
+
+    await ctx.requestPanel('deadlines');
+
+    const panelCalls = ctx.fetchCalls.filter((url) => url.startsWith('/api/creative-desk/dashboard/deadlines'));
+    assert.equal(panelCalls.length, 1);
+    assert.equal(decode(panelCalls[0]), '/api/creative-desk/dashboard/deadlines?date_to=2026-02-28');
+    assert.equal(ctx.vm.periodError, 'Tanggal mulai tidak valid.');
+    assert.equal(ctx.vm.hasFilterError, true);
+    assert.equal(ctx.vm.from, '');
+    assert.equal(ctx.vm.to, '2026-02-28');
+    assert.equal(ctx.replaceCalls.length, 0);
+    assert.equal(ctx.getUrl(), `/creative-desk/dashboard${search}`);
+    assert.equal(ctx.vm.activeFilters, 1);
+
+    ctx.vm.selectPreset('last_month');
+    ctx.flushWatchers();
+
+    assert.equal(ctx.vm.periodError, null);
+    assert.equal(ctx.vm.from, '2026-11-01');
+    assert.equal(ctx.vm.to, '2026-11-30');
+    assert.equal(decode(ctx.getUrl()), '/creative-desk/dashboard?date_from=2026-11-01&date_to=2026-11-30');
     ctx.vm.destroy();
 });
 

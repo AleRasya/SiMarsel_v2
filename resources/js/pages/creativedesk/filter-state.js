@@ -52,17 +52,6 @@ export function toUrlQuery(state, defaults) {
         filter.dateFrom = filter.dateTo = null;
     }
 
-    // Preserve a half-specified range (e.g. only date_from in URL) without throwing client-side.
-    if (Boolean(filter.dateFrom) !== Boolean(filter.dateTo)) {
-        const params = new URLSearchParams();
-        if (filter.dateFrom) params.set('date_from', filter.dateFrom);
-        if (filter.dateTo) params.set('date_to', filter.dateTo);
-        for (const app of filter.apps) params.append('apps[]', app);
-        for (const type of filter.types) params.append('types[]', type);
-
-        return params.toString();
-    }
-
     return toQueryString(filter);
 }
 
