@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\CreativeDesk;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\CreativeDesk\UpdateContentDeadlineRequest;
 use App\Http\Requests\CreativeDesk\UpdateContentEditorRequest;
 use App\Http\Requests\CreativeDesk\UpdateContentResultLinkRequest;
 use App\Http\Requests\CreativeDesk\UpdateContentTalentRequest;
@@ -58,6 +59,18 @@ class ContentWorkflowController extends Controller
         $updated = $this->workflowService->updateResultLink(
             $content,
             $request->validated('link'),
+            $request->user(),
+        );
+
+        return ContentWorkflowResource::make($updated);
+    }
+
+    public function updateDeadline(UpdateContentDeadlineRequest $request, Content $content): ContentWorkflowResource
+    {
+        $updated = $this->workflowService->updateDeadline(
+            $content,
+            $request->validated('upload_date'),
+            $request->validated('reason'),
             $request->user(),
         );
 

@@ -385,11 +385,14 @@ Mengklasifikasikan dan menghitung konten aktif berdasarkan deadline (`contents.u
 
 - Deadline di atas `today + 3` tidak masuk ke ketiga kategori tersebut.
 - **Aturan prioritas Trend/Urgent (D3):** konten berprioritas `Trend` (`priority:2`) dan `Urgent` (`priority:3`) tidak dikecualikan dari ketiga kategori monitoring deadline ini. Pengecualian Trend/Urgent hanya berlaku untuk keterlambatan per tahap (skrip H-3, edit H-1) di luar scope endpoint ini; konten Trend/Urgent yang melewati `upload_date` dan belum tayang tetap masuk `Overdue`.
-- **Tanggal acuan filter periode (D4):** filter periode (`current_month`, `month`, atau `date_range`) diterapkan pada `contents.upload_date`. Jumlah tiap kategori adalah irisan antara rentang kategori dan periode filter aktif. Contoh: jika filter `month=2026-11` dijalankan saat hari ini `2026-12-01`, maka `upcoming` dan `due_today` bernilai `0` (dengan `deadline_from: null` dan `deadline_to: null`), sedangkan `overdue` menghitung konten ber-deadline November 2026 yang belum tayang (`deadline_from: "2026-11-01"`, `deadline_to: "2026-11-30"`).
+- **Tanggal acuan filter periode (D4 & `SAV-56`):**
+  - Untuk `Upcoming` dan `Due Today`, filter periode (`current_month`, `month`, atau `date_range`) diterapkan pada `contents.upload_date`. Jumlah tiap kategori adalah irisan antara rentang kategori dan periode filter aktif (`deadline_from` dan `deadline_to` bernilai `null` jika irisan kosong).
+  - Untuk `Overdue`, perhitungan **tidak dibatasi oleh filter periode** agar tunggakan belum tayang dari periode sebelumnya (misalnya deadline November saat Dashboard membuka Desember) tetap terlihat. `Overdue` menghitung seluruh konten belum tayang (`published_date IS NULL`) dan tidak diarsipkan (`archived = false`) dengan `contents.upload_date < today`.
+  - Contoh: saat hari ini `2026-12-01` dengan filter default `month=2026-12`, konten ber-deadline November 2026 yang belum tayang dan tidak diarsipkan tetap masuk `overdue` (`deadline_from: null`, `deadline_to: "2026-11-30"`). Jika filter diubah ke `month=2026-11`, `upcoming` dan `due_today` bernilai `0` (`deadline_from: null`, `deadline_to: null`), sedangkan `overdue` tetap menghitung seluruh tunggakan sebelum `2026-12-01`.
 - **Deadline kosong:** konten dengan `contents.upload_date IS NULL` tidak masuk kategori mana pun.
 - **Konten arsip dan akun nonaktif:** konten dengan `contents.archived = true` dikecualikan; konten milik Editor nonaktif (`accounts.is_active = false`) tetap dihitung.
-- **Filter yang berlaku:** seluruh parameter kontrak filter bersama (`month`, `date_from`/`date_to`, `apps[]`, `types[]`, `statuses[]`, `division_ids[]`, `editor_ids[]`) diterapkan melalui `contentsQuery`.
-- **Konteks drilldown (`SAV-9`):** setiap kategori selalu dikembalikan dengan urutan `upcoming`, `due_today`, `overdue` beserta `deadline_from` dan `deadline_to` (rentang `upload_date` efektif hasil irisan kategori dan periode, bernilai `null` jika irisan kosong) serta blok `filter`.
+- **Filter yang berlaku:** seluruh filter dimensi (`apps[]`, `types[]`, `statuses[]`, `division_ids[]`, `editor_ids[]`) tetap berlaku pada ketiga kategori (`Upcoming`, `Due Today`, dan `Overdue`) melalui `contentsQuery`. Filter periode (`month`, `date_from`/`date_to`) hanya membatasi `Upcoming` dan `Due Today`.
+- **Konteks drilldown (`SAV-9`):** setiap kategori selalu dikembalikan dengan urutan `upcoming`, `due_today`, `overdue` beserta `deadline_from`, `deadline_to`, dan blok `filter`. Untuk `upcoming` dan `due_today`, `deadline_from`/`deadline_to` adalah rentang `upload_date` efektif hasil irisan kategori dan periode (`null` jika irisan kosong). Untuk `overdue`, `deadline_from` selalu `null` (batas bawah terbuka ke periode sebelumnya) dan `deadline_to` selalu `today - 1`; FE (`SAV-24`/`SAV-25`/`SAV-33`) jangan menganggap `deadline_from: null` pada `overdue` sebagai irisan kosong selama `deadline_to` terisi.
 
 ### Contoh Request
 
@@ -400,7 +403,7 @@ Accept: application/json
 
 ### Contoh Response 200 OK (Normal, `today = 2026-12-01`, Default Bulan Berjalan)
 
-Pada contoh ini `overdue` memiliki `deadline_from: null` dan `deadline_to: null` karena periode bulan berjalan dimulai pada `2026-12-01` (tidak beririsan dengan tanggal sebelum hari ini):
+Pada contoh ini `overdue` tetap menghitung tunggakan belum tayang dari periode sebelumnya dengan `deadline_from: null` dan `deadline_to: "2026-11-30"` meskipun periode aktif dimulai pada `2026-12-01`:
 
 ```json
 {
@@ -440,9 +443,9 @@ Pada contoh ini `overdue` memiliki `deadline_from: null` dan `deadline_to: null`
             {
                 "key": "overdue",
                 "label": "Overdue",
-                "count": 0,
+                "count": 3,
                 "deadline_from": null,
-                "deadline_to": null
+                "deadline_to": "2026-11-30"
             }
         ]
     }
@@ -450,6 +453,8 @@ Pada contoh ini `overdue` memiliki `deadline_from: null` dan `deadline_to: null`
 ```
 
 ### Contoh Response 200 OK (Filter Bulan Lalu, `month=2026-11`, `today = 2026-12-01`)
+
+`upcoming` dan `due_today` bernilai `0` karena berada di luar `2026-11`, sedangkan `overdue` tetap menghitung seluruh tunggakan sebelum `2026-12-01` tanpa batas awal periode:
 
 ```json
 {
@@ -490,7 +495,7 @@ Pada contoh ini `overdue` memiliki `deadline_from: null` dan `deadline_to: null`
                 "key": "overdue",
                 "label": "Overdue",
                 "count": 4,
-                "deadline_from": "2026-11-01",
+                "deadline_from": null,
                 "deadline_to": "2026-11-30"
             }
         ]
@@ -542,7 +547,7 @@ Saat tidak ada konten yang memenuhi filter, endpoint tetap mengembalikan **200 O
                 "label": "Overdue",
                 "count": 0,
                 "deadline_from": null,
-                "deadline_to": null
+                "deadline_to": "2026-11-30"
             }
         ]
     }
@@ -560,7 +565,7 @@ Mengelompokkan dan menghitung konten aktif di antrean produksi ke dalam lima tah
 
 ### Aturan Pengelompokan dan Cakupan Antrean
 
-- **Tanggal acuan periode (`date_basis: "upload_date"`, `date_basis_fallback: "created_date"`):** periode difilter berdasarkan `contents.upload_date` di dalam rentang periode (dasar periode yang sama dengan endpoint `deadlines`). Apabila `contents.upload_date IS NULL`, periode memakai `contents.created_date` di dalam rentang periode agar draft tanpa deadline tetap muncul di kelompok `Skrip`. Contoh untuk filter `month=2026-12`:
+- **Tanggal acuan periode (`date_basis: "upload_date"`, `date_basis_fallback: "created_date"`):** periode difilter berdasarkan `contents.upload_date` di dalam rentang periode (dasar periode yang sama dengan `Upcoming` dan `Due Today` pada endpoint `deadlines`). Apabila `contents.upload_date IS NULL`, periode memakai `contents.created_date` di dalam rentang periode agar draft tanpa deadline tetap muncul di kelompok `Skrip`. Contoh untuk filter `month=2026-12`:
   - konten yang dibuat `2026-11-25` dengan deadline `2026-12-03` masuk antrean `month=2026-12`;
   - draft tanpa deadline (`upload_date = NULL`) yang dibuat `2026-12-02` juga masuk antrean `month=2026-12`.
 - **Publikasi dan kondisi keluar antrean:** hanya `contents.published_date` (`published_date IS NOT NULL`) yang menentukan konten sudah tayang dan keluar dari antrean. Kolom `published_url` dan `published_by` tidak dipakai untuk mengeluarkan konten dari antrean. Konten arsip (`contents.archived = true`) juga dikecualikan.

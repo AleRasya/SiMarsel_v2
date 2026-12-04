@@ -95,7 +95,7 @@ class CreativeDeskDashboardDeadlineTest extends TestCase
                     'label' => 'Overdue',
                     'count' => 0,
                     'deadline_from' => null,
-                    'deadline_to' => null,
+                    'deadline_to' => '2026-11-30',
                 ],
             ]);
     }
@@ -135,7 +135,7 @@ class CreativeDeskDashboardDeadlineTest extends TestCase
                     'key' => 'overdue',
                     'label' => 'Overdue',
                     'count' => 2,
-                    'deadline_from' => '2026-12-01',
+                    'deadline_from' => null,
                     'deadline_to' => '2026-12-09',
                 ],
             ]);
@@ -156,6 +156,8 @@ class CreativeDeskDashboardDeadlineTest extends TestCase
 
         $this->assertSame('2026-12-10', $beforeMidnight['today']);
         $this->assertSame([1, 1, 0], array_column($beforeMidnight['categories'], 'count'));
+        $this->assertNull($beforeMidnight['categories'][2]['deadline_from']);
+        $this->assertSame('2026-12-09', $beforeMidnight['categories'][2]['deadline_to']);
 
         $this->travelTo(CarbonImmutable::create(2026, 12, 11, 0, 0, 0, 'Asia/Jakarta'));
 
@@ -166,6 +168,8 @@ class CreativeDeskDashboardDeadlineTest extends TestCase
 
         $this->assertSame('2026-12-11', $afterMidnight['today']);
         $this->assertSame([1, 1, 1], array_column($afterMidnight['categories'], 'count'));
+        $this->assertNull($afterMidnight['categories'][2]['deadline_from']);
+        $this->assertSame('2026-12-10', $afterMidnight['categories'][2]['deadline_to']);
     }
 
     public function test_published_contents_are_excluded_from_all_categories(): void
@@ -222,7 +226,86 @@ class CreativeDeskDashboardDeadlineTest extends TestCase
         $this->assertCategoryCounts(['upcoming' => 0, 'due_today' => 0, 'overdue' => 0]);
     }
 
-    public function test_previous_month_period_filter_only_counts_overdue_deadlines_in_that_month(): void
+    public function test_overdue_includes_unpublished_backlog_from_previous_periods_when_viewing_december(): void
+    {
+        $this->travelTo(CarbonImmutable::create(2026, 12, 1, 10, 0, 0, 'Asia/Jakarta'));
+
+        $this->insertContent(['title' => 'Tunggakan Okt', 'upload_date' => '2026-10-15']);
+        $this->insertContent(['title' => 'Tunggakan Nov awal', 'upload_date' => '2026-11-01']);
+        $this->insertContent(['title' => 'Tunggakan Nov akhir', 'upload_date' => '2026-11-30']);
+        $this->insertContent(['title' => 'Nov sudah tayang', 'upload_date' => '2026-11-20', 'published_date' => '2026-11-21']);
+        $this->insertContent(['title' => 'Nov diarsipkan', 'upload_date' => '2026-11-25', 'archived' => true]);
+        $this->insertContent(['title' => 'Nov tanpa deadline', 'created_date' => '2026-11-10', 'upload_date' => null]);
+        $this->insertContent(['title' => 'Due today Des 1', 'upload_date' => '2026-12-01']);
+        $this->insertContent(['title' => 'Upcoming Des 2', 'upload_date' => '2026-12-02']);
+        $this->insertContent(['title' => 'Upcoming Des 4', 'upload_date' => '2026-12-04']);
+        $this->insertContent(['title' => 'Luar batas Des 5', 'upload_date' => '2026-12-05']);
+
+        $expectedCategories = [
+            [
+                'key' => 'upcoming',
+                'label' => 'Upcoming',
+                'count' => 2,
+                'deadline_from' => '2026-12-02',
+                'deadline_to' => '2026-12-04',
+            ],
+            [
+                'key' => 'due_today',
+                'label' => 'Due Today',
+                'count' => 1,
+                'deadline_from' => '2026-12-01',
+                'deadline_to' => '2026-12-01',
+            ],
+            [
+                'key' => 'overdue',
+                'label' => 'Overdue',
+                'count' => 3,
+                'deadline_from' => null,
+                'deadline_to' => '2026-11-30',
+            ],
+        ];
+
+        $this->actingAs($this->admin)
+            ->getJson(self::ENDPOINT)
+            ->assertOk()
+            ->assertJsonPath('data.today', '2026-12-01')
+            ->assertJsonPath('data.categories', $expectedCategories);
+
+        $this->actingAs($this->admin)
+            ->getJson(self::ENDPOINT.'?month=2026-12')
+            ->assertOk()
+            ->assertJsonPath('data.categories', $expectedCategories);
+
+        // Future period still surfaces existing overdue backlog while Upcoming and Due Today remain 0.
+        $this->actingAs($this->admin)
+            ->getJson(self::ENDPOINT.'?month=2027-01')
+            ->assertOk()
+            ->assertJsonPath('data.categories', [
+                [
+                    'key' => 'upcoming',
+                    'label' => 'Upcoming',
+                    'count' => 0,
+                    'deadline_from' => null,
+                    'deadline_to' => null,
+                ],
+                [
+                    'key' => 'due_today',
+                    'label' => 'Due Today',
+                    'count' => 0,
+                    'deadline_from' => null,
+                    'deadline_to' => null,
+                ],
+                [
+                    'key' => 'overdue',
+                    'label' => 'Overdue',
+                    'count' => 3,
+                    'deadline_from' => null,
+                    'deadline_to' => '2026-11-30',
+                ],
+            ]);
+    }
+
+    public function test_period_filters_keep_all_overdue_while_scoping_upcoming_and_due_today(): void
     {
         $this->travelTo(CarbonImmutable::create(2026, 12, 1, 10, 0, 0, 'Asia/Jakarta'));
 
@@ -231,6 +314,7 @@ class CreativeDeskDashboardDeadlineTest extends TestCase
         $this->insertContent(['title' => 'Deadline Okt 31', 'upload_date' => '2026-10-31']);
         $this->insertContent(['title' => 'Deadline Des 1', 'upload_date' => '2026-12-01']);
         $this->insertContent(['title' => 'Deadline Des 2', 'upload_date' => '2026-12-02']);
+        $this->insertContent(['title' => 'Deadline Des 3', 'upload_date' => '2026-12-03']);
 
         $this->actingAs($this->admin)
             ->getJson(self::ENDPOINT.'?month=2026-11')
@@ -254,13 +338,13 @@ class CreativeDeskDashboardDeadlineTest extends TestCase
                 [
                     'key' => 'overdue',
                     'label' => 'Overdue',
-                    'count' => 2,
-                    'deadline_from' => '2026-11-01',
+                    'count' => 3,
+                    'deadline_from' => null,
                     'deadline_to' => '2026-11-30',
                 ],
             ]);
 
-        // Custom date range straddling month boundary intersects all three categories.
+        // Custom date range scopes Upcoming (Des 2 only, excluding Des 3) and Due Today, while Overdue includes all backlog.
         $this->actingAs($this->admin)
             ->getJson(self::ENDPOINT.'?date_from=2026-11-28&date_to=2026-12-02')
             ->assertOk()
@@ -282,9 +366,68 @@ class CreativeDeskDashboardDeadlineTest extends TestCase
                 [
                     'key' => 'overdue',
                     'label' => 'Overdue',
-                    'count' => 1,
-                    'deadline_from' => '2026-11-28',
+                    'count' => 3,
+                    'deadline_from' => null,
                     'deadline_to' => '2026-11-30',
+                ],
+            ]);
+
+        // Custom date range starting after today excludes Due Today and earlier Upcoming days, while Overdue stays unbounded.
+        $this->actingAs($this->admin)
+            ->getJson(self::ENDPOINT.'?date_from=2026-12-03&date_to=2026-12-10')
+            ->assertOk()
+            ->assertJsonPath('data.categories', [
+                [
+                    'key' => 'upcoming',
+                    'label' => 'Upcoming',
+                    'count' => 1,
+                    'deadline_from' => '2026-12-03',
+                    'deadline_to' => '2026-12-04',
+                ],
+                [
+                    'key' => 'due_today',
+                    'label' => 'Due Today',
+                    'count' => 0,
+                    'deadline_from' => null,
+                    'deadline_to' => null,
+                ],
+                [
+                    'key' => 'overdue',
+                    'label' => 'Overdue',
+                    'count' => 3,
+                    'deadline_from' => null,
+                    'deadline_to' => '2026-11-30',
+                ],
+            ]);
+
+        // Mid-month with previous month filter still counts current-month overdue items before today.
+        $this->travelTo(CarbonImmutable::create(2026, 12, 10, 10, 0, 0, 'Asia/Jakarta'));
+
+        $this->actingAs($this->admin)
+            ->getJson(self::ENDPOINT.'?month=2026-11')
+            ->assertOk()
+            ->assertJsonPath('data.today', '2026-12-10')
+            ->assertJsonPath('data.categories', [
+                [
+                    'key' => 'upcoming',
+                    'label' => 'Upcoming',
+                    'count' => 0,
+                    'deadline_from' => null,
+                    'deadline_to' => null,
+                ],
+                [
+                    'key' => 'due_today',
+                    'label' => 'Due Today',
+                    'count' => 0,
+                    'deadline_from' => null,
+                    'deadline_to' => null,
+                ],
+                [
+                    'key' => 'overdue',
+                    'label' => 'Overdue',
+                    'count' => 6,
+                    'deadline_from' => null,
+                    'deadline_to' => '2026-12-09',
                 ],
             ]);
     }
@@ -353,12 +496,30 @@ class CreativeDeskDashboardDeadlineTest extends TestCase
         ]);
 
         $this->insertContent([
+            'title' => 'Tunggakan Nov CRT nonaktif',
+            'app' => 'app:1',
+            'type' => 'Video',
+            'creative_status' => 'creative:2',
+            'editor_account_id' => $inactiveCreative->id,
+            'upload_date' => '2026-11-25',
+        ]);
+
+        $this->insertContent([
+            'title' => 'Tunggakan Nov MKT Carousel',
+            'app' => 'app:2',
+            'type' => 'Carousel',
+            'creative_status' => 'creative:1',
+            'editor_account_id' => $marketingAccount->id,
+            'upload_date' => '2026-11-28',
+        ]);
+
+        $this->insertContent([
             'title' => 'Konten arsip tidak dihitung',
             'app' => 'app:1',
             'type' => 'Video',
             'creative_status' => 'creative:1',
             'editor_account_id' => $activeCreative->id,
-            'upload_date' => '2026-12-09',
+            'upload_date' => '2026-11-29',
             'archived' => true,
         ]);
 
@@ -385,24 +546,24 @@ class CreativeDeskDashboardDeadlineTest extends TestCase
         ]);
 
         $this->assertCategoryCounts(
-            ['upcoming' => 0, 'due_today' => 1, 'overdue' => 1],
-            '?apps[]=app:1',
+            ['upcoming' => 0, 'due_today' => 1, 'overdue' => 2],
+            '?month=2026-12&apps[]=app:1',
         );
         $this->assertCategoryCounts(
-            ['upcoming' => 1, 'due_today' => 0, 'overdue' => 0],
-            '?types[]=Carousel',
+            ['upcoming' => 1, 'due_today' => 0, 'overdue' => 1],
+            '?month=2026-12&types[]=Carousel',
         );
         $this->assertCategoryCounts(
-            ['upcoming' => 1, 'due_today' => 1, 'overdue' => 0],
-            '?statuses[]=creative:1',
+            ['upcoming' => 1, 'due_today' => 1, 'overdue' => 1],
+            '?month=2026-12&statuses[]=creative:1',
         );
         $this->assertCategoryCounts(
-            ['upcoming' => 0, 'due_today' => 1, 'overdue' => 1],
-            '?division_ids[]='.$creative->id,
+            ['upcoming' => 0, 'due_today' => 1, 'overdue' => 2],
+            '?month=2026-12&division_ids[]='.$creative->id,
         );
         $this->assertCategoryCounts(
-            ['upcoming' => 0, 'due_today' => 0, 'overdue' => 1],
-            '?editor_ids[]='.$inactiveCreative->id,
+            ['upcoming' => 0, 'due_today' => 0, 'overdue' => 2],
+            '?month=2026-12&editor_ids[]='.$inactiveCreative->id,
         );
     }
 
@@ -432,6 +593,9 @@ class CreativeDeskDashboardDeadlineTest extends TestCase
         ]);
 
         $rows = [
+            ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:1', 'editor_account_id' => $editorOne->id, 'upload_date' => '2026-11-20', 'published_date' => null, 'archived' => false, 'priority' => 'priority:1'],
+            ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:1', 'editor_account_id' => $editorOne->id, 'upload_date' => '2026-11-18', 'published_date' => '2026-11-19', 'archived' => false, 'priority' => 'priority:1'],
+            ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:1', 'editor_account_id' => $editorOne->id, 'upload_date' => '2026-11-19', 'published_date' => null, 'archived' => true, 'priority' => 'priority:1'],
             ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:1', 'editor_account_id' => $editorOne->id, 'upload_date' => '2026-12-10', 'published_date' => null, 'archived' => false, 'priority' => 'priority:3'],
             ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:1', 'editor_account_id' => $editorTwo->id, 'upload_date' => '2026-12-14', 'published_date' => null, 'archived' => false, 'priority' => 'priority:2'],
             ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:1', 'editor_account_id' => $editorOne->id, 'upload_date' => '2026-12-15', 'published_date' => null, 'archived' => false, 'priority' => 'priority:1'],
@@ -458,15 +622,13 @@ class CreativeDeskDashboardDeadlineTest extends TestCase
         // Independent SQL baseline directly on contents until Worksheet endpoints (SAV-11 / SAV-51) exist on dev.
         $sqlRow = DB::selectOne(
             "SELECT
-                COALESCE(SUM(CASE WHEN c.upload_date BETWEEN '2026-12-16' AND '2026-12-18' THEN 1 ELSE 0 END), 0) AS upcoming,
-                COALESCE(SUM(CASE WHEN c.upload_date = '2026-12-15' THEN 1 ELSE 0 END), 0) AS due_today,
+                COALESCE(SUM(CASE WHEN c.upload_date >= '2026-12-01' AND c.upload_date < '2027-01-01' AND c.upload_date BETWEEN '2026-12-16' AND '2026-12-18' THEN 1 ELSE 0 END), 0) AS upcoming,
+                COALESCE(SUM(CASE WHEN c.upload_date >= '2026-12-01' AND c.upload_date < '2027-01-01' AND c.upload_date = '2026-12-15' THEN 1 ELSE 0 END), 0) AS due_today,
                 COALESCE(SUM(CASE WHEN c.upload_date < '2026-12-15' THEN 1 ELSE 0 END), 0) AS overdue
             FROM contents c
             WHERE c.archived = 0
               AND c.upload_date IS NOT NULL
               AND c.published_date IS NULL
-              AND c.upload_date >= '2026-12-01'
-              AND c.upload_date < '2027-01-01'
               AND c.app = 'app:1'
               AND c.type = 'Video'
               AND c.creative_status = 'creative:1'
@@ -484,7 +646,7 @@ class CreativeDeskDashboardDeadlineTest extends TestCase
             'overdue' => (int) $sqlRow->overdue,
         ];
 
-        $this->assertSame(['upcoming' => 2, 'due_today' => 1, 'overdue' => 2], $expected);
+        $this->assertSame(['upcoming' => 2, 'due_today' => 1, 'overdue' => 3], $expected);
         $this->assertSame($expected, $apiCounts);
     }
 

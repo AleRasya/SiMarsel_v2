@@ -10,8 +10,6 @@ class CreativeDeskDashboardDeadlineService
 {
     public const UPCOMING_DAYS = 3;
 
-    private const DEADLINE_DATE_COLUMN = 'upload_date';
-
     public function __construct(private CreativeDeskDashboardRepository $repository) {}
 
     /**
@@ -25,27 +23,50 @@ class CreativeDeskDashboardDeadlineService
         $todayDate = $today->toDateString();
         $upcomingStart = $today->addDay();
         $upcomingEnd = $today->addDays(self::UPCOMING_DAYS);
-        $overdueEnd = $today->subDay();
-
-        // Trend/Urgent contents are not excluded from deadline monitoring; only unpublished contents with upload_date are counted.
-        $counts = $this->repository
-            ->contentsQuery($filter, dateColumn: self::DEADLINE_DATE_COLUMN)
-            ->whereNotNull('contents.upload_date')
-            ->whereNull('contents.published_date')
-            ->selectRaw(
-                'COALESCE(SUM(CASE WHEN contents.upload_date >= ? AND contents.upload_date <= ? THEN 1 ELSE 0 END), 0) as upcoming_count, '.
-                'COALESCE(SUM(CASE WHEN contents.upload_date = ? THEN 1 ELSE 0 END), 0) as due_today_count, '.
-                'COALESCE(SUM(CASE WHEN contents.upload_date < ? THEN 1 ELSE 0 END), 0) as overdue_count',
-                [$upcomingStart->toDateString(), $upcomingEnd->toDateString(), $todayDate, $todayDate],
-            )
-            ->first();
+        $overdueEndDate = $today->subDay()->toDateString();
 
         $periodFrom = $filter->startAt->startOfDay();
         $periodTo = $filter->endAt->startOfDay();
 
-        [$upcomingFrom, $upcomingTo] = $this->intersectRange($periodFrom, $periodTo, $upcomingStart, $upcomingEnd);
-        [$dueTodayFrom, $dueTodayTo] = $this->intersectRange($periodFrom, $periodTo, $today, $today);
-        [$overdueFrom, $overdueTo] = $this->intersectRange($periodFrom, $periodTo, null, $overdueEnd);
+        [$upcomingFromDate, $upcomingToDate] = $this->intersectRange($periodFrom, $periodTo, $upcomingStart, $upcomingEnd);
+        [$dueTodayFromDate, $dueTodayToDate] = $this->intersectRange($periodFrom, $periodTo, $today, $today);
+
+        $upcomingFrom = $upcomingFromDate?->toDateString();
+        $upcomingTo = $upcomingToDate?->toDateString();
+        $dueTodayFrom = $dueTodayFromDate?->toDateString();
+        $dueTodayTo = $dueTodayToDate?->toDateString();
+
+        $upperBoundExclusive = ($upcomingToDate?->addDay() ?? $dueTodayToDate?->addDay() ?? $today)->toDateString();
+
+        $selectClauses = [];
+        $bindings = [];
+
+        if ($upcomingFrom !== null && $upcomingTo !== null) {
+            $selectClauses[] = 'COALESCE(SUM(CASE WHEN contents.upload_date >= ? AND contents.upload_date <= ? THEN 1 ELSE 0 END), 0) as upcoming_count';
+            $bindings[] = $upcomingFrom;
+            $bindings[] = $upcomingTo;
+        } else {
+            $selectClauses[] = '0 as upcoming_count';
+        }
+
+        if ($dueTodayFrom !== null) {
+            $selectClauses[] = 'COALESCE(SUM(CASE WHEN contents.upload_date = ? THEN 1 ELSE 0 END), 0) as due_today_count';
+            $bindings[] = $todayDate;
+        } else {
+            $selectClauses[] = '0 as due_today_count';
+        }
+
+        $selectClauses[] = 'COALESCE(SUM(CASE WHEN contents.upload_date < ? THEN 1 ELSE 0 END), 0) as overdue_count';
+        $bindings[] = $todayDate;
+
+        // Overdue stays unbounded by period so prior-month backlog remains visible; Trend/Urgent are not excluded.
+        $counts = $this->repository
+            ->contentsQuery($filter, dateColumn: null)
+            ->whereNotNull('contents.upload_date')
+            ->where('contents.upload_date', '<', $upperBoundExclusive)
+            ->whereNull('contents.published_date')
+            ->selectRaw(implode(', ', $selectClauses), $bindings)
+            ->first();
 
         return [
             'filter' => $filter->toArray(),
@@ -71,8 +92,8 @@ class CreativeDeskDashboardDeadlineService
                     'key' => 'overdue',
                     'label' => 'Overdue',
                     'count' => (int) ($counts->overdue_count ?? 0),
-                    'deadline_from' => $overdueFrom,
-                    'deadline_to' => $overdueTo,
+                    'deadline_from' => null,
+                    'deadline_to' => $overdueEndDate,
                 ],
             ],
         ];
@@ -81,21 +102,21 @@ class CreativeDeskDashboardDeadlineService
     /**
      * Effective inclusive date intersection between the active filter period and a category range.
      *
-     * @return array{0: ?string, 1: ?string}
+     * @return array{0: ?CarbonImmutable, 1: ?CarbonImmutable}
      */
     private function intersectRange(
         CarbonImmutable $periodFrom,
         CarbonImmutable $periodTo,
-        ?CarbonImmutable $categoryFrom,
+        CarbonImmutable $categoryFrom,
         CarbonImmutable $categoryTo,
     ): array {
-        $from = $categoryFrom !== null && $categoryFrom->gt($periodFrom) ? $categoryFrom : $periodFrom;
+        $from = $categoryFrom->gt($periodFrom) ? $categoryFrom : $periodFrom;
         $to = $categoryTo->lt($periodTo) ? $categoryTo : $periodTo;
 
         if ($from->gt($to)) {
             return [null, null];
         }
 
-        return [$from->toDateString(), $to->toDateString()];
+        return [$from, $to];
     }
 }
