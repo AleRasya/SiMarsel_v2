@@ -69,7 +69,7 @@
                     <thead class="border-b border-tile-line text-xs" :class="darkMode ? 'bg-[#18212B] text-[#9AA6B2]' : 'bg-[#F0F4F8] text-[#556270]'">
                         <tr>
                             <th scope="col" class="px-5 py-3 text-left font-semibold">Staff</th>
-                            <th scope="col" class="px-3 py-3 text-left font-semibold">Divisi &amp; Tipe</th>
+                            <th scope="col" class="px-3 py-3 text-left font-semibold">Divisi &amp; Jenis KPI</th>
                             <th scope="col" class="px-3 py-3 text-right font-semibold">Target</th>
                             <th scope="col" class="px-3 py-3 text-right font-semibold">Realisasi</th>
                             <th scope="col" class="px-3 py-3 text-left font-semibold">Capaian (%)</th>
@@ -145,7 +145,7 @@
                                 <span
                                     class="font-normal"
                                     :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'"
-                                    x-text="` · ${row.division?.name ?? 'Tanpa divisi'}${row.kpi_type ? ` (${row.kpi_type})` : ''}${row.is_active ? '' : ' · Nonaktif'}`"
+                                    x-text="` · ${row.division?.name ?? 'Tanpa divisi'}${row.kpi_type ? ` · KPI ${row.kpi_type.charAt(0).toUpperCase()}${row.kpi_type.slice(1)}` : ''}${row.is_active ? '' : ' · Nonaktif'}`"
                                 ></span>
                             </p>
                             <p

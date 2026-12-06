@@ -49,12 +49,20 @@
             <div class="rounded-xl border border-tile-line px-4 py-3" :class="darkMode ? 'bg-[#18212B]' : 'bg-[#F0F4F8]'">
                 <dt class="text-xs" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">Selisih / Sisa</dt>
                 <dd class="mt-1 text-base font-bold tabular-nums" :class="darkMode ? 'text-[#E8EDF2]' : 'text-[#17212B]'">
-                    <span
-                        :class="(calendar.difference ?? 0) > 0 ? (darkMode ? 'text-emerald-400' : 'text-emerald-600') : ''"
-                        x-text="formatSigned(calendar.difference) ?? '—'"
-                    ></span>
-                    <span class="mx-1 font-normal" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">/</span>
-                    <span x-text="formatCount(calendar.remaining) ?? '—'"></span>
+                    {{-- Same wording as the Target & capaian panel when neither value exists. --}}
+                    <template x-if="calendar.difference === null && calendar.remaining === null">
+                        <span :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">Belum tersedia</span>
+                    </template>
+                    <template x-if="calendar.difference !== null || calendar.remaining !== null">
+                        <span>
+                            <span
+                                :class="(calendar.difference ?? 0) > 0 ? (darkMode ? 'text-emerald-400' : 'text-emerald-600') : ''"
+                                x-text="formatSigned(calendar.difference) ?? '—'"
+                            ></span>
+                            <span class="mx-1 font-normal" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">/</span>
+                            <span x-text="formatCount(calendar.remaining) ?? '—'"></span>
+                        </span>
+                    </template>
                 </dd>
             </div>
         </dl>
