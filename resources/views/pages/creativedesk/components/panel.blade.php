@@ -5,7 +5,7 @@
     (optional views for the header controls and the ready content), $emptyTitle, $emptyText (optional).
 --}}
 <section
-    x-data="{{ $alpine ?? "{ state: 'pending' }" }}"
+    x-data="{{ $alpine ?? "{ state: 'pending', errorMessage: '' }" }}"
     data-panel="{{ $key }}"
     aria-labelledby="panel-{{ $key }}-title"
     class="min-w-0 rounded-xl border border-tile-line p-4 sm:p-5"
@@ -56,6 +56,12 @@
             <div class="flex flex-col items-center gap-2">
                 <x-icon name="alert" class="size-5" ::class="darkMode ? 'text-[#FF6B8E]' : 'text-[#CF0F47]'" />
                 <p class="text-sm font-bold" :class="darkMode ? 'text-[#E8EDF2]' : 'text-[#17212B]'">{{ $title }} gagal dimuat.</p>
+                <p
+                    x-show="typeof errorMessage === 'string' && errorMessage"
+                    class="max-w-md text-xs"
+                    :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'"
+                    x-text="typeof errorMessage === 'string' ? errorMessage : ''"
+                ></p>
                 <button
                     type="button"
                     class="mt-1 inline-flex h-9 items-center rounded-lg border border-tile-line px-4 text-sm font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
