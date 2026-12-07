@@ -60,8 +60,9 @@
         </template>
     </ul>
 
+    {{-- Unmapped contents still count as active, so "empty" needs total 0, not only five zero groups. --}}
     <p
-        x-show="allZero(groups)"
+        x-show="allZero(groups) && !total"
         class="mt-3 px-2 text-xs"
         :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'"
     >
@@ -69,7 +70,7 @@
     </p>
 
     <p
-        x-show="total !== null && !allZero(groups)"
+        x-show="total > 0"
         class="mt-3 px-2 text-xs tabular-nums"
         :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'"
         x-text="total === null
