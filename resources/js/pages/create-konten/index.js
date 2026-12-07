@@ -1,7 +1,9 @@
 import { showToast } from '../../components/toast';
 import { INITIAL_CONTENTS, INITIAL_OPTIONS } from './fixtures';
 import {
+    applyContentEdit,
     applyCreativeStatus,
+    applyDeadlineUpdate,
     applyEditorAssignment,
     applyResultLink,
     applyTalentUpdate,
@@ -13,7 +15,9 @@ import {
     filterContents,
     formatReadableDate,
     hasActiveFilters,
+    isInitialDeadlineEvent,
     validateContentForm,
+    validateDeadlineChange,
     validateResultLink,
 } from './state';
 
@@ -36,6 +40,7 @@ function createKonten() {
         confirmLeaveOpen: false,
         pendingRowDelete: null,
         openMenu: null,
+        detailEditable: false,
         tableStatusMenu: { open: false, contentId: null, top: 0, left: 0, placeAbove: false },
         workflowState: 'idle',
         workflowError: '',
@@ -43,6 +48,14 @@ function createKonten() {
         linkEditorOpen: false,
         linkDraft: '',
         linkError: '',
+        deadlineModalOpen: false,
+        deadlineDraftDate: '',
+        deadlineDraftReason: '',
+        deadlineErrors: {},
+        deadlineSubmitError: '',
+        deadlineSaving: false,
+        historyState: 'success',
+        historyError: '',
         calendarYear: 2026,
         calendarMonth: 10,
         periodPreset: 'this_month',
@@ -297,6 +310,9 @@ function createKonten() {
         },
 
         openEdit(content) {
+            if (!content || content.archived) {
+                return;
+            }
             this.form = contentToForm(content);
             this.formErrors = {};
             this.formSubmitError = '';
@@ -446,6 +462,130 @@ function createKonten() {
             this.workflowError = '';
         },
 
+        get deadlineRequiresReason() {
+            return Boolean(
+                this.selectedContent?.upload_date &&
+                this.deadlineDraftDate &&
+                this.deadlineDraftDate !== this.selectedContent.upload_date,
+            );
+        },
+
+        get isDeadlineUnchanged() {
+            return Boolean(
+                this.selectedContent?.upload_date &&
+                this.deadlineDraftDate === this.selectedContent.upload_date,
+            );
+        },
+
+        get formDeadlineRequiresReason() {
+            return Boolean(
+                this.form.mode === 'edit' &&
+                this.form.original_upload_date &&
+                this.form.upload_date &&
+                this.form.upload_date !== this.form.original_upload_date,
+            );
+        },
+
+        get formDeadlineUnchanged() {
+            return Boolean(
+                this.form.mode === 'edit' &&
+                this.form.original_upload_date &&
+                this.form.upload_date === this.form.original_upload_date,
+            );
+        },
+
+        openDeadlineModal() {
+            if (!this.selectedContent || this.selectedContent.archived) {
+                return;
+            }
+            this.closeMenus();
+            this.deadlineDraftDate = this.selectedContent.upload_date ?? '';
+            this.deadlineDraftReason = '';
+            this.deadlineErrors = {};
+            this.deadlineSubmitError = '';
+            this.deadlineSaving = false;
+            this.deadlineModalOpen = true;
+        },
+
+        closeDeadlineModal() {
+            if (this.deadlineSaving) {
+                return;
+            }
+            this.deadlineModalOpen = false;
+            this.deadlineDraftDate = '';
+            this.deadlineDraftReason = '';
+            this.deadlineErrors = {};
+            this.deadlineSubmitError = '';
+        },
+
+        saveDeadlineChange() {
+            if (!this.selectedContent || this.selectedContent.archived || this.deadlineSaving) {
+                return;
+            }
+            const validation = validateDeadlineChange(
+                this.selectedContent.upload_date,
+                this.deadlineDraftDate,
+                this.deadlineDraftReason,
+            );
+            if (validation.status === 'unchanged') {
+                this.closeDeadlineModal();
+                return;
+            }
+            if (validation.status === 'invalid') {
+                this.deadlineErrors = validation.errors;
+                this.deadlineSubmitError = '';
+                return;
+            }
+
+            const idx = this.contents.findIndex((item) => item.id === this.selectedId);
+            if (idx === -1) {
+                return;
+            }
+
+            this.deadlineErrors = {};
+            this.deadlineSubmitError = '';
+            this.deadlineSaving = true;
+
+            const result = applyDeadlineUpdate(
+                this.contents[idx],
+                validation.nextDate,
+                validation.reason ?? '',
+                { name: 'Pengguna Contoh', active: true },
+                'Baru saja',
+            );
+
+            this.deadlineSaving = false;
+            if (!result.changed) {
+                this.deadlineSubmitError = 'Gagal menyimpan perubahan deadline. Silakan coba lagi.';
+                return;
+            }
+
+            this.contents[idx] = result.content;
+            this.historyState = 'success';
+            this.historyError = '';
+            this.closeDeadlineModal();
+
+            showToast({
+                title: result.mode === 'initial' ? 'Deadline ditetapkan' : 'Deadline diperbarui',
+                text:
+                    result.mode === 'initial'
+                        ? `Deadline ditetapkan ke ${formatReadableDate(result.event.to_value)}.`
+                        : `Deadline diubah menjadi ${formatReadableDate(result.event.to_value)} dan dicatat di Riwayat Konten.`,
+            });
+        },
+
+        retryHistoryLoad() {
+            this.historyState = 'loading';
+            this.historyError = '';
+            setTimeout(() => {
+                this.historyState = 'success';
+            }, 300);
+        },
+
+        isInitialDeadlineEvent(ev) {
+            return isInitialDeadlineEvent(ev);
+        },
+
         divisionBadgeClass(divisionName) {
             if (divisionName === 'Creative') {
                 return this.darkMode
@@ -484,8 +624,8 @@ function createKonten() {
             this.openMenu = null;
         },
 
-        openDeadlinePicker() {
-            if (this.openMenu === 'form-deadline') {
+        openDeadlinePicker(menuName = 'form-deadline') {
+            if (this.openMenu === menuName) {
                 this.openMenu = null;
                 return;
             }
@@ -498,7 +638,7 @@ function createKonten() {
                 this.calendarYear = now.getFullYear();
                 this.calendarMonth = now.getMonth();
             }
-            this.openMenu = 'form-deadline';
+            this.openMenu = menuName;
         },
 
         shiftCalendarMonth(delta) {
@@ -530,6 +670,7 @@ function createKonten() {
             this.form.upload_date = iso;
             this.markDirty();
             delete this.formErrors.upload_date;
+            delete this.formErrors.deadline_reason;
             this.openMenu = null;
         },
 
@@ -594,6 +735,16 @@ function createKonten() {
         },
 
         submitForm() {
+            if (this.form.mode === 'edit' && this.form.id !== null) {
+                const target = this.contents.find((item) => item.id === this.form.id);
+                if (!target || target.archived) {
+                    this.formErrors = {};
+                    this.formSubmitError = 'Konten sudah diarsipkan dan tidak dapat diubah.';
+                    this.saving = false;
+                    return;
+                }
+            }
+
             this.formErrors = validateContentForm(this.form);
             if (Object.keys(this.formErrors).length > 0) {
                 this.formSubmitError = 'Konten gagal disimpan. Lengkapi kolom wajib di bawah lalu coba simpan lagi.';
@@ -607,16 +758,24 @@ function createKonten() {
             setTimeout(() => {
                 if (this.form.mode === 'edit' && this.form.id !== null) {
                     const idx = this.contents.findIndex((item) => item.id === this.form.id);
-                    if (idx !== -1) {
-                        this.contents[idx] = {
-                            ...this.contents[idx],
-                            ...payload,
-                            deadline_state: payload.upload_date ? this.contents[idx].deadline_state : 'none',
-                            deadline_note: payload.upload_date ? this.contents[idx].deadline_note : 'Belum ditetapkan',
-                        };
-                        this.selectedId = this.contents[idx].id;
+                    const previous = idx !== -1 ? this.contents[idx] : null;
+                    const editResult = applyContentEdit(
+                        previous,
+                        this.form,
+                        this.options,
+                        this.editorCandidates,
+                        { name: 'Pengguna Contoh', active: true },
+                        'Baru saja',
+                    );
+                    if (!editResult.saved) {
+                        this.saving = false;
+                        this.formErrors = editResult.errors ?? {};
+                        this.formSubmitError = editResult.error || 'Konten sudah diarsipkan dan tidak dapat diubah.';
+                        return;
                     }
-                    showToast({ title: 'Perubahan tersimpan', text: 'Worksheet diperbarui dengan data terbaru.' });
+                    this.contents[idx] = editResult.content;
+                    this.selectedId = editResult.content.id;
+                    showToast({ title: 'Perubahan tersimpan', text: 'Detail konten dan kontrol produksi diperbarui.' });
                 } else {
                     const nextId = Math.max(0, ...this.contents.map((item) => item.id)) + 1;
                     const prefix = payload.type === 'Video' ? 'V' : payload.type === 'Carousel' ? 'C' : 'S';

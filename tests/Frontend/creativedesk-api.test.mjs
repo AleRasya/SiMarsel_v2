@@ -42,9 +42,10 @@ test('duplicates are dropped because the backend rejects them', () => {
     assert.equal(decode(toQueryString({ apps: ['app:1', 'app:1'] })), 'apps[]=app:1');
 });
 
-test('an ambiguous or half period is a programming error, not a request', () => {
+test('single-bound date ranges are forwarded to the backend; mixing month and date range still throws', () => {
+    assert.equal(decode(toQueryString({ dateFrom: '2026-02-01' })), 'date_from=2026-02-01');
+    assert.equal(decode(toQueryString({ dateTo: '2026-02-28' })), 'date_to=2026-02-28');
     assert.throws(() => toQueryString({ month: '2026-11', dateFrom: '2026-11-01', dateTo: '2026-11-30' }), TypeError);
-    assert.throws(() => toQueryString({ dateFrom: '2026-11-01' }), TypeError);
 });
 
 test('master options keep the contract ids and the nullable fields', () => {
@@ -93,16 +94,42 @@ test('failures become one shape a panel can show', async () => {
     assert.deepEqual(describeError({ status: 500, data: { message: 'SQLSTATE[...]' } }), { kind: 'server', message: 'Data gagal dimuat. Coba muat ulang.', fields: {} });
 });
 
-test('invalid filter errors from toQueryString are described as filter errors, not network failures', async () => {
+test('single-bound date ranges reach fetchDashboard so backend 422 validates them', async () => {
     calls.length = 0;
-
-    const halfRangeError = await fetchDashboard('deadlines', { dateFrom: '2026-12-01' }).catch((e) => e);
-    assert.equal(calls.length, 0);
-    assert.deepEqual(describeError(halfRangeError), {
-        kind: 'filter',
-        message: 'A Dashboard date range needs both dateFrom and dateTo.',
-        fields: {},
+    reply = async () => ({
+        ok: false,
+        status: 422,
+        json: async () => ({ message: 'Tanggal akhir wajib diisi.', errors: { date_to: ['Tanggal akhir wajib diisi.'] } }),
     });
+
+    const dateFromOnlyError = await fetchDashboard('deadlines', { dateFrom: '2026-02-01', dateTo: '' }).catch((e) => e);
+    assert.equal(calls.length, 1);
+    assert.equal(decode(calls[0].url), '/api/creative-desk/dashboard/deadlines?date_from=2026-02-01');
+    assert.deepEqual(describeError(dateFromOnlyError), {
+        kind: 'validation',
+        message: 'Tanggal akhir wajib diisi.',
+        fields: { date_to: 'Tanggal akhir wajib diisi.' },
+    });
+
+    calls.length = 0;
+    reply = async () => ({
+        ok: false,
+        status: 422,
+        json: async () => ({ message: 'Tanggal mulai wajib diisi.', errors: { date_from: ['Tanggal mulai wajib diisi.'] } }),
+    });
+
+    const dateToOnlyError = await fetchDashboard('deadlines', { dateFrom: '', dateTo: '2026-02-28' }).catch((e) => e);
+    assert.equal(calls.length, 1);
+    assert.equal(decode(calls[0].url), '/api/creative-desk/dashboard/deadlines?date_to=2026-02-28');
+    assert.deepEqual(describeError(dateToOnlyError), {
+        kind: 'validation',
+        message: 'Tanggal mulai wajib diisi.',
+        fields: { date_from: 'Tanggal mulai wajib diisi.' },
+    });
+});
+
+test('mixed month and date range errors from toQueryString are described as filter errors, not network failures', async () => {
+    calls.length = 0;
 
     const mixedPeriodError = await fetchDashboard('kpi', { month: '2026-12', dateFrom: '2026-12-01', dateTo: '2026-12-31' }).catch((e) => e);
     assert.equal(calls.length, 0);

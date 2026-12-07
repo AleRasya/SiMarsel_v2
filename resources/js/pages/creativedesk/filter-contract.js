@@ -30,10 +30,6 @@ export function toQueryString(filter = {}) {
         throw invalidFilter('A Dashboard filter takes either month or dateFrom/dateTo, not both.');
     }
 
-    if (present(dateFrom) !== present(dateTo)) {
-        throw invalidFilter('A Dashboard date range needs both dateFrom and dateTo.');
-    }
-
     const params = new URLSearchParams();
 
     if (present(month)) {
@@ -42,6 +38,9 @@ export function toQueryString(filter = {}) {
 
     if (present(dateFrom)) {
         params.set('date_from', dateFrom);
+    }
+
+    if (present(dateTo)) {
         params.set('date_to', dateTo);
     }
 

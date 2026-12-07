@@ -110,6 +110,7 @@ class PaymentMethodComparisonService
                 $comparison[$key] ?? null,
                 $activeChange[$key] ?? null,
                 $comparisonChange[$key] ?? null,
+                $period->changeBasis?->isTrimmed ?? false,
             ),
             $keys,
         ), fn (array $row) => $this->isActive($row['active']) || ($row['comparison'] !== null && $this->isActive($row['comparison']))));
@@ -314,12 +315,20 @@ class PaymentMethodComparisonService
      * @param  array<string, mixed>|null  $comparisonChange
      * @return array<string, mixed>
      */
-    private function row(string $key, string $name, array $active, ?array $comparison, ?array $activeChange, ?array $comparisonChange): array
+    private function row(string $key, string $name, array $active, ?array $comparison, ?array $activeChange, ?array $comparisonChange, bool $isTrimmed): array
     {
         $changes = [];
 
         foreach (array_slice(self::COLUMNS, 1) as $column) {
-            $changes[$column['key']] = $this->change($column['change_unit'], $activeChange[$column['key']] ?? null, $comparisonChange[$column['key']] ?? null);
+            $metricKey = $column['key'];
+            $activeBasis = $activeChange[$metricKey] ?? null;
+            $comparisonBasis = $comparisonChange[$metricKey] ?? null;
+            $changes[$metricKey] = $this->change($column['change_unit'], $activeBasis, $comparisonBasis);
+
+            if ($isTrimmed) {
+                $changes[$metricKey]['active_basis_value'] = $activeBasis;
+                $changes[$metricKey]['comparison_basis_value'] = $comparisonBasis;
+            }
         }
 
         return [

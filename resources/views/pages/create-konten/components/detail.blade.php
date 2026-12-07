@@ -155,7 +155,7 @@
                                 <p class="text-[11px] text-tile-label">Editor &amp; Divisi</p>
                                 <button
                                     type="button"
-                                    x-show="!selectedContent.archived"
+                                    x-show="detailEditable && !selectedContent.archived"
                                     @click="toggleMenu('detail-editor')"
                                     :disabled="workflowState === 'saving'"
                                     :aria-expanded="openMenu === 'detail-editor'"
@@ -247,9 +247,22 @@
                             </div>
                         </div>
 
-                        {{-- Tile 2: Deadline (WIB) - read-only in SAV-40 (edit dialog is SAV-44) --}}
+                        {{-- Tile 2: Deadline (WIB) (SAV-44) --}}
                         <div class="rounded-xl border border-tile-line bg-tile p-3">
-                            <p class="text-[11px] text-tile-label">Deadline (WIB)</p>
+                            <div class="flex items-center justify-between gap-2">
+                                <p class="text-[11px] text-tile-label">Deadline (WIB)</p>
+                                <button
+                                    type="button"
+                                    x-show="detailEditable && !selectedContent.archived"
+                                    @click="openDeadlineModal()"
+                                    :disabled="workflowState === 'saving' || deadlineSaving"
+                                    aria-label="Tetapkan atau Ubah Deadline"
+                                    class="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold transition-colors disabled:opacity-50"
+                                    :class="darkMode ? 'text-[#8FB0D6] hover:bg-white/10' : 'text-[#3D5A80] hover:bg-black/5'"
+                                >
+                                    <span x-text="selectedContent.upload_date ? 'Ubah' : 'Tetapkan'"></span>
+                                </button>
+                            </div>
                             <p class="mt-1 text-sm font-medium" x-text="readableDate(selectedContent.upload_date)"></p>
                             <p class="mt-0.5 text-xs" :class="selectedContent.deadline_state === 'overdue' ? 'text-[#DC2626]' : 'text-tile-sub'" x-text="selectedContent.deadline_note"></p>
                         </div>
@@ -260,7 +273,7 @@
                                 <p class="text-[11px] text-tile-label">Status Produksi</p>
                                 <button
                                     type="button"
-                                    x-show="!selectedContent.archived"
+                                    x-show="detailEditable && !selectedContent.archived"
                                     @click="toggleMenu('detail-status')"
                                     :disabled="workflowState === 'saving'"
                                     :aria-expanded="openMenu === 'detail-status'"
@@ -329,7 +342,7 @@
                                 <p class="text-[11px] text-tile-label">Talent (Model / On-Camera)</p>
                                 <button
                                     type="button"
-                                    x-show="!selectedContent.archived"
+                                    x-show="detailEditable && !selectedContent.archived"
                                     @click="toggleMenu('detail-talent')"
                                     :disabled="workflowState === 'saving'"
                                     :aria-expanded="openMenu === 'detail-talent'"
@@ -419,7 +432,7 @@
                                 <p class="text-[11px] text-tile-label">Link Hasil</p>
                                 <button
                                     type="button"
-                                    x-show="!selectedContent.archived && !linkEditorOpen"
+                                    x-show="detailEditable && !selectedContent.archived && !linkEditorOpen"
                                     @click="openLinkEditor()"
                                     :disabled="workflowState === 'saving'"
                                     aria-label="Kelola Link Hasil"
@@ -664,24 +677,66 @@
                         <span class="text-[11px] tabular-nums" :class="darkMode ? 'text-[#64748B]' : 'text-[#94A3B8]'" x-text="(selectedContent.events?.length ?? 0) + ' aktivitas'"></span>
                     </div>
 
-                    <template x-if="!selectedContent.events || selectedContent.events.length === 0">
+                    {{-- History Loading State --}}
+                    <div x-show="historyState === 'loading'" x-cloak class="space-y-2.5" aria-busy="true" aria-label="Memuat riwayat konten">
+                        <div class="h-16 animate-pulse rounded-xl border border-tile-line bg-tile"></div>
+                        <div class="h-16 animate-pulse rounded-xl border border-tile-line bg-tile"></div>
+                    </div>
+
+                    {{-- History Error State --}}
+                    <div
+                        x-show="historyState === 'error'"
+                        x-cloak
+                        role="alert"
+                        class="rounded-xl border p-3 text-xs"
+                        :class="darkMode ? 'border-[#7F1D1D] bg-[#2B1418] text-[#FCA5A5]' : 'border-[#FECACA] bg-[#FEF2F2] text-[#B91C1C]'"
+                    >
+                        <p x-text="historyError || 'Gagal memuat riwayat konten.'"></p>
+                        <button
+                            type="button"
+                            @click="retryHistoryLoad()"
+                            class="mt-2 rounded-md border px-2.5 py-1 text-[11px] font-semibold"
+                            :class="darkMode ? 'border-[#FCA5A5]/40 text-[#FCA5A5]' : 'border-[#FCA5A5] text-[#B91C1C]'"
+                        >
+                            Coba lagi
+                        </button>
+                    </div>
+
+                    <template x-if="historyState === 'success' && (!selectedContent.events || selectedContent.events.length === 0)">
                         <p class="rounded-xl border border-tile-line bg-tile p-3 text-xs text-tile-sub">
                             Belum ada catatan perubahan untuk konten ini.
                         </p>
                     </template>
 
-                    <ol x-show="selectedContent.events && selectedContent.events.length > 0" class="space-y-3">
+                    <ol x-show="historyState === 'success' && selectedContent.events && selectedContent.events.length > 0" class="space-y-3">
                         <template x-for="ev in (selectedContent.events ?? [])" :key="ev.id">
                             <li class="rounded-xl border border-tile-line bg-tile p-3 text-xs">
                                 <div class="flex items-center justify-between gap-2">
-                                    <span class="font-semibold" x-text="ev.field === 'upload_date' ? 'Perubahan Deadline' : ev.field === 'creative_status' ? 'Status Produksi' : ev.field"></span>
+                                    <span
+                                        class="font-semibold"
+                                        x-text="isInitialDeadlineEvent(ev)
+                                            ? 'Penetapan Deadline'
+                                            : ev.field === 'upload_date'
+                                                ? 'Perubahan Deadline'
+                                                : ev.field === 'creative_status'
+                                                    ? 'Status Produksi'
+                                                    : ev.field"
+                                    ></span>
                                     <span class="text-[10px]" :class="darkMode ? 'text-[#64748B]' : 'text-[#94A3B8]'" x-text="ev.at"></span>
                                 </div>
-                                <p class="mt-1" :class="darkMode ? 'text-[#CBD5E1]' : 'text-[#334155]'">
-                                    <span x-text="ev.from_value ? ev.from_value : 'Kosong'"></span>
-                                    <span class="mx-1 opacity-60">-&gt;</span>
-                                    <span class="font-medium" x-text="ev.to_value"></span>
-                                </p>
+                                <template x-if="isInitialDeadlineEvent(ev)">
+                                    <p class="mt-1" :class="darkMode ? 'text-[#CBD5E1]' : 'text-[#334155]'">
+                                        <span>Deadline pertama kali ditetapkan: </span>
+                                        <span class="font-medium tabular-nums" x-text="ev.to_value"></span>
+                                    </p>
+                                </template>
+                                <template x-if="!isInitialDeadlineEvent(ev)">
+                                    <p class="mt-1" :class="darkMode ? 'text-[#CBD5E1]' : 'text-[#334155]'">
+                                        <span class="tabular-nums" x-text="ev.from_value ? ev.from_value : 'Kosong'"></span>
+                                        <span class="mx-1 opacity-60">-&gt;</span>
+                                        <span class="font-medium tabular-nums" x-text="ev.to_value"></span>
+                                    </p>
+                                </template>
                                 <p x-show="ev.reason" class="mt-1.5 rounded-md px-2 py-1 text-[11px]" :class="darkMode ? 'bg-[#141B23] text-[#CBD5E1]' : 'bg-white text-[#475569]'">
                                     Alasan: <span x-text="ev.reason"></span>
                                 </p>
@@ -694,6 +749,134 @@
                     </ol>
                 </div>
             </aside>
+        </div>
+
+        {{-- Dialog: Tetapkan / Ubah Deadline & Alasan Perubahan (SAV-44) --}}
+        <div
+            x-show="deadlineModalOpen"
+            x-cloak
+            x-transition:enter="transition ease-out duration-150"
+            x-transition:enter-start="opacity-0"
+            x-transition:enter-end="opacity-100"
+            x-transition:leave="transition ease-in duration-100"
+            x-transition:leave-start="opacity-100"
+            x-transition:leave-end="opacity-0"
+            @click.self="closeDeadlineModal()"
+            @keydown.escape.window="if (deadlineModalOpen) closeDeadlineModal()"
+            class="fixed inset-0 z-50 flex items-center justify-center bg-[#0F172A]/45 p-4 backdrop-blur-[2px]"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="ck-deadline-dialog-title"
+        >
+            <div
+                x-show="deadlineModalOpen"
+                x-transition:enter="transition ease-[cubic-bezier(0.16,1,0.3,1)] duration-200"
+                x-transition:enter-start="opacity-0 scale-95 translate-y-2"
+                x-transition:enter-end="opacity-100 scale-100 translate-y-0"
+                x-transition:leave="transition ease-in duration-100"
+                x-transition:leave-start="opacity-100 scale-100 translate-y-0"
+                x-transition:leave-end="opacity-0 scale-95 translate-y-1"
+                class="w-full max-w-md rounded-2xl border border-tile-line p-5 shadow-xl"
+                :class="darkMode ? 'bg-[#141B23] text-[#E8EDF2]' : 'bg-white text-[#17212B]'"
+            >
+                <div class="flex items-start justify-between gap-3">
+                    <div>
+                        <h3 id="ck-deadline-dialog-title" class="text-base font-semibold" x-text="selectedContent.upload_date ? 'Ubah Deadline Konten' : 'Tetapkan Deadline Konten'"></h3>
+                        <p class="mt-1 text-xs leading-relaxed text-tile-sub">
+                            <template x-if="!selectedContent.upload_date">
+                                <span>Pengisian deadline pertama kali akan dicatat di Riwayat Konten tanpa alasan perubahan.</span>
+                            </template>
+                            <template x-if="selectedContent.upload_date">
+                                <span>
+                                    Deadline saat ini: <strong class="font-semibold" x-text="readableDate(selectedContent.upload_date)"></strong>.
+                                    Perubahan ke tanggal berbeda wajib disertai alasan.
+                                </span>
+                            </template>
+                        </p>
+                    </div>
+                    <button
+                        type="button"
+                        @click="closeDeadlineModal()"
+                        :disabled="deadlineSaving"
+                        aria-label="Tutup dialog deadline"
+                        class="rounded-lg p-1 text-tile-sub transition-colors hover:bg-tile disabled:opacity-50"
+                    >
+                        <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                    </button>
+                </div>
+
+                <div
+                    x-show="deadlineSubmitError"
+                    x-cloak
+                    role="alert"
+                    class="mt-3 rounded-xl border px-3 py-2 text-xs"
+                    :class="darkMode ? 'border-[#7F1D1D] bg-[#2B1418] text-[#FCA5A5]' : 'border-[#FECACA] bg-[#FEF2F2] text-[#B91C1C]'"
+                    x-text="deadlineSubmitError"
+                ></div>
+
+                <div class="mt-4 space-y-4">
+                    <div>
+                        <label for="ck-deadline-date-input" class="block text-xs font-semibold">
+                            Tanggal Deadline (WIB) <span class="text-[#DC2626]">*</span>
+                        </label>
+                        <input
+                            id="ck-deadline-date-input"
+                            type="date"
+                            x-model="deadlineDraftDate"
+                            @input="delete deadlineErrors.date"
+                            class="mt-1.5 h-10 w-full rounded-xl border px-3 text-sm tabular-nums outline-none transition-colors focus:border-[#3D5A80]"
+                            :class="[
+                                darkMode ? 'border-field-line bg-[#11171E] text-[#E8EDF2]' : 'border-field-line bg-white text-[#17212B]',
+                                deadlineErrors.date ? 'border-[#DC2626]' : ''
+                            ]"
+                        >
+                        <p x-show="deadlineErrors.date" x-cloak class="mt-1 text-xs text-[#DC2626]" x-text="deadlineErrors.date"></p>
+                        <p x-show="!deadlineErrors.date && isDeadlineUnchanged" x-cloak class="mt-1 text-[11px] text-tile-sub">
+                            Tanggal sama dengan deadline saat ini. Tidak ada perubahan baru yang akan dicatat.
+                        </p>
+                    </div>
+
+                    <div x-show="deadlineRequiresReason" x-cloak>
+                        <label for="ck-deadline-reason-input" class="block text-xs font-semibold">
+                            Alasan perubahan deadline <span class="text-[#DC2626]">*</span>
+                        </label>
+                        <textarea
+                            id="ck-deadline-reason-input"
+                            rows="3"
+                            x-model="deadlineDraftReason"
+                            @input="delete deadlineErrors.reason"
+                            placeholder="Contoh: Menunggu revisi materi dari tim akademik atau penyesuaian jadwal studio."
+                            class="mt-1.5 w-full rounded-xl border px-3 py-2 text-sm outline-none transition-colors focus:border-[#3D5A80]"
+                            :class="[
+                                darkMode ? 'border-field-line bg-[#11171E] text-[#E8EDF2] placeholder:text-[#64748B]' : 'border-field-line bg-white text-[#17212B] placeholder:text-[#94A3B8]',
+                                deadlineErrors.reason ? 'border-[#DC2626]' : ''
+                            ]"
+                        ></textarea>
+                        <p x-show="deadlineErrors.reason" x-cloak class="mt-1 text-xs text-[#DC2626]" x-text="deadlineErrors.reason"></p>
+                    </div>
+                </div>
+
+                <div class="mt-5 flex items-center justify-end gap-2">
+                    <button
+                        type="button"
+                        @click="closeDeadlineModal()"
+                        :disabled="deadlineSaving"
+                        class="inline-flex h-9 items-center justify-center rounded-lg border px-3.5 text-xs font-semibold transition-colors disabled:opacity-50"
+                        :class="darkMode ? 'border-[#2B3746] bg-[#161E27] text-[#CBD5E1] hover:bg-[#1E293B]' : 'border-[#D5DDE5] bg-white text-[#334155] hover:bg-[#F8FAFC]'"
+                    >
+                        Batal
+                    </button>
+                    <button
+                        type="button"
+                        @click="saveDeadlineChange()"
+                        :disabled="deadlineSaving"
+                        class="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-[#3D5A80] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#324B6B] disabled:opacity-50"
+                    >
+                        <svg x-show="deadlineSaving" x-cloak class="size-3.5 animate-spin" viewBox="0 0 24 24" fill="none"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 0 1 8-8v4a4 4 0 0 0-4 4H4z"/></svg>
+                        <span x-text="deadlineSaving ? 'Menyimpan...' : (selectedContent.upload_date ? 'Simpan Perubahan' : 'Tetapkan Deadline')"></span>
+                    </button>
+                </div>
+            </div>
         </div>
     </div>
 </template>
