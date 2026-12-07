@@ -477,11 +477,11 @@ Mengklasifikasikan dan menghitung konten aktif berdasarkan deadline (`contents.u
 | `overdue` | `Overdue` | `upload_date < today` |
 
 - Deadline di atas `today + 3` tidak masuk ke ketiga kategori tersebut.
-- **Aturan prioritas Trend/Urgent (D3):** konten berprioritas `Trend` (`priority:2`) dan `Urgent` (`priority:3`) tidak dikecualikan dari ketiga kategori monitoring deadline ini. Pengecualian Trend/Urgent hanya berlaku untuk keterlambatan per tahap (skrip H-3, edit H-1) di luar scope endpoint ini; konten Trend/Urgent yang melewati `upload_date` dan belum tayang tetap masuk `Overdue`.
+- **Aturan prioritas Trend/Urgent (D3):** konten berprioritas `Trend` (`priority:2`) dan `Urgent` (`priority:3`) tidak dikecualikan dari ketiga kategori monitoring deadline ini. Pengecualian Trend/Urgent hanya berlaku untuk keterlambatan per tahap (skrip H-3, edit H-1) di luar scope endpoint ini; konten Trend/Urgent yang melewati `upload_date` dan belum Posted tetap masuk `Overdue`.
 - **Tanggal acuan filter periode (D4 & `SAV-56`):**
   - Untuk `Upcoming` dan `Due Today`, filter periode (`current_month`, `month`, atau `date_range`) diterapkan pada `contents.upload_date`. Jumlah tiap kategori adalah irisan antara rentang kategori dan periode filter aktif (`deadline_from` dan `deadline_to` bernilai `null` jika irisan kosong).
   - Untuk `Overdue`, perhitungan **tidak dibatasi oleh filter periode** agar tunggakan belum selesai dari periode sebelumnya (misalnya deadline November saat Dashboard membuka Desember) tetap terlihat. `Overdue` menghitung seluruh konten dengan status bukan `Posted` (`options.key = 'creative'`, `options.semantic <> 'Posted'`) dan tidak diarsipkan (`archived = false`) dengan `contents.upload_date < today` (meskipun `published_date` terisi karena pernah `Posted`).
-  - Contoh: saat hari ini `2026-12-01` dengan filter default `month=2026-12`, konten ber-deadline November 2026 yang belum tayang dan tidak diarsipkan tetap masuk `overdue` (`deadline_from: null`, `deadline_to: "2026-11-30"`). Jika filter diubah ke `month=2026-11`, `upcoming` dan `due_today` bernilai `0` (`deadline_from: null`, `deadline_to: null`), sedangkan `overdue` tetap menghitung seluruh tunggakan sebelum `2026-12-01`.
+  - Contoh: saat hari ini `2026-12-01` dengan filter default `month=2026-12`, konten ber-deadline November 2026 yang belum Posted dan tidak diarsipkan tetap masuk `overdue` (`deadline_from: null`, `deadline_to: "2026-11-30"`). Jika filter diubah ke `month=2026-11`, `upcoming` dan `due_today` bernilai `0` (`deadline_from: null`, `deadline_to: null`), sedangkan `overdue` tetap menghitung seluruh tunggakan sebelum `2026-12-01`.
 - **Deadline kosong:** konten dengan `contents.upload_date IS NULL` tidak masuk kategori mana pun.
 - **Konten arsip dan akun nonaktif:** konten dengan `contents.archived = true` dikecualikan; konten milik PIC Produksi nonaktif (`accounts.is_active = false`) tetap dihitung.
 - **Filter yang berlaku:** seluruh filter dimensi (`apps[]`, `types[]`, `statuses[]`, `division_ids[]`, `pic_ids[]`) tetap berlaku pada ketiga kategori (`Upcoming`, `Due Today`, dan `Overdue`) melalui `contentsQuery`. Filter periode (`month`, `date_from`/`date_to`) hanya membatasi `Upcoming` dan `Due Today`.
@@ -496,7 +496,7 @@ Accept: application/json
 
 ### Contoh Response 200 OK (Normal, `today = 2026-12-01`, Default Bulan Berjalan)
 
-Pada contoh ini `overdue` tetap menghitung tunggakan belum tayang dari periode sebelumnya dengan `deadline_from: null` dan `deadline_to: "2026-11-30"` meskipun periode aktif dimulai pada `2026-12-01`:
+Pada contoh ini `overdue` tetap menghitung tunggakan belum Posted dari periode sebelumnya dengan `deadline_from: null` dan `deadline_to: "2026-11-30"` meskipun periode aktif dimulai pada `2026-12-01`:
 
 ```json
 {
