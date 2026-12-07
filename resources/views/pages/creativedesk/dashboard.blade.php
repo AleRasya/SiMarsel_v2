@@ -44,7 +44,14 @@
         ])
 
         <div class="grid gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,4fr)]">
-            @include('pages.creativedesk.components.panel', ['key' => 'deadline', 'title' => 'Perlu ditindak sekarang'])
+            @include('pages.creativedesk.components.panel', [
+                'key' => 'deadline',
+                'title' => 'Perlu ditindak sekarang',
+                'alpine' => 'creativeDeskDeadline',
+                'content' => 'pages.creativedesk.components.deadline-content',
+                'emptyTitle' => 'Belum ada data deadline untuk filter ini.',
+                'emptyText' => 'Kategori deadline belum tersedia pada filter terpilih.',
+            ])
             @include('pages.creativedesk.components.panel', ['key' => 'queue', 'title' => 'Antrean produksi'])
         </div>
 
