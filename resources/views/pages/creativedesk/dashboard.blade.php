@@ -34,14 +34,29 @@
 
         @include('pages.creativedesk.components.filter-bar')
 
-        @include('pages.creativedesk.components.panel', ['key' => 'kpi', 'title' => 'Ringkasan KPI'])
+        @include('pages.creativedesk.components.panel', [
+            'key' => 'kpi',
+            'title' => 'Ringkasan KPI',
+            'alpine' => 'creativeDeskTarget',
+            'content' => 'pages.creativedesk.components.kpi-content',
+            'emptyTitle' => 'Belum ada ringkasan KPI untuk filter ini.',
+            'emptyText' => 'Target kalender dan realisasi belum tercatat pada filter terpilih.',
+        ])
 
         <div class="grid gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,4fr)]">
             @include('pages.creativedesk.components.panel', ['key' => 'deadline', 'title' => 'Perlu ditindak sekarang'])
             @include('pages.creativedesk.components.panel', ['key' => 'queue', 'title' => 'Antrean produksi'])
         </div>
 
-        @include('pages.creativedesk.components.panel', ['key' => 'target', 'title' => 'Target & capaian'])
+        @include('pages.creativedesk.components.panel', [
+            'key' => 'target',
+            'title' => 'Target & capaian',
+            'alpine' => 'creativeDeskTarget',
+            'header' => 'pages.creativedesk.components.target-header',
+            'content' => 'pages.creativedesk.components.target-content',
+            'emptyTitle' => 'Belum ada target dan capaian untuk filter ini.',
+            'emptyText' => 'Target kalender maupun target KPI individu belum tersedia pada filter terpilih.',
+        ])
         @include('pages.creativedesk.components.panel', ['key' => 'contribution', 'title' => 'Kontribusi editing'])
     </div>
 @endsection

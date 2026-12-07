@@ -11,6 +11,7 @@ import {
     toUrlQuery,
 } from './filter-state';
 import { PRESETS, calendarDays, formatRange, monthLabel, pickDate, presetRange, shiftMonth } from './period';
+import creativeDeskTarget from './target';
 
 // Values match the SAV-16 contract so they go to the URL and API unchanged.
 export const CONTENT_TYPES = [
@@ -267,3 +268,4 @@ export function createCreativeDeskDashboard(today) {
 }
 
 Alpine.data('creativeDeskDashboard', createCreativeDeskDashboard);
+Alpine.data('creativeDeskTarget', creativeDeskTarget);

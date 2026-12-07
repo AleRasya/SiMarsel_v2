@@ -48,7 +48,9 @@ class CreativeDeskDashboardPageTest extends TestCase
                 ->assertSee('aria-controls="filter-apps-list"', false)
                 ->assertSee('aria-controls="filter-period-panel"', false)
                 ->assertSeeInOrder(['data-panel="kpi"', 'data-panel="deadline"', 'data-panel="queue"', 'data-panel="target"', 'data-panel="contribution"'], false)
-                ->assertSeeInOrder(['Ringkasan KPI', 'Perlu ditindak sekarang', 'Antrean produksi', 'Target &amp; capaian', 'Kontribusi editing'], false);
+                ->assertSeeInOrder(['Ringkasan KPI', 'Perlu ditindak sekarang', 'Antrean produksi', 'Target &amp; capaian', 'Kontribusi editing'], false)
+                ->assertSee('x-data="creativeDeskTarget"', false)
+                ->assertSeeInOrder(['id="target-tab-calendar"', 'id="target-tab-individual"'], false);
         }
     }
 
