@@ -26,7 +26,7 @@ import {
     validateResultLink,
 } from './state';
 
-function createKonten() {
+export function createKonten() {
     return {
         options: INITIAL_OPTIONS,
         contents: INITIAL_CONTENTS.map((item) => structuredClone(item)),
@@ -62,6 +62,7 @@ function createKonten() {
         historyState: 'success',
         historyError: '',
         historyRequestToken: 0,
+        workflowVersions: {},
         calendarYear: 2026,
         calendarMonth: 10,
         periodPreset: 'this_month',
@@ -327,10 +328,21 @@ function createKonten() {
             this.syncEditDeadlineFromBackend(content.id);
         },
 
+        bumpWorkflowVersion(contentId) {
+            const next = (this.workflowVersions[contentId] ?? 0) + 1;
+            this.workflowVersions[contentId] = next;
+            return next;
+        },
+
+        isLatestWorkflowVersion(contentId, version) {
+            return (this.workflowVersions[contentId] ?? 0) === version;
+        },
+
         async syncEditDeadlineFromBackend(contentId) {
+            const version = this.bumpWorkflowVersion(contentId);
             try {
                 const workflowData = await fetchContentWorkflow(contentId);
-                if (!workflowData) {
+                if (!workflowData || !this.isLatestWorkflowVersion(contentId, version)) {
                     return;
                 }
                 const idx = this.contents.findIndex((item) => item.id === contentId);
@@ -371,12 +383,13 @@ function createKonten() {
                 return;
             }
             const requestToken = ++this.historyRequestToken;
+            const version = this.bumpWorkflowVersion(contentId);
             this.historyState = 'loading';
             this.historyError = '';
 
             try {
                 const workflowData = await fetchContentWorkflow(contentId);
-                if (requestToken !== this.historyRequestToken) {
+                if (requestToken !== this.historyRequestToken || !this.isLatestWorkflowVersion(contentId, version)) {
                     return;
                 }
                 const idx = this.contents.findIndex((item) => item.id === contentId);
@@ -385,7 +398,7 @@ function createKonten() {
                 }
                 this.historyState = 'success';
             } catch (error) {
-                if (requestToken !== this.historyRequestToken) {
+                if (requestToken !== this.historyRequestToken || !this.isLatestWorkflowVersion(contentId, version)) {
                     return;
                 }
                 const info = describeCreateKontenError(error, 'Gagal memuat riwayat deadline dari server.');
@@ -607,6 +620,8 @@ function createKonten() {
                 });
                 const idx = this.contents.findIndex((item) => item.id === targetId);
                 if (!response.skipped && idx !== -1 && response.data) {
+                    this.bumpWorkflowVersion(targetId);
+                    this.historyRequestToken += 1;
                     this.contents[idx] = mergeWorkflowDeadlineState(this.contents[idx], response.data);
                 }
                 this.deadlineSaving = false;
@@ -868,6 +883,8 @@ function createKonten() {
 
                 let nextContent = editResult.content;
                 if (workflowData) {
+                    this.bumpWorkflowVersion(nextContent.id);
+                    this.historyRequestToken += 1;
                     nextContent = mergeWorkflowDeadlineState(nextContent, workflowData);
                 }
 
@@ -939,8 +956,10 @@ function createKonten() {
     };
 }
 
-document.addEventListener('alpine:init', () => {
-    window.Alpine.data('createKonten', createKonten);
-});
+if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+    document.addEventListener('alpine:init', () => {
+        window.Alpine.data('createKonten', createKonten);
+    });
+}
 
 export default createKonten;

@@ -1,5 +1,5 @@
 import { errorMessage, http, validationErrors } from '../../http.js';
-import { computeDeadlineMeta } from './state.js';
+import { computeDeadlineMeta, getTodayWibDate, isContentPosted } from './state.js';
 
 const BASE = '/api/creative-desk/contents';
 
@@ -42,7 +42,7 @@ export function mapDeadlineHistoryItem(event) {
     };
 }
 
-export function mergeWorkflowDeadlineState(existingContent, workflowData, referenceDate = '2026-11-30') {
+export function mergeWorkflowDeadlineState(existingContent, workflowData, referenceDate = getTodayWibDate()) {
     if (!existingContent || !workflowData) {
         return existingContent;
     }
@@ -55,7 +55,11 @@ export function mergeWorkflowDeadlineState(existingContent, workflowData, refere
         : [];
 
     const nextUploadDate = workflowData.upload_date ?? null;
-    const deadlineMeta = computeDeadlineMeta(nextUploadDate, referenceDate);
+    const isPosted = isContentPosted({
+        ...existingContent,
+        creative_status: workflowData.creative_status ?? existingContent.creative_status,
+    });
+    const deadlineMeta = computeDeadlineMeta(nextUploadDate, referenceDate, { isPosted });
 
     return {
         ...existingContent,
