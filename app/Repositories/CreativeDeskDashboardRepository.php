@@ -40,7 +40,7 @@ class CreativeDeskDashboardRepository
     /**
      * @var list<string>
      */
-    private const CONTENT_STAFF_COLUMNS = ['marketing_user_id', 'editor_account_id'];
+    private const CONTENT_STAFF_COLUMNS = ['marketing_user_id', 'pic_account_id'];
 
     private const POSTED_STATUS_SEMANTIC = 'Posted';
 
@@ -88,11 +88,11 @@ class CreativeDeskDashboardRepository
     }
 
     /**
-     * Active accounts plus inactive accounts that have history in contents.editor_account_id.
+     * Active accounts plus inactive accounts that have history in contents.pic_account_id.
      *
      * @return Collection<int, object>
      */
-    public function editorOptions(): Collection
+    public function picOptions(): Collection
     {
         return DB::table('accounts')
             ->leftJoin('divisions', 'divisions.id', '=', 'accounts.division_id')
@@ -110,7 +110,7 @@ class CreativeDeskDashboardRepository
                     ->orWhereExists(function (Builder $sub) {
                         $sub->selectRaw('1')
                             ->from('contents')
-                            ->whereColumn('contents.editor_account_id', 'accounts.id');
+                            ->whereColumn('contents.pic_account_id', 'accounts.id');
                     });
             })
             ->orderBy('accounts.fullname')
@@ -159,7 +159,7 @@ class CreativeDeskDashboardRepository
         return $query
             ->when($filter->apps !== [], fn (Builder $q) => $q->whereIn('kpis.app', $filter->apps))
             ->when($filter->types !== [], fn (Builder $q) => $q->whereIn('kpis.type', $filter->types))
-            ->when($filter->editorIds !== [], fn (Builder $q) => $q->whereIn('kpis.user_id', $filter->editorIds))
+            ->when($filter->picIds !== [], fn (Builder $q) => $q->whereIn('kpis.user_id', $filter->picIds))
             ->when($filter->divisionIds !== [], function (Builder $q) use ($filter) {
                 // Semi-join keeps grain one row per kpis.id and retains inactive accounts.
                 $q->whereExists(function (Builder $sub) use ($filter) {
@@ -206,7 +206,7 @@ class CreativeDeskDashboardRepository
         $needsContentScope = $filter->apps !== []
             || $filter->types !== []
             || $filter->statuses !== []
-            || $filter->editorIds !== []
+            || $filter->picIds !== []
             || $filter->divisionIds !== []
             || ! $includeArchivedContents;
 
@@ -346,7 +346,7 @@ class CreativeDeskDashboardRepository
 
     /**
      * Filtered base query for KPI realization on contents without creative_status distortion.
-     * Applies period, apps, and types; when $staffColumn is given, applies editor_ids and division_ids to that staff.
+     * Applies period, apps, and types; when $staffColumn is given, applies pic_ids and division_ids to that staff.
      */
     public function contentsForKpiQuery(
         CreativeDeskDashboardFilter $filter,
@@ -369,7 +369,7 @@ class CreativeDeskDashboardRepository
 
             $qualifiedStaff = "contents.{$staffColumn}";
             $query->whereNotNull($qualifiedStaff)
-                ->when($filter->editorIds !== [], fn (Builder $q) => $q->whereIn($qualifiedStaff, $filter->editorIds))
+                ->when($filter->picIds !== [], fn (Builder $q) => $q->whereIn($qualifiedStaff, $filter->picIds))
                 ->when($filter->divisionIds !== [], function (Builder $q) use ($filter, $qualifiedStaff) {
                     $q->whereExists(function (Builder $sub) use ($filter, $qualifiedStaff) {
                         $sub->selectRaw('1')
@@ -406,12 +406,12 @@ class CreativeDeskDashboardRepository
             ->when($filter->apps !== [], fn (Builder $q) => $q->whereIn('contents.app', $filter->apps))
             ->when($filter->types !== [], fn (Builder $q) => $q->whereIn('contents.type', $filter->types))
             ->when($filter->statuses !== [], fn (Builder $q) => $q->whereIn('contents.creative_status', $filter->statuses))
-            ->when($filter->editorIds !== [], fn (Builder $q) => $q->whereIn('contents.editor_account_id', $filter->editorIds))
+            ->when($filter->picIds !== [], fn (Builder $q) => $q->whereIn('contents.pic_account_id', $filter->picIds))
             ->when($filter->divisionIds !== [], function (Builder $q) use ($filter) {
                 $q->whereExists(function (Builder $sub) use ($filter) {
                     $sub->selectRaw('1')
                         ->from('accounts')
-                        ->whereColumn('accounts.id', 'contents.editor_account_id')
+                        ->whereColumn('accounts.id', 'contents.pic_account_id')
                         ->whereIn('accounts.division_id', $filter->divisionIds);
                 });
             });

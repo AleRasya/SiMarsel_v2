@@ -20,7 +20,7 @@ class CreativeDeskDashboardDeadlineTest extends TestCase
 
     private Account $admin;
 
-    private Account $editor;
+    private Account $picUser;
 
     protected function setUp(): void
     {
@@ -34,11 +34,11 @@ class CreativeDeskDashboardDeadlineTest extends TestCase
         $this->admin = Account::where('username', 'admin')->firstOrFail();
 
         $employeeRoleId = Role::where('code_role', Role::EMPLOYEE)->value('id');
-        $this->editor = Account::create([
+        $this->picUser = Account::create([
             'role_id' => $employeeRoleId,
             'division_id' => null,
-            'fullname' => 'Dimas Editor',
-            'username' => 'dimas.editor',
+            'fullname' => 'Dimas Creative',
+            'username' => 'dimas.creative',
             'password' => 'Secret123!',
             'is_active' => true,
         ]);
@@ -60,16 +60,16 @@ class CreativeDeskDashboardDeadlineTest extends TestCase
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['date_to']);
 
-        $this->getJson(self::ENDPOINT.'?apps[]=unknown:1&types[]=Reels&statuses[]=script:1&division_ids[]=999&editor_ids[]=999')
+        $this->getJson(self::ENDPOINT.'?apps[]=unknown:1&types[]=Reels&statuses[]=script:1&division_ids[]=999&pic_ids[]=999')
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['apps.0', 'types.0', 'statuses.0', 'division_ids.0', 'editor_ids.0']);
+            ->assertJsonValidationErrors(['apps.0', 'types.0', 'statuses.0', 'division_ids.0', 'pic_ids.0']);
     }
 
     public function test_empty_data_returns_200_with_three_zero_categories_in_order(): void
     {
         $this->travelTo(CarbonImmutable::create(2026, 12, 1, 9, 0, 0, 'Asia/Jakarta'));
 
-        $this->actingAs($this->editor)
+        $this->actingAs($this->picUser)
             ->getJson(self::ENDPOINT)
             ->assertOk()
             ->assertJsonPath('data.today', '2026-12-01')
@@ -495,7 +495,7 @@ class CreativeDeskDashboardDeadlineTest extends TestCase
             ]);
     }
 
-    public function test_shared_filters_narrow_deadline_counts_and_retains_inactive_editors_and_excludes_archived(): void
+    public function test_shared_filters_narrow_deadline_counts_and_retains_inactive_pics_and_excludes_archived(): void
     {
         $this->travelTo(CarbonImmutable::create(2026, 12, 10, 10, 0, 0, 'Asia/Jakarta'));
 
@@ -536,7 +536,7 @@ class CreativeDeskDashboardDeadlineTest extends TestCase
             'app' => 'app:1',
             'type' => 'Video',
             'creative_status' => 'creative:1',
-            'editor_account_id' => $activeCreative->id,
+            'pic_account_id' => $activeCreative->id,
             'upload_date' => '2026-12-10',
         ]);
 
@@ -545,7 +545,7 @@ class CreativeDeskDashboardDeadlineTest extends TestCase
             'app' => 'app:1',
             'type' => 'Video',
             'creative_status' => 'creative:2',
-            'editor_account_id' => $inactiveCreative->id,
+            'pic_account_id' => $inactiveCreative->id,
             'upload_date' => '2026-12-08',
         ]);
 
@@ -554,7 +554,7 @@ class CreativeDeskDashboardDeadlineTest extends TestCase
             'app' => 'app:2',
             'type' => 'Carousel',
             'creative_status' => 'creative:1',
-            'editor_account_id' => $marketingAccount->id,
+            'pic_account_id' => $marketingAccount->id,
             'upload_date' => '2026-12-12',
         ]);
 
@@ -563,7 +563,7 @@ class CreativeDeskDashboardDeadlineTest extends TestCase
             'app' => 'app:1',
             'type' => 'Video',
             'creative_status' => 'creative:2',
-            'editor_account_id' => $inactiveCreative->id,
+            'pic_account_id' => $inactiveCreative->id,
             'upload_date' => '2026-11-25',
         ]);
 
@@ -572,7 +572,7 @@ class CreativeDeskDashboardDeadlineTest extends TestCase
             'app' => 'app:2',
             'type' => 'Carousel',
             'creative_status' => 'creative:1',
-            'editor_account_id' => $marketingAccount->id,
+            'pic_account_id' => $marketingAccount->id,
             'upload_date' => '2026-11-28',
         ]);
 
@@ -581,7 +581,7 @@ class CreativeDeskDashboardDeadlineTest extends TestCase
             'app' => 'app:1',
             'type' => 'Video',
             'creative_status' => 'creative:1',
-            'editor_account_id' => $activeCreative->id,
+            'pic_account_id' => $activeCreative->id,
             'upload_date' => '2026-11-29',
             'archived' => true,
         ]);
@@ -626,7 +626,7 @@ class CreativeDeskDashboardDeadlineTest extends TestCase
         );
         $this->assertCategoryCounts(
             ['upcoming' => 0, 'due_today' => 0, 'overdue' => 2],
-            '?month=2026-12&editor_ids[]='.$inactiveCreative->id,
+            '?month=2026-12&pic_ids[]='.$inactiveCreative->id,
         );
     }
 
@@ -637,38 +637,38 @@ class CreativeDeskDashboardDeadlineTest extends TestCase
         $creative = Division::create(['code_division' => 'CRT', 'name' => 'Creative']);
         $employeeRoleId = Role::where('code_role', Role::EMPLOYEE)->value('id');
 
-        $editorOne = Account::create([
+        $picOne = Account::create([
             'role_id' => $employeeRoleId,
             'division_id' => $creative->id,
-            'fullname' => 'Editor Satu',
-            'username' => 'editor.satu',
+            'fullname' => 'PIC Satu',
+            'username' => 'pic.satu',
             'password' => 'Secret123!',
             'is_active' => true,
         ]);
 
-        $editorTwo = Account::create([
+        $picTwo = Account::create([
             'role_id' => $employeeRoleId,
             'division_id' => $creative->id,
-            'fullname' => 'Editor Dua',
-            'username' => 'editor.dua',
+            'fullname' => 'PIC Dua',
+            'username' => 'pic.dua',
             'password' => 'Secret123!',
             'is_active' => false,
         ]);
 
         $rows = [
-            ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:1', 'editor_account_id' => $editorOne->id, 'upload_date' => '2026-11-20', 'published_date' => null, 'archived' => false, 'priority' => 'priority:1'],
-            ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:7', 'editor_account_id' => $editorOne->id, 'upload_date' => '2026-11-18', 'published_date' => '2026-11-19', 'archived' => false, 'priority' => 'priority:1'],
-            ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:1', 'editor_account_id' => $editorOne->id, 'upload_date' => '2026-11-19', 'published_date' => null, 'archived' => true, 'priority' => 'priority:1'],
-            ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:1', 'editor_account_id' => $editorOne->id, 'upload_date' => '2026-12-10', 'published_date' => null, 'archived' => false, 'priority' => 'priority:3'],
-            ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:1', 'editor_account_id' => $editorTwo->id, 'upload_date' => '2026-12-14', 'published_date' => null, 'archived' => false, 'priority' => 'priority:2'],
-            ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:1', 'editor_account_id' => $editorOne->id, 'upload_date' => '2026-12-15', 'published_date' => null, 'archived' => false, 'priority' => 'priority:1'],
-            ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:1', 'editor_account_id' => $editorOne->id, 'upload_date' => '2026-12-16', 'published_date' => null, 'archived' => false, 'priority' => 'priority:1'],
-            ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:1', 'editor_account_id' => $editorTwo->id, 'upload_date' => '2026-12-18', 'published_date' => null, 'archived' => false, 'priority' => 'priority:1'],
-            ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:1', 'editor_account_id' => $editorOne->id, 'upload_date' => '2026-12-19', 'published_date' => null, 'archived' => false, 'priority' => 'priority:1'],
-            ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:7', 'editor_account_id' => $editorOne->id, 'upload_date' => '2026-12-12', 'published_date' => '2026-12-12', 'archived' => false, 'priority' => 'priority:1'],
-            ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:1', 'editor_account_id' => $editorOne->id, 'upload_date' => null, 'published_date' => null, 'archived' => false, 'priority' => 'priority:1'],
-            ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:1', 'editor_account_id' => $editorOne->id, 'upload_date' => '2026-12-14', 'published_date' => null, 'archived' => true, 'priority' => 'priority:1'],
-            ['app' => 'app:2', 'type' => 'Carousel', 'creative_status' => 'creative:2', 'editor_account_id' => $editorOne->id, 'upload_date' => '2026-12-15', 'published_date' => null, 'archived' => false, 'priority' => 'priority:1'],
+            ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:1', 'pic_account_id' => $picOne->id, 'upload_date' => '2026-11-20', 'published_date' => null, 'archived' => false, 'priority' => 'priority:1'],
+            ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:7', 'pic_account_id' => $picOne->id, 'upload_date' => '2026-11-18', 'published_date' => '2026-11-19', 'archived' => false, 'priority' => 'priority:1'],
+            ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:1', 'pic_account_id' => $picOne->id, 'upload_date' => '2026-11-19', 'published_date' => null, 'archived' => true, 'priority' => 'priority:1'],
+            ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:1', 'pic_account_id' => $picOne->id, 'upload_date' => '2026-12-10', 'published_date' => null, 'archived' => false, 'priority' => 'priority:3'],
+            ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:1', 'pic_account_id' => $picTwo->id, 'upload_date' => '2026-12-14', 'published_date' => null, 'archived' => false, 'priority' => 'priority:2'],
+            ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:1', 'pic_account_id' => $picOne->id, 'upload_date' => '2026-12-15', 'published_date' => null, 'archived' => false, 'priority' => 'priority:1'],
+            ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:1', 'pic_account_id' => $picOne->id, 'upload_date' => '2026-12-16', 'published_date' => null, 'archived' => false, 'priority' => 'priority:1'],
+            ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:1', 'pic_account_id' => $picTwo->id, 'upload_date' => '2026-12-18', 'published_date' => null, 'archived' => false, 'priority' => 'priority:1'],
+            ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:1', 'pic_account_id' => $picOne->id, 'upload_date' => '2026-12-19', 'published_date' => null, 'archived' => false, 'priority' => 'priority:1'],
+            ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:7', 'pic_account_id' => $picOne->id, 'upload_date' => '2026-12-12', 'published_date' => '2026-12-12', 'archived' => false, 'priority' => 'priority:1'],
+            ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:1', 'pic_account_id' => $picOne->id, 'upload_date' => null, 'published_date' => null, 'archived' => false, 'priority' => 'priority:1'],
+            ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:1', 'pic_account_id' => $picOne->id, 'upload_date' => '2026-12-14', 'published_date' => null, 'archived' => true, 'priority' => 'priority:1'],
+            ['app' => 'app:2', 'type' => 'Carousel', 'creative_status' => 'creative:2', 'pic_account_id' => $picOne->id, 'upload_date' => '2026-12-15', 'published_date' => null, 'archived' => false, 'priority' => 'priority:1'],
         ];
 
         foreach ($rows as $index => $row) {
@@ -698,7 +698,7 @@ class CreativeDeskDashboardDeadlineTest extends TestCase
               AND c.creative_status = 'creative:1'
               AND EXISTS (
                   SELECT 1 FROM accounts a
-                  WHERE a.id = c.editor_account_id
+                  WHERE a.id = c.pic_account_id
                     AND a.division_id = ?
               )",
             [$creative->id],
@@ -747,7 +747,7 @@ class CreativeDeskDashboardDeadlineTest extends TestCase
             'qc_status' => 'qc:1',
             'priority' => 'priority:1',
             'marketing_user_id' => $this->admin->id,
-            'editor_account_id' => $this->editor->id,
+            'pic_account_id' => $this->picUser->id,
             'published_date' => null,
             'archived' => false,
             'revision' => 1,

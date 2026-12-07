@@ -62,7 +62,7 @@ class CreateKontenSchemaTest extends TestCase
             'contents' => [
                 'id', 'title', 'app', 'type', 'type_no', 'created_date', 'upload_date',
                 'script_status', 'talent_status', 'talent_name', 'creative_status', 'qc_status', 'priority',
-                'link', 'notes', 'sheet', 'marketing_user_id', 'editor_account_id',
+                'link', 'notes', 'sheet', 'marketing_user_id', 'pic_account_id',
                 'script_ready_at', 'talent_done_at', 'production_done_at', 'link_at', 'qc_at',
                 'published_url', 'published_date', 'published_by', 'archived', 'revision', 'created_at', 'updated_at',
             ],
@@ -195,7 +195,7 @@ class CreateKontenSchemaTest extends TestCase
     {
         $contentId = $this->insertContent([
             'marketing_user_id' => $this->marketingAccount->id,
-            'editor_account_id' => $this->creativeAccount->id,
+            'pic_account_id' => $this->creativeAccount->id,
         ]);
 
         $footageId = DB::table('footage')->insertGetId([
@@ -211,7 +211,7 @@ class CreateKontenSchemaTest extends TestCase
         // Deleting an account referenced by contents must be blocked (ON DELETE RESTRICT).
         try {
             DB::table('accounts')->where('id', $this->creativeAccount->id)->delete();
-            $this->fail('Deleting referenced editor account must fail');
+            $this->fail('Deleting referenced PIC account must fail');
         } catch (QueryException) {
             $this->assertDatabaseHas('accounts', ['id' => $this->creativeAccount->id]);
         }
@@ -271,15 +271,15 @@ class CreateKontenSchemaTest extends TestCase
         );
     }
 
-    public function test_deactivating_an_account_preserves_historical_content_editor_reference(): void
+    public function test_deactivating_an_account_preserves_historical_content_pic_reference(): void
     {
-        $contentId = $this->insertContent(['editor_account_id' => $this->creativeAccount->id]);
+        $contentId = $this->insertContent(['pic_account_id' => $this->creativeAccount->id]);
 
         $this->creativeAccount->update(['is_active' => false]);
 
         $this->assertDatabaseHas('contents', [
             'id' => $contentId,
-            'editor_account_id' => $this->creativeAccount->id,
+            'pic_account_id' => $this->creativeAccount->id,
         ]);
         $this->assertFalse($this->creativeAccount->fresh()->is_active);
     }
@@ -302,7 +302,7 @@ class CreateKontenSchemaTest extends TestCase
             'qc_status' => 'qc:1',
             'priority' => 'priority:1',
             'marketing_user_id' => $this->marketingAccount->id,
-            'editor_account_id' => $this->creativeAccount->id,
+            'pic_account_id' => $this->creativeAccount->id,
             'archived' => false,
             'revision' => 1,
         ], $overrides));

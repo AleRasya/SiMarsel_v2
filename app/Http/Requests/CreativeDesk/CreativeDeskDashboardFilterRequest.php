@@ -51,8 +51,8 @@ class CreativeDeskDashboardFilterRequest extends FormRequest
             ],
             'division_ids' => ['nullable', 'array'],
             'division_ids.*' => ['bail', 'required', 'integer', 'distinct', Rule::exists('divisions', 'id')],
-            'editor_ids' => ['nullable', 'array'],
-            'editor_ids.*' => ['bail', 'required', 'integer', 'distinct', Rule::exists('accounts', 'id')],
+            'pic_ids' => ['nullable', 'array'],
+            'pic_ids.*' => ['bail', 'required', 'integer', 'distinct', Rule::exists('accounts', 'id')],
         ];
     }
 
@@ -89,7 +89,7 @@ class CreativeDeskDashboardFilterRequest extends FormRequest
         $types = array_values(array_map('strval', $validated['types'] ?? []));
         $statuses = array_values(array_map('strval', $validated['statuses'] ?? []));
         $divisionIds = array_values(array_map('intval', $validated['division_ids'] ?? []));
-        $editorIds = array_values(array_map('intval', $validated['editor_ids'] ?? []));
+        $picIds = array_values(array_map('intval', $validated['pic_ids'] ?? []));
 
         if (isset($validated['month'])) {
             return $this->resolvedFilter = CreativeDeskDashboardFilter::month(
@@ -98,7 +98,7 @@ class CreativeDeskDashboardFilterRequest extends FormRequest
                 $types,
                 $statuses,
                 $divisionIds,
-                $editorIds,
+                $picIds,
             );
         }
 
@@ -110,7 +110,7 @@ class CreativeDeskDashboardFilterRequest extends FormRequest
                 $types,
                 $statuses,
                 $divisionIds,
-                $editorIds,
+                $picIds,
             );
         }
 
@@ -119,7 +119,7 @@ class CreativeDeskDashboardFilterRequest extends FormRequest
             $types,
             $statuses,
             $divisionIds,
-            $editorIds,
+            $picIds,
         );
     }
 
@@ -164,8 +164,8 @@ class CreativeDeskDashboardFilterRequest extends FormRequest
             'statuses.*' => CreativeDeskDashboardFilter::STATUS_UI_LABEL,
             'division_ids' => 'Divisi',
             'division_ids.*' => 'Divisi',
-            'editor_ids' => 'Editor',
-            'editor_ids.*' => 'Editor',
+            'pic_ids' => 'PIC Produksi',
+            'pic_ids.*' => 'PIC Produksi',
         ];
     }
 }

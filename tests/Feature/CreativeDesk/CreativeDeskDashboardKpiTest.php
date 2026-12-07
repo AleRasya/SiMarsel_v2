@@ -128,9 +128,9 @@ class CreativeDeskDashboardKpiTest extends TestCase
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['date_to']);
 
-        $this->getJson(self::ENDPOINT.'?apps[]=unknown:1&types[]=Reels&statuses[]=script:1&division_ids[]=999&editor_ids[]=999')
+        $this->getJson(self::ENDPOINT.'?apps[]=unknown:1&types[]=Reels&statuses[]=script:1&division_ids[]=999&pic_ids[]=999')
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['apps.0', 'types.0', 'statuses.0', 'division_ids.0', 'editor_ids.0']);
+            ->assertJsonValidationErrors(['apps.0', 'types.0', 'statuses.0', 'division_ids.0', 'pic_ids.0']);
     }
 
     public function test_empty_dataset_returns_200_with_complete_structure(): void
@@ -229,7 +229,7 @@ class CreativeDeskDashboardKpiTest extends TestCase
                 'created_date' => $date,
                 'script_status' => 'script:2',
                 'marketing_user_id' => $rina->id,
-                'editor_account_id' => $this->crtOne->id,
+                'pic_account_id' => $this->crtOne->id,
                 'script_ready_at' => "{$date} 10:00:00",
                 'production_done_at' => null,
             ]);
@@ -245,7 +245,7 @@ class CreativeDeskDashboardKpiTest extends TestCase
             'created_date' => '2026-12-02',
             'script_status' => 'script:2',
             'marketing_user_id' => $this->mktOne->id,
-            'editor_account_id' => $rina->id,
+            'pic_account_id' => $rina->id,
             'script_ready_at' => '2026-12-02 09:00:00',
             'production_done_at' => '2026-12-03 15:00:00',
         ]);
@@ -263,7 +263,7 @@ class CreativeDeskDashboardKpiTest extends TestCase
         $this->assertEquals(80, $rinaInFull[0]['achievement']);
 
         $november = $this->actingAs($this->admin)
-            ->getJson(self::ENDPOINT.'?month=2026-11&editor_ids[]='.$rina->id)
+            ->getJson(self::ENDPOINT.'?month=2026-11&pic_ids[]='.$rina->id)
             ->assertOk()
             ->json('data.individual');
 
@@ -282,7 +282,7 @@ class CreativeDeskDashboardKpiTest extends TestCase
         $rina->update(['division_id' => null]);
 
         $novemberAfterNullDivision = $this->actingAs($this->admin)
-            ->getJson(self::ENDPOINT.'?month=2026-11&editor_ids[]='.$rina->id)
+            ->getJson(self::ENDPOINT.'?month=2026-11&pic_ids[]='.$rina->id)
             ->assertOk()
             ->json('data.individual');
 
@@ -333,7 +333,7 @@ class CreativeDeskDashboardKpiTest extends TestCase
                 'created_date' => $date,
                 'script_status' => 'script:2',
                 'marketing_user_id' => $rina->id,
-                'editor_account_id' => $this->crtOne->id,
+                'pic_account_id' => $this->crtOne->id,
                 'script_ready_at' => "{$date} 10:00:00",
                 'production_done_at' => null,
             ]);
@@ -346,14 +346,14 @@ class CreativeDeskDashboardKpiTest extends TestCase
                 'created_date' => $date,
                 'script_status' => 'script:2',
                 'marketing_user_id' => $this->mktOne->id,
-                'editor_account_id' => $rina->id,
+                'pic_account_id' => $rina->id,
                 'script_ready_at' => null,
                 'production_done_at' => "{$date} 16:00:00",
             ]);
         }
 
         $items = $this->actingAs($this->admin)
-            ->getJson(self::ENDPOINT.'?month=2026-11&editor_ids[]='.$rina->id)
+            ->getJson(self::ENDPOINT.'?month=2026-11&pic_ids[]='.$rina->id)
             ->assertOk()
             ->json('data.individual');
 
@@ -392,7 +392,7 @@ class CreativeDeskDashboardKpiTest extends TestCase
             'created_date' => '2026-12-10',
             'script_status' => 'script:2',
             'marketing_user_id' => $this->mktOne->id,
-            'editor_account_id' => $this->crtOne->id,
+            'pic_account_id' => $this->crtOne->id,
             'script_ready_at' => '2026-12-12 09:00:00',
             'production_done_at' => '2026-12-14 15:00:00',
         ]);
@@ -481,7 +481,7 @@ class CreativeDeskDashboardKpiTest extends TestCase
             'published_date' => '2026-11-21',
             'script_status' => 'script:custom_ready',
             'marketing_user_id' => $this->mktOne->id,
-            'editor_account_id' => $this->crtOne->id,
+            'pic_account_id' => $this->crtOne->id,
             'script_ready_at' => '2026-12-10 14:00:00',
             'production_done_at' => '2026-12-11 16:00:00',
         ]);
@@ -494,7 +494,7 @@ class CreativeDeskDashboardKpiTest extends TestCase
             'published_date' => '2026-12-11',
             'script_status' => 'script:2',
             'marketing_user_id' => $this->mktOne->id,
-            'editor_account_id' => $this->crtOne->id,
+            'pic_account_id' => $this->crtOne->id,
             'script_ready_at' => '2026-11-29 10:00:00',
             'production_done_at' => '2026-11-30 10:00:00',
         ]);
@@ -504,7 +504,7 @@ class CreativeDeskDashboardKpiTest extends TestCase
             'created_date' => '2026-12-06',
             'script_status' => 'script:1',
             'marketing_user_id' => $this->mktOne->id,
-            'editor_account_id' => $this->crtOne->id,
+            'pic_account_id' => $this->crtOne->id,
             'script_ready_at' => null,
             'production_done_at' => null,
         ]);
@@ -537,7 +537,7 @@ class CreativeDeskDashboardKpiTest extends TestCase
             'created_date' => '2026-10-31',
             'script_status' => 'script:2',
             'marketing_user_id' => $this->mktOne->id,
-            'editor_account_id' => $this->crtOne->id,
+            'pic_account_id' => $this->crtOne->id,
             'script_ready_at' => '2026-10-31 23:59:59',
             'production_done_at' => '2026-10-31 23:59:59',
         ]);
@@ -547,7 +547,7 @@ class CreativeDeskDashboardKpiTest extends TestCase
             'created_date' => '2026-11-01',
             'script_status' => 'script:2',
             'marketing_user_id' => $this->mktOne->id,
-            'editor_account_id' => $this->crtOne->id,
+            'pic_account_id' => $this->crtOne->id,
             'script_ready_at' => '2026-11-01 00:00:00',
             'production_done_at' => '2026-11-01 00:00:00',
         ]);
@@ -557,7 +557,7 @@ class CreativeDeskDashboardKpiTest extends TestCase
             'created_date' => '2026-11-30',
             'script_status' => 'script:2',
             'marketing_user_id' => $this->mktOne->id,
-            'editor_account_id' => $this->crtOne->id,
+            'pic_account_id' => $this->crtOne->id,
             'script_ready_at' => '2026-11-30 23:59:59',
             'production_done_at' => '2026-11-30 23:59:59',
         ]);
@@ -567,7 +567,7 @@ class CreativeDeskDashboardKpiTest extends TestCase
             'created_date' => '2026-12-01',
             'script_status' => 'script:2',
             'marketing_user_id' => $this->mktOne->id,
-            'editor_account_id' => $this->crtOne->id,
+            'pic_account_id' => $this->crtOne->id,
             'script_ready_at' => '2026-12-01 00:00:00',
             'production_done_at' => '2026-12-01 00:00:00',
         ]);
@@ -604,7 +604,7 @@ class CreativeDeskDashboardKpiTest extends TestCase
             'created_date' => '2026-12-05',
             'script_status' => 'script:2',
             'marketing_user_id' => $this->mktOne->id,
-            'editor_account_id' => $this->crtOne->id,
+            'pic_account_id' => $this->crtOne->id,
             'script_ready_at' => '2026-12-05 11:00:00',
             'production_done_at' => '2026-12-05 15:00:00',
         ]);
@@ -697,7 +697,7 @@ class CreativeDeskDashboardKpiTest extends TestCase
             'script_status' => 'script:2',
             'creative_status' => 'creative:1',
             'marketing_user_id' => $this->mktOne->id,
-            'editor_account_id' => $this->crtInactive->id,
+            'pic_account_id' => $this->crtInactive->id,
             'script_ready_at' => '2026-12-10 10:00:00',
             'production_done_at' => '2026-12-10 14:00:00',
         ]);
@@ -710,7 +710,7 @@ class CreativeDeskDashboardKpiTest extends TestCase
             'script_status' => 'script:2',
             'creative_status' => 'creative:2',
             'marketing_user_id' => $this->mktOne->id,
-            'editor_account_id' => $this->crtInactive->id,
+            'pic_account_id' => $this->crtInactive->id,
             'script_ready_at' => '2026-12-10 11:00:00',
             'production_done_at' => '2026-12-10 15:00:00',
             'archived' => true,
@@ -724,7 +724,7 @@ class CreativeDeskDashboardKpiTest extends TestCase
             'script_status' => 'script:2',
             'creative_status' => 'creative:2',
             'marketing_user_id' => $this->mktOne->id,
-            'editor_account_id' => $this->crtOne->id,
+            'pic_account_id' => $this->crtOne->id,
             'script_ready_at' => '2026-12-10 12:00:00',
             'production_done_at' => '2026-12-10 16:00:00',
         ]);
@@ -740,19 +740,19 @@ class CreativeDeskDashboardKpiTest extends TestCase
         $this->assertSame(15, $withoutStatus['calendar']['target']);
         $this->assertSame(2, $withoutStatus['calendar']['realization']);
 
-        // editor_ids[] for inactive account narrows individual only; calendar stays 15 / 2.
-        $byEditor = $this->actingAs($this->admin)
-            ->getJson(self::ENDPOINT.$baseQuery.'&editor_ids[]='.$this->crtInactive->id)
+        // pic_ids[] for inactive account narrows individual only; calendar stays 15 / 2.
+        $byPic = $this->actingAs($this->admin)
+            ->getJson(self::ENDPOINT.$baseQuery.'&pic_ids[]='.$this->crtInactive->id)
             ->assertOk()
             ->json('data');
 
-        $this->assertSame(15, $byEditor['calendar']['target']);
-        $this->assertSame(2, $byEditor['calendar']['realization']);
-        $this->assertCount(1, $byEditor['individual']);
-        $this->assertSame($this->crtInactive->id, $byEditor['individual'][0]['account_id']);
-        $this->assertFalse($byEditor['individual'][0]['is_active']);
-        $this->assertSame(4, $byEditor['individual'][0]['target']);
-        $this->assertSame(1, $byEditor['individual'][0]['realization']);
+        $this->assertSame(15, $byPic['calendar']['target']);
+        $this->assertSame(2, $byPic['calendar']['realization']);
+        $this->assertCount(1, $byPic['individual']);
+        $this->assertSame($this->crtInactive->id, $byPic['individual'][0]['account_id']);
+        $this->assertFalse($byPic['individual'][0]['is_active']);
+        $this->assertSame(4, $byPic['individual'][0]['target']);
+        $this->assertSame(1, $byPic['individual'][0]['realization']);
 
         // division_ids[] for Marketing narrows individual to Marketing staff only; calendar stays unchanged.
         $byDivision = $this->actingAs($this->admin)
@@ -787,7 +787,7 @@ class CreativeDeskDashboardKpiTest extends TestCase
                 'created_date' => $date,
                 'script_status' => 'script:2',
                 'marketing_user_id' => $this->mktOne->id,
-                'editor_account_id' => $this->crtOne->id,
+                'pic_account_id' => $this->crtOne->id,
                 'script_ready_at' => $date.' 10:00:00',
                 'production_done_at' => $date.' 16:00:00',
             ]);
@@ -799,7 +799,7 @@ class CreativeDeskDashboardKpiTest extends TestCase
             'created_date' => '2026-12-08',
             'script_status' => 'script:2',
             'marketing_user_id' => $this->mktOne->id,
-            'editor_account_id' => $this->crtInactive->id,
+            'pic_account_id' => $this->crtInactive->id,
             'script_ready_at' => '2026-12-08 09:00:00',
             'production_done_at' => '2026-12-08 18:00:00',
         ]);
@@ -838,14 +838,14 @@ class CreativeDeskDashboardKpiTest extends TestCase
         ))->keyBy(fn (object $r) => "{$r->user_id}:{$r->kpi_type}");
 
         $sqlCrtReal = collect(DB::select(
-            "SELECT c.editor_account_id AS user_id, COUNT(DISTINCT c.id) AS total
+            "SELECT c.pic_account_id AS user_id, COUNT(DISTINCT c.id) AS total
             FROM contents c
             WHERE c.archived = 0
               AND c.production_done_at BETWEEN '2026-12-01 00:00:00' AND '2026-12-31 23:59:59'
               AND c.app IN ('app:1', 'app:2')
               AND c.type = 'Video'
-              AND EXISTS (SELECT 1 FROM accounts a WHERE a.id = c.editor_account_id AND a.division_id = ?)
-            GROUP BY c.editor_account_id",
+              AND EXISTS (SELECT 1 FROM accounts a WHERE a.id = c.pic_account_id AND a.division_id = ?)
+            GROUP BY c.pic_account_id",
             [$this->creative->id],
         ))->pluck('total', 'user_id')->map(fn ($v) => (int) $v)->all();
 
@@ -926,7 +926,7 @@ class CreativeDeskDashboardKpiTest extends TestCase
             'qc_status' => 'qc:1',
             'priority' => 'priority:1',
             'marketing_user_id' => $this->mktOne->id,
-            'editor_account_id' => $this->crtOne->id,
+            'pic_account_id' => $this->crtOne->id,
             'script_ready_at' => null,
             'production_done_at' => null,
             'published_date' => null,

@@ -47,17 +47,17 @@ class CreativeDeskDashboardFilterService
                 ])
                 ->values()
                 ->all(),
-            'editors' => $this->repository->editorOptions()
-                ->map(fn (object $editor) => [
-                    'id' => (int) $editor->id,
-                    'fullname' => (string) $editor->fullname,
-                    'username' => (string) $editor->username,
-                    'is_active' => (bool) $editor->is_active,
-                    'division_id' => $editor->division_id !== null ? (int) $editor->division_id : null,
-                    'division' => $editor->division_id !== null ? [
-                        'id' => (int) $editor->division_id,
-                        'code_division' => (string) $editor->division_code,
-                        'name' => (string) $editor->division_name,
+            'pics' => $this->repository->picOptions()
+                ->map(fn (object $pic) => [
+                    'id' => (int) $pic->id,
+                    'fullname' => (string) $pic->fullname,
+                    'username' => (string) $pic->username,
+                    'is_active' => (bool) $pic->is_active,
+                    'division_id' => $pic->division_id !== null ? (int) $pic->division_id : null,
+                    'division' => $pic->division_id !== null ? [
+                        'id' => (int) $pic->division_id,
+                        'code_division' => (string) $pic->division_code,
+                        'name' => (string) $pic->division_name,
                     ] : null,
                 ])
                 ->values()

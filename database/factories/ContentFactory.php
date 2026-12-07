@@ -45,7 +45,7 @@ class ContentFactory extends Factory
             'notes' => null,
             'sheet' => null,
             'marketing_user_id' => null,
-            'editor_account_id' => null,
+            'pic_account_id' => null,
             'script_ready_at' => null,
             'talent_done_at' => null,
             'production_done_at' => null,

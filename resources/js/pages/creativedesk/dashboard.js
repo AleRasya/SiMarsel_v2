@@ -23,7 +23,7 @@ export const CONTENT_TYPES = [
 
 // Event every panel integration listens to; detail = { filter (contract filter), query }.
 export const FILTER_EVENT = 'creativedesk-filter-change';
-// Master options for panel-level controls (Divisi, Editor); detail = mapped /filters options.
+// Master options for panel-level controls (Divisi, PIC Produksi); detail = mapped /filters options.
 export const OPTIONS_EVENT = 'creativedesk-filter-options';
 // Dispatched by panels when a Dashboard API returns 422; detail = raw 422 error or describeError() output.
 export const FILTER_ERROR_EVENT = 'creativedesk-filter-error';

@@ -23,7 +23,7 @@ class CreateKontenModelAlignmentTest extends TestCase
 
     private Account $marketingAccount;
 
-    private Account $editorAccount;
+    private Account $picAccount;
 
     private Account $publisherAccount;
 
@@ -49,10 +49,10 @@ class CreateKontenModelAlignmentTest extends TestCase
             'is_active' => true,
         ]);
 
-        $this->editorAccount = Account::create([
+        $this->picAccount = Account::create([
             'role_id' => $staffRoleId,
             'division_id' => $creativeDivision->id,
-            'fullname' => 'Dimas Editor',
+            'fullname' => 'Dimas Creative',
             'username' => 'dimas.edt',
             'password' => 'Secret123!',
             'is_active' => true,
@@ -109,7 +109,7 @@ class CreateKontenModelAlignmentTest extends TestCase
             'creative_status' => 'creative:2',
             'qc_status' => 'qc:2',
             'marketing_user_id' => $this->marketingAccount->id,
-            'editor_account_id' => $this->editorAccount->id,
+            'pic_account_id' => $this->picAccount->id,
             'published_by' => $this->publisherAccount->id,
             'script_ready_at' => '2026-12-01 09:00:00',
             'talent_done_at' => '2026-12-02 10:30:00',
@@ -133,7 +133,7 @@ class CreateKontenModelAlignmentTest extends TestCase
 
         $newerEvent = ContentEvent::factory()->create([
             'content_id' => $content->id,
-            'user_id' => $this->editorAccount->id,
+            'user_id' => $this->picAccount->id,
             'field' => 'upload_date',
             'from_value' => '2026-12-04',
             'to_value' => '2026-12-05',
@@ -149,7 +149,7 @@ class CreateKontenModelAlignmentTest extends TestCase
             'creativeStatusOption',
             'qcStatusOption',
             'marketingUser',
-            'editor',
+            'pic',
             'publisher',
             'events.actor',
         ])->findOrFail($content->id);
@@ -162,11 +162,11 @@ class CreateKontenModelAlignmentTest extends TestCase
         $this->assertSame('Done', $loaded->qcStatusOption->label);
 
         $this->assertSame($this->marketingAccount->id, $loaded->marketingUser->id);
-        $this->assertSame($this->editorAccount->id, $loaded->editor->id);
+        $this->assertSame($this->picAccount->id, $loaded->pic->id);
         $this->assertSame($this->publisherAccount->id, $loaded->publisher->id);
 
         $this->assertSame([$newerEvent->id, $olderEvent->id], $loaded->events->pluck('id')->all());
-        $this->assertSame($this->editorAccount->id, $loaded->events->first()->actor->id);
+        $this->assertSame($this->picAccount->id, $loaded->events->first()->actor->id);
         $this->assertSame('Revisi audio selesai besok', $loaded->events->first()->reason);
 
         $this->assertInstanceOf(CarbonInterface::class, $loaded->created_date);
@@ -195,7 +195,7 @@ class CreateKontenModelAlignmentTest extends TestCase
             'talent_status' => null,
             'talent_name' => null,
             'marketing_user_id' => null,
-            'editor_account_id' => null,
+            'pic_account_id' => null,
             'published_by' => null,
             'published_date' => null,
         ]);
@@ -206,7 +206,7 @@ class CreateKontenModelAlignmentTest extends TestCase
         $this->assertNull($loaded->talentStatusOption);
         $this->assertNull($loaded->talentNameOption);
         $this->assertNull($loaded->marketingUser);
-        $this->assertNull($loaded->editor);
+        $this->assertNull($loaded->pic);
         $this->assertNull($loaded->publisher);
         $this->assertCount(0, $loaded->events);
 
@@ -253,7 +253,7 @@ class CreateKontenModelAlignmentTest extends TestCase
             'nonexistent creative_status option' => [['creative_status' => 'creative:999']],
             'nonexistent qc_status option' => [['qc_status' => 'qc:999']],
             'nonexistent marketing_user_id account' => [['marketing_user_id' => 999999]],
-            'nonexistent editor_account_id account' => [['editor_account_id' => 999999]],
+            'nonexistent pic_account_id account' => [['pic_account_id' => 999999]],
             'nonexistent published_by account' => [['published_by' => 999999]],
         ];
     }
@@ -281,7 +281,7 @@ class CreateKontenModelAlignmentTest extends TestCase
         $first = Content::factory()->create([
             'title' => 'Active Video 1',
             'marketing_user_id' => $this->marketingAccount->id,
-            'editor_account_id' => $this->editorAccount->id,
+            'pic_account_id' => $this->picAccount->id,
         ]);
 
         $second = Content::factory()->create([
@@ -305,7 +305,7 @@ class CreateKontenModelAlignmentTest extends TestCase
 
         ContentEvent::factory()->count(3)->create([
             'content_id' => $second->id,
-            'user_id' => $this->editorAccount->id,
+            'user_id' => $this->picAccount->id,
         ]);
 
         $worksheetRows = Content::forWorksheet()->with('events')->orderBy('id')->get();
@@ -315,7 +315,7 @@ class CreateKontenModelAlignmentTest extends TestCase
         $this->assertNotContains($archived->id, $worksheetRows->pluck('id')->all());
 
         $this->assertTrue($worksheetRows->first()->relationLoaded('appOption'));
-        $this->assertTrue($worksheetRows->first()->relationLoaded('editor'));
+        $this->assertTrue($worksheetRows->first()->relationLoaded('pic'));
         $this->assertTrue($worksheetRows->first()->relationLoaded('events'));
         $this->assertCount(4, $worksheetRows->first()->events);
         $this->assertCount(3, $worksheetRows->last()->events);

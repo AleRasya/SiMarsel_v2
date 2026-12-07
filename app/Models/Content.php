@@ -27,7 +27,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'notes',
     'sheet',
     'marketing_user_id',
-    'editor_account_id',
+    'pic_account_id',
     'script_ready_at',
     'talent_done_at',
     'production_done_at',
@@ -110,9 +110,9 @@ class Content extends Model
         return $this->belongsTo(Account::class, 'marketing_user_id');
     }
 
-    public function editor(): BelongsTo
+    public function pic(): BelongsTo
     {
-        return $this->belongsTo(Account::class, 'editor_account_id');
+        return $this->belongsTo(Account::class, 'pic_account_id');
     }
 
     public function publisher(): BelongsTo
@@ -146,7 +146,7 @@ class Content extends Model
             'creativeStatusOption',
             'qcStatusOption',
             'marketingUser',
-            'editor',
+            'pic',
             'publisher',
         ]);
     }

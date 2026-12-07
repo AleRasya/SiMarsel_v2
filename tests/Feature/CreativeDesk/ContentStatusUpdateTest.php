@@ -23,7 +23,7 @@ class ContentStatusUpdateTest extends TestCase
 
     private Account $employee;
 
-    private Account $editor;
+    private Account $creativePic;
 
     private Account $marketing;
 
@@ -71,10 +71,10 @@ class ContentStatusUpdateTest extends TestCase
             'is_active' => true,
         ]);
 
-        $this->editor = Account::create([
+        $this->creativePic = Account::create([
             'role_id' => $employeeRoleId,
             'division_id' => $this->creativeDivision->id,
-            'fullname' => 'Dimas Editor',
+            'fullname' => 'Dimas Creative',
             'username' => 'dimas.edt',
             'password' => 'Secret123!',
             'is_active' => true,
@@ -235,12 +235,12 @@ class ContentStatusUpdateTest extends TestCase
             'creative_status' => 'creative:1',
             'talent_status' => 'talent:1',
             'talent_name' => 'talentName:1',
-            'editor_account_id' => $this->editor->id,
+            'pic_account_id' => $this->creativePic->id,
             'upload_date' => '2026-12-15',
         ]);
 
         // Creative division updates Script -> QC freely without altering unrelated fields.
-        $this->actingAs($this->editor)
+        $this->actingAs($this->creativePic)
             ->patchJson("/api/creative-desk/contents/{$content->id}/creative-status", [
                 'creative_status' => 'creative:4',
             ])
@@ -254,11 +254,11 @@ class ContentStatusUpdateTest extends TestCase
             ->assertJsonPath('data.creative_status_history.0.field', 'creative_status')
             ->assertJsonPath('data.creative_status_history.0.from_value', 'creative:1')
             ->assertJsonPath('data.creative_status_history.0.to_value', 'creative:4')
-            ->assertJsonPath('data.creative_status_history.0.user_id', $this->editor->id)
-            ->assertJsonPath('data.creative_status_history.0.actor_fullname', 'Dimas Editor');
+            ->assertJsonPath('data.creative_status_history.0.user_id', $this->creativePic->id)
+            ->assertJsonPath('data.creative_status_history.0.actor_fullname', 'Dimas Creative');
 
         // Sending the same status is a no-op and does not add a duplicate event.
-        $this->actingAs($this->editor)
+        $this->actingAs($this->creativePic)
             ->patchJson("/api/creative-desk/contents/{$content->id}/creative-status", [
                 'creative_status' => 'creative:4',
             ])
@@ -301,19 +301,19 @@ class ContentStatusUpdateTest extends TestCase
             'upload_date' => '2026-12-10',
             'creative_status' => 'creative:1',
             'production_done_at' => null,
-            'editor_account_id' => $this->editor->id,
+            'pic_account_id' => $this->creativePic->id,
         ]);
 
         // Move to Editing: production_done_at stays null, not counted in Creative KPI.
-        $this->actingAs($this->editor)
+        $this->actingAs($this->creativePic)
             ->patchJson("/api/creative-desk/contents/{$content->id}/creative-status", [
                 'creative_status' => 'creative:3',
             ])
             ->assertOk()
             ->assertJsonPath('data.production_done_at', null);
 
-        $kpiBefore = $this->actingAs($this->editor)
-            ->getJson('/api/creative-desk/dashboard/kpi?month=2026-12&editor_ids[]='.$this->editor->id)
+        $kpiBefore = $this->actingAs($this->creativePic)
+            ->getJson('/api/creative-desk/dashboard/kpi?month=2026-12&pic_ids[]='.$this->creativePic->id)
             ->assertOk()
             ->json('data.individual');
         $this->assertSame([], $kpiBefore);
@@ -329,8 +329,8 @@ class ContentStatusUpdateTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.production_done_at', $uploadAt->toIso8601String());
 
-        $kpiAtUpload = $this->actingAs($this->editor)
-            ->getJson('/api/creative-desk/dashboard/kpi?month=2026-12&editor_ids[]='.$this->editor->id)
+        $kpiAtUpload = $this->actingAs($this->creativePic)
+            ->getJson('/api/creative-desk/dashboard/kpi?month=2026-12&pic_ids[]='.$this->creativePic->id)
             ->assertOk()
             ->json('data.individual');
         $this->assertCount(1, $kpiAtUpload);
@@ -358,8 +358,8 @@ class ContentStatusUpdateTest extends TestCase
 
         $this->assertNull($content->fresh()->production_done_at);
 
-        $kpiAfterRevert = $this->actingAs($this->editor)
-            ->getJson('/api/creative-desk/dashboard/kpi?month=2026-12&editor_ids[]='.$this->editor->id)
+        $kpiAfterRevert = $this->actingAs($this->creativePic)
+            ->getJson('/api/creative-desk/dashboard/kpi?month=2026-12&pic_ids[]='.$this->creativePic->id)
             ->assertOk()
             ->json('data.individual');
         $this->assertSame([], $kpiAfterRevert);
@@ -654,7 +654,7 @@ class ContentStatusUpdateTest extends TestCase
             'published_date' => null,
         ]);
 
-        $this->actingAs($this->editor);
+        $this->actingAs($this->creativePic);
 
         // Starts in Script.
         $this->getJson('/api/creative-desk/dashboard/production-queue?month=2026-12')
@@ -946,7 +946,7 @@ class ContentStatusUpdateTest extends TestCase
             'production_done_at' => null,
         ]);
 
-        $this->actingAs($this->editor)
+        $this->actingAs($this->creativePic)
             ->patchJson("/api/creative-desk/contents/{$content->id}/creative-status", [
                 'creative_status' => 'creative:4',
             ])
@@ -961,7 +961,7 @@ class ContentStatusUpdateTest extends TestCase
             'production_done_at' => null,
         ]);
 
-        $this->actingAs($this->editor)
+        $this->actingAs($this->creativePic)
             ->patchJson("/api/creative-desk/contents/{$revisionContent->id}/creative-status", [
                 'creative_status' => 'creative:4',
             ])
@@ -982,21 +982,21 @@ class ContentStatusUpdateTest extends TestCase
             'published_by' => null,
         ]);
 
-        $this->actingAs($this->editor)
+        $this->actingAs($this->creativePic)
             ->patchJson("/api/creative-desk/contents/{$qcContent->id}/creative-status", [
                 'creative_status' => 'creative:5',
             ])
             ->assertForbidden()
             ->assertExactJson(['message' => 'Anda tidak berwenang mengubah Status Produksi ke Revision.']);
 
-        $this->actingAs($this->editor)
+        $this->actingAs($this->creativePic)
             ->patchJson("/api/creative-desk/contents/{$qcContent->id}/creative-status", [
                 'creative_status' => 'creative:6',
             ])
             ->assertForbidden()
             ->assertExactJson(['message' => 'Anda tidak berwenang mengubah Status Produksi ke Ready.']);
 
-        $this->actingAs($this->editor)
+        $this->actingAs($this->creativePic)
             ->patchJson("/api/creative-desk/contents/{$qcContent->id}/creative-status", [
                 'creative_status' => 'creative:7',
                 'published_date' => '2026-12-03',
@@ -1017,7 +1017,7 @@ class ContentStatusUpdateTest extends TestCase
             'production_done_at' => '2026-12-03 09:00:00',
         ]);
 
-        $this->actingAs($this->editor)
+        $this->actingAs($this->creativePic)
             ->patchJson("/api/creative-desk/contents/{$readyContent->id}/creative-status", [
                 'creative_status' => 'creative:3',
             ])
@@ -1034,7 +1034,7 @@ class ContentStatusUpdateTest extends TestCase
             'published_by' => $this->marketing->id,
         ]);
 
-        $this->actingAs($this->editor)
+        $this->actingAs($this->creativePic)
             ->patchJson("/api/creative-desk/contents/{$postedContent->id}/creative-status", [
                 'creative_status' => 'creative:3',
             ])
@@ -1042,7 +1042,7 @@ class ContentStatusUpdateTest extends TestCase
             ->assertExactJson(['message' => 'Konten berstatus Ready atau Posted hanya dapat diubah oleh Marketing.']);
 
         // Creative cannot correct published_date on Posted content either.
-        $this->actingAs($this->editor)
+        $this->actingAs($this->creativePic)
             ->patchJson("/api/creative-desk/contents/{$postedContent->id}/creative-status", [
                 'creative_status' => 'creative:7',
                 'published_date' => '2026-12-02',
@@ -1153,7 +1153,7 @@ class ContentStatusUpdateTest extends TestCase
         // (i) Archived Ready content + Creative -> 422 (assertNotArchived runs before authorization), not 403.
         $archivedReady = Content::factory()->archived()->create(['creative_status' => 'creative:6']);
 
-        $this->actingAs($this->editor)
+        $this->actingAs($this->creativePic)
             ->patchJson("/api/creative-desk/contents/{$archivedReady->id}/creative-status", [
                 'creative_status' => 'creative:3',
             ])
@@ -1164,7 +1164,7 @@ class ContentStatusUpdateTest extends TestCase
         Option::where('id', 'creative:6')->update(['label' => 'Tahap Khusus Kustom']);
 
         $editingContent = Content::factory()->create(['creative_status' => 'creative:3']);
-        $this->actingAs($this->editor)
+        $this->actingAs($this->creativePic)
             ->patchJson("/api/creative-desk/contents/{$editingContent->id}/creative-status", [
                 'creative_status' => 'creative:6',
             ])
@@ -1172,7 +1172,7 @@ class ContentStatusUpdateTest extends TestCase
             ->assertExactJson(['message' => 'Anda tidak berwenang mengubah Status Produksi ke Ready.']);
 
         $readyContent = Content::factory()->create(['creative_status' => 'creative:6']);
-        $this->actingAs($this->editor)
+        $this->actingAs($this->creativePic)
             ->patchJson("/api/creative-desk/contents/{$readyContent->id}/creative-status", [
                 'creative_status' => 'creative:3',
             ])

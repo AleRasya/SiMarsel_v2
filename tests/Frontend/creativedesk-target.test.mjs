@@ -56,7 +56,7 @@ const response = {
     individual: [
         {
             account_id: 7,
-            fullname: 'Budi Editor',
+            fullname: 'Budi PIC',
             username: 'budi',
             is_active: true,
             division: { id: 1, code_division: 'CRT', name: 'Creative' },
@@ -181,7 +181,7 @@ test('load fetches GET /api/creative-desk/dashboard/kpi with SAV-16 params and m
     assert.equal(panel.state, 'ready');
     assert.equal(panel.calendar.realization, 48);
     assert.equal(panel.individual.length, 2);
-    assert.equal(panel.individual[0].fullname, 'Budi Editor');
+    assert.equal(panel.individual[0].fullname, 'Budi PIC');
 });
 
 test('filter change events trigger load, stale responses are ignored, and retry reloads active filter', async () => {

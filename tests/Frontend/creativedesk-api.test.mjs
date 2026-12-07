@@ -31,11 +31,11 @@ test('the filter follows the SAV-16 contract and leaves "Semua" out', () => {
             types: ['Video'],
             statuses: ['creative:1'],
             divisionIds: [1],
-            editorIds: [2],
+            picIds: [2],
         })),
-        'date_from=2026-12-01&date_to=2026-12-31&apps[]=app:1&apps[]=app:8&types[]=Video&statuses[]=creative:1&division_ids[]=1&editor_ids[]=2',
+        'date_from=2026-12-01&date_to=2026-12-31&apps[]=app:1&apps[]=app:8&types[]=Video&statuses[]=creative:1&division_ids[]=1&pic_ids[]=2',
     );
-    assert.equal(decode(toQueryString({ apps: [], types: [null, ''], editorIds: [0] })), 'editor_ids[]=0');
+    assert.equal(decode(toQueryString({ apps: [], types: [null, ''], picIds: [0] })), 'pic_ids[]=0');
 });
 
 test('duplicates are dropped because the backend rejects them', () => {
@@ -55,13 +55,13 @@ test('master options keep the contract ids and the nullable fields', () => {
         statuses: [{ id: 'creative:1', label: 'Belum diedit' }],
         status_label: 'Status Produksi',
         divisions: [],
-        editors: [{ id: 5, fullname: 'Raka Mantan Editor', is_active: false, division_id: null, division: null }],
+        pics: [{ id: 5, fullname: 'Raka Mantan PIC', is_active: false, division_id: null, division: null }],
         defaults: { mode: 'current_month', date_from: '2026-12-01', date_to: '2026-12-31' },
     });
 
     assert.deepEqual(options.apps, [{ value: 'app:1', label: 'JadiASN' }]);
     assert.deepEqual(options.divisions, []);
-    assert.deepEqual(options.editors, [{ value: 5, label: 'Raka Mantan Editor', isActive: false, divisionId: null, division: null }]);
+    assert.deepEqual(options.pics, [{ value: 5, label: 'Raka Mantan PIC', isActive: false, divisionId: null, division: null }]);
     assert.equal(options.defaults.date_from, '2026-12-01');
     assert.deepEqual(mapFilterOptions(null).apps, []);
 });

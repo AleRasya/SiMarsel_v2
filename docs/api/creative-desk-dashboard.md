@@ -23,7 +23,7 @@ Kontrak ini menjadi dasar bersama bagi endpoint fitur Dashboard berikutnya (`SAV
 | Tipe Konten | Domain `contents.type` | `Video`, `Carousel`, `Singlepost` | Peka huruf besar/kecil. |
 | Status Produksi | `options` (`key = 'creative'`) | `options.id` (contoh: `creative:1`) | Memetakan `contents.creative_status`. Label UI: `Status Produksi`. |
 | Divisi | `divisions` | `divisions.id` (integer) | Bisa kosong (`[]`) jika master divisi belum diisi. |
-| Editor | `accounts` | `accounts.id` (integer) | Langsung merujuk ke `accounts.id`. Akun nonaktif berhistori `contents.editor_account_id` tetap disertakan. |
+| PIC Produksi | `accounts` | `accounts.id` (integer) | Langsung merujuk ke `accounts.id`. Akun nonaktif berhistori `contents.pic_account_id` tetap disertakan. |
 
 ## `GET /api/creative-desk/dashboard/filters`
 
@@ -35,7 +35,7 @@ Mengembalikan seluruh opsi master untuk filter global Dashboard beserta periode 
 - `types`: daftar tetap `["Video", "Carousel", "Singlepost"]`.
 - `statuses`: diambil dari `options` dengan `key = 'creative'` dan `archived = false`, diurutkan berdasarkan `sort`, lalu `id`. Field `status_label` berisi `"Status Produksi"` sebagai label UI untuk `contents.creative_status`. Kolom workflow lain (`script`, `talent`, `qc`, `priority`) tidak masuk kontrak filter ini.
 - `divisions`: diambil dari `divisions` urut `id`. Jika tabel kosong, respons tetap **200 OK** dengan `"divisions": []`.
-- `editors`: diambil dari `accounts` (`accounts.is_active = true` atau akun nonaktif yang pernah tercatat di `contents.editor_account_id`), diurutkan berdasarkan `fullname`, lalu `id`. Tidak memfilter berdasarkan role. Field `division_id` dan `division` bernilai `null` jika akun tidak terikat divisi.
+- `pics`: diambil dari `accounts` (`accounts.is_active = true` atau akun nonaktif yang pernah tercatat di `contents.pic_account_id`), diurutkan berdasarkan `fullname`, lalu `id`. Tidak memfilter berdasarkan role. Field `division_id` dan `division` bernilai `null` jika akun tidak terikat divisi.
 - `defaults`: periode default bulan berjalan (tanggal 1 pukul `00:00:00` hingga hari terakhir bulan berjalan pukul `23:59:59`, `Asia/Jakarta`).
 - Opsi arsip (`options.archived = true`): tidak ditampilkan pada daftar master default `apps` dan `statuses`, tetapi ID opsi valid dengan `key` yang sesuai tetap diterima saat validasi parameter filter agar data historis tetap bisa disaring.
 
@@ -97,7 +97,7 @@ Accept: application/json
                 "name": "Marketing"
             }
         ],
-        "editors": [
+        "pics": [
             {
                 "id": 2,
                 "fullname": "Dimas Creative",
@@ -112,7 +112,7 @@ Accept: application/json
             },
             {
                 "id": 5,
-                "fullname": "Raka Mantan Editor",
+                "fullname": "Raka Mantan PIC",
                 "username": "raka.old",
                 "is_active": false,
                 "division_id": null,
@@ -142,7 +142,7 @@ Accept: application/json
         "statuses": [],
         "status_label": "Status Produksi",
         "divisions": [],
-        "editors": [
+        "pics": [
             {
                 "id": 1,
                 "fullname": "Admin",
@@ -175,14 +175,14 @@ Menyediakan agregasi KPI Summary dan Target Achievement dengan memproses target 
 |---|---|---|---|---|---|
 | `calendar` | `SUM(calendar_plans.amount)` | `(app, type, date)` | `calendar_plans.date` | Konten unik (`COUNT(DISTINCT contents.id)`) dengan `script_status` merujuk opsi `options(key = 'script', semantic = 'Ready')` | `contents.created_date` |
 | `individual` (`kpi_type = 'marketing'`) | `SUM(kpis.amount)` per `(kpis.user_id, kpis.kpi_type)` | `(user_id, kpi_type, app, type, work_date)` | `kpis.work_date` | Konten unik dengan `contents.marketing_user_id = staff` | `contents.script_ready_at` |
-| `individual` (`kpi_type = 'creative'`) | `SUM(kpis.amount)` per `(kpis.user_id, kpis.kpi_type)` | `(user_id, kpi_type, app, type, work_date)` | `kpis.work_date` | Konten unik dengan `contents.editor_account_id = staff` | `contents.production_done_at` (sementara) |
+| `individual` (`kpi_type = 'creative'`) | `SUM(kpis.amount)` per `(kpis.user_id, kpis.kpi_type)` | `(user_id, kpi_type, app, type, work_date)` | `kpis.work_date` | Konten unik dengan `contents.pic_account_id = staff` | `contents.production_done_at` (sementara) |
 
 - `contents.published_date` dan `contents.upload_date` tidak dipakai sebagai tanggal realisasi KPI pada fase ini.
 - **Jenis KPI disimpan pada target (`kpis.kpi_type`):** realisasi individu ditentukan berdasarkan `kpis.kpi_type` (`marketing` -> `script_ready_at`, `creative` -> `production_done_at`), bukan divisi aktif staff saat laporan dibuka. Catatan: penggunaan `contents.production_done_at` untuk realisasi KPI `creative` bersifat sementara, karena aturan kredit KPI baru (dihitung saat `Posted` pada periode bulan deadline) akan menggantikannya di fase berikutnya. Jika staff berpindah divisi (atau `accounts.division_id` diubah menjadi `NULL`), laporan historis tetap menghitung realisasi sesuai `kpi_type` target tersebut. Field `division` pada item `individual` hanya menampilkan metadata divisi akun saat ini.
 - **Satu staff dengan dua jenis target dalam periode yang sama:** apabila satu staff memiliki target `marketing` dan target `creative` pada periode yang sama, keduanya dikembalikan sebagai dua baris terpisah pada `individual` (berurutan `marketing` lalu `creative`).
 - Realisasi individu dihitung per pasangan `(staff, kpi_type)` sepanjang periode filter (tidak dicocokkan per hari terhadap `kpis.work_date`, karena tanggal kerja berbeda dengan tanggal selesai).
 - Jika ada baris `kpis` dengan nilai `kpi_type` di luar `marketing` dan `creative`, baris tetap ditampilkan dengan nilai `target` apa adanya dan `realization: null`, `achievement: null`, `difference: null`, `remaining: null`.
-- Daftar `individual` merupakan gabungan pasangan `(account_id, kpi_type)` dari `kpis` pada periode terpilih dan realisasi pada `contents` (`marketing_user_id` / `editor_account_id`) agar kasus realisasi ada tanpa target tetap terlihat (`target: null`, `target_status: "unavailable"`), diurutkan berdasarkan `fullname`, `id`, lalu `kpi_type` (`marketing`, `creative`).
+- Daftar `individual` merupakan gabungan pasangan `(account_id, kpi_type)` dari `kpis` pada periode terpilih dan realisasi pada `contents` (`marketing_user_id` / `pic_account_id`) agar kasus realisasi ada tanpa target tetap terlihat (`target: null`, `target_status: "unavailable"`), diurutkan berdasarkan `fullname`, `id`, lalu `kpi_type` (`marketing`, `creative`).
 - Konten `contents.archived = true` dikecualikan; akun nonaktif (`accounts.is_active = false`) tetap dihitung.
 
 ### Formula dan Aturan `NULL` vs `0`
@@ -212,11 +212,11 @@ Pembedaan kondisi target dan realisasi:
 | `apps[]` | Ya | Ya | Ya |
 | `types[]` | Ya | Ya | Ya |
 | `statuses[]` | Diabaikan | Diabaikan | Diabaikan |
-| `editor_ids[]` | Diabaikan | Ya (`kpis.user_id`) | Ya (staff yang sama) |
+| `pic_ids[]` | Diabaikan | Ya (`kpis.user_id`) | Ya (staff yang sama) |
 | `division_ids[]` | Diabaikan | Ya | Ya (staff yang sama) |
 
 - `statuses[]` (Status Produksi) tidak dapat diterapkan pada tabel target (`calendar_plans` dan `kpis`), sehingga diabaikan pula pada realisasi agar nilai achievement tidak terdistorsi.
-- `editor_ids[]` dan `division_ids[]` diabaikan pada `calendar` karena grain `calendar_plans` tidak memiliki dimensi staff.
+- `pic_ids[]` dan `division_ids[]` diabaikan pada `calendar` karena grain `calendar_plans` tidak memiliki dimensi staff.
 - Blok `filter` pada response tetap mengembalikan seluruh parameter filter yang dikirim apa adanya.
 - Anti-duplikasi: `calendar_plans`, `kpis`, realisasi kalender, realisasi Marketing, dan realisasi Creative diagregasi lewat query terpisah tanpa saling `JOIN` dan tanpa `JOIN` ke `events`, lalu digabungkan per `(account_id, kpi_type)` di PHP. Banyak baris `kpis` pada satu slot `(app, type, date)` tidak pernah menggandakan target `calendar_plans`.
 
@@ -244,7 +244,7 @@ Accept: application/json
             "types": [],
             "statuses": [],
             "division_ids": [],
-            "editor_ids": []
+            "pic_ids": []
         },
         "calendar": {
             "target": 30,
@@ -295,7 +295,7 @@ Accept: application/json
             "types": [],
             "statuses": [],
             "division_ids": [],
-            "editor_ids": []
+            "pic_ids": []
         },
         "calendar": {
             "target": null,
@@ -327,7 +327,7 @@ Accept: application/json
             "types": ["Video"],
             "statuses": [],
             "division_ids": [],
-            "editor_ids": []
+            "pic_ids": []
         },
         "calendar": {
             "target": 0,
@@ -390,8 +390,8 @@ Mengklasifikasikan dan menghitung konten aktif berdasarkan deadline (`contents.u
   - Untuk `Overdue`, perhitungan **tidak dibatasi oleh filter periode** agar tunggakan belum selesai dari periode sebelumnya (misalnya deadline November saat Dashboard membuka Desember) tetap terlihat. `Overdue` menghitung seluruh konten dengan status bukan `Posted` (`options.key = 'creative'`, `options.semantic <> 'Posted'`) dan tidak diarsipkan (`archived = false`) dengan `contents.upload_date < today` (meskipun `published_date` terisi karena pernah `Posted`).
   - Contoh: saat hari ini `2026-12-01` dengan filter default `month=2026-12`, konten ber-deadline November 2026 yang belum tayang dan tidak diarsipkan tetap masuk `overdue` (`deadline_from: null`, `deadline_to: "2026-11-30"`). Jika filter diubah ke `month=2026-11`, `upcoming` dan `due_today` bernilai `0` (`deadline_from: null`, `deadline_to: null`), sedangkan `overdue` tetap menghitung seluruh tunggakan sebelum `2026-12-01`.
 - **Deadline kosong:** konten dengan `contents.upload_date IS NULL` tidak masuk kategori mana pun.
-- **Konten arsip dan akun nonaktif:** konten dengan `contents.archived = true` dikecualikan; konten milik Editor nonaktif (`accounts.is_active = false`) tetap dihitung.
-- **Filter yang berlaku:** seluruh filter dimensi (`apps[]`, `types[]`, `statuses[]`, `division_ids[]`, `editor_ids[]`) tetap berlaku pada ketiga kategori (`Upcoming`, `Due Today`, dan `Overdue`) melalui `contentsQuery`. Filter periode (`month`, `date_from`/`date_to`) hanya membatasi `Upcoming` dan `Due Today`.
+- **Konten arsip dan akun nonaktif:** konten dengan `contents.archived = true` dikecualikan; konten milik PIC Produksi nonaktif (`accounts.is_active = false`) tetap dihitung.
+- **Filter yang berlaku:** seluruh filter dimensi (`apps[]`, `types[]`, `statuses[]`, `division_ids[]`, `pic_ids[]`) tetap berlaku pada ketiga kategori (`Upcoming`, `Due Today`, dan `Overdue`) melalui `contentsQuery`. Filter periode (`month`, `date_from`/`date_to`) hanya membatasi `Upcoming` dan `Due Today`.
 - **Konteks drilldown (`SAV-9`):** setiap kategori selalu dikembalikan dengan urutan `upcoming`, `due_today`, `overdue` beserta `deadline_from`, `deadline_to`, dan blok `filter`. Untuk `upcoming` dan `due_today`, `deadline_from`/`deadline_to` adalah rentang `upload_date` efektif hasil irisan kategori dan periode (`null` jika irisan kosong). Untuk `overdue`, `deadline_from` selalu `null` (batas bawah terbuka ke periode sebelumnya) dan `deadline_to` selalu `today - 1`; FE (`SAV-24`/`SAV-25`/`SAV-33`) jangan menganggap `deadline_from: null` pada `overdue` sebagai irisan kosong selama `deadline_to` terisi.
 
 ### Contoh Request
@@ -420,7 +420,7 @@ Pada contoh ini `overdue` tetap menghitung tunggakan belum tayang dari periode s
             "types": [],
             "statuses": [],
             "division_ids": [],
-            "editor_ids": []
+            "pic_ids": []
         },
         "today": "2026-12-01",
         "timezone": "Asia/Jakarta",
@@ -471,7 +471,7 @@ Pada contoh ini `overdue` tetap menghitung tunggakan belum tayang dari periode s
             "types": [],
             "statuses": [],
             "division_ids": [],
-            "editor_ids": []
+            "pic_ids": []
         },
         "today": "2026-12-01",
         "timezone": "Asia/Jakarta",
@@ -522,7 +522,7 @@ Saat tidak ada konten yang memenuhi filter, endpoint tetap mengembalikan **200 O
             "types": [],
             "statuses": [],
             "division_ids": [],
-            "editor_ids": []
+            "pic_ids": []
         },
         "today": "2026-12-01",
         "timezone": "Asia/Jakarta",
@@ -569,7 +569,7 @@ Mengelompokkan dan menghitung konten aktif di antrean produksi ke dalam lima tah
   - konten yang dibuat `2026-11-25` dengan deadline `2026-12-03` masuk antrean `month=2026-12`;
   - konten tanpa deadline (`upload_date = NULL`) yang dibuat `2026-12-02` juga masuk antrean `month=2026-12`.
 - **Publikasi dan kondisi keluar antrean:** hanya status `Posted` (`contents.creative_status` merujuk `options.key = 'creative'`, `options.semantic = 'Posted'`) yang mengeluarkan konten dari antrean produksi. Kolom `published_date`, `published_url`, dan `published_by` tidak dipakai untuk mengeluarkan konten non-`Posted` dari antrean. Konten arsip (`contents.archived = true`) juga dikecualikan.
-- **Konten tanpa Editor dan akun nonaktif:** konten dengan `editor_account_id = NULL` tetap masuk total antrean selama filter `editor_ids[]`/`division_ids[]` kosong; konten milik akun nonaktif (`accounts.is_active = false`) tetap dihitung.
+- **Konten tanpa PIC Produksi dan akun nonaktif:** konten dengan `pic_account_id = NULL` tetap masuk total antrean selama filter `pic_ids[]`/`division_ids[]` kosong; konten milik akun nonaktif (`accounts.is_active = false`) tetap dihitung.
 - **Lima kelompok saling eksklusif** (setiap konten unik dihitung maksimal satu kali menggunakan `COUNT(DISTINCT contents.id)` tanpa join ke `events`):
 
 | `key` | `label` | `options.semantic` (`creative`) |
@@ -583,7 +583,7 @@ Mengelompokkan dan menghitung konten aktif di antrean produksi ke dalam lima tah
 - **Status tidak dikenal (`unmapped_count`):**
   - Konten yang merujuk `semantic` `creative` di luar tabel lima kelompok di atas maupun selain `Posted` tidak dipaksa masuk kelompok lain; jumlahnya dihitung terpisah pada `unmapped_count` sehingga `total = mapped_total + unmapped_count` tetap akurat.
 - **Persentase:** tidak dikembalikan sebelum dasar penyebut persentase ditetapkan (`SAV-7` AC C.3). Response menyediakan `count` per kelompok, `mapped_total`, `unmapped_count`, dan `total`.
-- **Filter yang berlaku:** seluruh parameter kontrak filter bersama (`month`, `date_from`/`date_to`, `apps[]`, `types[]`, `statuses[]`, `division_ids[]`, `editor_ids[]`) diterapkan melalui `contentsQuery` dengan predicate periode `upload_date` + fallback `created_date`.
+- **Filter yang berlaku:** seluruh parameter kontrak filter bersama (`month`, `date_from`/`date_to`, `apps[]`, `types[]`, `statuses[]`, `division_ids[]`, `pic_ids[]`) diterapkan melalui `contentsQuery` dengan predicate periode `upload_date` + fallback `created_date`.
 - **Konteks drilldown (`SAV-9` / `SAV-32`):** setiap kelompok menyertakan `key`, `label`, `count`, dan `criteria` (dengan `criteria.creative_semantic` selalu bertipe array string), disertai `date_basis`, `date_basis_fallback`, dan blok `filter` di tingkat atas.
 - **Catatan untuk FE (`SAV-27` / `SAV-28`):** `unmapped_count` wajib ditampilkan di antarmuka (misalnya label "Tidak terpetakan: N") supaya jumlah kelima kelompok ditambah `unmapped_count` selalu sama dengan `total`.
 
@@ -639,7 +639,7 @@ Accept: application/json
             "types": [],
             "statuses": [],
             "division_ids": [],
-            "editor_ids": []
+            "pic_ids": []
         },
         "date_basis": "upload_date",
         "date_basis_fallback": "created_date",
@@ -699,7 +699,7 @@ Accept: application/json
             "types": [],
             "statuses": [],
             "division_ids": [],
-            "editor_ids": []
+            "pic_ids": []
         },
         "date_basis": "upload_date",
         "date_basis_fallback": "created_date",
@@ -737,7 +737,7 @@ Seluruh endpoint fitur Dashboard CreativeDesk (`SAV-20`, `SAV-23`, `SAV-26`, `SA
 | `types[]` | array string | Tidak | Multi-value dari `Video`, `Carousel`, `Singlepost`. Kosongkan untuk semua tipe. |
 | `statuses[]` | array string (`options.id`, `key=creative`) | Tidak | Multi-value Status Produksi (`contents.creative_status`). Kosongkan untuk semua status. |
 | `division_ids[]` | array integer (`divisions.id`) | Tidak | Multi-value ID divisi. Kosongkan untuk semua divisi. |
-| `editor_ids[]` | array integer (`accounts.id`) | Tidak | Multi-value ID Editor. Kosongkan untuk semua Editor. |
+| `pic_ids[]` | array integer (`accounts.id`) | Tidak | Multi-value ID PIC Produksi. Kosongkan untuk semua PIC Produksi. |
 
 Catatan pagination: kontrak filter bersama tidak memaksakan `page` atau `per_page`. Endpoint fitur yang membutuhkan daftar berhalaman (mengikuti pola `TransactionListRequest` yang memperluas `PerformanceFilterRequest`) dapat memperluas `CreativeDeskDashboardFilterRequest` dan menambahkan aturan `page` dan `per_page` sesuai kebutuhannya.
 
@@ -759,25 +759,25 @@ Pilih **paling banyak satu** mode periode:
 
 Filter yang tidak dimiliki suatu sumber data tidak diterapkan pada sumber tersebut agar tidak mendistorsi hasil:
 
-| Sumber Data | Periode | `apps[]` | `types[]` | `statuses[]` | `editor_ids[]` | `division_ids[]` |
+| Sumber Data | Periode | `apps[]` | `types[]` | `statuses[]` | `pic_ids[]` | `division_ids[]` |
 |---|---|---|---|---|---|---|
-| `contents` | Ya (kolom tanggal dipilih pemanggil, default `created_date`; default `archived = false`) | `contents.app` | `contents.type` | `contents.creative_status` | `contents.editor_account_id` | `whereExists` via `accounts` (`accounts.id = contents.editor_account_id`) |
+| `contents` | Ya (kolom tanggal dipilih pemanggil, default `created_date`; default `archived = false`) | `contents.app` | `contents.type` | `contents.creative_status` | `contents.pic_account_id` | `whereExists` via `accounts` (`accounts.id = contents.pic_account_id`) |
 | `kpis` | Ya (default `work_date`, mendukung `upload_date`) | `kpis.app` | `kpis.type` | Tidak berlaku | `kpis.user_id` | `whereExists` via `accounts` (`accounts.id = kpis.user_id`) |
 | `calendar_plans` | Ya (`calendar_plans.date`) | `calendar_plans.app` | `calendar_plans.type` | Tidak berlaku | Tidak berlaku | Tidak berlaku |
-| `events` | Ya (`events.at`) | `whereExists` via `contents` | `whereExists` via `contents` | `whereExists` via `contents` | `whereExists` via `contents` (`contents.editor_account_id`) | `whereExists` via `contents` dan `accounts` |
+| `events` | Ya (`events.at`) | `whereExists` via `contents` | `whereExists` via `contents` | `whereExists` via `contents` | `whereExists` via `contents` (`contents.pic_account_id`) | `whereExists` via `contents` dan `accounts` |
 
 Aturan integritas query bersama:
 
 - **Anti-duplikasi target:** `kpis` dan `calendar_plans` selalu dikueri secara terpisah dan tidak pernah digabung dalam satu `JOIN` agregasi. Beberapa baris `kpis` untuk beberapa staff pada satu slot `(app, type, date)` tidak akan menggandakan baris `calendar_plans`.
 - **Anti-duplikasi filter relasional:** filter `division_ids[]` dan filter dimensi `events` memakai `whereExists` (semi-join), bukan `JOIN`, sehingga jumlah baris sumber utama tidak pernah berlipat.
 - **Retensi akun nonaktif:** seluruh base query tidak menyaring `accounts.is_active = true`, sehingga data historis milik akun nonaktif tetap terbaca.
-- **Akun `division_id = NULL`:** ketika `division_ids[]` dikirim, akun dengan `division_id = NULL` tidak cocok dengan filter divisi mana pun. Saat `division_ids[]` kosong, seluruh akun termasuk yang ber-`division_id = NULL` dan konten dengan `editor_account_id = NULL` tetap masuk. Tidak ada opsi sintetis "tanpa divisi" di kontrak filter ini (pengelompokan tampilan menjadi tanggung jawab `SAV-29`).
+- **Akun `division_id = NULL`:** ketika `division_ids[]` dikirim, akun dengan `division_id = NULL` tidak cocok dengan filter divisi mana pun. Saat `division_ids[]` kosong, seluruh akun termasuk yang ber-`division_id = NULL` dan konten dengan `pic_account_id = NULL` tetap masuk. Tidak ada opsi sintetis "tanpa divisi" di kontrak filter ini (pengelompokan tampilan menjadi tanggung jawab `SAV-29`).
 
 ### Blok `filter` dan Standar Response
 
 Setiap endpoint fitur Dashboard membungkus payload di dalam key `data` (Laravel `JsonResource`), menyertakan blok `filter` hasil `CreativeDeskDashboardFilter::toArray()`, mempertahankan nilai `0` sebagai angka `0`, daftar kosong sebagai `[]`, serta field nullable secara eksplisit sebagai `null`.
 
-Contoh blok `filter` untuk `month=2026-11&apps[]=app:1&types[]=Video&statuses[]=creative:1&division_ids[]=1&editor_ids[]=2`:
+Contoh blok `filter` untuk `month=2026-11&apps[]=app:1&types[]=Video&statuses[]=creative:1&division_ids[]=1&pic_ids[]=2`:
 
 ```json
 {
@@ -794,7 +794,7 @@ Contoh blok `filter` untuk `month=2026-11&apps[]=app:1&types[]=Video&statuses[]=
             "types": ["Video"],
             "statuses": ["creative:1"],
             "division_ids": [1],
-            "editor_ids": [2]
+            "pic_ids": [2]
         }
     }
 }
@@ -817,7 +817,7 @@ Contoh respons data kosong (tetap **200 OK**, angka nol tetap `0`, daftar kosong
             "types": [],
             "statuses": [],
             "division_ids": [],
-            "editor_ids": []
+            "pic_ids": []
         },
         "total": 0,
         "items": [],
@@ -866,7 +866,7 @@ Ringkasan kondisi 422:
 | Nilai `types[]` di luar `Video`, `Carousel`, `Singlepost` | `types.0` | `Tipe konten tidak valid.` |
 | Nilai `statuses[]` tidak ada di `options(key=creative)` | `statuses.0` | `Status Produksi tidak ditemukan.` |
 | Nilai `division_ids[]` tidak ada di `divisions.id` | `division_ids.0` | `Divisi tidak ditemukan.` |
-| Nilai `editor_ids[]` tidak ada di `accounts.id` | `editor_ids.0` | `Editor tidak ditemukan.` |
+| Nilai `pic_ids[]` tidak ada di `accounts.id` | `pic_ids.0` | `PIC Produksi tidak ditemukan.` |
 | Nilai duplikat pada array multi-value | `apps.1`, `types.1`, dst. | `:attribute tidak boleh dipilih lebih dari sekali.` |
 | Parameter multi-value dikirim bukan sebagai array | `apps`, `types`, dst. | `:attribute harus berupa daftar.` |
 
@@ -897,3 +897,14 @@ $events = $this->repository->eventsQuery($filter);
 - Pilih `dateColumn` pada `contentsQuery` sesuai definisi fitur (`created_date`, `upload_date`, `published_date`, `script_ready_at`, `talent_done_at`, `production_done_at`, `link_at`, `qc_at`, atau `null` jika logika tanggal diterapkan khusus oleh fitur).
 - Pilih `dateColumn` pada `kpisQuery` (`work_date`, `upload_date`, atau `null`).
 - Agregasikan `kpisQuery($filter)` dan `calendarPlansQuery($filter)` secara terpisah; jangan menggabungkan keduanya dalam satu `JOIN`.
+
+## Perubahan kontrak (SAV-55 review)
+
+Penyelarasan istilah Dashboard agar konsisten dengan modul Create Konten (`Editor` -> `PIC Produksi`). Parameter lama `editor_ids[]` tidak lagi dibaca atau disaring:
+
+| Elemen | Nama Lama | Nama Baru |
+|---|---|---|
+| Query parameter filter | `editor_ids[]` | `pic_ids[]` |
+| Opsi master `/filters` | `data.editors` | `data.pics` |
+| Key blok `data.filter` | `editor_ids` | `pic_ids` |
+| Kolom database rujukan | `contents.editor_account_id` | `contents.pic_account_id` |

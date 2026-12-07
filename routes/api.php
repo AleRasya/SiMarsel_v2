@@ -162,14 +162,14 @@ Route::middleware('auth')->group(function () {
     });
 
     Route::prefix('creative-desk')->name('api.creative-desk.')->group(function () {
-        Route::get('/editor-candidates', [ContentWorkflowController::class, 'editorCandidates'])
-            ->name('editor-candidates');
+        Route::get('/pic-candidates', [ContentWorkflowController::class, 'picCandidates'])
+            ->name('pic-candidates');
         Route::get('/contents/{content}/workflow', [ContentWorkflowController::class, 'show'])
             ->whereNumber('content')
             ->name('contents.workflow.show');
-        Route::patch('/contents/{content}/editor', [ContentWorkflowController::class, 'updateEditor'])
+        Route::patch('/contents/{content}/pic', [ContentWorkflowController::class, 'updatePic'])
             ->whereNumber('content')
-            ->name('contents.editor.update');
+            ->name('contents.pic.update');
         Route::patch('/contents/{content}/talent', [ContentWorkflowController::class, 'updateTalent'])
             ->whereNumber('content')
             ->name('contents.talent.update');

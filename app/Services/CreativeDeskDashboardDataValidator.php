@@ -93,7 +93,7 @@ class CreativeDeskDashboardDataValidator
             'notes' => true,
             'sheet' => true,
             'marketing_user_id' => true,
-            'editor_account_id' => true,
+            'pic_account_id' => true,
             'script_ready_at' => true,
             'talent_done_at' => true,
             'production_done_at' => true,
@@ -148,7 +148,7 @@ class CreativeDeskDashboardDataValidator
             [['upload_date'], false],
             [['created_date'], false],
             [['app', 'type', 'archived'], false],
-            [['editor_account_id', 'archived'], false],
+            [['pic_account_id', 'archived'], false],
             [['creative_status', 'archived'], false],
         ],
         'kpis' => [
@@ -182,7 +182,7 @@ class CreativeDeskDashboardDataValidator
             'creative_status' => ['options', 'id', ['restrict', 'no action']],
             'qc_status' => ['options', 'id', ['restrict', 'no action']],
             'marketing_user_id' => ['accounts', 'id', ['restrict', 'no action']],
-            'editor_account_id' => ['accounts', 'id', ['restrict', 'no action']],
+            'pic_account_id' => ['accounts', 'id', ['restrict', 'no action']],
             'published_by' => ['accounts', 'id', ['restrict', 'no action']],
         ],
         'kpis' => [
@@ -335,7 +335,7 @@ class CreativeDeskDashboardDataValidator
             'columns',
             $check,
             self::PASS,
-            '7 tabel selaras kolom dan nullability (termasuk contents.editor_account_id dan contents.upload_date nullable)',
+            '7 tabel selaras kolom dan nullability (termasuk contents.pic_account_id dan contents.upload_date nullable)',
         );
     }
 
@@ -688,7 +688,7 @@ class CreativeDeskDashboardDataValidator
         $check = 'Integritas referensi akun dan konten (deteksi orphan)';
 
         if (! $this->hasColumns($schema, 'accounts', ['id'])
-            || ! $this->hasColumns($schema, 'contents', ['id', 'marketing_user_id', 'editor_account_id', 'published_by'])
+            || ! $this->hasColumns($schema, 'contents', ['id', 'marketing_user_id', 'pic_account_id', 'published_by'])
             || ! $this->hasColumns($schema, 'kpis', ['user_id'])
             || ! $this->hasColumns($schema, 'events', ['content_id', 'user_id'])) {
             return $this->result('orphan_refs', $check, self::SKIP, 'Tabel atau kolom accounts/contents/kpis/events belum lengkap');
@@ -696,7 +696,7 @@ class CreativeDeskDashboardDataValidator
 
         $checks = [
             ['contents', 'marketing_user_id', 'accounts', 'id', true],
-            ['contents', 'editor_account_id', 'accounts', 'id', true],
+            ['contents', 'pic_account_id', 'accounts', 'id', true],
             ['contents', 'published_by', 'accounts', 'id', true],
             ['kpis', 'user_id', 'accounts', 'id', false],
             ['events', 'user_id', 'accounts', 'id', true],
@@ -843,7 +843,7 @@ class CreativeDeskDashboardDataValidator
         $check = 'Retensi akun nonaktif dengan data historis';
 
         if (! $this->hasColumns($schema, 'accounts', ['id', 'is_active'])
-            || ! $this->hasColumns($schema, 'contents', ['marketing_user_id', 'editor_account_id', 'published_by'])
+            || ! $this->hasColumns($schema, 'contents', ['marketing_user_id', 'pic_account_id', 'published_by'])
             || ! $this->hasColumns($schema, 'kpis', ['user_id'])
             || ! $this->hasColumns($schema, 'events', ['user_id'])) {
             return $this->result('inactive_history', $check, self::SKIP, 'Tabel atau kolom accounts/contents/kpis/events belum lengkap');
@@ -854,7 +854,7 @@ class CreativeDeskDashboardDataValidator
             ->where(function ($query) {
                 $query->whereExists(fn ($q) => $q->from('contents')->where(function ($c) {
                     $c->whereColumn('contents.marketing_user_id', 'accounts.id')
-                        ->orWhereColumn('contents.editor_account_id', 'accounts.id')
+                        ->orWhereColumn('contents.pic_account_id', 'accounts.id')
                         ->orWhereColumn('contents.published_by', 'accounts.id');
                 }))
                     ->orWhereExists(fn ($q) => $q->from('kpis')->whereColumn('kpis.user_id', 'accounts.id'))
@@ -871,7 +871,7 @@ class CreativeDeskDashboardDataValidator
                 ->where('accounts.is_active', false)
                 ->where(function ($c) {
                     $c->whereColumn('accounts.id', 'contents.marketing_user_id')
-                        ->orWhereColumn('accounts.id', 'contents.editor_account_id')
+                        ->orWhereColumn('accounts.id', 'contents.pic_account_id')
                         ->orWhereColumn('accounts.id', 'contents.published_by');
                 }))
             ->count();
@@ -898,7 +898,7 @@ class CreativeDeskDashboardDataValidator
     {
         $check = 'Audit nilai nullable berdampak pada Dashboard';
 
-        if (! $this->hasColumns($schema, 'contents', ['upload_date', 'editor_account_id'])
+        if (! $this->hasColumns($schema, 'contents', ['upload_date', 'pic_account_id'])
             || ! $this->hasColumns($schema, 'calendar_plans', ['amount'])
             || ! $this->hasColumns($schema, 'events', ['user_id'])) {
             return $this->result('nullable_impact', $check, self::SKIP, 'Tabel atau kolom contents/calendar_plans/events belum lengkap');
@@ -906,7 +906,7 @@ class CreativeDeskDashboardDataValidator
 
         $counts = [
             'contents.upload_date' => $db->table('contents')->whereNull('upload_date')->count(),
-            'contents.editor_account_id' => $db->table('contents')->whereNull('editor_account_id')->count(),
+            'contents.pic_account_id' => $db->table('contents')->whereNull('pic_account_id')->count(),
             'calendar_plans.amount' => $db->table('calendar_plans')->whereNull('amount')->count(),
             'events.user_id' => $db->table('events')->whereNull('user_id')->count(),
         ];
@@ -922,7 +922,7 @@ class CreativeDeskDashboardDataValidator
             'nullable_impact',
             $check,
             self::WARN,
-            "Nilai NULL ditemukan ({$parts}); tangani eksplisit pada filter deadline, Editor, target, dan aktor",
+            "Nilai NULL ditemukan ({$parts}); tangani eksplisit pada filter deadline, PIC Produksi, target, dan aktor",
         );
     }
 

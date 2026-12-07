@@ -84,10 +84,10 @@ class CreativeDeskDashboardKpiService
             ->all();
 
         $creativeRealizations = $this->repository
-            ->contentsForKpiQuery($filter, dateColumn: 'production_done_at', staffColumn: 'editor_account_id')
-            ->select('contents.editor_account_id as account_id')
+            ->contentsForKpiQuery($filter, dateColumn: 'production_done_at', staffColumn: 'pic_account_id')
+            ->select('contents.pic_account_id as account_id')
             ->selectRaw('COUNT(DISTINCT contents.id) as total')
-            ->groupBy('contents.editor_account_id')
+            ->groupBy('contents.pic_account_id')
             ->pluck('total', 'account_id')
             ->map(fn ($count) => (int) $count)
             ->all();

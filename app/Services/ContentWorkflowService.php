@@ -36,11 +36,11 @@ class ContentWorkflowService
     public function __construct(private readonly ContentPolicy $contentPolicy = new ContentPolicy) {}
 
     /**
-     * Active SiMarsel accounts in Marketing or Creative divisions eligible for Editor assignment.
+     * Active SiMarsel accounts in Marketing or Creative divisions eligible for PIC Produksi assignment.
      *
      * @return Collection<int, Account>
      */
-    public function editorCandidates(): Collection
+    public function picCandidates(): Collection
     {
         return Account::query()
             ->with('division')
@@ -52,7 +52,7 @@ class ContentWorkflowService
             ->get();
     }
 
-    public function isEligibleEditorAccount(?Account $account): bool
+    public function isEligiblePicAccount(?Account $account): bool
     {
         if ($account === null || ! $account->is_active || $account->division_id === null) {
             return false;
@@ -68,25 +68,25 @@ class ContentWorkflowService
         return $this->loadWorkflowRelations($content);
     }
 
-    public function assignEditor(Content $content, ?int $editorAccountId, Account $actor): Content
+    public function assignPic(Content $content, ?int $picAccountId, Account $actor): Content
     {
-        return DB::transaction(function () use ($content, $editorAccountId, $actor): Content {
+        return DB::transaction(function () use ($content, $picAccountId, $actor): Content {
             $locked = Content::query()->lockForUpdate()->findOrFail($content->id);
             $this->assertNotArchived($locked);
 
-            $previousEditorId = $locked->editor_account_id;
+            $previousPicId = $locked->pic_account_id;
 
-            if ($previousEditorId !== $editorAccountId) {
+            if ($previousPicId !== $picAccountId) {
                 $locked->forceFill([
-                    'editor_account_id' => $editorAccountId,
+                    'pic_account_id' => $picAccountId,
                 ])->save();
 
                 ContentEvent::create([
                     'content_id' => $locked->id,
                     'user_id' => $actor->id,
-                    'field' => 'editor_account_id',
-                    'from_value' => $previousEditorId === null ? null : (string) $previousEditorId,
-                    'to_value' => $editorAccountId === null ? null : (string) $editorAccountId,
+                    'field' => 'pic_account_id',
+                    'from_value' => $previousPicId === null ? null : (string) $previousPicId,
+                    'to_value' => $picAccountId === null ? null : (string) $picAccountId,
                     'reason' => null,
                     'at' => now(),
                 ]);
@@ -310,13 +310,13 @@ class ContentWorkflowService
     private function loadWorkflowRelations(Content $content): Content
     {
         $content->load([
-            'editor.division',
+            'pic.division',
             'publisher',
             'talentNameOption',
             'talentStatusOption',
             'creativeStatusOption',
             'events' => fn ($query) => $query
-                ->where('field', 'editor_account_id')
+                ->where('field', 'pic_account_id')
                 ->with('actor')
                 ->orderByDesc('at')
                 ->orderByDesc('id'),

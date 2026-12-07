@@ -5,11 +5,11 @@ namespace App\Http\Controllers\CreativeDesk;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\CreativeDesk\UpdateContentCreativeStatusRequest;
 use App\Http\Requests\CreativeDesk\UpdateContentDeadlineRequest;
-use App\Http\Requests\CreativeDesk\UpdateContentEditorRequest;
+use App\Http\Requests\CreativeDesk\UpdateContentPicRequest;
 use App\Http\Requests\CreativeDesk\UpdateContentResultLinkRequest;
 use App\Http\Requests\CreativeDesk\UpdateContentTalentRequest;
 use App\Http\Requests\CreativeDesk\UpdateContentTalentStatusRequest;
-use App\Http\Resources\ContentEditorCandidateResource;
+use App\Http\Resources\ContentPicCandidateResource;
 use App\Http\Resources\ContentWorkflowResource;
 use App\Models\Content;
 use App\Services\ContentWorkflowService;
@@ -19,10 +19,10 @@ class ContentWorkflowController extends Controller
 {
     public function __construct(private ContentWorkflowService $workflowService) {}
 
-    public function editorCandidates(): AnonymousResourceCollection
+    public function picCandidates(): AnonymousResourceCollection
     {
-        return ContentEditorCandidateResource::collection(
-            $this->workflowService->editorCandidates(),
+        return ContentPicCandidateResource::collection(
+            $this->workflowService->picCandidates(),
         );
     }
 
@@ -33,13 +33,13 @@ class ContentWorkflowController extends Controller
         );
     }
 
-    public function updateEditor(UpdateContentEditorRequest $request, Content $content): ContentWorkflowResource
+    public function updatePic(UpdateContentPicRequest $request, Content $content): ContentWorkflowResource
     {
-        $editorAccountId = $request->validated('editor_account_id');
+        $picAccountId = $request->validated('pic_account_id');
 
-        $updated = $this->workflowService->assignEditor(
+        $updated = $this->workflowService->assignPic(
             $content,
-            $editorAccountId === null ? null : (int) $editorAccountId,
+            $picAccountId === null ? null : (int) $picAccountId,
             $request->user(),
         );
 
