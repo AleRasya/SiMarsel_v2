@@ -13,7 +13,7 @@ class CreativeDeskDashboardDeadlineService
     public function __construct(private CreativeDeskDashboardRepository $repository) {}
 
     /**
-     * Classify unpublished contents into Upcoming, Due Today, and Overdue based on contents.upload_date in WIB.
+     * Classify active non-Posted contents into Upcoming, Due Today, and Overdue based on contents.upload_date in WIB.
      *
      * @return array<string, mixed>
      */
@@ -60,11 +60,13 @@ class CreativeDeskDashboardDeadlineService
         $bindings[] = $todayDate;
 
         // Overdue stays unbounded by period so prior-month backlog remains visible; Trend/Urgent are not excluded.
-        $counts = $this->repository
+        $query = $this->repository
             ->contentsQuery($filter, dateColumn: null)
             ->whereNotNull('contents.upload_date')
-            ->where('contents.upload_date', '<', $upperBoundExclusive)
-            ->whereNull('contents.published_date')
+            ->where('contents.upload_date', '<', $upperBoundExclusive);
+
+        $counts = $this->repository
+            ->applyNotPostedStatus($query)
             ->selectRaw(implode(', ', $selectClauses), $bindings)
             ->first();
 

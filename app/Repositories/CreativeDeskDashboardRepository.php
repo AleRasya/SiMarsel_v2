@@ -42,6 +42,8 @@ class CreativeDeskDashboardRepository
      */
     private const CONTENT_STAFF_COLUMNS = ['marketing_user_id', 'editor_account_id'];
 
+    private const POSTED_STATUS_SEMANTIC = 'Posted';
+
     /**
      * Active Apps options from options(key=app), isolated from platforms.
      *
@@ -281,6 +283,36 @@ class CreativeDeskDashboardRepository
             ->map(fn ($id) => (string) $id)
             ->values()
             ->all();
+    }
+
+    /**
+     * Option IDs for creative Posted status resolved via semantic instead of hardcoded IDs or labels.
+     *
+     * @return list<string>
+     */
+    public function postedStatusOptionIds(): array
+    {
+        return DB::table('options')
+            ->where('key', CreativeDeskDashboardFilter::OPTION_KEY_STATUS)
+            ->where('semantic', self::POSTED_STATUS_SEMANTIC)
+            ->pluck('id')
+            ->map(fn ($id) => (string) $id)
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Exclude contents whose Status Produksi is Posted (regardless of stored published_date).
+     */
+    public function applyNotPostedStatus(Builder $query): Builder
+    {
+        $postedIds = $this->postedStatusOptionIds();
+
+        if ($postedIds !== []) {
+            $query->whereNotIn('contents.creative_status', $postedIds);
+        }
+
+        return $query;
     }
 
     /**

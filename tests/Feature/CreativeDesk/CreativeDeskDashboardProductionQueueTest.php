@@ -191,10 +191,10 @@ class CreativeDeskDashboardProductionQueueTest extends TestCase
             'published_date' => null,
         ]);
 
-        // Excluded: published content (published_date filled) and archived content.
+        // Excluded: Posted content with published_date filled and archived content.
         $this->insertContent([
             'title' => 'Sudah tayang dengan published_date',
-            'creative_status' => 'creative:6',
+            'creative_status' => 'creative:7',
             'published_date' => '2026-12-09',
         ]);
         $this->insertContent([
@@ -225,6 +225,68 @@ class CreativeDeskDashboardProductionQueueTest extends TestCase
             $this->assertArrayNotHasKey('percentage', $group);
             $this->assertIsArray($group['criteria']['creative_semantic']);
         }
+    }
+
+    public function test_production_queue_follows_posted_status_semantic_regardless_of_published_date(): void
+    {
+        // (g) Revision (creative:5) with stored published_date enters revision group.
+        $this->insertContent([
+            'title' => 'Revision pernah posted',
+            'creative_status' => 'creative:5',
+            'published_date' => '2026-12-09',
+        ]);
+
+        // (h) Ready (creative:6) with stored published_date enters upload group (label Ready).
+        $this->insertContent([
+            'title' => 'Ready pernah posted',
+            'creative_status' => 'creative:6',
+            'published_date' => '2026-12-09',
+        ]);
+
+        // (i) Posted (creative:7), both with published_date filled and null, is excluded.
+        $this->insertContent([
+            'title' => 'Posted normal',
+            'creative_status' => 'creative:7',
+            'published_date' => '2026-12-09',
+        ]);
+        $this->insertContent([
+            'title' => 'Posted legacy tanpa published_date',
+            'creative_status' => 'creative:7',
+            'published_date' => null,
+        ]);
+
+        $data = $this->actingAs($this->admin)
+            ->getJson(self::ENDPOINT.'?month=2026-12')
+            ->assertOk()
+            ->json('data');
+
+        $this->assertSame(2, $data['total']);
+        $this->assertSame(2, $data['mapped_total']);
+        $this->assertSame(0, $data['unmapped_count']);
+        $this->assertSame([
+            'script' => 0,
+            'editing' => 0,
+            'qc' => 0,
+            'revision' => 1,
+            'upload' => 1,
+        ], array_column($data['groups'], 'count', 'key'));
+
+        // (j) Posted exclusion depends on options.semantic='Posted', not options.label.
+        DB::table('options')->where('id', 'creative:7')->update(['label' => 'Live Custom']);
+
+        $afterLabelRename = $this->actingAs($this->admin)
+            ->getJson(self::ENDPOINT.'?month=2026-12')
+            ->assertOk()
+            ->json('data');
+
+        $this->assertSame(2, $afterLabelRename['total']);
+        $this->assertSame([
+            'script' => 0,
+            'editing' => 0,
+            'qc' => 0,
+            'revision' => 1,
+            'upload' => 1,
+        ], array_column($afterLabelRename['groups'], 'count', 'key'));
     }
 
     public function test_unknown_creative_semantic_goes_to_unmapped_without_forcing_into_buckets(): void
@@ -445,8 +507,8 @@ class CreativeDeskDashboardProductionQueueTest extends TestCase
             ['app' => 'app:1', 'type' => 'Video', 'created_date' => '2026-12-05', 'upload_date' => '2026-11-30', 'creative_status' => 'creative:2', 'editor_account_id' => $this->editorActive->id, 'published_date' => null, 'archived' => false],
             // Excluded: upload_date NULL and created_date in Nov.
             ['app' => 'app:1', 'type' => 'Video', 'created_date' => '2026-11-28', 'upload_date' => null, 'creative_status' => 'creative:1', 'editor_account_id' => $this->editorActive->id, 'published_date' => null, 'archived' => false],
-            // Excluded: published and archived.
-            ['app' => 'app:1', 'type' => 'Video', 'created_date' => '2026-12-04', 'upload_date' => '2026-12-15', 'creative_status' => 'creative:6', 'editor_account_id' => $this->editorActive->id, 'published_date' => '2026-12-09', 'archived' => false],
+            // Excluded: Posted and archived.
+            ['app' => 'app:1', 'type' => 'Video', 'created_date' => '2026-12-04', 'upload_date' => '2026-12-15', 'creative_status' => 'creative:7', 'editor_account_id' => $this->editorActive->id, 'published_date' => '2026-12-09', 'archived' => false],
             ['app' => 'app:1', 'type' => 'Video', 'created_date' => '2026-12-04', 'upload_date' => '2026-12-15', 'creative_status' => 'creative:1', 'editor_account_id' => $this->editorActive->id, 'published_date' => null, 'archived' => true],
             // Excluded by app/type filter.
             ['app' => 'app:2', 'type' => 'Carousel', 'created_date' => '2026-12-04', 'upload_date' => '2026-12-15', 'creative_status' => 'creative:1', 'editor_account_id' => $this->editorActive->id, 'published_date' => null, 'archived' => false],
@@ -470,7 +532,6 @@ class CreativeDeskDashboardProductionQueueTest extends TestCase
             FROM contents c
             LEFT JOIN options oc ON oc.id = c.creative_status AND oc.key = 'creative'
             WHERE c.archived = 0
-              AND c.published_date IS NULL
               AND (oc.semantic IS NULL OR oc.semantic <> 'Posted')
               AND (
                   (c.upload_date >= '2026-12-01' AND c.upload_date < '2027-01-01')

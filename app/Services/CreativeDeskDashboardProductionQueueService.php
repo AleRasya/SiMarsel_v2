@@ -12,8 +12,8 @@ class CreativeDeskDashboardProductionQueueService
     public function __construct(private CreativeDeskDashboardRepository $repository) {}
 
     /**
-     * Group active unpublished contents into Script, Editing, QC, Revision, and Ready without double-counting.
-     * Contents already in Posted status are excluded from the queue.
+     * Group active non-Posted contents into Script, Editing, QC, Revision, and Ready without double-counting.
+     * Contents in Posted status are excluded regardless of published_date.
      *
      * @return array<string, mixed>
      */
@@ -21,9 +21,9 @@ class CreativeDeskDashboardProductionQueueService
     {
         $semantics = $this->repository->workflowOptionSemantics();
 
-        $query = $this->repository
-            ->contentsQuery($filter, dateColumn: null)
-            ->whereNull('contents.published_date');
+        $query = $this->repository->applyNotPostedStatus(
+            $this->repository->contentsQuery($filter, dateColumn: null),
+        );
 
         // Group by creative_status in SQL so unique content IDs are counted once without joining options/events.
         $buckets = $this->repository

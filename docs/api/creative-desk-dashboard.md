@@ -374,7 +374,7 @@ Mengklasifikasikan dan menghitung konten aktif berdasarkan deadline (`contents.u
 
 - **Field sumber deadline:** `contents.upload_date` (nilai terbaru yang tersimpan di database; perubahan deadline dan histori menjadi tanggung jawab `SAV-13`).
 - **Definisi `today` dan timezone:** tanggal hari ini menurut `Asia/Jakarta` (WIB). Pergantian hari terjadi pada pukul `00:00:00+07:00`.
-- **Kondisi selesai (D1):** konten dianggap selesai dan keluar dari antrean deadline jika sudah tayang (`contents.published_date IS NOT NULL`). Konten yang sudah memiliki `published_date` tidak dihitung di kategori mana pun, termasuk yang `upload_date`-nya sudah lewat.
+- **Kondisi selesai (D1):** konten dianggap selesai dan keluar dari antrean deadline jika `contents.creative_status` merujuk opsi `Posted` (`options.key = 'creative'`, `options.semantic = 'Posted'`). Kolom `contents.published_date` tidak dipakai untuk menentukan status selesai; konten non-`Posted` (misalnya `Posted -> Revision`) yang masih menyimpan `published_date` tetap dihitung pada kategori deadline sesuai `upload_date`-nya.
 - **Batas kategori dan batas Upcoming (D2):** tiga kategori saling eksklusif sehingga satu konten dihitung paling banyak satu kali:
 
 | `key` | `label` | Kondisi `contents.upload_date` |
@@ -387,7 +387,7 @@ Mengklasifikasikan dan menghitung konten aktif berdasarkan deadline (`contents.u
 - **Aturan prioritas Trend/Urgent (D3):** konten berprioritas `Trend` (`priority:2`) dan `Urgent` (`priority:3`) tidak dikecualikan dari ketiga kategori monitoring deadline ini. Pengecualian Trend/Urgent hanya berlaku untuk keterlambatan per tahap (skrip H-3, edit H-1) di luar scope endpoint ini; konten Trend/Urgent yang melewati `upload_date` dan belum tayang tetap masuk `Overdue`.
 - **Tanggal acuan filter periode (D4 & `SAV-56`):**
   - Untuk `Upcoming` dan `Due Today`, filter periode (`current_month`, `month`, atau `date_range`) diterapkan pada `contents.upload_date`. Jumlah tiap kategori adalah irisan antara rentang kategori dan periode filter aktif (`deadline_from` dan `deadline_to` bernilai `null` jika irisan kosong).
-  - Untuk `Overdue`, perhitungan **tidak dibatasi oleh filter periode** agar tunggakan belum tayang dari periode sebelumnya (misalnya deadline November saat Dashboard membuka Desember) tetap terlihat. `Overdue` menghitung seluruh konten belum tayang (`published_date IS NULL`) dan tidak diarsipkan (`archived = false`) dengan `contents.upload_date < today`.
+  - Untuk `Overdue`, perhitungan **tidak dibatasi oleh filter periode** agar tunggakan belum selesai dari periode sebelumnya (misalnya deadline November saat Dashboard membuka Desember) tetap terlihat. `Overdue` menghitung seluruh konten dengan status bukan `Posted` (`options.key = 'creative'`, `options.semantic <> 'Posted'`) dan tidak diarsipkan (`archived = false`) dengan `contents.upload_date < today` (meskipun `published_date` terisi karena pernah `Posted`).
   - Contoh: saat hari ini `2026-12-01` dengan filter default `month=2026-12`, konten ber-deadline November 2026 yang belum tayang dan tidak diarsipkan tetap masuk `overdue` (`deadline_from: null`, `deadline_to: "2026-11-30"`). Jika filter diubah ke `month=2026-11`, `upcoming` dan `due_today` bernilai `0` (`deadline_from: null`, `deadline_to: null`), sedangkan `overdue` tetap menghitung seluruh tunggakan sebelum `2026-12-01`.
 - **Deadline kosong:** konten dengan `contents.upload_date IS NULL` tidak masuk kategori mana pun.
 - **Konten arsip dan akun nonaktif:** konten dengan `contents.archived = true` dikecualikan; konten milik Editor nonaktif (`accounts.is_active = false`) tetap dihitung.
@@ -568,7 +568,7 @@ Mengelompokkan dan menghitung konten aktif di antrean produksi ke dalam lima tah
 - **Tanggal acuan periode (`date_basis: "upload_date"`, `date_basis_fallback: "created_date"`):** periode difilter berdasarkan `contents.upload_date` di dalam rentang periode (dasar periode yang sama dengan `Upcoming` dan `Due Today` pada endpoint `deadlines`). Apabila `contents.upload_date IS NULL`, periode memakai `contents.created_date` di dalam rentang periode agar konten tanpa deadline tetap muncul di kelompok `Script`. Contoh untuk filter `month=2026-12`:
   - konten yang dibuat `2026-11-25` dengan deadline `2026-12-03` masuk antrean `month=2026-12`;
   - konten tanpa deadline (`upload_date = NULL`) yang dibuat `2026-12-02` juga masuk antrean `month=2026-12`.
-- **Publikasi dan kondisi keluar antrean:** konten dengan `contents.published_date IS NOT NULL` atau berstatus `Posted` (`options.semantic = 'Posted'`) keluar dari antrean produksi. Kolom `published_url` dan `published_by` tidak dipakai untuk mengeluarkan konten dari antrean. Konten arsip (`contents.archived = true`) juga dikecualikan.
+- **Publikasi dan kondisi keluar antrean:** hanya status `Posted` (`contents.creative_status` merujuk `options.key = 'creative'`, `options.semantic = 'Posted'`) yang mengeluarkan konten dari antrean produksi. Kolom `published_date`, `published_url`, dan `published_by` tidak dipakai untuk mengeluarkan konten non-`Posted` dari antrean. Konten arsip (`contents.archived = true`) juga dikecualikan.
 - **Konten tanpa Editor dan akun nonaktif:** konten dengan `editor_account_id = NULL` tetap masuk total antrean selama filter `editor_ids[]`/`division_ids[]` kosong; konten milik akun nonaktif (`accounts.is_active = false`) tetap dihitung.
 - **Lima kelompok saling eksklusif** (setiap konten unik dihitung maksimal satu kali menggunakan `COUNT(DISTINCT contents.id)` tanpa join ke `events`):
 
@@ -578,7 +578,7 @@ Mengelompokkan dan menghitung konten aktif di antrean produksi ke dalam lima tah
 | `editing` | `Editing` | `Shooting`, `Editing` |
 | `qc` | `QC` | `QC` |
 | `revision` | `Revision` | `Revision` |
-| `upload` | `Ready` | `Ready` (dengan `published_date IS NULL`) |
+| `upload` | `Ready` | `Ready` |
 
 - **Status tidak dikenal (`unmapped_count`):**
   - Konten yang merujuk `semantic` `creative` di luar tabel lima kelompok di atas maupun selain `Posted` tidak dipaksa masuk kelompok lain; jumlahnya dihitung terpisah pada `unmapped_count` sehingga `total = mapped_total + unmapped_count` tetap akurat.
