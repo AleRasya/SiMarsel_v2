@@ -1,0 +1,81 @@
+{{--
+    Production Queue & Progress (SAV-27): one row per workflow group from SAV-26.
+    Each row carries its group key and active filter (data-queue-context) for Worksheet drilldown;
+    the click and routing belong to SAV-32/SAV-9.
+--}}
+<div class="p-4 sm:p-5">
+    <ul class="space-y-1">
+        <template x-for="group in groups" :key="group.key">
+            <li
+                class="grid grid-cols-[4.5rem_minmax(0,1fr)_5.5rem] items-center gap-3 rounded-lg px-2 py-2.5"
+                :data-queue-group="group.key"
+                :data-queue-context="JSON.stringify({ group: group.key, type, app, date_from: from, date_to: to })"
+                :aria-label="`${group.label}, ${group.count} konten`"
+            >
+                <span
+                    class="text-[13px] font-semibold"
+                    :class="group.count === 0
+                        ? (darkMode ? 'font-normal text-[#9AA6B2]' : 'font-normal text-[#556270]')
+                        : (group.key === 'revision'
+                            ? (darkMode ? 'text-[#FF6B8E]' : 'text-[#CF0F47]')
+                            : (darkMode ? 'text-[#E8EDF2]' : 'text-[#17212B]'))"
+                    x-text="group.label"
+                ></span>
+
+                <span
+                    x-show="group.count === 0"
+                    class="text-xs"
+                    :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'"
+                >
+                    Tidak ada konten
+                </span>
+                <span
+                    x-show="group.count > 0"
+                    class="h-2.5 rounded-full"
+                    :class="group.key === 'revision'
+                        ? (darkMode ? 'bg-[#3A1220]' : 'bg-[#FFDEDE]')
+                        : (darkMode ? 'bg-[#18212B]' : 'bg-[#F0F4F8]')"
+                    :title="`${group.label}: ${group.count} konten`"
+                    aria-hidden="true"
+                >
+                    <span
+                        class="block h-2.5 rounded-full transition-all duration-300"
+                        :class="group.key === 'revision'
+                            ? (darkMode ? 'bg-[#FF6B8E]' : 'bg-[#CF0F47]')
+                            : (darkMode ? 'bg-[#8FB0D6]' : 'bg-[#3D5A80]')"
+                        :style="`width: ${barWidth(group, maxCount)}%`"
+                    ></span>
+                </span>
+
+                <span
+                    class="text-right text-[13px] font-semibold tabular-nums"
+                    :class="group.key === 'revision' && group.count > 0
+                        ? (darkMode ? 'text-[#FF6B8E]' : 'text-[#CF0F47]')
+                        : (group.count === 0
+                            ? (darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]')
+                            : (darkMode ? 'text-[#E8EDF2]' : 'text-[#17212B]'))"
+                    x-text="amount(group)"
+                ></span>
+            </li>
+        </template>
+    </ul>
+
+    <p
+        x-show="allZero(groups)"
+        class="mt-3 px-2 text-xs"
+        :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'"
+    >
+        Belum ada konten aktif dalam antrean produksi pada periode ini.
+    </p>
+
+    <p
+        x-show="total !== null && !allZero(groups)"
+        class="mt-3 px-2 text-xs tabular-nums"
+        :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'"
+        x-text="total === null
+            ? ''
+            : (unmappedCount > 0
+                ? `${total.toLocaleString('id-ID')} konten aktif (${unmappedCount.toLocaleString('id-ID')} belum terpetakan)`
+                : `${total.toLocaleString('id-ID')} konten aktif (tanpa arsip)`)"
+    ></p>
+</div>
