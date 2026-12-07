@@ -11,9 +11,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 #[Fillable(['code_division', 'name'])]
 class Division extends Model
 {
-    public const CODE_CREATIVE = 'CREATIVE';
+    public const CODE_CREATIVE = 'CRT';
 
-    public const CODE_MARKETING = 'MARKETING';
+    public const CODE_MARKETING = 'MKT';
 
     public function accounts(): HasMany
     {

@@ -46,7 +46,6 @@ class TaskAssignmentTest extends TestCase
         parent::setUp();
 
         $this->seed(DatabaseSeeder::class);
-        Division::query()->delete();
         $this->travelTo('2026-10-23 09:00:00');
 
         $this->marketing = Division::create(['code_division' => 'MKT', 'name' => 'Marketing']);

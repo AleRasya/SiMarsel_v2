@@ -19,7 +19,7 @@ class ContentWorkflowService
     /**
      * @var list<string>
      */
-    public const ELIGIBLE_DIVISION_CODES = ['MKT', 'CRT'];
+    public const ELIGIBLE_DIVISION_CODES = [Division::CODE_MARKETING, Division::CODE_CREATIVE];
 
     /**
      * @var list<string>

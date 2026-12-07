@@ -46,7 +46,6 @@ class TaskCalendarTest extends TestCase
 
         Carbon::setTestNow('2026-10-20 09:00:00');
         $this->seed(DatabaseSeeder::class);
-        Division::query()->delete();
 
         $this->marketing = Division::create(['code_division' => 'MKT', 'name' => 'Marketing']);
         $this->finance = Division::create(['code_division' => 'FIN', 'name' => 'Finance']);

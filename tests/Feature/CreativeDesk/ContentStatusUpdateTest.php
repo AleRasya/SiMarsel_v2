@@ -50,7 +50,6 @@ class ContentStatusUpdateTest extends TestCase
 
         $this->seed([
             RoleSeeder::class,
-            DivisionSeeder::class,
             CreativeDeskOptionSeeder::class,
         ]);
 
@@ -59,8 +58,8 @@ class ContentStatusUpdateTest extends TestCase
         $supervisorRoleId = Role::where('code_role', Role::SUPERVISOR)->value('id');
         $employeeRoleId = Role::where('code_role', Role::EMPLOYEE)->value('id');
 
-        $this->creativeDivision = Division::where('code_division', Division::CODE_CREATIVE)->firstOrFail();
-        $this->marketingDivision = Division::where('code_division', Division::CODE_MARKETING)->firstOrFail();
+        $this->creativeDivision = Division::create(['code_division' => Division::CODE_CREATIVE, 'name' => 'Creative']);
+        $this->marketingDivision = Division::create(['code_division' => Division::CODE_MARKETING, 'name' => 'Marketing']);
         $this->otherDivision = Division::create(['code_division' => 'OPS', 'name' => 'Operations']);
 
         $this->employee = Account::create([
@@ -1181,15 +1180,53 @@ class ContentStatusUpdateTest extends TestCase
             ->assertExactJson(['message' => 'Konten berstatus Ready atau Posted hanya dapat diubah oleh Marketing.']);
     }
 
+    public function test_account_with_custom_code_division_named_marketing_is_treated_as_marketing(): void
+    {
+        // Free the unique 'Marketing' name from the fixture division, then create an alias code named 'Marketing'.
+        $this->marketingDivision->update(['name' => 'Marketing Utama']);
+        $aliasMarketingDivision = Division::create(['code_division' => 'GROWTH', 'name' => 'Marketing']);
+        $employeeRoleId = Role::where('code_role', Role::EMPLOYEE)->value('id');
+
+        $aliasMarketingAccount = Account::create([
+            'role_id' => $employeeRoleId,
+            'division_id' => $aliasMarketingDivision->id,
+            'fullname' => 'Eko Growth',
+            'username' => 'eko.growth',
+            'password' => 'Secret123!',
+            'is_active' => true,
+        ]);
+
+        $content = Content::factory()->create(['creative_status' => 'creative:4']);
+
+        $this->actingAs($aliasMarketingAccount)
+            ->patchJson("/api/creative-desk/contents/{$content->id}/creative-status", [
+                'creative_status' => 'creative:6',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.creative_status', 'creative:6');
+
+        $this->actingAs($aliasMarketingAccount)
+            ->patchJson("/api/creative-desk/contents/{$content->id}/creative-status", [
+                'creative_status' => 'creative:7',
+                'published_date' => '2026-12-03',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.creative_status', 'creative:7')
+            ->assertJsonPath('data.published_date', '2026-12-03');
+    }
+
     public function test_division_seeder_is_idempotent_with_creative_and_marketing_codes(): void
     {
-        // (k) Running DivisionSeeder twice keeps exact single rows for CREATIVE and MARKETING.
-        $initialCount = Division::count();
+        // (k) Running standalone DivisionSeeder twice keeps exact single rows for CRT and MKT.
+        Account::query()->update(['division_id' => null]);
+        Division::query()->delete();
 
         $this->seed(DivisionSeeder::class);
         $this->seed(DivisionSeeder::class);
 
-        $this->assertSame($initialCount, Division::count());
+        $this->assertSame('CRT', Division::CODE_CREATIVE);
+        $this->assertSame('MKT', Division::CODE_MARKETING);
+        $this->assertSame(2, Division::count());
         $this->assertSame(1, Division::where('code_division', Division::CODE_CREATIVE)->where('name', 'Creative')->count());
         $this->assertSame(1, Division::where('code_division', Division::CODE_MARKETING)->where('name', 'Marketing')->count());
     }

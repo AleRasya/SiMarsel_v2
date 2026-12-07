@@ -3,7 +3,7 @@
 namespace App\Policies;
 
 use App\Models\Account;
-use App\Models\Division;
+use App\Support\CreativeDeskDashboardFilter;
 use Illuminate\Auth\Access\Response;
 
 class ContentPolicy
@@ -33,13 +33,14 @@ class ContentPolicy
             return Response::allow();
         }
 
-        $divisionCode = strtoupper((string) $actor->division?->code_division);
+        $divisionCode = $actor->division?->code_division;
+        $divisionName = $actor->division?->name;
 
-        if ($divisionCode === Division::CODE_MARKETING) {
+        if (CreativeDeskDashboardFilter::isMarketingDivision($divisionCode, $divisionName)) {
             return Response::allow();
         }
 
-        if ($divisionCode === Division::CODE_CREATIVE) {
+        if (CreativeDeskDashboardFilter::isCreativeDivision($divisionCode, $divisionName)) {
             if (in_array((string) $currentSemantic, self::MARKETING_LOCKED_CURRENT_SEMANTICS, true)) {
                 return Response::deny('Konten berstatus Ready atau Posted hanya dapat diubah oleh Marketing.');
             }

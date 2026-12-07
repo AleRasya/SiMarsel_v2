@@ -40,7 +40,6 @@ class TaskListingTest extends TestCase
         parent::setUp();
 
         $this->seed(DatabaseSeeder::class);
-        Division::query()->delete();
 
         $this->marketing = Division::create(['code_division' => 'MKT', 'name' => 'Marketing']);
         $this->finance = Division::create(['code_division' => 'FIN', 'name' => 'Finance']);

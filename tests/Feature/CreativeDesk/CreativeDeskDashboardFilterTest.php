@@ -106,7 +106,6 @@ class CreativeDeskDashboardFilterTest extends TestCase
 
     public function test_master_filters_isolate_apps_from_platforms_and_handle_empty_divisions_and_editors(): void
     {
-        Division::query()->delete();
         Platform::factory()->create(['slug' => 'markaz-only', 'name' => 'Markaz Platform']);
 
         DB::table('options')->insert([
@@ -210,8 +209,8 @@ class CreativeDeskDashboardFilterTest extends TestCase
 
     public function test_master_filters_return_divisions_and_editor_division_relations_when_present(): void
     {
-        $creative = Division::where('code_division', Division::CODE_CREATIVE)->firstOrFail();
-        $marketing = Division::where('code_division', Division::CODE_MARKETING)->firstOrFail();
+        $creative = Division::create(['code_division' => 'CRT', 'name' => 'Creative']);
+        $marketing = Division::create(['code_division' => 'MKT', 'name' => 'Marketing']);
 
         $employeeRoleId = Role::where('code_role', Role::EMPLOYEE)->value('id');
         $editor = Account::create([
@@ -229,15 +228,15 @@ class CreativeDeskDashboardFilterTest extends TestCase
             ->json('data');
 
         $this->assertSame([
-            ['id' => $creative->id, 'code_division' => Division::CODE_CREATIVE, 'name' => 'Creative'],
-            ['id' => $marketing->id, 'code_division' => Division::CODE_MARKETING, 'name' => 'Marketing'],
+            ['id' => $creative->id, 'code_division' => 'CRT', 'name' => 'Creative'],
+            ['id' => $marketing->id, 'code_division' => 'MKT', 'name' => 'Marketing'],
         ], $data['divisions']);
 
         $editorRow = collect($data['editors'])->firstWhere('id', $editor->id);
         $this->assertSame($creative->id, $editorRow['division_id']);
         $this->assertSame([
             'id' => $creative->id,
-            'code_division' => Division::CODE_CREATIVE,
+            'code_division' => 'CRT',
             'name' => 'Creative',
         ], $editorRow['division']);
     }
@@ -436,8 +435,8 @@ class CreativeDeskDashboardFilterTest extends TestCase
 
     public function test_shared_repository_prevents_duplication_and_handles_divisions_and_inactive_accounts(): void
     {
-        $creative = Division::where('code_division', Division::CODE_CREATIVE)->firstOrFail();
-        $marketing = Division::where('code_division', Division::CODE_MARKETING)->firstOrFail();
+        $creative = Division::create(['code_division' => 'CRT', 'name' => 'Creative']);
+        $marketing = Division::create(['code_division' => 'MKT', 'name' => 'Marketing']);
 
         $employeeRoleId = Role::where('code_role', Role::EMPLOYEE)->value('id');
 

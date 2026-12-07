@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\Division;
 use Carbon\CarbonImmutable;
 
 /**
@@ -233,13 +234,13 @@ final class CreativeDeskDashboardFilter
 
     public static function isMarketingDivision(?string $codeDivision, ?string $name): bool
     {
-        return strtoupper((string) $codeDivision) === 'MKT'
+        return strtoupper((string) $codeDivision) === Division::CODE_MARKETING
             || strcasecmp((string) $name, 'Marketing') === 0;
     }
 
     public static function isCreativeDivision(?string $codeDivision, ?string $name): bool
     {
-        return strtoupper((string) $codeDivision) === 'CRT'
+        return strtoupper((string) $codeDivision) === Division::CODE_CREATIVE
             || strcasecmp((string) $name, 'Creative') === 0;
     }
 

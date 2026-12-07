@@ -41,7 +41,6 @@ class TaskEvidenceTest extends TestCase
 
         Storage::fake('local');
         $this->seed(DatabaseSeeder::class);
-        Division::query()->delete();
         $this->travelTo('2026-11-05 09:00:00');
 
         $this->marketing = Division::create(['code_division' => 'MKT', 'name' => 'Marketing']);

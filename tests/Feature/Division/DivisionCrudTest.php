@@ -24,7 +24,6 @@ class DivisionCrudTest extends TestCase
         parent::setUp();
 
         $this->seed(DatabaseSeeder::class);
-        Division::query()->delete();
 
         $this->manager = Account::where('username', 'admin')->first();
         $this->employee = Account::create([
