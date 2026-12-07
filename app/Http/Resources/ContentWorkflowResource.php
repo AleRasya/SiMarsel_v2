@@ -21,6 +21,12 @@ class ContentWorkflowResource extends JsonResource
             'id' => $this->id,
             'title' => $this->title,
             'archived' => (bool) $this->archived,
+            'pic_division_id' => $this->pic_division_id,
+            'pic_division' => $this->picDivision !== null ? [
+                'id' => $this->picDivision->id,
+                'code_division' => $this->picDivision->code_division,
+                'name' => $this->picDivision->name,
+            ] : null,
             'pic_account_id' => $this->pic_account_id,
             'pic_label' => $this->pic?->fullname ?? 'Belum ada PIC Produksi',
             'pic' => $this->pic !== null ? [

@@ -21,8 +21,8 @@ Audit sebelum implementasi pada `routes/api.php`, `app/Http/Controllers/Creative
    - Setiap perubahan `contents.link` juga membaca ulang baris `contents` dengan `lockForUpdate()` dan mencatat ke tabel `events` (`field = 'link'`) dalam transaksi yang sama dengan pembaruan `contents.link` dan `contents.link_at`.
    - **Catatan gap untuk tinjauan `SAV-48`:** `events` menyimpan ID akun sebagai teks (`from_value`/`to_value`), bukan snapshot nama/divisi historis. Karena penghapusan fisik akun berhistori dicegah (`ON DELETE RESTRICT`), nama/divisi tetap dapat dibaca dari `accounts` dan `divisions`; namun jika akun berpindah divisi di masa depan, tabel `events` tidak menyimpan snapshot divisi saat assignment terjadi.
 2. **Konten arsip (`archived = true`) bersifat read-only:** `GET /api/creative-desk/contents/{content}/workflow` tetap dapat dibuka (`200 OK`), sedangkan endpoint mutasi (`PATCH /pic`, `PATCH /talent`, `PATCH /result-link`, `PATCH /deadline`, `PATCH /creative-status`, `PATCH /talent-status`) memverifikasi status `archived` di dalam `DB::transaction()` setelah `lockForUpdate()` dan menolak perubahan dengan HTTP `422` (`"Konten sudah diarsipkan dan tidak dapat diubah."`) tanpa mengubah data maupun menambah event.
-3. **Lepas PIC Produksi (`pic_account_id: null`) pada konten aktif:** `PATCH /pic` hanya memproses pelepasan PIC Produksi jika dikirim sebagai request JSON eksplisit `{"pic_account_id": null}`, mencatat riwayat (`from_value = "<id lama>"`, `to_value = null`) ke `events`, menjaga `creative_status` tetap sama, dan menampilkan `pic_label: "Belum ada PIC Produksi"`. Request tanpa field `pic_account_id` (`{}`), string kosong (`""`), string berisi spasi/tab (`"   "`, `"\t"`), maupun request non-JSON yang berujung `null` ditolak `422`; mengirim JSON `null` saat konten sudah tanpa PIC Produksi bersifat no-op.
-4. **PIC Produksi historis nonaktif:** `GET /api/creative-desk/pic-candidates` hanya mengembalikan akun aktif divisi Marketing/Creative, sedangkan `GET /api/creative-desk/contents/{content}/workflow` tetap menampilkan nama, `is_active: false`, dan divisi PIC Produksi historis yang sudah tercatat pada konten.
+3. **Divisi PIC & lepas PIC Produksi (`pic_division_id` & `pic_account_id`):** `PATCH /pic` mewajibkan kedua key (`pic_division_id` dan `pic_account_id`) selalu dikirim (`present`, boleh `null` via JSON eksplisit). `pic_division_id` harus merujuk divisi Marketing atau Creative (`422` jika divisi lain); jika `pic_account_id` non-null maka `pic_division_id` wajib diisi dan `accounts.division_id` akun harus sama dengan `pic_division_id`. Mengirim `pic_division_id` terisi dengan `pic_account_id: null` diperbolehkan (divisi sudah dipilih, PIC belum ditentukan). Perubahan `pic_division_id` tidak menulis baris `events`; event `field = 'pic_account_id'` hanya dicatat jika `pic_account_id` berubah.
+4. **PIC Produksi historis nonaktif:** `GET /api/creative-desk/pic-candidates` hanya mengembalikan akun aktif divisi Marketing/Creative (dan opsional filter `?division_id=X` untuk menyaring satu divisi Creative/Marketing), sedangkan `GET /api/creative-desk/contents/{content}/workflow` tetap menampilkan nama, `is_active: false`, dan divisi PIC Produksi historis serta `pic_division` yang tercatat pada konten.
 5. **Talent bukan akun:** `contents.talent_name` hanya menerima ID opsi aktif dari `options` dengan `key = 'talentName'` atau `null`.
 6. **Master Status Produksi & Status Take (`SAV-12` / `SAV-55`):**
    - Master `options.key = 'creative'` (Status Produksi, 7 opsi): `creative:1` Script, `creative:2` Shooting, `creative:3` Editing, `creative:4` QC, `creative:5` Revision, `creative:6` Ready, `creative:7` Posted.
@@ -57,7 +57,7 @@ Audit sebelum implementasi pada `routes/api.php`, `app/Http/Controllers/Creative
 
 ### 4.1 `GET /api/creative-desk/pic-candidates`
 
-Mengembalikan akun SiMarsel dengan `is_active = true` dan `division` termasuk Marketing (`MKT`/`Marketing`) atau Creative (`CRT`/`Creative`), urut `fullname ASC, id ASC`. Jika belum ada kandidat yang memenuhi syarat, mengembalikan `200 OK` dengan `"data": []`.
+Mengembalikan akun SiMarsel dengan `is_active = true` dan `division` termasuk Marketing (`MKT`/`Marketing`) atau Creative (`CRT`/`Creative`), urut `fullname ASC, id ASC`. Mendukung query parameter opsional `?division_id=<id>` (harus integer `>= 1` dan merujuk divisi Marketing atau Creative; ditolak `422` jika bukan) untuk menyaring kandidat dari divisi tersebut saja. Jika belum ada kandidat yang memenuhi syarat, mengembalikan `200 OK` dengan `"data": []`.
 
 ```json
 {
@@ -88,6 +88,12 @@ Mengembalikan status workflow konten saat ini, termasuk PIC Produksi historis ya
         "id": 1,
         "title": "Video Promosi ASN",
         "archived": false,
+        "pic_division_id": 2,
+        "pic_division": {
+            "id": 2,
+            "code_division": "CRT",
+            "name": "Creative"
+        },
         "pic_account_id": 2,
         "pic_label": "Dimas Creative",
         "pic": {
@@ -179,9 +185,14 @@ Mengembalikan status workflow konten saat ini, termasuk PIC Produksi historis ya
 
 ### 4.3 `PATCH /api/creative-desk/contents/{content}/pic`
 
-- Request body: `{"pic_account_id": 2}` atau `{"pic_account_id": null}` (lepas PIC Produksi)
-- Validasi (`UpdateContentPicRequest`): `present`, `nullable`, `integer`, `min:1`. Pelepasan PIC Produksi hanya diterima lewat body JSON eksplisit `{"pic_account_id": null}`; request tanpa key `pic_account_id`, string kosong (`""`), string berisi spasi/tab, maupun request non-JSON yang berujung `null` ditolak `422`. Jika non-null, akun wajib ada, `is_active = true`, dan divisi Marketing/Creative. Ditolak `422` jika konten berstatus `archived = true`.
-- Response `200 OK`: format sama dengan `ContentWorkflowResource` (`pic_label` bernilai `"Belum ada PIC Produksi"` saat `pic_account_id = null`).
+- Request body: `{"pic_division_id": 2, "pic_account_id": 2}`, `{"pic_division_id": 2, "pic_account_id": null}` (divisi dipilih, PIC belum), atau `{"pic_division_id": null, "pic_account_id": null}` (unassign penuh).
+- Validasi (`UpdateContentPicRequest`):
+  - Kedua field `pic_division_id` dan `pic_account_id` wajib selalu disertakan (`present`, `nullable`, `integer`, `min:1`). Pengosongan hanya diterima lewat JSON eksplisit `null`; key hilang, `""`, whitespace, atau form-encoded `null` ditolak `422`.
+  - `pic_division_id` (jika non-null): wajib ada di `divisions` dan termasuk divisi Creative/Marketing (`CreativeDeskDashboardFilter::isCreativeDivision()` / `isMarketingDivision()`). Divisi lain ditolak `422` (`"Divisi PIC harus berasal dari divisi Marketing atau Creative."`).
+  - `pic_account_id` (jika non-null): akun wajib aktif dan eligible, `pic_division_id` wajib non-null (`"Divisi PIC wajib dipilih saat menugaskan PIC Produksi."`), dan `accounts.division_id` akun harus sama dengan `pic_division_id` (`"PIC Produksi harus berasal dari divisi yang dipilih."`).
+  - Ditolak `422` jika konten `archived = true` (`"Konten sudah diarsipkan dan tidak dapat diubah."`).
+- Efek transaksi (`DB::transaction()` + `lockForUpdate()`): memperbarui `contents.pic_division_id` dan `contents.pic_account_id`. Event `field = 'pic_account_id'` hanya dicatat bila `pic_account_id` berubah (perubahan `pic_division_id` saja tidak mencatat event).
+- Response `200 OK`: format sama dengan `ContentWorkflowResource` (termasuk `pic_division_id`, `pic_division`, `pic_account_id`, dan `pic_label` bernilai `"Belum ada PIC Produksi"` saat `pic_account_id = null`).
 
 ### 4.4 `PATCH /api/creative-desk/contents/{content}/talent`
 
@@ -247,7 +258,7 @@ Mengembalikan status workflow konten saat ini, termasuk PIC Produksi historis ya
   - Divisi Creative (`CRT` / `'Creative'`) menetapkan target di luar `Script`, `Shooting`, `Editing`, `QC` (misalnya `Revision`, `Ready`, atau `Posted`): `"Anda tidak berwenang mengubah Status Produksi ke <Semantic>."`
 - `404 Not Found`: `{content}` tidak ditemukan (`{"message": "Data tidak ditemukan."}`).
 - `419 Page Expired`: request `PATCH` tanpa header/token CSRF yang valid.
-- `422 Unprocessable Entity`: konten berstatus `archived = true` (`"Konten sudah diarsipkan dan tidak dapat diubah."`); field `pic_account_id` atau `talent_status` tidak disertakan, bernilai kosong/spasi/tab, atau request non-JSON berujung `null`; akun PIC Produksi tidak ditemukan/nonaktif/bukan divisi Marketing atau Creative/tanpa divisi; `talent_name` bukan opsi aktif `key = 'talentName'`; `creative_status` bukan opsi aktif `key = 'creative'`; saat target `Posted`, `published_date` kosong/format bukan `YYYY-MM-DD`/melebihi hari ini WIB; pada target non-`Posted`, `published_date` ikut dikirim; `talent_status` bukan opsi aktif `key = 'talent'` atau dikirim pada konten non-`Video`; `link` bukan URL `http`/`https` yang valid; `upload_date` tidak diisi/`null`/bukan format `YYYY-MM-DD`; atau `reason` kosong/hanya spasi saat mengubah deadline yang sudah terisi.
+- `422 Unprocessable Entity`: konten berstatus `archived = true` (`"Konten sudah diarsipkan dan tidak dapat diubah."`); field `pic_division_id`, `pic_account_id`, atau `talent_status` tidak disertakan, bernilai kosong/spasi/tab, atau request non-JSON berujung `null`; `pic_division_id` / `?division_id` tidak ditemukan atau bukan divisi Marketing/Creative; `pic_account_id` terisi saat `pic_division_id = null` atau akun tidak berasal dari `pic_division_id`; akun PIC Produksi tidak ditemukan/nonaktif/bukan divisi Marketing atau Creative; `talent_name` bukan opsi aktif `key = 'talentName'`; `creative_status` bukan opsi aktif `key = 'creative'`; saat target `Posted`, `published_date` kosong/format bukan `YYYY-MM-DD`/melebihi hari ini WIB; pada target non-`Posted`, `published_date` ikut dikirim; `talent_status` bukan opsi aktif `key = 'talent'` atau dikirim pada konten non-`Video`; `link` bukan URL `http`/`https` yang valid; `upload_date` tidak diisi/`null`/bukan format `YYYY-MM-DD`; atau `reason` kosong/hanya spasi saat mengubah deadline yang sudah terisi.
 
 ## 6. Perubahan kontrak (SAV-55 review)
 
@@ -261,6 +272,7 @@ Untuk penyelarasan istilah dengan tim Creative, kontrak API dan database menggan
 | Route name kandidat | `api.creative-desk.editor-candidates` | `api.creative-desk.pic-candidates` |
 | Endpoint assign PIC | `PATCH /api/creative-desk/contents/{content}/editor` | `PATCH /api/creative-desk/contents/{content}/pic` |
 | Route name assign PIC | `api.creative-desk.contents.editor.update` | `api.creative-desk.contents.pic.update` |
-| Body payload assign PIC | `{"editor_account_id": <id\|null>}` | `{"pic_account_id": <id\|null>}` |
-| Key response workflow | `editor_account_id`, `editor_label`, `editor` | `pic_account_id`, `pic_label`, `pic` |
+| Body payload assign PIC | `{"editor_account_id": <id\|null>}` | `{"pic_division_id": <id\|null>, "pic_account_id": <id\|null>}` |
+| Key response workflow | `editor_account_id`, `editor_label`, `editor` | `pic_division_id`, `pic_division`, `pic_account_id`, `pic_label`, `pic` |
 | Label kosong default | `"Belum ada Editor"` | `"Belum ada PIC Produksi"` |
+| Kolom divisi PIC di konten | Belum ada | `contents.pic_division_id` (nullable FK ke `divisions.id`) |

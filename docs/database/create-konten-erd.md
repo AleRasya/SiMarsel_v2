@@ -66,13 +66,14 @@ Modul Create Konten dibangun dari awal (greenfield) dengan pusat data langsung d
 - `sheet` `longtext` NULL (JSON worksheet per tipe konten)
 - `marketing_user_id` `bigint unsigned` NULL, FK -> `accounts(id)` `RESTRICT`
 - `pic_account_id` `bigint unsigned` NULL, FK -> `accounts(id)` `RESTRICT`
+- `pic_division_id` `bigint unsigned` NULL, FK -> `divisions(id)` `RESTRICT`
 - `script_ready_at`, `talent_done_at`, `production_done_at`, `link_at`, `qc_at` `datetime` NULL
 - `published_url` `text` NULL, `published_date` `date` NULL, `published_by` `bigint unsigned` NULL FK -> `accounts(id)` `RESTRICT`
 - `archived` `boolean` NOT NULL default `false`
 - `revision` `int unsigned` NOT NULL default `1`
 - `created_at`, `updated_at` `timestamp` NULL
 - Unique: `(type, type_no)` (`contents_type_no_unique`)
-- Index: `upload_date`, `created_date`, `(app, type, archived)`, `(pic_account_id, archived)`, `(creative_status, archived)`
+- Index: `upload_date`, `created_date`, `(app, type, archived)`, `(pic_account_id, archived)`, `(pic_division_id, archived)`, `(creative_status, archived)`
 
 #### `events`
 - `id` `bigint unsigned` PK auto_increment
@@ -174,7 +175,7 @@ Fondasi model Eloquent untuk modul Create Konten diimplementasikan pada tiga tab
 | Model | Tabel | Konfigurasi Khusus | Relasi (Kolom -> Tujuan) | Scope Dasar |
 |---|---|---|---|---|
 | `App\Models\Option` | `options` | PK string non-incrementing (`id`), cast `sort` (`integer`), `archived` (`boolean`) | - | `forKey(string $key)`, `active()`, `archived(bool $archived = true)` |
-| `App\Models\Content` | `contents` | Cast `created_date`, `upload_date`, `published_date` (`date:Y-m-d`); `sheet` (`array`, JSON); `script_ready_at`, `talent_done_at`, `production_done_at`, `link_at`, `qc_at` (`datetime`); `archived` (`boolean`); `type_no`, `revision` (`integer`) | `appOption` (`app` -> `Option`), `scriptStatusOption` (`script_status` -> `Option`), `talentStatusOption` (`talent_status` -> `Option`), `talentNameOption` (`talent_name` -> `Option`), `creativeStatusOption` (`creative_status` -> `Option`), `qcStatusOption` (`qc_status` -> `Option`), `marketingUser` (`marketing_user_id` -> `Account`), `pic` (`pic_account_id` -> `Account`), `publisher` (`published_by` -> `Account`), `events` (`hasMany` `ContentEvent`, urutan terbaru `at DESC, id DESC`) | `active()`, `archived(bool $archived = true)`, `withWorksheetRelations()`, `forWorksheet()` |
+| `App\Models\Content` | `contents` | Cast `created_date`, `upload_date`, `published_date` (`date:Y-m-d`); `sheet` (`array`, JSON); `script_ready_at`, `talent_done_at`, `production_done_at`, `link_at`, `qc_at` (`datetime`); `archived` (`boolean`); `type_no`, `revision` (`integer`) | `appOption` (`app` -> `Option`), `scriptStatusOption` (`script_status` -> `Option`), `talentStatusOption` (`talent_status` -> `Option`), `talentNameOption` (`talent_name` -> `Option`), `creativeStatusOption` (`creative_status` -> `Option`), `qcStatusOption` (`qc_status` -> `Option`), `marketingUser` (`marketing_user_id` -> `Account`), `pic` (`pic_account_id` -> `Account`), `picDivision` (`pic_division_id` -> `Division`), `publisher` (`published_by` -> `Account`), `events` (`hasMany` `ContentEvent`, urutan terbaru `at DESC, id DESC`) | `active()`, `archived(bool $archived = true)`, `withWorksheetRelations()`, `forWorksheet()` |
 | `App\Models\ContentEvent` | `events` | `$table = 'events'`, `$timestamps = false` (tabel hanya punya kolom `at`), cast `at` (`datetime`) | `content` (`content_id` -> `Content`), `actor` (`user_id` -> `Account`) | - |
 
 ### 5.2 Asumsi Terkonfirmasi & Catatan Desain
@@ -204,3 +205,5 @@ Fondasi model Eloquent untuk modul Create Konten diimplementasikan pada tiga tab
 ## 6. Perubahan kontrak (SAV-55 review)
 
 Migrasi `2026_12_07_110000_rename_editor_account_id_to_pic_account_id_on_contents_table.php` mengganti `contents.editor_account_id` -> `contents.pic_account_id` dan memperbarui `events.field` dari `'editor_account_id'` -> `'pic_account_id'` agar histori penugasan lama tetap terbaca utuh tanpa mengedit migrasi awal `create_contents_table`. Relasi Eloquent `Content::editor()` berubah menjadi `Content::pic()`.
+
+Migrasi `2026_12_07_120000_add_pic_division_id_to_contents_table.php` menambahkan kolom nullable `contents.pic_division_id` (FK `divisions.id` `RESTRICT`, index `(pic_division_id, archived)` bernama `contents_pic_division_archived_index`) dan relasi `Content::picDivision()` tanpa melakukan backfill atas baris konten lama (tetap `NULL`).

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\CreativeDesk;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\CreativeDesk\PicCandidatesRequest;
 use App\Http\Requests\CreativeDesk\UpdateContentCreativeStatusRequest;
 use App\Http\Requests\CreativeDesk\UpdateContentDeadlineRequest;
 use App\Http\Requests\CreativeDesk\UpdateContentPicRequest;
@@ -19,10 +20,12 @@ class ContentWorkflowController extends Controller
 {
     public function __construct(private ContentWorkflowService $workflowService) {}
 
-    public function picCandidates(): AnonymousResourceCollection
+    public function picCandidates(PicCandidatesRequest $request): AnonymousResourceCollection
     {
+        $divisionId = $request->validated('division_id');
+
         return ContentPicCandidateResource::collection(
-            $this->workflowService->picCandidates(),
+            $this->workflowService->picCandidates($divisionId === null ? null : (int) $divisionId),
         );
     }
 
@@ -35,10 +38,12 @@ class ContentWorkflowController extends Controller
 
     public function updatePic(UpdateContentPicRequest $request, Content $content): ContentWorkflowResource
     {
+        $picDivisionId = $request->validated('pic_division_id');
         $picAccountId = $request->validated('pic_account_id');
 
         $updated = $this->workflowService->assignPic(
             $content,
+            $picDivisionId === null ? null : (int) $picDivisionId,
             $picAccountId === null ? null : (int) $picAccountId,
             $request->user(),
         );

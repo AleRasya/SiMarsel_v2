@@ -365,6 +365,7 @@ class CreativeDeskDashboardProductionQueueTest extends TestCase
             'type' => 'Video',
             'creative_status' => 'creative:2',
             'pic_account_id' => $this->picInactive->id,
+            'pic_division_id' => $this->creative->id,
         ]);
 
         // Case 2: upload_date outside Dec (Nov 30), created_date inside Dec -> EXCLUDED.
@@ -376,6 +377,7 @@ class CreativeDeskDashboardProductionQueueTest extends TestCase
             'type' => 'Video',
             'creative_status' => 'creative:3',
             'pic_account_id' => $this->picActive->id,
+            'pic_division_id' => $this->creative->id,
         ]);
 
         // Case 3: upload_date NULL, created_date inside Dec -> INCLUDED (enters Script).
@@ -387,6 +389,7 @@ class CreativeDeskDashboardProductionQueueTest extends TestCase
             'type' => 'Video',
             'creative_status' => 'creative:1',
             'pic_account_id' => null,
+            'pic_division_id' => null,
         ]);
 
         // Case 4: upload_date NULL, created_date outside Dec (Nov 28) -> EXCLUDED.
@@ -398,6 +401,7 @@ class CreativeDeskDashboardProductionQueueTest extends TestCase
             'type' => 'Video',
             'creative_status' => 'creative:1',
             'pic_account_id' => null,
+            'pic_division_id' => null,
         ]);
 
         // Upper inclusive boundary: upload_date on last day of Dec (Dec 31) -> INCLUDED (QC).
@@ -409,6 +413,7 @@ class CreativeDeskDashboardProductionQueueTest extends TestCase
             'type' => 'Carousel',
             'creative_status' => 'creative:4',
             'pic_account_id' => $this->picActive->id,
+            'pic_division_id' => $this->creative->id,
         ]);
 
         // Exclusive boundary: upload_date on first day of next month (Jan 1) -> EXCLUDED.
@@ -420,6 +425,7 @@ class CreativeDeskDashboardProductionQueueTest extends TestCase
             'type' => 'Video',
             'creative_status' => 'creative:4',
             'pic_account_id' => $this->picActive->id,
+            'pic_division_id' => $this->creative->id,
         ]);
 
         $defaultCurrentMonth = $this->actingAs($this->admin)->getJson(self::ENDPOINT)->assertOk()->json('data');
@@ -488,30 +494,30 @@ class CreativeDeskDashboardProductionQueueTest extends TestCase
 
         $rows = [
             // Fallback NULL upload_date with Dec created_date -> Script.
-            ['app' => 'app:1', 'type' => 'Video', 'created_date' => '2026-12-02', 'upload_date' => null, 'creative_status' => 'creative:1', 'pic_account_id' => $this->picActive->id, 'published_date' => null, 'archived' => false],
+            ['app' => 'app:1', 'type' => 'Video', 'created_date' => '2026-12-02', 'upload_date' => null, 'creative_status' => 'creative:1', 'pic_account_id' => $this->picActive->id, 'pic_division_id' => $this->creative->id, 'published_date' => null, 'archived' => false],
             // Backlog Nov created_date with Dec upload_date -> Editing (via Shooting).
-            ['app' => 'app:1', 'type' => 'Video', 'created_date' => '2026-11-25', 'upload_date' => '2026-12-03', 'creative_status' => 'creative:2', 'pic_account_id' => $this->picInactive->id, 'published_date' => null, 'archived' => false],
+            ['app' => 'app:1', 'type' => 'Video', 'created_date' => '2026-11-25', 'upload_date' => '2026-12-03', 'creative_status' => 'creative:2', 'pic_account_id' => $this->picInactive->id, 'pic_division_id' => $this->creative->id, 'published_date' => null, 'archived' => false],
             // Editing.
-            ['app' => 'app:1', 'type' => 'Video', 'created_date' => '2026-12-04', 'upload_date' => '2026-12-08', 'creative_status' => 'creative:3', 'pic_account_id' => $this->picActive->id, 'published_date' => null, 'archived' => false],
+            ['app' => 'app:1', 'type' => 'Video', 'created_date' => '2026-12-04', 'upload_date' => '2026-12-08', 'creative_status' => 'creative:3', 'pic_account_id' => $this->picActive->id, 'pic_division_id' => $this->creative->id, 'published_date' => null, 'archived' => false],
             // QC.
-            ['app' => 'app:1', 'type' => 'Video', 'created_date' => '2026-12-04', 'upload_date' => '2026-12-10', 'creative_status' => 'creative:4', 'pic_account_id' => $this->picActive->id, 'published_date' => null, 'archived' => false],
+            ['app' => 'app:1', 'type' => 'Video', 'created_date' => '2026-12-04', 'upload_date' => '2026-12-10', 'creative_status' => 'creative:4', 'pic_account_id' => $this->picActive->id, 'pic_division_id' => $this->creative->id, 'published_date' => null, 'archived' => false],
             // Revision.
-            ['app' => 'app:1', 'type' => 'Video', 'created_date' => '2026-12-04', 'upload_date' => '2026-12-12', 'creative_status' => 'creative:5', 'pic_account_id' => $this->picActive->id, 'published_date' => null, 'archived' => false],
+            ['app' => 'app:1', 'type' => 'Video', 'created_date' => '2026-12-04', 'upload_date' => '2026-12-12', 'creative_status' => 'creative:5', 'pic_account_id' => $this->picActive->id, 'pic_division_id' => $this->creative->id, 'published_date' => null, 'archived' => false],
             // Ready.
-            ['app' => 'app:1', 'type' => 'Video', 'created_date' => '2026-12-04', 'upload_date' => '2026-12-15', 'creative_status' => 'creative:6', 'pic_account_id' => $this->picActive->id, 'published_date' => null, 'archived' => false],
+            ['app' => 'app:1', 'type' => 'Video', 'created_date' => '2026-12-04', 'upload_date' => '2026-12-15', 'creative_status' => 'creative:6', 'pic_account_id' => $this->picActive->id, 'pic_division_id' => $this->creative->id, 'published_date' => null, 'archived' => false],
             // Excluded: Posted.
-            ['app' => 'app:1', 'type' => 'Video', 'created_date' => '2026-12-04', 'upload_date' => '2026-12-15', 'creative_status' => 'creative:7', 'pic_account_id' => $this->picActive->id, 'published_date' => null, 'archived' => false],
+            ['app' => 'app:1', 'type' => 'Video', 'created_date' => '2026-12-04', 'upload_date' => '2026-12-15', 'creative_status' => 'creative:7', 'pic_account_id' => $this->picActive->id, 'pic_division_id' => $this->creative->id, 'published_date' => null, 'archived' => false],
             // Unmapped anomaly.
-            ['app' => 'app:1', 'type' => 'Video', 'created_date' => '2026-12-04', 'upload_date' => '2026-12-15', 'creative_status' => 'creative:hold', 'pic_account_id' => $this->picActive->id, 'published_date' => null, 'archived' => false],
+            ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:hold', 'created_date' => '2026-12-04', 'upload_date' => '2026-12-15', 'pic_account_id' => $this->picActive->id, 'pic_division_id' => $this->creative->id, 'published_date' => null, 'archived' => false],
             // Excluded: upload_date in Nov even though created_date in Dec.
-            ['app' => 'app:1', 'type' => 'Video', 'created_date' => '2026-12-05', 'upload_date' => '2026-11-30', 'creative_status' => 'creative:2', 'pic_account_id' => $this->picActive->id, 'published_date' => null, 'archived' => false],
+            ['app' => 'app:1', 'type' => 'Video', 'created_date' => '2026-12-05', 'upload_date' => '2026-11-30', 'creative_status' => 'creative:2', 'pic_account_id' => $this->picActive->id, 'pic_division_id' => $this->creative->id, 'published_date' => null, 'archived' => false],
             // Excluded: upload_date NULL and created_date in Nov.
-            ['app' => 'app:1', 'type' => 'Video', 'created_date' => '2026-11-28', 'upload_date' => null, 'creative_status' => 'creative:1', 'pic_account_id' => $this->picActive->id, 'published_date' => null, 'archived' => false],
+            ['app' => 'app:1', 'type' => 'Video', 'created_date' => '2026-11-28', 'upload_date' => null, 'creative_status' => 'creative:1', 'pic_account_id' => $this->picActive->id, 'pic_division_id' => $this->creative->id, 'published_date' => null, 'archived' => false],
             // Excluded: Posted and archived.
-            ['app' => 'app:1', 'type' => 'Video', 'created_date' => '2026-12-04', 'upload_date' => '2026-12-15', 'creative_status' => 'creative:7', 'pic_account_id' => $this->picActive->id, 'published_date' => '2026-12-09', 'archived' => false],
-            ['app' => 'app:1', 'type' => 'Video', 'created_date' => '2026-12-04', 'upload_date' => '2026-12-15', 'creative_status' => 'creative:1', 'pic_account_id' => $this->picActive->id, 'published_date' => null, 'archived' => true],
+            ['app' => 'app:1', 'type' => 'Video', 'created_date' => '2026-12-04', 'upload_date' => '2026-12-15', 'creative_status' => 'creative:7', 'pic_account_id' => $this->picActive->id, 'pic_division_id' => $this->creative->id, 'published_date' => '2026-12-09', 'archived' => false],
+            ['app' => 'app:1', 'type' => 'Video', 'created_date' => '2026-12-04', 'upload_date' => '2026-12-15', 'creative_status' => 'creative:1', 'pic_account_id' => $this->picActive->id, 'pic_division_id' => $this->creative->id, 'published_date' => null, 'archived' => true],
             // Excluded by app/type filter.
-            ['app' => 'app:2', 'type' => 'Carousel', 'created_date' => '2026-12-04', 'upload_date' => '2026-12-15', 'creative_status' => 'creative:1', 'pic_account_id' => $this->picActive->id, 'published_date' => null, 'archived' => false],
+            ['app' => 'app:2', 'type' => 'Carousel', 'created_date' => '2026-12-04', 'upload_date' => '2026-12-15', 'creative_status' => 'creative:1', 'pic_account_id' => $this->picActive->id, 'pic_division_id' => $this->creative->id, 'published_date' => null, 'archived' => false],
         ];
 
         foreach ($rows as $i => $row) {
@@ -539,7 +545,7 @@ class CreativeDeskDashboardProductionQueueTest extends TestCase
               )
               AND c.app = 'app:1'
               AND c.type = 'Video'
-              AND EXISTS (SELECT 1 FROM accounts a WHERE a.id = c.pic_account_id AND a.division_id = ?)",
+              AND c.pic_division_id = ?",
             [$this->creative->id],
         );
 
@@ -555,6 +561,36 @@ class CreativeDeskDashboardProductionQueueTest extends TestCase
         $this->assertSame(array_sum($expectedGroups), $api['mapped_total']);
         $this->assertSame((int) $sql->total - array_sum($expectedGroups), $api['unmapped_count']);
         $this->assertSame($expectedGroups, array_column($api['groups'], 'count', 'key'));
+    }
+
+    public function test_division_filter_uses_content_pic_division_even_if_pic_account_moves_divisions(): void
+    {
+        // (j) Content assigned to Creative division stays in Creative production queue filter even if the PIC account moves to Marketing.
+        $this->insertContent([
+            'title' => 'Antrean Tetap Creative',
+            'created_date' => '2026-12-05',
+            'upload_date' => '2026-12-12',
+            'creative_status' => 'creative:3',
+            'pic_division_id' => $this->creative->id,
+            'pic_account_id' => $this->picActive->id,
+        ]);
+
+        // Move the PIC account from Creative to Marketing after assignment.
+        $this->picActive->update(['division_id' => $this->marketing->id]);
+
+        $creativeQueue = $this->actingAs($this->admin)
+            ->getJson(self::ENDPOINT.'?month=2026-12&division_ids[]='.$this->creative->id)
+            ->assertOk()
+            ->json('data');
+
+        $this->assertSame(1, $creativeQueue['total']);
+
+        $marketingQueue = $this->actingAs($this->admin)
+            ->getJson(self::ENDPOINT.'?month=2026-12&division_ids[]='.$this->marketing->id)
+            ->assertOk()
+            ->json('data');
+
+        $this->assertSame(0, $marketingQueue['total']);
     }
 
     /**

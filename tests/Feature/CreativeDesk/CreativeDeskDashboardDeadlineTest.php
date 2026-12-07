@@ -537,6 +537,7 @@ class CreativeDeskDashboardDeadlineTest extends TestCase
             'type' => 'Video',
             'creative_status' => 'creative:1',
             'pic_account_id' => $activeCreative->id,
+            'pic_division_id' => $creative->id,
             'upload_date' => '2026-12-10',
         ]);
 
@@ -546,6 +547,7 @@ class CreativeDeskDashboardDeadlineTest extends TestCase
             'type' => 'Video',
             'creative_status' => 'creative:2',
             'pic_account_id' => $inactiveCreative->id,
+            'pic_division_id' => $creative->id,
             'upload_date' => '2026-12-08',
         ]);
 
@@ -555,6 +557,7 @@ class CreativeDeskDashboardDeadlineTest extends TestCase
             'type' => 'Carousel',
             'creative_status' => 'creative:1',
             'pic_account_id' => $marketingAccount->id,
+            'pic_division_id' => $marketing->id,
             'upload_date' => '2026-12-12',
         ]);
 
@@ -564,6 +567,7 @@ class CreativeDeskDashboardDeadlineTest extends TestCase
             'type' => 'Video',
             'creative_status' => 'creative:2',
             'pic_account_id' => $inactiveCreative->id,
+            'pic_division_id' => $creative->id,
             'upload_date' => '2026-11-25',
         ]);
 
@@ -573,6 +577,7 @@ class CreativeDeskDashboardDeadlineTest extends TestCase
             'type' => 'Carousel',
             'creative_status' => 'creative:1',
             'pic_account_id' => $marketingAccount->id,
+            'pic_division_id' => $marketing->id,
             'upload_date' => '2026-11-28',
         ]);
 
@@ -582,6 +587,7 @@ class CreativeDeskDashboardDeadlineTest extends TestCase
             'type' => 'Video',
             'creative_status' => 'creative:1',
             'pic_account_id' => $activeCreative->id,
+            'pic_division_id' => $creative->id,
             'upload_date' => '2026-11-29',
             'archived' => true,
         ]);
@@ -656,19 +662,19 @@ class CreativeDeskDashboardDeadlineTest extends TestCase
         ]);
 
         $rows = [
-            ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:1', 'pic_account_id' => $picOne->id, 'upload_date' => '2026-11-20', 'published_date' => null, 'archived' => false, 'priority' => 'priority:1'],
-            ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:7', 'pic_account_id' => $picOne->id, 'upload_date' => '2026-11-18', 'published_date' => '2026-11-19', 'archived' => false, 'priority' => 'priority:1'],
-            ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:1', 'pic_account_id' => $picOne->id, 'upload_date' => '2026-11-19', 'published_date' => null, 'archived' => true, 'priority' => 'priority:1'],
-            ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:1', 'pic_account_id' => $picOne->id, 'upload_date' => '2026-12-10', 'published_date' => null, 'archived' => false, 'priority' => 'priority:3'],
-            ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:1', 'pic_account_id' => $picTwo->id, 'upload_date' => '2026-12-14', 'published_date' => null, 'archived' => false, 'priority' => 'priority:2'],
-            ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:1', 'pic_account_id' => $picOne->id, 'upload_date' => '2026-12-15', 'published_date' => null, 'archived' => false, 'priority' => 'priority:1'],
-            ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:1', 'pic_account_id' => $picOne->id, 'upload_date' => '2026-12-16', 'published_date' => null, 'archived' => false, 'priority' => 'priority:1'],
-            ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:1', 'pic_account_id' => $picTwo->id, 'upload_date' => '2026-12-18', 'published_date' => null, 'archived' => false, 'priority' => 'priority:1'],
-            ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:1', 'pic_account_id' => $picOne->id, 'upload_date' => '2026-12-19', 'published_date' => null, 'archived' => false, 'priority' => 'priority:1'],
-            ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:7', 'pic_account_id' => $picOne->id, 'upload_date' => '2026-12-12', 'published_date' => '2026-12-12', 'archived' => false, 'priority' => 'priority:1'],
-            ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:1', 'pic_account_id' => $picOne->id, 'upload_date' => null, 'published_date' => null, 'archived' => false, 'priority' => 'priority:1'],
-            ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:1', 'pic_account_id' => $picOne->id, 'upload_date' => '2026-12-14', 'published_date' => null, 'archived' => true, 'priority' => 'priority:1'],
-            ['app' => 'app:2', 'type' => 'Carousel', 'creative_status' => 'creative:2', 'pic_account_id' => $picOne->id, 'upload_date' => '2026-12-15', 'published_date' => null, 'archived' => false, 'priority' => 'priority:1'],
+            ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:1', 'pic_account_id' => $picOne->id, 'pic_division_id' => $creative->id, 'upload_date' => '2026-11-20', 'published_date' => null, 'archived' => false, 'priority' => 'priority:1'],
+            ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:7', 'pic_account_id' => $picOne->id, 'pic_division_id' => $creative->id, 'upload_date' => '2026-11-18', 'published_date' => '2026-11-19', 'archived' => false, 'priority' => 'priority:1'],
+            ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:1', 'pic_account_id' => $picOne->id, 'pic_division_id' => $creative->id, 'upload_date' => '2026-11-19', 'published_date' => null, 'archived' => true, 'priority' => 'priority:1'],
+            ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:1', 'pic_account_id' => $picOne->id, 'pic_division_id' => $creative->id, 'upload_date' => '2026-12-10', 'published_date' => null, 'archived' => false, 'priority' => 'priority:3'],
+            ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:1', 'pic_account_id' => $picTwo->id, 'pic_division_id' => $creative->id, 'upload_date' => '2026-12-14', 'published_date' => null, 'archived' => false, 'priority' => 'priority:2'],
+            ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:1', 'pic_account_id' => $picOne->id, 'pic_division_id' => $creative->id, 'upload_date' => '2026-12-15', 'published_date' => null, 'archived' => false, 'priority' => 'priority:1'],
+            ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:1', 'pic_account_id' => $picOne->id, 'pic_division_id' => $creative->id, 'upload_date' => '2026-12-16', 'published_date' => null, 'archived' => false, 'priority' => 'priority:1'],
+            ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:1', 'pic_account_id' => $picTwo->id, 'pic_division_id' => $creative->id, 'upload_date' => '2026-12-18', 'published_date' => null, 'archived' => false, 'priority' => 'priority:1'],
+            ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:1', 'pic_account_id' => $picOne->id, 'pic_division_id' => $creative->id, 'upload_date' => '2026-12-19', 'published_date' => null, 'archived' => false, 'priority' => 'priority:1'],
+            ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:7', 'pic_account_id' => $picOne->id, 'pic_division_id' => $creative->id, 'upload_date' => '2026-12-12', 'published_date' => '2026-12-12', 'archived' => false, 'priority' => 'priority:1'],
+            ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:1', 'pic_account_id' => $picOne->id, 'pic_division_id' => $creative->id, 'upload_date' => null, 'published_date' => null, 'archived' => false, 'priority' => 'priority:1'],
+            ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:1', 'pic_account_id' => $picOne->id, 'pic_division_id' => $creative->id, 'upload_date' => '2026-12-14', 'published_date' => null, 'archived' => true, 'priority' => 'priority:1'],
+            ['app' => 'app:2', 'type' => 'Carousel', 'creative_status' => 'creative:2', 'pic_account_id' => $picOne->id, 'pic_division_id' => $creative->id, 'upload_date' => '2026-12-15', 'published_date' => null, 'archived' => false, 'priority' => 'priority:1'],
         ];
 
         foreach ($rows as $index => $row) {
@@ -696,11 +702,7 @@ class CreativeDeskDashboardDeadlineTest extends TestCase
               AND c.app = 'app:1'
               AND c.type = 'Video'
               AND c.creative_status = 'creative:1'
-              AND EXISTS (
-                  SELECT 1 FROM accounts a
-                  WHERE a.id = c.pic_account_id
-                    AND a.division_id = ?
-              )",
+              AND c.pic_division_id = ?",
             [$creative->id],
         );
 
@@ -712,6 +714,44 @@ class CreativeDeskDashboardDeadlineTest extends TestCase
 
         $this->assertSame(['upcoming' => 2, 'due_today' => 1, 'overdue' => 3], $expected);
         $this->assertSame($expected, $apiCounts);
+    }
+
+    public function test_division_filter_uses_content_pic_division_even_if_pic_account_moves_divisions(): void
+    {
+        // (j) Content assigned to Creative division keeps its division attribution even when the PIC account moves to Marketing.
+        $this->travelTo(CarbonImmutable::create(2026, 12, 10, 10, 0, 0, 'Asia/Jakarta'));
+
+        $creative = Division::create(['code_division' => 'CRT', 'name' => 'Creative']);
+        $marketing = Division::create(['code_division' => 'MKT', 'name' => 'Marketing']);
+
+        $employeeRoleId = Role::where('code_role', Role::EMPLOYEE)->value('id');
+        $movingAccount = Account::create([
+            'role_id' => $employeeRoleId,
+            'division_id' => $creative->id,
+            'fullname' => 'Raka Pindah',
+            'username' => 'raka.pindah',
+            'password' => 'Secret123!',
+            'is_active' => true,
+        ]);
+
+        $this->insertContent([
+            'title' => 'Konten Tetap Creative',
+            'pic_division_id' => $creative->id,
+            'pic_account_id' => $movingAccount->id,
+            'upload_date' => '2026-12-10',
+        ]);
+
+        // Move the account from Creative to Marketing after assignment.
+        $movingAccount->update(['division_id' => $marketing->id]);
+
+        $this->assertCategoryCounts(
+            ['upcoming' => 0, 'due_today' => 1, 'overdue' => 0],
+            '?month=2026-12&division_ids[]='.$creative->id,
+        );
+        $this->assertCategoryCounts(
+            ['upcoming' => 0, 'due_today' => 0, 'overdue' => 0],
+            '?month=2026-12&division_ids[]='.$marketing->id,
+        );
     }
 
     /**

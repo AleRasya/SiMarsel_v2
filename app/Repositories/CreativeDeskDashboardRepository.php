@@ -407,14 +407,7 @@ class CreativeDeskDashboardRepository
             ->when($filter->types !== [], fn (Builder $q) => $q->whereIn('contents.type', $filter->types))
             ->when($filter->statuses !== [], fn (Builder $q) => $q->whereIn('contents.creative_status', $filter->statuses))
             ->when($filter->picIds !== [], fn (Builder $q) => $q->whereIn('contents.pic_account_id', $filter->picIds))
-            ->when($filter->divisionIds !== [], function (Builder $q) use ($filter) {
-                $q->whereExists(function (Builder $sub) use ($filter) {
-                    $sub->selectRaw('1')
-                        ->from('accounts')
-                        ->whereColumn('accounts.id', 'contents.pic_account_id')
-                        ->whereIn('accounts.division_id', $filter->divisionIds);
-                });
-            });
+            ->when($filter->divisionIds !== [], fn (Builder $q) => $q->whereIn('contents.pic_division_id', $filter->divisionIds));
     }
 
     /**

@@ -490,6 +490,7 @@ Table contents {
   sheet longtext [null]
   marketing_user_id bigint [null]
   pic_account_id bigint [null]
+  pic_division_id bigint [null]
   script_ready_at datetime [null]
   talent_done_at datetime [null]
   production_done_at datetime [null]
@@ -509,6 +510,7 @@ Table contents {
     created_date [name: 'contents_created_date_index']
     (app, type, archived) [name: 'contents_app_type_archived_index']
     (pic_account_id, archived) [name: 'contents_editor_archived_index']
+    (pic_division_id, archived) [name: 'contents_pic_division_archived_index']
     (creative_status, archived) [name: 'contents_creative_status_archived_index']
   }
 }
@@ -673,6 +675,7 @@ Ref: contents.creative_status > options.id [delete: restrict]
 Ref: contents.qc_status > options.id [delete: restrict]
 Ref: contents.marketing_user_id > accounts.id [delete: restrict]
 Ref: contents.pic_account_id > accounts.id [delete: restrict]
+Ref: contents.pic_division_id > divisions.id [delete: restrict]
 Ref: contents.published_by > accounts.id [delete: restrict]
 Ref: events.content_id > contents.id [delete: restrict]
 Ref: events.user_id > accounts.id [delete: restrict]

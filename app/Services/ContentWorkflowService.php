@@ -8,24 +8,14 @@ use App\Models\ContentEvent;
 use App\Models\Division;
 use App\Models\Option;
 use App\Policies\ContentPolicy;
+use App\Support\CreativeDeskDashboardFilter;
 use Illuminate\Auth\Access\AuthorizationException;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class ContentWorkflowService
 {
-    /**
-     * @var list<string>
-     */
-    public const ELIGIBLE_DIVISION_CODES = [Division::CODE_MARKETING, Division::CODE_CREATIVE];
-
-    /**
-     * @var list<string>
-     */
-    public const ELIGIBLE_DIVISION_NAMES = ['marketing', 'creative'];
-
     /**
      * Status Produksi semantics that mark production completion (production_done_at).
      *
@@ -40,16 +30,39 @@ class ContentWorkflowService
      *
      * @return Collection<int, Account>
      */
-    public function picCandidates(): Collection
+    public function picCandidates(?int $divisionId = null): Collection
     {
-        return Account::query()
+        $query = Account::query()
             ->with('division')
             ->where('is_active', true)
-            ->whereNotNull('division_id')
-            ->whereHas('division', fn (Builder $query) => $this->applyEligibleDivisionFilter($query))
             ->orderBy('fullname')
-            ->orderBy('id')
-            ->get();
+            ->orderBy('id');
+
+        if ($divisionId !== null) {
+            return $query->where('division_id', $divisionId)->get();
+        }
+
+        $eligibleDivisionIds = Division::query()
+            ->get(['id', 'code_division', 'name'])
+            ->filter(fn (Division $division): bool => $this->isEligiblePicDivision($division))
+            ->pluck('id')
+            ->all();
+
+        if ($eligibleDivisionIds === []) {
+            return new Collection;
+        }
+
+        return $query->whereIn('division_id', $eligibleDivisionIds)->get();
+    }
+
+    public function isEligiblePicDivision(?Division $division): bool
+    {
+        if ($division === null) {
+            return false;
+        }
+
+        return CreativeDeskDashboardFilter::isMarketingDivision($division->code_division, $division->name)
+            || CreativeDeskDashboardFilter::isCreativeDivision($division->code_division, $division->name);
     }
 
     public function isEligiblePicAccount(?Account $account): bool
@@ -60,7 +73,7 @@ class ContentWorkflowService
 
         $division = $account->relationLoaded('division') ? $account->division : $account->division()->first();
 
-        return $division !== null && $this->isEligibleDivision($division);
+        return $this->isEligiblePicDivision($division);
     }
 
     public function show(Content $content): Content
@@ -68,28 +81,32 @@ class ContentWorkflowService
         return $this->loadWorkflowRelations($content);
     }
 
-    public function assignPic(Content $content, ?int $picAccountId, Account $actor): Content
+    public function assignPic(Content $content, ?int $picDivisionId, ?int $picAccountId, Account $actor): Content
     {
-        return DB::transaction(function () use ($content, $picAccountId, $actor): Content {
+        return DB::transaction(function () use ($content, $picDivisionId, $picAccountId, $actor): Content {
             $locked = Content::query()->lockForUpdate()->findOrFail($content->id);
             $this->assertNotArchived($locked);
 
+            $previousDivisionId = $locked->pic_division_id;
             $previousPicId = $locked->pic_account_id;
 
-            if ($previousPicId !== $picAccountId) {
+            if ($previousDivisionId !== $picDivisionId || $previousPicId !== $picAccountId) {
                 $locked->forceFill([
+                    'pic_division_id' => $picDivisionId,
                     'pic_account_id' => $picAccountId,
                 ])->save();
 
-                ContentEvent::create([
-                    'content_id' => $locked->id,
-                    'user_id' => $actor->id,
-                    'field' => 'pic_account_id',
-                    'from_value' => $previousPicId === null ? null : (string) $previousPicId,
-                    'to_value' => $picAccountId === null ? null : (string) $picAccountId,
-                    'reason' => null,
-                    'at' => now(),
-                ]);
+                if ($previousPicId !== $picAccountId) {
+                    ContentEvent::create([
+                        'content_id' => $locked->id,
+                        'user_id' => $actor->id,
+                        'field' => 'pic_account_id',
+                        'from_value' => $previousPicId === null ? null : (string) $previousPicId,
+                        'to_value' => $picAccountId === null ? null : (string) $picAccountId,
+                        'reason' => null,
+                        'at' => now(),
+                    ]);
+                }
             }
 
             return $this->loadWorkflowRelations($locked->fresh());
@@ -311,6 +328,7 @@ class ContentWorkflowService
     {
         $content->load([
             'pic.division',
+            'picDivision',
             'publisher',
             'talentNameOption',
             'talentStatusOption',
@@ -354,20 +372,5 @@ class ContentWorkflowService
         $content->setRelation('publishedDateEvents', $publishedDateEvents);
 
         return $content;
-    }
-
-    private function applyEligibleDivisionFilter(Builder $query): void
-    {
-        $query->where(function (Builder $divisionQuery) {
-            $divisionQuery
-                ->whereRaw('UPPER(code_division) IN (?, ?)', self::ELIGIBLE_DIVISION_CODES)
-                ->orWhereRaw('LOWER(name) IN (?, ?)', self::ELIGIBLE_DIVISION_NAMES);
-        });
-    }
-
-    private function isEligibleDivision(Division $division): bool
-    {
-        return in_array(strtoupper((string) $division->code_division), self::ELIGIBLE_DIVISION_CODES, true)
-            || in_array(strtolower((string) $division->name), self::ELIGIBLE_DIVISION_NAMES, true);
     }
 }

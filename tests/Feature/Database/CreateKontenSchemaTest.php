@@ -62,7 +62,7 @@ class CreateKontenSchemaTest extends TestCase
             'contents' => [
                 'id', 'title', 'app', 'type', 'type_no', 'created_date', 'upload_date',
                 'script_status', 'talent_status', 'talent_name', 'creative_status', 'qc_status', 'priority',
-                'link', 'notes', 'sheet', 'marketing_user_id', 'pic_account_id',
+                'link', 'notes', 'sheet', 'marketing_user_id', 'pic_account_id', 'pic_division_id',
                 'script_ready_at', 'talent_done_at', 'production_done_at', 'link_at', 'qc_at',
                 'published_url', 'published_date', 'published_by', 'archived', 'revision', 'created_at', 'updated_at',
             ],

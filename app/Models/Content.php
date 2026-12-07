@@ -28,6 +28,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'sheet',
     'marketing_user_id',
     'pic_account_id',
+    'pic_division_id',
     'script_ready_at',
     'talent_done_at',
     'production_done_at',
@@ -115,6 +116,11 @@ class Content extends Model
         return $this->belongsTo(Account::class, 'pic_account_id');
     }
 
+    public function picDivision(): BelongsTo
+    {
+        return $this->belongsTo(Division::class, 'pic_division_id');
+    }
+
     public function publisher(): BelongsTo
     {
         return $this->belongsTo(Account::class, 'published_by');
@@ -147,6 +153,7 @@ class Content extends Model
             'qcStatusOption',
             'marketingUser',
             'pic',
+            'picDivision',
             'publisher',
         ]);
     }

@@ -549,6 +549,7 @@ class CreativeDeskDashboardFilterTest extends TestCase
             'type' => 'Video',
             'creative_status' => 'creative:1',
             'pic_account_id' => $activeCreative->id,
+            'pic_division_id' => $creative->id,
         ]);
 
         $contentInactive = $this->insertContent([
@@ -557,6 +558,7 @@ class CreativeDeskDashboardFilterTest extends TestCase
             'type' => 'Video',
             'creative_status' => 'creative:2',
             'pic_account_id' => $inactiveCreative->id,
+            'pic_division_id' => $creative->id,
         ]);
 
         $contentNoDivision = $this->insertContent([

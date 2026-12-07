@@ -761,17 +761,17 @@ Filter yang tidak dimiliki suatu sumber data tidak diterapkan pada sumber terseb
 
 | Sumber Data | Periode | `apps[]` | `types[]` | `statuses[]` | `pic_ids[]` | `division_ids[]` |
 |---|---|---|---|---|---|---|
-| `contents` | Ya (kolom tanggal dipilih pemanggil, default `created_date`; default `archived = false`) | `contents.app` | `contents.type` | `contents.creative_status` | `contents.pic_account_id` | `whereExists` via `accounts` (`accounts.id = contents.pic_account_id`) |
+| `contents` | Ya (kolom tanggal dipilih pemanggil, default `created_date`; default `archived = false`) | `contents.app` | `contents.type` | `contents.creative_status` | `contents.pic_account_id` | `contents.pic_division_id` |
 | `kpis` | Ya (default `work_date`, mendukung `upload_date`) | `kpis.app` | `kpis.type` | Tidak berlaku | `kpis.user_id` | `whereExists` via `accounts` (`accounts.id = kpis.user_id`) |
 | `calendar_plans` | Ya (`calendar_plans.date`) | `calendar_plans.app` | `calendar_plans.type` | Tidak berlaku | Tidak berlaku | Tidak berlaku |
-| `events` | Ya (`events.at`) | `whereExists` via `contents` | `whereExists` via `contents` | `whereExists` via `contents` | `whereExists` via `contents` (`contents.pic_account_id`) | `whereExists` via `contents` dan `accounts` |
+| `events` | Ya (`events.at`) | `whereExists` via `contents` | `whereExists` via `contents` | `whereExists` via `contents` | `whereExists` via `contents` (`contents.pic_account_id`) | `whereExists` via `contents` (`contents.pic_division_id`) |
 
 Aturan integritas query bersama:
 
 - **Anti-duplikasi target:** `kpis` dan `calendar_plans` selalu dikueri secara terpisah dan tidak pernah digabung dalam satu `JOIN` agregasi. Beberapa baris `kpis` untuk beberapa staff pada satu slot `(app, type, date)` tidak akan menggandakan baris `calendar_plans`.
-- **Anti-duplikasi filter relasional:** filter `division_ids[]` dan filter dimensi `events` memakai `whereExists` (semi-join), bukan `JOIN`, sehingga jumlah baris sumber utama tidak pernah berlipat.
+- **Anti-duplikasi filter relasional:** filter `division_ids[]` pada `kpis` maupun filter dimensi `events` memakai `whereExists` (semi-join), bukan `JOIN`, sedangkan filter `division_ids[]` pada `contents` (deadline monitoring dan antrean produksi) memfilter langsung kolom `contents.pic_division_id` agar perpindahan divisi akun PIC di masa depan tidak menggeser atribusi divisi konten. Endpoint KPI (`kpis` target dan `contentsForKpiQuery` realisasi) tetap memakai divisi akun (`accounts.division_id`) hingga fase kredit KPI (`F8`).
 - **Retensi akun nonaktif:** seluruh base query tidak menyaring `accounts.is_active = true`, sehingga data historis milik akun nonaktif tetap terbaca.
-- **Akun `division_id = NULL`:** ketika `division_ids[]` dikirim, akun dengan `division_id = NULL` tidak cocok dengan filter divisi mana pun. Saat `division_ids[]` kosong, seluruh akun termasuk yang ber-`division_id = NULL` dan konten dengan `pic_account_id = NULL` tetap masuk. Tidak ada opsi sintetis "tanpa divisi" di kontrak filter ini (pengelompokan tampilan menjadi tanggung jawab `SAV-29`).
+- **Akun `division_id = NULL`:** ketika `division_ids[]` dikirim, konten dengan `contents.pic_division_id = NULL` (dan akun target KPI dengan `division_id = NULL`) tidak cocok dengan filter divisi mana pun. Saat `division_ids[]` kosong, seluruh akun termasuk yang ber-`division_id = NULL` dan konten dengan `pic_division_id = NULL` / `pic_account_id = NULL` tetap masuk. Tidak ada opsi sintetis "tanpa divisi" di kontrak filter ini (pengelompokan tampilan menjadi tanggung jawab `SAV-29`).
 
 ### Blok `filter` dan Standar Response
 
@@ -908,3 +908,4 @@ Penyelarasan istilah Dashboard agar konsisten dengan modul Create Konten (`Edito
 | Opsi master `/filters` | `data.editors` | `data.pics` |
 | Key blok `data.filter` | `editor_ids` | `pic_ids` |
 | Kolom database rujukan | `contents.editor_account_id` | `contents.pic_account_id` |
+| Filter `division_ids[]` (`contents`) | Via `accounts.division_id` pemilik PIC | `contents.pic_division_id` (KPI tetap `accounts.division_id` hingga F8) |
