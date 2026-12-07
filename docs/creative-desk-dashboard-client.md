@@ -40,8 +40,8 @@ Setiap endpoint Dashboard menerima objek filter yang diserialisasi oleh `toQuery
 | Field JS | Parameter Query | Nilai yang Diterima | Catatan |
 |---|---|---|---|
 | `month` | `month` | `YYYY-MM` (WIB) | Tidak boleh digabung dengan `dateFrom`/`dateTo` |
-| `dateFrom` | `date_from` | `YYYY-MM-DD` (WIB) | Wajib berpasangan dengan `dateTo` |
-| `dateTo` | `date_to` | `YYYY-MM-DD` (WIB) | Wajib berpasangan dengan `dateFrom` |
+| `dateFrom` | `date_from` | `YYYY-MM-DD` (WIB) | Diteruskan ke backend apa adanya jika terisi (termasuk tanpa `dateTo`, agar backend mengembalikan `422`) |
+| `dateTo` | `date_to` | `YYYY-MM-DD` (WIB) | Diteruskan ke backend apa adanya jika terisi (termasuk tanpa `dateFrom`, agar backend mengembalikan `422`) |
 | `apps` | `apps[]` | `string[]` (`options.id`, mis. `app:1`) | Duplikat dibuang |
 | `types` | `types[]` | `'Video' \| 'Carousel' \| 'Singlepost'` | Duplikat dibuang |
 | `statuses` | `statuses[]` | `string[]` (`options.id`, mis. `creative:1`) | Duplikat dibuang |
@@ -51,7 +51,7 @@ Setiap endpoint Dashboard menerima objek filter yang diserialisasi oleh `toQuery
 Aturan serialisasi:
 - Nilai `null`, `undefined`, string kosong `''`, atau array kosong tidak dikirim (berarti `"Semua"`).
 - Nilai duplikat dalam array dibuang menggunakan `Set` karena backend menolak duplikat (`distinct`, HTTP `422`).
-- Kombinasi `month` bersama `dateFrom`/`dateTo`, atau hanya mengirim salah satu dari `dateFrom`/`dateTo`, langsung melempar `TypeError` dengan `code: 'INVALID_FILTER'`.
+- Kombinasi `month` bersama `dateFrom`/`dateTo` langsung melempar `TypeError` dengan `code: 'INVALID_FILTER'`. Jika hanya salah satu dari `dateFrom` atau `dateTo` yang terisi, parameter tetap dikirim ke backend agar validasi dilakukan di server (`422`).
 
 ## 3. Bentuk Hasil `mapFilterOptions(data)`
 

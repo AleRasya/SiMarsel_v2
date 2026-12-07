@@ -1,6 +1,6 @@
-# Dokumentasi UI Modul Create Konten (SAV-37 & SAV-40)
+# Dokumentasi UI Modul Create Konten (SAV-37, SAV-40 & SAV-44)
 
-Dokumen ini merangkum arsitektur komponen, aturan pemisahan field form, kontrol produksi & penugasan, interaksi UI, serta skenario pengujian untuk halaman **Create Konten** di SiMarsel V2 (subtask `SAV-37` pada parent `SAV-11` dan subtask `SAV-40` pada parent `SAV-12`).
+Dokumen ini merangkum arsitektur komponen, aturan pemisahan field form, kontrol produksi & penugasan, dialog alasan perubahan deadline & panel History, interaksi UI, serta skenario pengujian untuk halaman **Create Konten** di SiMarsel V2 (subtask `SAV-37` pada parent `SAV-11`, subtask `SAV-40` pada parent `SAV-12`, dan subtask `SAV-44` pada parent `SAV-13`).
 
 ## 1. Struktur File & Komponen
 
@@ -41,8 +41,13 @@ Dokumen ini merangkum arsitektur komponen, aturan pemisahan field form, kontrol 
   - **Status Produksi (`contents.creative_status`):** Daftar final `Status Produksi` adalah `Skrip`, `Syuting`, `Editing`, `QC`, `Revisi`, `Upload`, dan `Tayang` (7 tahap, nilai awal konten baru: `Skrip`, boleh diubah bebas tidak harus berurutan). Popover ubah `Status Produksi` tersedia di Detail Konten maupun langsung di daftar Worksheet (tabel Desktop dan kartu Mobile); konten arsip tetap read-only dan memilih status di Worksheet tidak membuka halaman Detail.
   - **Catatan Integrasi Backend (`Status Produksi` & `Status Take`):** Backend belum memiliki API untuk mengubah `Status Produksi` dan `Status Take`. Perubahan kedua field tersebut di UI saat ini masih bersifat lokal (hilang saat halaman di-refresh). API akan dibuat pada tiket BE terpisah, lalu diintegrasikan pada tiket `SAV-41`.
   - **UI States Workflow:** Menyediakan state `saving` (indikator memuat), `empty` (tidak ada kandidat Editor), `error` (banner gagal + `Coba lagi`), dan `success` (toast notifikasi). Konten berstatus `archived` tetap read-only. Panel `Riwayat Konten` existing dipertahankan tanpa membuat panel riwayat assignment baru.
-- **Batasan Scope (`SAV-37` & `SAV-40`):**
-  - Integrasi API CRUD/filter merupakan scope `SAV-38`; integrasi API Editor/Link Hasil/Status Produksi merupakan scope `SAV-41`; dialog alasan ubah deadline merupakan scope `SAV-44`; integrasi History API merupakan scope `SAV-50`; deep-link Dashboard merupakan scope `SAV-46`.
+- **Deadline & Panel Riwayat Konten (`SAV-44`):**
+  - **Detail Konten Read-Only & Kontrol Produksi di Paling Atas Edit Konten:** Halaman **Detail Konten** ditampilkan dalam mode baca (read-only, tanpa menghapus tile/informasi maupun tombol `Buka` tautan, dengan flag `detailEditable: false` agar mudah dibalikkan bila diperlukan). Seluruh kontrol produksi yang dapat diubah (**Editor & Divisi**, **Status Produksi**, **Deadline (WIB)** + **Alasan perubahan deadline**, **Talent & Status Take**, serta **Link Hasil**) ditempatkan di bagian paling atas halaman **Edit Konten** agar mudah diakses. Dropdown ubah **Status Produksi** langsung pada tabel Desktop dan kartu Mobile di Worksheet tetap dipertahankan.
+  - **Aturan Alasan Perubahan Deadline:** Pengisian deadline pertama kali tidak mewajibkan alasan dan dicatat ke `events` (`field = upload_date`, `from_value = null`, `reason = null`) dengan keterangan *"Deadline pertama kali ditetapkan"*. Perubahan deadline yang sudah terisi ke tanggal berbeda mewajibkan alasan (menolak kosong atau hanya spasi). Memilih tanggal yang sama dengan deadline saat ini tidak memproses perubahan baru.
+  - **Panel Riwayat Konten Existing:** Menampilkan deadline lama, deadline baru, alasan perubahan, nama pelaku (beserta penanda `Nonaktif` untuk akun historis), dan waktu pencatatan, tanpa mengubah event History lain. Dilengkapi state `loading`, `empty`, `error` (+ `Coba lagi`), dan `success`.
+  - **Catatan Integrasi Backend (`SAV-43` & `SAV-50`):** Endpoint backend perubahan deadline dan History (`SAV-43`) sudah tersedia di `dev`; integrasi API dari frontend merupakan scope tiket `SAV-50`, sehingga perubahan deadline dan pencatatan History di `SAV-44` saat ini masih bersifat lokal di UI (hilang saat halaman di-refresh).
+- **Batasan Scope (`SAV-37`, `SAV-40` & `SAV-44`):**
+  - Integrasi API CRUD/filter merupakan scope `SAV-38`; integrasi API Editor/Link Hasil/Status Produksi merupakan scope `SAV-41` (dengan BE `SAV-55`); integrasi API Deadline & History merupakan scope `SAV-50` (dengan BE `SAV-43`); deep-link Dashboard merupakan scope `SAV-46`.
 
 ## 4. Skenario Pengujian UI
 

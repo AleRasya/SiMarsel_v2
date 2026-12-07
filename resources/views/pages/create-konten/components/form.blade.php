@@ -58,6 +58,461 @@
     <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
         {{-- Left Editorial Sheet --}}
         <div class="space-y-5">
+            {{-- Section 0 (Edit Mode Only): Kontrol Produksi & Penugasan (6-tile grid matching Detail Konten) --}}
+            <section
+                x-show="form.mode === 'edit'"
+                x-cloak
+                class="rounded-2xl border p-5"
+                :class="darkMode ? 'border-tile-line bg-[#141B23]' : 'border-tile-line bg-white'"
+            >
+                <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h2 class="text-sm font-semibold">Kontrol produksi &amp; penugasan</h2>
+                        <p class="mt-0.5 text-xs" :class="darkMode ? 'text-[#94A3B8]' : 'text-[#64748B]'">
+                            Klik Ubah pada kotak di bawah untuk memperbarui penugasan, deadline, status, atau link hasil.
+                        </p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    {{-- Tile 1: Editor & Divisi --}}
+                    <div class="relative rounded-xl border border-tile-line bg-tile p-3" @click.outside="if (openMenu === 'form-editor') openMenu = null">
+                        <div class="flex items-center justify-between gap-2">
+                            <p class="text-[11px] text-tile-label">Editor &amp; Divisi</p>
+                            <button
+                                type="button"
+                                @click="toggleMenu('form-editor')"
+                                :aria-expanded="openMenu === 'form-editor'"
+                                aria-haspopup="listbox"
+                                aria-label="Pilih Editor pada Edit Konten"
+                                class="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold transition-colors"
+                                :class="darkMode ? 'text-[#8FB0D6] hover:bg-white/10' : 'text-[#3D5A80] hover:bg-black/5'"
+                            >
+                                <span>Ubah</span>
+                                <svg class="size-3 transition-transform duration-150" :class="openMenu === 'form-editor' ? 'rotate-180' : ''" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                            </button>
+                        </div>
+                        <p class="mt-1 truncate text-sm font-medium" x-text="editorObj(form.editor_account_id)?.fullname ?? 'Belum ditugaskan'"></p>
+                        <div class="mt-1 flex flex-wrap items-center gap-1.5">
+                            <template x-if="editorObj(form.editor_account_id)">
+                                <span
+                                    class="inline-flex items-center rounded-md border px-1.5 py-0.5 text-[10px] font-semibold"
+                                    :class="divisionBadgeClass(editorObj(form.editor_account_id)?.division_name)"
+                                    x-text="editorObj(form.editor_account_id)?.division_name ?? 'Tanpa Divisi'"
+                                ></span>
+                            </template>
+                            <template x-if="editorObj(form.editor_account_id)?.active === false">
+                                <span class="text-[10px] font-semibold text-[#DC2626]">· Nonaktif</span>
+                            </template>
+                            <template x-if="!editorObj(form.editor_account_id)">
+                                <span class="text-xs text-tile-sub">Belum ada divisi</span>
+                            </template>
+                        </div>
+
+                        <div
+                            x-show="openMenu === 'form-editor'"
+                            x-cloak
+                            x-transition:enter="transition ease-[cubic-bezier(0.16,1,0.3,1)] duration-150 origin-top-left"
+                            x-transition:enter-start="opacity-0 scale-[0.96] -translate-y-1"
+                            x-transition:enter-end="opacity-100 scale-100 translate-y-0"
+                            x-transition:leave="transition ease-in duration-100 origin-top-left"
+                            x-transition:leave-start="opacity-100 scale-100 translate-y-0"
+                            x-transition:leave-end="opacity-0 scale-[0.96] -translate-y-1"
+                            class="absolute left-0 z-40 mt-2 w-64 rounded-[10px] border border-tile-line p-[6px] shadow-[0_12px_32px_rgba(23,33,43,0.16)]"
+                            :class="darkMode ? 'bg-[#141B23]' : 'bg-white'"
+                            role="listbox"
+                            aria-label="Daftar Kandidat Editor"
+                        >
+                            <template x-if="editorCandidates.length === 0">
+                                <p class="px-2.5 py-3 text-center text-xs text-tile-sub">
+                                    Tidak ada kandidat Editor yang tersedia
+                                </p>
+                            </template>
+                            <div x-show="editorCandidates.length > 0" class="max-h-[210px] space-y-0.5 overflow-y-auto">
+                                <template x-for="ed in editorCandidates" :key="ed.id">
+                                    <button
+                                        type="button"
+                                        role="option"
+                                        :aria-selected="form.editor_account_id === ed.id"
+                                        @click="selectFormField('editor_account_id', ed.id)"
+                                        class="grid w-full grid-cols-[16px_minmax(0,1fr)_auto] items-center gap-2 rounded-[7px] px-2 py-[7px] text-left transition-colors"
+                                        :class="form.editor_account_id === ed.id
+                                            ? 'bg-tile font-medium'
+                                            : (darkMode ? 'text-[#E8EDF2] hover:bg-[#1B232C]' : 'text-[#17212B] hover:bg-[#F5F7FA]')"
+                                    >
+                                        <span class="flex size-4 items-center justify-center">
+                                            <x-icon name="check" x-show="form.editor_account_id === ed.id" class="size-3.5" aria-hidden="true" />
+                                        </span>
+                                        <span class="truncate text-[13px]" x-text="ed.fullname"></span>
+                                        <span
+                                            class="inline-flex items-center rounded-md border px-1.5 py-0.5 text-[10px] font-semibold"
+                                            :class="divisionBadgeClass(ed.division_name)"
+                                            x-text="ed.division_name ?? 'Tanpa Divisi'"
+                                        ></span>
+                                    </button>
+                                </template>
+                            </div>
+                            <div x-show="form.editor_account_id !== null" class="mt-1 border-t border-tile-line pt-1">
+                                <button
+                                    type="button"
+                                    role="option"
+                                    aria-selected="false"
+                                    @click="selectFormField('editor_account_id', null)"
+                                    class="grid w-full grid-cols-[16px_minmax(0,1fr)] items-center gap-2 rounded-[7px] px-2 py-[7px] text-left text-[13px] font-medium text-[#DC2626] transition-colors"
+                                    :class="darkMode ? 'hover:bg-[#1B232C]' : 'hover:bg-[#F5F7FA]'"
+                                >
+                                    <x-icon name="user-minus" class="size-4" aria-hidden="true" />
+                                    <span>Kosongkan penugasan</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    {{-- Tile 2: Deadline (WIB) (Animated Mini Calendar Popover) --}}
+                    <div
+                        class="relative rounded-xl border bg-tile p-3"
+                        :class="formErrors.upload_date ? 'border-[#DC2626]' : 'border-tile-line'"
+                        @click.outside="if (openMenu === 'form-edit-deadline') openMenu = null"
+                    >
+                        <div class="flex items-center justify-between gap-2">
+                            <p class="text-[11px] text-tile-label">Deadline (WIB)</p>
+                            <button
+                                id="ck-edit-deadline-input"
+                                type="button"
+                                @click="openDeadlinePicker('form-edit-deadline')"
+                                :aria-expanded="openMenu === 'form-edit-deadline'"
+                                aria-haspopup="dialog"
+                                aria-label="Pilih tanggal deadline pada Edit Konten"
+                                class="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold transition-colors"
+                                :class="darkMode ? 'text-[#8FB0D6] hover:bg-white/10' : 'text-[#3D5A80] hover:bg-black/5'"
+                            >
+                                <span x-text="form.upload_date ? 'Ubah' : 'Tetapkan'"></span>
+                                <svg class="size-3 transition-transform duration-150" :class="openMenu === 'form-edit-deadline' ? 'rotate-180' : ''" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                            </button>
+                        </div>
+                        <p class="mt-1 text-sm font-medium" x-text="readableDate(form.upload_date)"></p>
+                        <p
+                            class="mt-0.5 text-xs"
+                            :class="formErrors.upload_date ? 'text-[#DC2626]' : 'text-tile-sub'"
+                            x-text="formErrors.upload_date || (!form.original_upload_date ? (form.upload_date ? 'Penetapan pertama (tanpa alasan)' : 'Belum ditetapkan') : (formDeadlineUnchanged ? 'Tanggal sama · tidak ada perubahan baru' : 'Perubahan memerlukan alasan'))"
+                        ></p>
+
+                        <div
+                            x-show="openMenu === 'form-edit-deadline'"
+                            x-cloak
+                            x-transition:enter="transition ease-[cubic-bezier(0.16,1,0.3,1)] duration-150 origin-top-left"
+                            x-transition:enter-start="opacity-0 scale-[0.96] -translate-y-1"
+                            x-transition:enter-end="opacity-100 scale-100 translate-y-0"
+                            x-transition:leave="transition ease-in duration-100 origin-top-left"
+                            x-transition:leave-start="opacity-100 scale-100 translate-y-0"
+                            x-transition:leave-end="opacity-0 scale-[0.96] -translate-y-1"
+                            class="absolute left-0 z-40 mt-2 w-[280px] max-w-[90vw] overflow-hidden rounded-[10px] border border-tile-line shadow-[0_12px_32px_rgba(23,33,43,0.16)]"
+                            :class="darkMode ? 'bg-[#141B23]' : 'bg-white'"
+                        >
+                            <div class="p-3">
+                                <div class="mb-2.5 flex items-center justify-between">
+                                    <button
+                                        type="button"
+                                        @click="shiftCalendarMonth(-1)"
+                                        aria-label="Bulan sebelumnya"
+                                        class="inline-grid size-7 place-items-center rounded-md text-tile-sub transition-colors"
+                                        :class="darkMode ? 'hover:bg-[#1B232C] hover:text-[#E8EDF2]' : 'hover:bg-[#F5F7FA] hover:text-[#17212B]'"
+                                    >
+                                        <x-icon name="chevron-left" class="size-4" />
+                                    </button>
+                                    <span class="text-xs font-semibold" x-text="calendarMonthLabel"></span>
+                                    <button
+                                        type="button"
+                                        @click="shiftCalendarMonth(1)"
+                                        aria-label="Bulan berikutnya"
+                                        class="inline-grid size-7 place-items-center rounded-md text-tile-sub transition-colors"
+                                        :class="darkMode ? 'hover:bg-[#1B232C] hover:text-[#E8EDF2]' : 'hover:bg-[#F5F7FA] hover:text-[#17212B]'"
+                                    >
+                                        <x-icon name="chevron-right" class="size-4" />
+                                    </button>
+                                </div>
+
+                                <div class="mb-1.5 grid grid-cols-7 text-center text-[10px] font-medium text-tile-sub">
+                                    <span>Sn</span><span>Sl</span><span>Rb</span><span>Km</span><span>Jm</span><span>Sb</span><span>Mg</span>
+                                </div>
+
+                                <div class="grid grid-cols-7 gap-0.5 text-center text-xs tabular-nums">
+                                    <template x-for="blank in calendarLeadingBlanks" :key="'eb-' + blank">
+                                        <span></span>
+                                    </template>
+                                    <template x-for="cell in calendarDays" :key="'ed-' + cell.iso">
+                                        <button
+                                            type="button"
+                                            @click="pickFormDeadline(cell.iso)"
+                                            class="inline-flex h-7 items-center justify-center rounded-md text-xs transition-colors"
+                                            :class="form.upload_date === cell.iso
+                                                ? (darkMode ? 'bg-[#8FB0D6] text-[#151B22] font-bold' : 'bg-[#3D5A80] text-white font-bold')
+                                                : (darkMode ? 'text-[#E8EDF2] hover:bg-[#1B232C]' : 'text-[#17212B] hover:bg-[#F5F7FA]')"
+                                            x-text="cell.day"
+                                        ></button>
+                                    </template>
+                                </div>
+                            </div>
+
+                            <div class="flex items-center justify-between border-t border-tile-line bg-tile px-3 py-2 text-[11px]">
+                                <span class="text-tile-sub">Zona waktu WIB</span>
+                                <button
+                                    type="button"
+                                    x-show="!form.original_upload_date && form.upload_date"
+                                    @click="pickFormDeadline('')"
+                                    class="font-semibold text-[#DC2626] hover:underline"
+                                >
+                                    Kosongkan
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    {{-- Tile 3: Status Produksi --}}
+                    <div class="relative rounded-xl border border-tile-line bg-tile p-3" @click.outside="if (openMenu === 'form-creative-status') openMenu = null">
+                        <div class="flex items-center justify-between gap-2">
+                            <p class="text-[11px] text-tile-label">Status Produksi</p>
+                            <button
+                                type="button"
+                                @click="toggleMenu('form-creative-status')"
+                                :aria-expanded="openMenu === 'form-creative-status'"
+                                aria-haspopup="listbox"
+                                aria-label="Pilih Status Produksi pada Edit Konten"
+                                class="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold transition-colors"
+                                :class="darkMode ? 'text-[#8FB0D6] hover:bg-white/10' : 'text-[#3D5A80] hover:bg-black/5'"
+                            >
+                                <span>Ubah</span>
+                                <svg class="size-3 transition-transform duration-150" :class="openMenu === 'form-creative-status' ? 'rotate-180' : ''" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                            </button>
+                        </div>
+                        <p class="mt-1 text-sm font-medium" x-text="creativeStatusObj(form.creative_status).label"></p>
+                        <div class="mt-1.5 flex items-center gap-1" aria-hidden="true">
+                            <template x-for="dot in 7" :key="'fst-' + dot">
+                                <span
+                                    class="size-1.5 rounded-full"
+                                    :class="dot <= creativeStatusObj(form.creative_status).stage
+                                        ? (creativeStatusObj(form.creative_status).semantic === 'danger' ? 'bg-[#DC2626]' : 'bg-[#3D5A80]')
+                                        : (darkMode ? 'bg-[#334155]' : 'bg-[#CBD5E1]')"
+                                ></span>
+                            </template>
+                        </div>
+
+                        <div
+                            x-show="openMenu === 'form-creative-status'"
+                            x-cloak
+                            x-transition:enter="transition ease-[cubic-bezier(0.16,1,0.3,1)] duration-150 origin-top-left"
+                            x-transition:enter-start="opacity-0 scale-[0.96] -translate-y-1"
+                            x-transition:enter-end="opacity-100 scale-100 translate-y-0"
+                            x-transition:leave="transition ease-in duration-100 origin-top-left"
+                            x-transition:leave-start="opacity-100 scale-100 translate-y-0"
+                            x-transition:leave-end="opacity-0 scale-[0.96] -translate-y-1"
+                            class="absolute left-0 z-40 mt-2 w-full min-w-[220px] rounded-[10px] border border-tile-line p-[6px] shadow-[0_12px_32px_rgba(23,33,43,0.16)]"
+                            :class="darkMode ? 'bg-[#141B23]' : 'bg-white'"
+                            role="listbox"
+                            aria-label="Daftar Status Produksi"
+                        >
+                            <div class="space-y-0.5">
+                                <template x-for="st in options.creativeStatuses" :key="st.id">
+                                    <button
+                                        type="button"
+                                        role="option"
+                                        :aria-selected="form.creative_status === st.id"
+                                        @click="selectFormField('creative_status', st.id)"
+                                        class="grid w-full grid-cols-[16px_minmax(0,1fr)_auto] items-center gap-2 rounded-[7px] px-2 py-[7px] text-left transition-colors"
+                                        :class="form.creative_status === st.id
+                                            ? 'bg-tile font-medium'
+                                            : (darkMode ? 'text-[#E8EDF2] hover:bg-[#1B232C]' : 'text-[#17212B] hover:bg-[#F5F7FA]')"
+                                    >
+                                        <span class="flex size-4 items-center justify-center">
+                                            <x-icon name="check" x-show="form.creative_status === st.id" class="size-3.5" aria-hidden="true" />
+                                        </span>
+                                        <span class="truncate text-[13px]" x-text="st.label"></span>
+                                        <span class="inline-flex items-center gap-0.5" aria-hidden="true">
+                                            <template x-for="dot in 7" :key="dot">
+                                                <span
+                                                    class="size-1.5 rounded-full"
+                                                    :class="dot <= st.stage
+                                                        ? (st.semantic === 'danger' ? 'bg-[#DC2626]' : 'bg-[#3D5A80]')
+                                                        : (darkMode ? 'bg-[#334155]' : 'bg-[#CBD5E1]')"
+                                                ></span>
+                                            </template>
+                                        </span>
+                                    </button>
+                                </template>
+                            </div>
+                        </div>
+                    </div>
+
+                    {{-- Tile 4: Talent (Model / On-Camera, Video only) --}}
+                    <div x-show="form.type === 'Video'" class="relative rounded-xl border border-tile-line bg-tile p-3" @click.outside="if (openMenu === 'form-edit-talent') openMenu = null">
+                        <div class="flex items-center justify-between gap-2">
+                            <p class="text-[11px] text-tile-label">Talent (Model / On-Camera)</p>
+                            <button
+                                type="button"
+                                @click="toggleMenu('form-edit-talent')"
+                                :aria-expanded="openMenu === 'form-edit-talent'"
+                                aria-haspopup="listbox"
+                                aria-label="Pilih Talent pada Edit Konten"
+                                class="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold transition-colors"
+                                :class="darkMode ? 'text-[#8FB0D6] hover:bg-white/10' : 'text-[#3D5A80] hover:bg-black/5'"
+                            >
+                                <span>Ubah</span>
+                                <svg class="size-3 transition-transform duration-150" :class="openMenu === 'form-edit-talent' ? 'rotate-180' : ''" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                            </button>
+                        </div>
+                        <p class="mt-1 text-sm font-medium" x-text="optionLabel('talentNames', form.talent_name, 'Belum dipilih')"></p>
+                        <p class="mt-0.5 text-xs text-tile-sub" x-text="'Status Take: ' + optionLabel('talentStatuses', form.talent_status, 'Belum ditetapkan')"></p>
+
+                        <div
+                            x-show="openMenu === 'form-edit-talent'"
+                            x-cloak
+                            x-transition:enter="transition ease-[cubic-bezier(0.16,1,0.3,1)] duration-150 origin-top-left"
+                            x-transition:enter-start="opacity-0 scale-[0.96] -translate-y-1"
+                            x-transition:enter-end="opacity-100 scale-100 translate-y-0"
+                            x-transition:leave="transition ease-in duration-100 origin-top-left"
+                            x-transition:leave-start="opacity-100 scale-100 translate-y-0"
+                            x-transition:leave-end="opacity-0 scale-[0.96] -translate-y-1"
+                            class="absolute left-0 z-40 mt-2 w-60 rounded-[10px] border border-tile-line p-[6px] shadow-[0_12px_32px_rgba(23,33,43,0.16)]"
+                            :class="darkMode ? 'bg-[#141B23]' : 'bg-white'"
+                            role="listbox"
+                            aria-label="Daftar Talent dan Status Take Edit"
+                        >
+                            <p class="px-2 pt-1 pb-1 text-[10px] font-semibold uppercase tracking-wider text-tile-label">Model / Talent</p>
+                            <div class="space-y-0.5">
+                                <button
+                                    type="button"
+                                    role="option"
+                                    :aria-selected="!form.talent_name"
+                                    @click="selectFormField('talent_name', null)"
+                                    class="grid w-full grid-cols-[16px_minmax(0,1fr)] items-center gap-2 rounded-[7px] px-2 py-[6px] text-left transition-colors"
+                                    :class="!form.talent_name ? 'bg-tile font-medium' : (darkMode ? 'text-[#E8EDF2] hover:bg-[#1B232C]' : 'text-[#17212B] hover:bg-[#F5F7FA]')"
+                                >
+                                    <span class="flex size-4 items-center justify-center"><x-icon name="check" x-show="!form.talent_name" class="size-3.5" aria-hidden="true" /></span>
+                                    <span class="truncate text-[13px]">Belum dipilih</span>
+                                </button>
+                                <template x-for="tl in options.talentNames" :key="tl.id">
+                                    <button
+                                        type="button"
+                                        role="option"
+                                        :aria-selected="form.talent_name === tl.id"
+                                        @click="selectFormField('talent_name', tl.id)"
+                                        class="grid w-full grid-cols-[16px_minmax(0,1fr)] items-center gap-2 rounded-[7px] px-2 py-[6px] text-left transition-colors"
+                                        :class="form.talent_name === tl.id ? 'bg-tile font-medium' : (darkMode ? 'text-[#E8EDF2] hover:bg-[#1B232C]' : 'text-[#17212B] hover:bg-[#F5F7FA]')"
+                                    >
+                                        <span class="flex size-4 items-center justify-center"><x-icon name="check" x-show="form.talent_name === tl.id" class="size-3.5" aria-hidden="true" /></span>
+                                        <span class="truncate text-[13px]" x-text="tl.label"></span>
+                                    </button>
+                                </template>
+                            </div>
+                            <div class="mt-1.5 border-t border-tile-line pt-1.5">
+                                <p class="px-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-tile-label">Status Take</p>
+                                <div class="space-y-0.5">
+                                    <template x-for="ts in options.talentStatuses" :key="ts.id">
+                                        <button
+                                            type="button"
+                                            role="option"
+                                            :aria-selected="form.talent_status === ts.id"
+                                            @click="selectFormField('talent_status', ts.id)"
+                                            class="grid w-full grid-cols-[16px_minmax(0,1fr)] items-center gap-2 rounded-[7px] px-2 py-[6px] text-left transition-colors"
+                                            :class="form.talent_status === ts.id ? 'bg-tile font-medium' : (darkMode ? 'text-[#E8EDF2] hover:bg-[#1B232C]' : 'text-[#17212B] hover:bg-[#F5F7FA]')"
+                                        >
+                                            <span class="flex size-4 items-center justify-center"><x-icon name="check" x-show="form.talent_status === ts.id" class="size-3.5" aria-hidden="true" /></span>
+                                            <span class="truncate text-[13px]" x-text="ts.label"></span>
+                                        </button>
+                                    </template>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    {{-- Tile 4 (Non-Video): Tidak perlu --}}
+                    <div x-show="form.type !== 'Video'" class="rounded-xl border border-tile-line bg-tile p-3">
+                        <p class="text-[11px] text-tile-label">Talent</p>
+                        <p class="mt-1 text-sm font-medium">Tidak perlu</p>
+                        <p class="mt-0.5 text-xs text-tile-sub">Khusus konten Video</p>
+                    </div>
+
+                    {{-- Tile 5: Status QC (Read-only matching Detail Konten) --}}
+                    <div class="rounded-xl border border-tile-line bg-tile p-3">
+                        <p class="text-[11px] text-tile-label">Status QC</p>
+                        <p class="mt-1 text-sm font-medium" x-text="optionLabel('qcStatuses', selectedContent?.qc_status, 'Belum')"></p>
+                        <p class="mt-0.5 text-xs text-tile-sub" x-text="'Prioritas: ' + optionLabel('priorities', form.priority)"></p>
+                    </div>
+
+                    {{-- Tile 6: Link Hasil (1 kolom per konten) --}}
+                    <div
+                        class="rounded-xl border bg-tile p-3"
+                        :class="formErrors.link ? 'border-[#DC2626]' : 'border-tile-line'"
+                    >
+                        <div class="flex items-center justify-between gap-2">
+                            <label for="ck-edit-link-input" class="text-[11px] text-tile-label">Link Hasil</label>
+                            <a
+                                x-show="form.link && !formErrors.link"
+                                x-cloak
+                                :href="form.link"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                class="text-[11px] font-semibold"
+                                :class="darkMode ? 'text-[#8FB0D6] hover:underline' : 'text-[#3D5A80] hover:underline'"
+                            >
+                                Buka
+                            </a>
+                        </div>
+                        <input
+                            id="ck-edit-link-input"
+                            type="url"
+                            x-model="form.link"
+                            @input="delete formErrors.link; formDirty = true"
+                            placeholder="https://drive.google.com/..."
+                            class="mt-1.5 h-8 w-full rounded-lg border px-2.5 text-xs outline-none transition-colors focus:border-[#3D5A80]"
+                            :class="[
+                                darkMode ? 'border-field-line bg-[#141B23] text-[#E8EDF2] placeholder:text-[#64748B]' : 'border-field-line bg-white text-[#17212B] placeholder:text-[#94A3B8]',
+                                formErrors.link ? 'border-[#DC2626]' : ''
+                            ]"
+                        />
+                        <p x-show="formErrors.link" x-cloak class="mt-1 text-[11px] text-[#DC2626]" x-text="formErrors.link"></p>
+                    </div>
+                </div>
+
+                {{-- Alasan Perubahan Deadline (muncul smooth tepat di bawah 6 tile hanya saat deadline existing diubah) --}}
+                <div
+                    class="grid transition-[grid-template-rows,opacity,margin] duration-200 ease-[cubic-bezier(0.16,1,0.3,1)]"
+                    :class="formDeadlineRequiresReason ? 'mt-4 grid-rows-[1fr] opacity-100' : 'mt-0 grid-rows-[0fr] opacity-0 pointer-events-none'"
+                    :aria-hidden="!formDeadlineRequiresReason"
+                >
+                    <div class="overflow-hidden">
+                        <div
+                            class="rounded-xl border bg-tile p-3.5 transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)]"
+                            :class="[
+                                formErrors.deadline_reason ? 'border-[#DC2626]' : 'border-tile-line',
+                                formDeadlineRequiresReason ? 'translate-y-0' : '-translate-y-1.5'
+                            ]"
+                        >
+                            <label for="ck-edit-deadline-reason" class="block text-xs font-semibold">
+                                Alasan perubahan deadline <span class="text-[#DC2626]">*</span>
+                            </label>
+                            <p class="mt-0.5 text-[11px] text-tile-sub">
+                                Mengubah deadline dari <strong x-text="readableDate(form.original_upload_date)"></strong> ke <strong x-text="readableDate(form.upload_date)"></strong> wajib disertai alasan untuk Riwayat Konten.
+                            </p>
+                            <textarea
+                                id="ck-edit-deadline-reason"
+                                rows="2"
+                                :tabindex="formDeadlineRequiresReason ? 0 : -1"
+                                x-model="form.deadline_reason"
+                                @input="delete formErrors.deadline_reason; formDirty = true"
+                                placeholder="Contoh: Menunggu revisi materi dari tim akademik atau penyesuaian jadwal studio."
+                                class="mt-2 w-full rounded-lg border px-3 py-2 text-sm outline-none transition-colors focus:border-[#3D5A80]"
+                                :class="[
+                                    darkMode ? 'border-field-line bg-[#141B23] text-[#E8EDF2] placeholder:text-[#64748B]' : 'border-field-line bg-white text-[#17212B] placeholder:text-[#94A3B8]',
+                                    formErrors.deadline_reason ? 'border-[#DC2626]' : ''
+                                ]"
+                            ></textarea>
+                            <p x-show="formErrors.deadline_reason" x-cloak class="mt-1 text-xs text-[#DC2626]" x-text="formErrors.deadline_reason"></p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
             {{-- Section 1: Tipe & Metadata Dasar --}}
             <section
                 class="rounded-2xl border p-5"
@@ -241,8 +696,8 @@
                         <p x-show="formErrors.title" class="mt-1 text-xs text-[#DC2626]" x-text="formErrors.title"></p>
                     </div>
 
-                    {{-- Deadline (Animated Mini Calendar Popover matching Worksheet) --}}
-                    <div class="relative" @click.outside="if (openMenu === 'form-deadline') openMenu = null">
+                    {{-- Deadline (Animated Mini Calendar Popover matching Worksheet - Create Mode only; Edit Mode uses top Production Controls) --}}
+                    <div x-show="form.mode === 'create'" class="relative" @click.outside="if (openMenu === 'form-deadline') openMenu = null">
                         <label class="mb-1.5 block text-xs font-medium" :class="darkMode ? 'text-[#CBD5E1]' : 'text-[#334155]'">
                             Deadline (opsional, WIB)
                         </label>
@@ -375,8 +830,9 @@
 
             {{-- VIDEO ONLY SECTION --}}
             <div x-show="form.type === 'Video'" class="space-y-5">
-                {{-- Talent & Konsep --}}
+                {{-- Talent & Konsep (Create Mode only; Edit Mode moves Talent to top Production Controls and Concept into Naskah section) --}}
                 <section
+                    x-show="form.mode === 'create'"
                     class="rounded-2xl border p-5"
                     :class="darkMode ? 'border-tile-line bg-[#141B23]' : 'border-tile-line bg-white'"
                 >
@@ -547,6 +1003,20 @@
                         >
                             <span>+ Tambah tahapan</span>
                         </button>
+                    </div>
+
+                    <div x-show="form.mode === 'edit'" class="mb-4 border-b border-tile-line pb-4">
+                        <label class="mb-1.5 block text-xs font-medium" :class="darkMode ? 'text-[#CBD5E1]' : 'text-[#334155]'">
+                            Info awal / konsep singkat
+                        </label>
+                        <textarea
+                            rows="2"
+                            x-model="form.video.concept"
+                            @input="markDirty()"
+                            placeholder="Ringkas alur, angle kamera, atau target audiens video"
+                            class="w-full rounded-lg border p-3 text-sm focus:border-[#3D5A80] focus:outline-none"
+                            :class="darkMode ? 'border-field-line bg-field text-[#E8EDF2] placeholder:text-[#64748B]' : 'border-field-line bg-field text-[#17212B] placeholder:text-[#94A3B8]'"
+                        ></textarea>
                     </div>
 
                     <div class="space-y-4">

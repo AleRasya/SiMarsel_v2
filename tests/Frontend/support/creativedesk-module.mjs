@@ -6,8 +6,9 @@ const root = new URL('../../../resources/js/pages/creativedesk/', import.meta.ur
 /**
  * Loads a module from resources/js/pages/creativedesk with its relative, extension-less imports (as Vite resolves them).
  * `globals` adds browser stand-ins (document, fetch) for modules that read them.
+ * `stubs` maps bare specifiers (e.g. 'alpinejs') to synthetic module source strings for unit tests.
  */
-export async function loadCreativeDeskModule(path, globals = {}) {
+export async function loadCreativeDeskModule(path, globals = {}, stubs = {}) {
     const context = vm.createContext({ URLSearchParams, ...globals });
     const cache = new Map();
 
@@ -20,9 +21,23 @@ export async function loadCreativeDeskModule(path, globals = {}) {
         return module;
     }
 
+    async function loadStub(specifier) {
+        const key = `stub:${specifier}`;
+        if (cache.has(key)) return cache.get(key);
+
+        const module = new vm.SourceTextModule(stubs[specifier], { context, identifier: key });
+        cache.set(key, module);
+
+        return module;
+    }
+
     const module = await load(new URL(path, root));
     await module.link((specifier, referencing) => {
-        if (!specifier.startsWith('.')) throw new Error(`Unexpected import: ${specifier}`);
+        if (!specifier.startsWith('.')) {
+            if (Object.hasOwn(stubs, specifier)) return loadStub(specifier);
+
+            throw new Error(`Unexpected import: ${specifier}`);
+        }
 
         return load(new URL(`${specifier}.js`, referencing.identifier));
     });

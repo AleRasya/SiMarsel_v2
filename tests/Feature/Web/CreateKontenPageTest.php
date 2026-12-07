@@ -64,7 +64,24 @@ class CreateKontenPageTest extends TestCase
                 ->assertSee('Talent (Model / On-Camera)')
                 ->assertSee('Kelola Link Hasil')
                 ->assertSee('URL Link Hasil')
-                ->assertSee('updateContentCreativeStatus(', false);
+                ->assertSee('updateContentCreativeStatus(', false)
+                ->assertSee('ck-deadline-dialog-title', false)
+                ->assertSee('ck-edit-deadline-input', false)
+                ->assertSee('ck-edit-deadline-reason', false)
+                ->assertSee('ck-edit-link-input', false)
+                ->assertSee('Pilih Editor pada Edit Konten')
+                ->assertSee('Alasan perubahan deadline')
+                ->assertSee('Deadline pertama kali ditetapkan');
+
+            $html = $this->actingAs($account)
+                ->get('/creative-desk/create-konten')
+                ->getContent();
+
+            $this->assertSame(
+                2,
+                preg_match_all('/<template\s+x-if="!item\.archived">[\s\S]*?@click="openEdit\(item\)"[\s\S]*?<\/template>/', $html),
+                'Worksheet Edit buttons on desktop and mobile must be hidden for archived content.',
+            );
         }
     }
 }
