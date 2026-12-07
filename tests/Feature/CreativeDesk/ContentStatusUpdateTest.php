@@ -13,6 +13,7 @@ use Database\Seeders\CreativeDeskOptionSeeder;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use RuntimeException;
 use Tests\TestCase;
 
 class ContentStatusUpdateTest extends TestCase
@@ -279,6 +280,7 @@ class ContentStatusUpdateTest extends TestCase
         $this->actingAs($this->editor)
             ->patchJson("/api/creative-desk/contents/{$content->id}/creative-status", [
                 'creative_status' => 'creative:7',
+                'published_date' => '2026-12-04',
             ])
             ->assertOk()
             ->assertJsonPath('data.production_done_at', $uploadAt->toIso8601String());
@@ -321,7 +323,10 @@ class ContentStatusUpdateTest extends TestCase
         $this->travelTo($t2);
 
         $this->actingAs($this->editor)
-            ->patchJson("/api/creative-desk/contents/{$content->id}/creative-status", ['creative_status' => 'creative:7'])
+            ->patchJson("/api/creative-desk/contents/{$content->id}/creative-status", [
+                'creative_status' => 'creative:7',
+                'published_date' => '2026-12-04',
+            ])
             ->assertOk()
             ->assertJsonPath('data.production_done_at', $t1->toIso8601String());
 
@@ -348,7 +353,10 @@ class ContentStatusUpdateTest extends TestCase
         // (f) Posted (creative:7) -> Ready (creative:6): preserves existing production_done_at t4.
         $this->travelTo(CarbonImmutable::create(2026, 12, 5, 14, 0, 0, 'Asia/Jakarta'));
         $this->actingAs($this->editor)
-            ->patchJson("/api/creative-desk/contents/{$content->id}/creative-status", ['creative_status' => 'creative:7'])
+            ->patchJson("/api/creative-desk/contents/{$content->id}/creative-status", [
+                'creative_status' => 'creative:7',
+                'published_date' => '2026-12-05',
+            ])
             ->assertOk()
             ->assertJsonPath('data.production_done_at', $t4->toIso8601String());
 
@@ -367,7 +375,10 @@ class ContentStatusUpdateTest extends TestCase
         $this->travelTo($t6);
 
         $this->actingAs($this->editor)
-            ->patchJson("/api/creative-desk/contents/{$directContent->id}/creative-status", ['creative_status' => 'creative:7'])
+            ->patchJson("/api/creative-desk/contents/{$directContent->id}/creative-status", [
+                'creative_status' => 'creative:7',
+                'published_date' => '2026-12-06',
+            ])
             ->assertOk()
             ->assertJsonPath('data.production_done_at', $t6->toIso8601String());
 
@@ -598,7 +609,10 @@ class ContentStatusUpdateTest extends TestCase
             ->assertJsonPath('data.groups.1.count', 1);
 
         // Move to Posted -> excluded from production queue entirely.
-        $this->patchJson("/api/creative-desk/contents/{$content->id}/creative-status", ['creative_status' => 'creative:7'])
+        $this->patchJson("/api/creative-desk/contents/{$content->id}/creative-status", [
+            'creative_status' => 'creative:7',
+            'published_date' => '2026-12-03',
+        ])
             ->assertOk();
 
         $this->getJson('/api/creative-desk/dashboard/production-queue?month=2026-12')
@@ -606,5 +620,257 @@ class ContentStatusUpdateTest extends TestCase
             ->assertJsonPath('data.total', 0)
             ->assertJsonPath('data.mapped_total', 0)
             ->assertJsonPath('data.unmapped_count', 0);
+    }
+
+    public function test_posted_requires_valid_non_future_wib_published_date_and_forbids_it_on_non_posted(): void
+    {
+        $content = Content::factory()->create([
+            'creative_status' => 'creative:6',
+            'published_date' => null,
+            'published_by' => null,
+        ]);
+
+        $this->actingAs($this->employee);
+
+        // (a) Target Posted without published_date -> 422, status unchanged, no events.
+        $this->patchJson("/api/creative-desk/contents/{$content->id}/creative-status", [
+            'creative_status' => 'creative:7',
+        ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['published_date']);
+
+        $this->assertSame('creative:6', $content->fresh()->creative_status);
+        $this->assertNull($content->fresh()->published_date);
+        $this->assertSame(0, ContentEvent::where('content_id', $content->id)->count());
+
+        // (b) Target Posted with tomorrow WIB -> 422.
+        $this->patchJson("/api/creative-desk/contents/{$content->id}/creative-status", [
+            'creative_status' => 'creative:7',
+            'published_date' => '2026-12-04',
+        ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['published_date']);
+
+        // (k) Wrong date format (07-12-2026 and invalid calendar date) -> 422.
+        $this->patchJson("/api/creative-desk/contents/{$content->id}/creative-status", [
+            'creative_status' => 'creative:7',
+            'published_date' => '07-12-2026',
+        ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['published_date']);
+
+        $this->patchJson("/api/creative-desk/contents/{$content->id}/creative-status", [
+            'creative_status' => 'creative:7',
+            'published_date' => '2026-02-30',
+        ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['published_date']);
+
+        // (f) Non-Posted target with published_date -> 422.
+        $this->patchJson("/api/creative-desk/contents/{$content->id}/creative-status", [
+            'creative_status' => 'creative:5',
+            'published_date' => '2026-12-03',
+        ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['published_date']);
+
+        $this->patchJson("/api/creative-desk/contents/{$content->id}/creative-status", [
+            'creative_status' => 'creative:6',
+            'published_date' => null,
+        ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['published_date']);
+
+        // (d) Midnight boundary in WIB: 2026-12-07 23:30 WIB (= 2026-12-07 16:30 UTC).
+        $this->travelTo(CarbonImmutable::create(2026, 12, 7, 23, 30, 0, 'Asia/Jakarta'));
+
+        $this->patchJson("/api/creative-desk/contents/{$content->id}/creative-status", [
+            'creative_status' => 'creative:7',
+            'published_date' => '2026-12-08',
+        ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['published_date']);
+
+        $this->patchJson("/api/creative-desk/contents/{$content->id}/creative-status", [
+            'creative_status' => 'creative:7',
+            'published_date' => '2026-12-07',
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.creative_status', 'creative:7')
+            ->assertJsonPath('data.published_date', '2026-12-07');
+
+        // (e) Past date -> 200 OK.
+        $pastContent = Content::factory()->create(['creative_status' => 'creative:6']);
+        $this->patchJson("/api/creative-desk/contents/{$pastContent->id}/creative-status", [
+            'creative_status' => 'creative:7',
+            'published_date' => '2026-11-15',
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.published_date', '2026-11-15');
+    }
+
+    public function test_posted_saves_published_date_actor_history_corrections_and_preserves_on_revert(): void
+    {
+        $content = Content::factory()->create([
+            'creative_status' => 'creative:6',
+            'published_date' => null,
+            'published_by' => null,
+        ]);
+
+        // (c) & (n) Ready -> Posted with today WIB saves published_date, published_by, and both events + resource fields.
+        $this->travelTo(CarbonImmutable::create(2026, 12, 7, 10, 0, 0, 'Asia/Jakarta'));
+
+        $this->actingAs($this->employee)
+            ->patchJson("/api/creative-desk/contents/{$content->id}/creative-status", [
+                'creative_status' => 'creative:7',
+                'published_date' => '2026-12-07',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.creative_status', 'creative:7')
+            ->assertJsonPath('data.published_date', '2026-12-07')
+            ->assertJsonPath('data.published_by.id', $this->employee->id)
+            ->assertJsonPath('data.published_by.fullname', 'Rina Operations')
+            ->assertJsonCount(1, 'data.creative_status_history')
+            ->assertJsonCount(1, 'data.published_date_history')
+            ->assertJsonPath('data.published_date_history.0.field', 'published_date')
+            ->assertJsonPath('data.published_date_history.0.from_value', null)
+            ->assertJsonPath('data.published_date_history.0.to_value', '2026-12-07')
+            ->assertJsonPath('data.published_date_history.0.user_id', $this->employee->id)
+            ->assertJsonPath('data.published_date_history.0.actor_fullname', 'Rina Operations');
+
+        $this->assertSame($this->employee->id, $content->fresh()->published_by);
+
+        // (g) Posted -> Revision preserves published_date and published_by.
+        $this->travelTo(CarbonImmutable::create(2026, 12, 7, 11, 0, 0, 'Asia/Jakarta'));
+
+        $this->actingAs($this->editor)
+            ->patchJson("/api/creative-desk/contents/{$content->id}/creative-status", [
+                'creative_status' => 'creative:5',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.creative_status', 'creative:5')
+            ->assertJsonPath('data.published_date', '2026-12-07')
+            ->assertJsonPath('data.published_by.id', $this->employee->id)
+            ->assertJsonCount(2, 'data.creative_status_history')
+            ->assertJsonCount(1, 'data.published_date_history');
+
+        // (h) Revision -> Posted with same old date (confirmation): status event logged, NO new published_date event.
+        $this->travelTo(CarbonImmutable::create(2026, 12, 7, 12, 0, 0, 'Asia/Jakarta'));
+
+        $this->actingAs($this->editor)
+            ->patchJson("/api/creative-desk/contents/{$content->id}/creative-status", [
+                'creative_status' => 'creative:7',
+                'published_date' => '2026-12-07',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.creative_status', 'creative:7')
+            ->assertJsonPath('data.published_date', '2026-12-07')
+            ->assertJsonPath('data.published_by.id', $this->employee->id)
+            ->assertJsonCount(3, 'data.creative_status_history')
+            ->assertJsonCount(1, 'data.published_date_history');
+
+        // Back to Revision, then (i) Revision -> Posted with new date: updates published_date, published_by, logs event.
+        $this->travelTo(CarbonImmutable::create(2026, 12, 7, 13, 0, 0, 'Asia/Jakarta'));
+        $this->actingAs($this->editor)
+            ->patchJson("/api/creative-desk/contents/{$content->id}/creative-status", [
+                'creative_status' => 'creative:5',
+            ])
+            ->assertOk();
+
+        $this->travelTo(CarbonImmutable::create(2026, 12, 7, 14, 0, 0, 'Asia/Jakarta'));
+        $this->actingAs($this->editor)
+            ->patchJson("/api/creative-desk/contents/{$content->id}/creative-status", [
+                'creative_status' => 'creative:7',
+                'published_date' => '2026-12-06',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.published_date', '2026-12-06')
+            ->assertJsonPath('data.published_by.id', $this->editor->id)
+            ->assertJsonCount(5, 'data.creative_status_history')
+            ->assertJsonCount(2, 'data.published_date_history')
+            ->assertJsonPath('data.published_date_history.0.from_value', '2026-12-07')
+            ->assertJsonPath('data.published_date_history.0.to_value', '2026-12-06');
+
+        // (j) Already Posted, send creative:7 with corrected date -> updates date & published_by, logs published_date only (NO creative_status event).
+        $this->travelTo(CarbonImmutable::create(2026, 12, 7, 15, 0, 0, 'Asia/Jakarta'));
+        $this->actingAs($this->employee)
+            ->patchJson("/api/creative-desk/contents/{$content->id}/creative-status", [
+                'creative_status' => 'creative:7',
+                'published_date' => '2026-12-05',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.creative_status', 'creative:7')
+            ->assertJsonPath('data.published_date', '2026-12-05')
+            ->assertJsonPath('data.published_by.id', $this->employee->id)
+            ->assertJsonCount(5, 'data.creative_status_history')
+            ->assertJsonCount(3, 'data.published_date_history')
+            ->assertJsonPath('data.published_date_history.0.from_value', '2026-12-06')
+            ->assertJsonPath('data.published_date_history.0.to_value', '2026-12-05');
+
+        // Sending same status and same date while Posted is a pure no-op.
+        $this->actingAs($this->editor)
+            ->patchJson("/api/creative-desk/contents/{$content->id}/creative-status", [
+                'creative_status' => 'creative:7',
+                'published_date' => '2026-12-05',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.published_by.id', $this->employee->id)
+            ->assertJsonCount(5, 'data.creative_status_history')
+            ->assertJsonCount(3, 'data.published_date_history');
+    }
+
+    public function test_posted_rejects_archived_content_and_rolls_back_atomically_on_event_failure(): void
+    {
+        $this->travelTo(CarbonImmutable::create(2026, 12, 7, 10, 0, 0, 'Asia/Jakarta'));
+
+        // (l) Archived content returns 422 and keeps published_date intact.
+        $archived = Content::factory()->archived()->create([
+            'creative_status' => 'creative:6',
+            'published_date' => '2026-12-01',
+            'published_by' => $this->editor->id,
+        ]);
+
+        $this->actingAs($this->employee)
+            ->patchJson("/api/creative-desk/contents/{$archived->id}/creative-status", [
+                'creative_status' => 'creative:7',
+                'published_date' => '2026-12-07',
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['content' => 'Konten sudah diarsipkan dan tidak dapat diubah.']);
+
+        $this->assertSame('creative:6', $archived->fresh()->creative_status);
+        $this->assertSame('2026-12-01', $archived->fresh()->published_date?->toDateString());
+        $this->assertSame(0, ContentEvent::where('content_id', $archived->id)->count());
+
+        // (m) Atomicity: if ContentEvent insertion fails, status, production_done_at, published_date, and published_by roll back.
+        $content = Content::factory()->create([
+            'creative_status' => 'creative:6',
+            'production_done_at' => null,
+            'published_date' => null,
+            'published_by' => null,
+        ]);
+
+        ContentEvent::creating(function (): void {
+            throw new RuntimeException('Simulated event failure');
+        });
+
+        try {
+            $response = $this->actingAs($this->employee)
+                ->patchJson("/api/creative-desk/contents/{$content->id}/creative-status", [
+                    'creative_status' => 'creative:7',
+                    'published_date' => '2026-12-07',
+                ]);
+
+            $response->assertStatus(500);
+        } finally {
+            ContentEvent::flushEventListeners();
+        }
+
+        $fresh = $content->fresh();
+        $this->assertSame('creative:6', $fresh->creative_status);
+        $this->assertNull($fresh->production_done_at);
+        $this->assertNull($fresh->published_date);
+        $this->assertNull($fresh->published_by);
+        $this->assertSame(0, ContentEvent::where('content_id', $content->id)->count());
     }
 }

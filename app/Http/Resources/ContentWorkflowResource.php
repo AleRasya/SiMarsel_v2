@@ -51,6 +51,13 @@ class ContentWorkflowResource extends JsonResource
             'upload_date' => $this->upload_date?->toDateString(),
             'creative_status' => $this->creative_status,
             'production_done_at' => $this->production_done_at?->toIso8601String(),
+            'published_date' => $this->published_date?->toDateString(),
+            'published_by' => $this->publisher !== null ? [
+                'id' => $this->publisher->id,
+                'fullname' => $this->publisher->fullname,
+                'username' => $this->publisher->username,
+                'is_active' => (bool) $this->publisher->is_active,
+            ] : null,
             'status_label' => 'Status Produksi',
             'creative_status_option' => $this->creativeStatusOption !== null ? [
                 'id' => $this->creativeStatusOption->id,
@@ -81,6 +88,17 @@ class ContentWorkflowResource extends JsonResource
                 : [],
             'creative_status_history' => $this->relationLoaded('creativeStatusEvents')
                 ? $this->getRelation('creativeStatusEvents')->map(fn (ContentEvent $event) => [
+                    'id' => $event->id,
+                    'field' => $event->field,
+                    'from_value' => $event->from_value,
+                    'to_value' => $event->to_value,
+                    'user_id' => $event->user_id,
+                    'actor_fullname' => $event->actor?->fullname,
+                    'at' => $event->at?->toIso8601String(),
+                ])->values()->all()
+                : [],
+            'published_date_history' => $this->relationLoaded('publishedDateEvents')
+                ? $this->getRelation('publishedDateEvents')->map(fn (ContentEvent $event) => [
                     'id' => $event->id,
                     'field' => $event->field,
                     'from_value' => $event->from_value,

@@ -28,6 +28,7 @@ Audit sebelum implementasi pada `routes/api.php`, `app/Http/Controllers/Creative
    - Master `options.key = 'creative'` (Status Produksi, 7 opsi): `creative:1` Script, `creative:2` Shooting, `creative:3` Editing, `creative:4` QC, `creative:5` Revision, `creative:6` Ready, `creative:7` Posted.
    - Master `options.key = 'talent'` (Status Take, 5 opsi): `talent:1` Menunggu, `talent:2` Dijadwalkan, `talent:3` Berjalan, `talent:4` Selesai, `talent:5` Tidak Diperlukan.
    - `PATCH /creative-status` mengizinkan transisi bebas antar opsi aktif `key = 'creative'` bagi seluruh pengguna yang sudah login, mencatat riwayat di `events` (`field = 'creative_status'`, `reason = null`, no-op jika nilai sama), dan mengelola `contents.production_done_at` sebagai penanda waktu produksi selesai (bukan acuan KPI): diisi `now()` saat masuk `Ready` (`creative:6`) atau `Posted` (`creative:7`) hanya jika sebelumnya `null` (tidak menimpa tanggal pertama saat `Ready -> Posted`), dan direset ke `null` saat kembali ke `Script..Revision` (`creative:1..5`).
+   - Saat mengubah status ke `Posted` (`creative:7`), `published_date` wajib dikirim (`YYYY-MM-DD`, boleh tanggal lampau atau hari ini `Asia/Jakarta`, menolak tanggal masa depan dan non-`Posted` yang menyertakan `published_date`). Backend menyimpan `published_date` + `published_by` serta mencatat koreksi ke `events` (`field = 'published_date'`) dalam satu transaksi yang sama, dan mempertahankan `published_date` + `published_by` saat status mundur dari `Posted`.
    - `PATCH /talent-status` hanya berlaku untuk konten `type = 'Video'` (non-Video ditolak `422`), menerima opsi aktif `key = 'talent'` atau JSON eksplisit `{"talent_status": null}` (field hilang/kosong/spasi ditolak `422`), dan tidak menyentuh `contents.talent_name`.
    - Production Queue Dashboard (`SAV-26`) mengelompokkan `Script -> script`, `Shooting` + `Editing -> editing`, `QC -> qc`, `Revision -> revision`, `Ready -> upload`, serta mengecualikan `Posted` dari antrean produksi.
 7. **Deadline & History (`SAV-13` / `SAV-43`):**
@@ -117,6 +118,8 @@ Mengembalikan status workflow konten saat ini, termasuk Editor historis yang sud
         "upload_date": "2026-12-15",
         "creative_status": "creative:1",
         "production_done_at": null,
+        "published_date": null,
+        "published_by": null,
         "status_label": "Status Produksi",
         "creative_status_option": {
             "id": "creative:1",
@@ -168,7 +171,8 @@ Mengembalikan status workflow konten saat ini, termasuk Editor historis yang sud
                 "actor_fullname": "Dimas Creative",
                 "at": "2026-12-03T10:00:00+07:00"
             }
-        ]
+        ],
+        "published_date_history": []
     }
 }
 ```
@@ -206,10 +210,15 @@ Mengembalikan status workflow konten saat ini, termasuk Editor historis yang sud
 
 ### 4.7 `PATCH /api/creative-desk/contents/{content}/creative-status`
 
-- Request body: `{"creative_status": "creative:6"}`
-- Validasi (`UpdateContentCreativeStatusRequest`): `required`, `string`, `max:64`, wajib ada di `options` dengan `key = 'creative'` dan `archived = false`. Ditolak `422` jika konten `archived = true`.
-- Efek: mengubah `contents.creative_status`, memperbarui `contents.production_done_at` (set jika `null` pada `Ready`/`Posted`, pertahankan tanggal pertama pada `Ready -> Posted`, reset ke `null` pada `Script..Revision`), dan mencatat 1 baris di `events` (`field = 'creative_status'`, `reason = null`) dalam `DB::transaction()` + `lockForUpdate()`. No-op jika status tidak berubah. Tidak menyentuh `talent_status`, `talent_name`, maupun field lain.
-- Response `200 OK`: format sama dengan `ContentWorkflowResource` (termasuk `production_done_at` dan `creative_status_history`).
+- Request body:
+  - Target non-`Posted`: `{"creative_status": "creative:6"}` (`published_date` dilarang disertakan).
+  - Target `Posted` (`creative:7`): `{"creative_status": "creative:7", "published_date": "2026-12-07"}` (`published_date` wajib, format `YYYY-MM-DD`, `<= hari ini` timezone `Asia/Jakarta`).
+- Validasi (`UpdateContentCreativeStatusRequest`): `creative_status` wajib ada di `options` (`key = 'creative'`, `archived = false`). Jika target adalah `Posted` (`creative:7`), `published_date` wajib valid `YYYY-MM-DD` dan tidak boleh melebihi tanggal hari ini WIB (masa depan ditolak `422`); backend tidak mengisi default tanggal otomatis. Jika target bukan `Posted`, menyertakan `published_date` (meski `null` atau sama) ditolak `422`. Konten `archived = true` ditolak `422`.
+- Efek (dalam satu `DB::transaction()` + `lockForUpdate()`):
+  - Mengubah `contents.creative_status` dan memperbarui `contents.production_done_at` (set jika `null` pada `Ready`/`Posted`, pertahankan tanggal pertama pada `Ready -> Posted`, reset ke `null` pada `Script..Revision`), serta mencatat `events` (`field = 'creative_status'`, `reason = null`) hanya jika status berubah.
+  - Untuk target `Posted`: jika `published_date` berbeda dengan nilai tersimpan (termasuk dari `null`), memperbarui `contents.published_date` dan `contents.published_by` ke akun login serta mencatat `events` (`field = 'published_date'`, `from_value = tanggal lama/null`, `to_value = tanggal baru`, `user_id = akun login`). Jika status sudah `Posted` dan hanya `published_date` dikoreksi, hanya event `published_date` yang dicatat (tanpa event `creative_status`). Jika status dan tanggal sama, menjadi no-op.
+  - Saat status mundur dari `Posted` ke tahap sebelumnya, `contents.published_date` dan `contents.published_by` tetap dipertahankan.
+- Response `200 OK`: format sama dengan `ContentWorkflowResource` (termasuk `production_done_at`, `published_date`, `published_by`, `creative_status_history`, dan `published_date_history`).
 
 ### 4.8 `PATCH /api/creative-desk/contents/{content}/talent-status`
 
@@ -223,4 +232,4 @@ Mengembalikan status workflow konten saat ini, termasuk Editor historis yang sud
 - `401 Unauthorized`: guest mengakses endpoint tanpa sesi login (`{"message": "Silakan login terlebih dahulu."}`).
 - `404 Not Found`: `{content}` tidak ditemukan (`{"message": "Data tidak ditemukan."}`).
 - `419 Page Expired`: request `PATCH` tanpa header/token CSRF yang valid.
-- `422 Unprocessable Entity`: konten berstatus `archived = true` (`"Konten sudah diarsipkan dan tidak dapat diubah."`); field `editor_account_id` atau `talent_status` tidak disertakan, bernilai kosong/spasi/tab, atau request non-JSON berujung `null`; akun Editor tidak ditemukan/nonaktif/bukan divisi Marketing atau Creative/tanpa divisi; `talent_name` bukan opsi aktif `key = 'talentName'`; `creative_status` bukan opsi aktif `key = 'creative'`; `talent_status` bukan opsi aktif `key = 'talent'` atau dikirim pada konten non-`Video`; `link` bukan URL `http`/`https` yang valid; `upload_date` tidak diisi/`null`/bukan format `YYYY-MM-DD`; atau `reason` kosong/hanya spasi saat mengubah deadline yang sudah terisi.
+- `422 Unprocessable Entity`: konten berstatus `archived = true` (`"Konten sudah diarsipkan dan tidak dapat diubah."`); field `editor_account_id` atau `talent_status` tidak disertakan, bernilai kosong/spasi/tab, atau request non-JSON berujung `null`; akun Editor tidak ditemukan/nonaktif/bukan divisi Marketing atau Creative/tanpa divisi; `talent_name` bukan opsi aktif `key = 'talentName'`; `creative_status` bukan opsi aktif `key = 'creative'`; saat target `Posted`, `published_date` kosong/format bukan `YYYY-MM-DD`/melebihi hari ini WIB; pada target non-`Posted`, `published_date` ikut dikirim; `talent_status` bukan opsi aktif `key = 'talent'` atau dikirim pada konten non-`Video`; `link` bukan URL `http`/`https` yang valid; `upload_date` tidak diisi/`null`/bukan format `YYYY-MM-DD`; atau `reason` kosong/hanya spasi saat mengubah deadline yang sudah terisi.

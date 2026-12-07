@@ -183,43 +183,76 @@ class ContentWorkflowService
         });
     }
 
-    public function updateCreativeStatus(Content $content, string $creativeStatusOptionId, Account $actor): Content
+    public function updateCreativeStatus(Content $content, string $creativeStatusOptionId, Account $actor, ?string $publishedDate = null): Content
     {
-        return DB::transaction(function () use ($content, $creativeStatusOptionId, $actor): Content {
+        return DB::transaction(function () use ($content, $creativeStatusOptionId, $actor, $publishedDate): Content {
             $locked = Content::query()->lockForUpdate()->findOrFail($content->id);
             $this->assertNotArchived($locked);
 
             $previousStatus = $locked->creative_status;
+            $previousPublishedDate = $locked->published_date?->toDateString();
 
-            if ($previousStatus !== $creativeStatusOptionId) {
-                $now = now();
-                $semantic = Option::query()
-                    ->where('id', $creativeStatusOptionId)
-                    ->where('key', 'creative')
-                    ->value('semantic');
+            $semantic = Option::query()
+                ->where('id', $creativeStatusOptionId)
+                ->where('key', 'creative')
+                ->value('semantic');
 
-                $isDoneStage = in_array((string) $semantic, self::PRODUCTION_DONE_SEMANTICS, true)
-                    || in_array($creativeStatusOptionId, ['creative:6', 'creative:7'], true);
+            $isPosted = $creativeStatusOptionId === 'creative:7' || (string) $semantic === 'Posted';
 
-                // Preserve first completion timestamp across Ready -> Posted; clear when returning to Script..Revision.
-                $productionDoneAt = $isDoneStage
-                    ? ($locked->production_done_at ?? $now)
-                    : null;
-
-                $locked->forceFill([
-                    'creative_status' => $creativeStatusOptionId,
-                    'production_done_at' => $productionDoneAt,
-                ])->save();
-
-                ContentEvent::create([
-                    'content_id' => $locked->id,
-                    'user_id' => $actor->id,
-                    'field' => 'creative_status',
-                    'from_value' => $previousStatus,
-                    'to_value' => $creativeStatusOptionId,
-                    'reason' => null,
-                    'at' => $now,
+            if ($isPosted && ($publishedDate === null || trim($publishedDate) === '')) {
+                throw ValidationException::withMessages([
+                    'published_date' => ['Tanggal publikasi wajib diisi saat Status Produksi diubah ke Posted.'],
                 ]);
+            }
+
+            $statusChanged = $previousStatus !== $creativeStatusOptionId;
+            $publishedDateChanged = $isPosted && $publishedDate !== null && $previousPublishedDate !== $publishedDate;
+
+            if ($statusChanged || $publishedDateChanged) {
+                $now = now();
+                $updates = [];
+
+                if ($statusChanged) {
+                    $isDoneStage = in_array((string) $semantic, self::PRODUCTION_DONE_SEMANTICS, true)
+                        || in_array($creativeStatusOptionId, ['creative:6', 'creative:7'], true);
+
+                    // Preserve first completion timestamp across Ready -> Posted; clear when returning to Script..Revision.
+                    $updates['creative_status'] = $creativeStatusOptionId;
+                    $updates['production_done_at'] = $isDoneStage
+                        ? ($locked->production_done_at ?? $now)
+                        : null;
+                }
+
+                if ($publishedDateChanged) {
+                    $updates['published_date'] = $publishedDate;
+                    $updates['published_by'] = $actor->id;
+                }
+
+                $locked->forceFill($updates)->save();
+
+                if ($statusChanged) {
+                    ContentEvent::create([
+                        'content_id' => $locked->id,
+                        'user_id' => $actor->id,
+                        'field' => 'creative_status',
+                        'from_value' => $previousStatus,
+                        'to_value' => $creativeStatusOptionId,
+                        'reason' => null,
+                        'at' => $now,
+                    ]);
+                }
+
+                if ($publishedDateChanged) {
+                    ContentEvent::create([
+                        'content_id' => $locked->id,
+                        'user_id' => $actor->id,
+                        'field' => 'published_date',
+                        'from_value' => $previousPublishedDate,
+                        'to_value' => $publishedDate,
+                        'reason' => null,
+                        'at' => $now,
+                    ]);
+                }
             }
 
             return $this->loadWorkflowRelations($locked->fresh());
@@ -261,6 +294,7 @@ class ContentWorkflowService
     {
         $content->load([
             'editor.division',
+            'publisher',
             'talentNameOption',
             'talentStatusOption',
             'creativeStatusOption',
@@ -291,6 +325,16 @@ class ContentWorkflowService
             ->get();
 
         $content->setRelation('creativeStatusEvents', $creativeStatusEvents);
+
+        $publishedDateEvents = ContentEvent::query()
+            ->where('content_id', $content->id)
+            ->where('field', 'published_date')
+            ->with('actor')
+            ->orderByDesc('at')
+            ->orderByDesc('id')
+            ->get();
+
+        $content->setRelation('publishedDateEvents', $publishedDateEvents);
 
         return $content;
     }

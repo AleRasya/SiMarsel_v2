@@ -85,6 +85,7 @@ class ContentWorkflowController extends Controller
             $content,
             $request->validated('creative_status'),
             $request->user(),
+            $request->validated('published_date'),
         );
 
         return ContentWorkflowResource::make($updated);
