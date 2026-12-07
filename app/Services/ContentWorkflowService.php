@@ -315,6 +315,26 @@ class ContentWorkflowService
         });
     }
 
+    /**
+     * Sync script_ready_at on an already-locked Content model based on options(key='script', semantic='Ready').
+     * Caller owns the DB transaction, lockForUpdate(), and save().
+     */
+    public function syncScriptReadyAt(Content $locked, string $newScriptStatus): void
+    {
+        $semantic = Option::query()
+            ->where('key', CreativeDeskDashboardFilter::OPTION_KEY_SCRIPT)
+            ->where('id', $newScriptStatus)
+            ->value('semantic');
+
+        $isReady = (string) $semantic === CreativeDeskDashboardFilter::SCRIPT_READY_SEMANTIC;
+
+        $locked->forceFill([
+            'script_ready_at' => $isReady
+                ? ($locked->script_ready_at ?? now())
+                : null,
+        ]);
+    }
+
     private function assertNotArchived(Content $content): void
     {
         if ($content->archived) {

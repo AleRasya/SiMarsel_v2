@@ -60,7 +60,7 @@ class CreateKontenSchemaTest extends TestCase
         $expected = [
             'options' => ['id', 'key', 'label', 'semantic', 'sort', 'archived', 'category', 'created_at', 'updated_at'],
             'contents' => [
-                'id', 'title', 'app', 'type', 'type_no', 'created_date', 'upload_date',
+                'id', 'title', 'app', 'type', 'type_no', 'created_date', 'upload_date', 'production_start_date',
                 'script_status', 'talent_status', 'talent_name', 'creative_status', 'qc_status', 'priority',
                 'link', 'notes', 'sheet', 'marketing_user_id', 'pic_account_id', 'pic_division_id',
                 'script_ready_at', 'talent_done_at', 'production_done_at', 'link_at', 'qc_at',

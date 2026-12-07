@@ -479,6 +479,7 @@ Table contents {
   type_no int [null]
   created_date date [not null]
   upload_date date [null]
+  production_start_date date [null]
   script_status varchar(64) [not null]
   talent_status varchar(64) [null]
   talent_name varchar(64) [null]

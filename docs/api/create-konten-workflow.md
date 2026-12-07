@@ -39,6 +39,16 @@ Audit sebelum implementasi pada `routes/api.php`, `app/Http/Controllers/Creative
    - Menghapus deadline (`upload_date: null`) ditolak `422`; konten `archived = true` ditolak `422` (`"Konten sudah diarsipkan dan tidak dapat diubah."`).
    - Jika insert `events` gagal, transaksi di-rollback sehingga `contents.upload_date` tidak berubah.
    - Riwayat deadline dimuat terpisah (`ContentEvent::where('field', 'upload_date')`) ke relasi `deadlineEvents` agar `assignment_history` (`field = 'pic_account_id'`) tetap terisolasi.
+8. **Tanggal rencana mulai produksi & penanda keterlambatan skrip H-3 (`SAV-55 review`):**
+   - Kolom `contents.production_start_date` (`date`, opsional/nullable, baris lama tetap `NULL`) menyimpan tanggal rencana mulai produksi yang terpisah dari deadline Posted (`contents.upload_date`).
+   - Pada `ContentWorkflowResource`, backend mengembalikan `production_start_date` (`Y-m-d` atau `null`), `script_due_date` (`production_start_date - 3` hari kalender, atau `null` jika `production_start_date` kosong), dan `script_late` (`bool` atau `null`):
+     - `null` jika `production_start_date` bernilai `null`.
+     - `false` jika konten berprioritas `Trend` (`priority:2`) atau `Urgent` (`priority:3`), sesuai aturan D3.
+     - `true` jika `script_ready_at` terisi dengan tanggal `Asia/Jakarta` (WIB) `> script_due_date`, atau jika `script_ready_at` kosong dan tanggal hari ini WIB `> script_due_date`.
+     - selain kondisi di atas bernilai `false`.
+     - Penanda ini hanya bersifat informatif dan tidak menolak penyimpanan.
+   - Helper `ContentWorkflowService::syncScriptReadyAt(Content $locked, string $newScriptStatus)` menyinkronkan `contents.script_ready_at` berdasarkan `options(key = 'script', semantic = 'Ready')` (bukan label): mengisi `now()` saat masuk `Ready` dan `script_ready_at` masih `null`, mempertahankan nilai saat tetap `Ready`, serta mengosongkan menjadi `null` saat keluar dari `Ready`, tanpa membuka transaksi atau memanggil `save()`.
+   - Input `production_start_date` serta pemanggilan `syncScriptReadyAt()` saat mengubah `script_status` pada form worksheet tersedia pada PR `#203`.
 
 ## 3. Daftar Endpoint
 
@@ -122,6 +132,9 @@ Mengembalikan status workflow konten saat ini, termasuk PIC Produksi historis ya
         "link": "https://drive.google.com/file/d/result-v1/view",
         "link_at": "2026-12-02T09:15:00+07:00",
         "upload_date": "2026-12-15",
+        "production_start_date": "2026-12-10",
+        "script_due_date": "2026-12-07",
+        "script_late": false,
         "creative_status": "creative:1",
         "production_done_at": null,
         "published_date": null,
@@ -276,3 +289,5 @@ Untuk penyelarasan istilah dengan tim Creative, kontrak API dan database menggan
 | Key response workflow | `editor_account_id`, `editor_label`, `editor` | `pic_division_id`, `pic_division`, `pic_account_id`, `pic_label`, `pic` |
 | Label kosong default | `"Belum ada Editor"` | `"Belum ada PIC Produksi"` |
 | Kolom divisi PIC di konten | Belum ada | `contents.pic_division_id` (nullable FK ke `divisions.id`) |
+| Tanggal rencana mulai produksi | Belum ada | `contents.production_start_date` (`date`, nullable) |
+| Penanda skrip H-3 di response workflow | Belum ada | `production_start_date`, `script_due_date`, `script_late` |

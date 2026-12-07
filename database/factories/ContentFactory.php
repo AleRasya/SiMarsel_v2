@@ -26,6 +26,7 @@ class ContentFactory extends Factory
             'type_no' => null,
             'created_date' => now()->toDateString(),
             'upload_date' => null,
+            'production_start_date' => null,
             'script_status' => fn () => Option::firstOrCreate(
                 ['id' => 'script:1'],
                 ['key' => 'script', 'label' => 'Draft', 'semantic' => 'Draft', 'sort' => 0, 'archived' => false],

@@ -55,6 +55,7 @@ Modul Create Konten dibangun dari awal (greenfield) dengan pusat data langsung d
 - `type_no` `int unsigned` NULL
 - `created_date` `date` NOT NULL
 - `upload_date` `date` NULL (deadline konten)
+- `production_start_date` `date` NULL (tanggal rencana mulai produksi, opsional)
 - `script_status` `varchar(64)` NOT NULL, FK -> `options(id)` `RESTRICT`
 - `talent_status` `varchar(64)` NULL, FK -> `options(id)` `RESTRICT`
 - `talent_name` `varchar(64)` NULL, FK -> `options(id)` `RESTRICT` (model/on-camera, bukan akun)
@@ -175,7 +176,7 @@ Fondasi model Eloquent untuk modul Create Konten diimplementasikan pada tiga tab
 | Model | Tabel | Konfigurasi Khusus | Relasi (Kolom -> Tujuan) | Scope Dasar |
 |---|---|---|---|---|
 | `App\Models\Option` | `options` | PK string non-incrementing (`id`), cast `sort` (`integer`), `archived` (`boolean`) | - | `forKey(string $key)`, `active()`, `archived(bool $archived = true)` |
-| `App\Models\Content` | `contents` | Cast `created_date`, `upload_date`, `published_date` (`date:Y-m-d`); `sheet` (`array`, JSON); `script_ready_at`, `talent_done_at`, `production_done_at`, `link_at`, `qc_at` (`datetime`); `archived` (`boolean`); `type_no`, `revision` (`integer`) | `appOption` (`app` -> `Option`), `scriptStatusOption` (`script_status` -> `Option`), `talentStatusOption` (`talent_status` -> `Option`), `talentNameOption` (`talent_name` -> `Option`), `creativeStatusOption` (`creative_status` -> `Option`), `qcStatusOption` (`qc_status` -> `Option`), `marketingUser` (`marketing_user_id` -> `Account`), `pic` (`pic_account_id` -> `Account`), `picDivision` (`pic_division_id` -> `Division`), `publisher` (`published_by` -> `Account`), `events` (`hasMany` `ContentEvent`, urutan terbaru `at DESC, id DESC`) | `active()`, `archived(bool $archived = true)`, `withWorksheetRelations()`, `forWorksheet()` |
+| `App\Models\Content` | `contents` | Cast `created_date`, `upload_date`, `production_start_date`, `published_date` (`date:Y-m-d`); `sheet` (`array`, JSON); `script_ready_at`, `talent_done_at`, `production_done_at`, `link_at`, `qc_at` (`datetime`); `archived` (`boolean`); `type_no`, `revision` (`integer`) | `appOption` (`app` -> `Option`), `scriptStatusOption` (`script_status` -> `Option`), `talentStatusOption` (`talent_status` -> `Option`), `talentNameOption` (`talent_name` -> `Option`), `creativeStatusOption` (`creative_status` -> `Option`), `qcStatusOption` (`qc_status` -> `Option`), `marketingUser` (`marketing_user_id` -> `Account`), `pic` (`pic_account_id` -> `Account`), `picDivision` (`pic_division_id` -> `Division`), `publisher` (`published_by` -> `Account`), `events` (`hasMany` `ContentEvent`, urutan terbaru `at DESC, id DESC`) | `active()`, `archived(bool $archived = true)`, `withWorksheetRelations()`, `forWorksheet()` |
 | `App\Models\ContentEvent` | `events` | `$table = 'events'`, `$timestamps = false` (tabel hanya punya kolom `at`), cast `at` (`datetime`) | `content` (`content_id` -> `Content`), `actor` (`user_id` -> `Account`) | - |
 
 ### 5.2 Asumsi Terkonfirmasi & Catatan Desain
@@ -192,7 +193,7 @@ Fondasi model Eloquent untuk modul Create Konten diimplementasikan pada tiga tab
    - Layer autentikasi pada `routes/web.php` dan `routes/api.php` memakai `middleware('auth')` berbasis session dengan `EncryptCookies`, `AddQueuedCookiesToResponse`, `StartSession`, dan `ValidateCsrfToken` pada grup `api` (`bootstrap/app.php`, respons `401` JSON untuk guest `api/*`), yang akan dipakai oleh endpoint Create Konten pada `SAV-51`.
    - Subtask `SAV-36` tidak mengubah route, controller, Form Request, service, repository, maupun middleware autentikasi tersebut.
 8. **Cast `contents.sheet` (`array`, JSON):** cast Eloquent pada `Content::casts()` hanya menangani encode/decode JSON untuk data Worksheet; validasi struktur field per tipe konten (`Video`, `Carousel`, `Singlepost`) ditangani pada `SAV-51`. Nilai mentah non-JSON yang ditulis langsung ke database di luar Eloquent terbaca sebagai `null` (perilaku bawaan `json_decode`).
-9. **Cast tanggal `date:Y-m-d`:** `created_date`, `upload_date`, dan `published_date` memakai `date:Y-m-d` agar serialisasi `toArray()`/`toJson()` keluar sebagai `YYYY-MM-DD` tanpa pergeseran timezone `Asia/Jakarta` ke UTC, sementara akses atribut langsung tetap berupa `CarbonInterface`.
+9. **Cast tanggal `date:Y-m-d`:** `created_date`, `upload_date`, `production_start_date`, dan `published_date` memakai `date:Y-m-d` agar serialisasi `toArray()`/`toJson()` keluar sebagai `YYYY-MM-DD` tanpa pergeseran timezone `Asia/Jakarta` ke UTC, sementara akses atribut langsung tetap berupa `CarbonInterface`.
 
 ### 5.3 Hasil Pengujian Model (`CreateKontenModelAlignmentTest` & Live MariaDB)
 
@@ -207,3 +208,5 @@ Fondasi model Eloquent untuk modul Create Konten diimplementasikan pada tiga tab
 Migrasi `2026_12_07_110000_rename_editor_account_id_to_pic_account_id_on_contents_table.php` mengganti `contents.editor_account_id` -> `contents.pic_account_id` dan memperbarui `events.field` dari `'editor_account_id'` -> `'pic_account_id'` agar histori penugasan lama tetap terbaca utuh tanpa mengedit migrasi awal `create_contents_table`. Relasi Eloquent `Content::editor()` berubah menjadi `Content::pic()`.
 
 Migrasi `2026_12_07_120000_add_pic_division_id_to_contents_table.php` menambahkan kolom nullable `contents.pic_division_id` (FK `divisions.id` `RESTRICT`, index `(pic_division_id, archived)` bernama `contents_pic_division_archived_index`) dan relasi `Content::picDivision()` tanpa melakukan backfill atas baris konten lama (tetap `NULL`).
+
+Migrasi `2026_12_07_130000_add_production_start_date_to_contents_table.php` menambahkan kolom nullable `contents.production_start_date` (`date`) untuk tanggal rencana mulai produksi tanpa melakukan backfill atas baris konten lama (tetap `NULL`).

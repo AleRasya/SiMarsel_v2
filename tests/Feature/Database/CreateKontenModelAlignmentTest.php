@@ -103,6 +103,7 @@ class CreateKontenModelAlignmentTest extends TestCase
             'type_no' => 1,
             'created_date' => '2026-12-01',
             'upload_date' => '2026-12-05',
+            'production_start_date' => '2026-12-04',
             'script_status' => 'script:2',
             'talent_status' => 'talent:2',
             'talent_name' => 'talentName:1',
@@ -174,6 +175,7 @@ class CreateKontenModelAlignmentTest extends TestCase
 
         $this->assertInstanceOf(CarbonInterface::class, $loaded->created_date);
         $this->assertInstanceOf(CarbonInterface::class, $loaded->upload_date);
+        $this->assertInstanceOf(CarbonInterface::class, $loaded->production_start_date);
         $this->assertInstanceOf(CarbonInterface::class, $loaded->published_date);
         $this->assertInstanceOf(CarbonInterface::class, $loaded->script_ready_at);
         $this->assertInstanceOf(CarbonInterface::class, $loaded->talent_done_at);
@@ -185,6 +187,7 @@ class CreateKontenModelAlignmentTest extends TestCase
 
         // Raw FK strings remain intact alongside serialized relations.
         $serialized = $loaded->toArray();
+        $this->assertSame('2026-12-04', $serialized['production_start_date']);
         $this->assertSame('app:1', $serialized['app']);
         $this->assertSame('JadiASN', $serialized['app_option']['label']);
         $this->assertSame('script:2', $serialized['script_status']);
@@ -195,6 +198,7 @@ class CreateKontenModelAlignmentTest extends TestCase
     {
         $content = Content::factory()->create([
             'upload_date' => null,
+            'production_start_date' => null,
             'talent_status' => null,
             'talent_name' => null,
             'marketing_user_id' => null,
@@ -207,6 +211,7 @@ class CreateKontenModelAlignmentTest extends TestCase
         $loaded = Content::forWorksheet()->with('events')->findOrFail($content->id);
 
         $this->assertNull($loaded->upload_date);
+        $this->assertNull($loaded->production_start_date);
         $this->assertNull($loaded->talentStatusOption);
         $this->assertNull($loaded->talentNameOption);
         $this->assertNull($loaded->marketingUser);
