@@ -91,7 +91,7 @@ class AccountRoleAuditTest extends TestCase
 
     public function test_a_role_change_updates_the_permissions_at_once_and_leaves_task_history_untouched(): void
     {
-        $division = Division::create(['code_division' => 'MKT', 'name' => 'Marketing']);
+        $division = Division::where('code_division', Division::CODE_MARKETING)->firstOrFail();
         $account = $this->staff($division);
         $task = Task::factory()->withPics($account)->create([
             'division_id' => $division->id,

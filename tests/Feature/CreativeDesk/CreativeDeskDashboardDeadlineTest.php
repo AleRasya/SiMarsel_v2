@@ -499,8 +499,8 @@ class CreativeDeskDashboardDeadlineTest extends TestCase
     {
         $this->travelTo(CarbonImmutable::create(2026, 12, 10, 10, 0, 0, 'Asia/Jakarta'));
 
-        $creative = Division::create(['code_division' => 'CRT', 'name' => 'Creative']);
-        $marketing = Division::create(['code_division' => 'MKT', 'name' => 'Marketing']);
+        $creative = Division::where('code_division', Division::CODE_CREATIVE)->firstOrFail();
+        $marketing = Division::where('code_division', Division::CODE_MARKETING)->firstOrFail();
 
         $employeeRoleId = Role::where('code_role', Role::EMPLOYEE)->value('id');
 
@@ -634,7 +634,7 @@ class CreativeDeskDashboardDeadlineTest extends TestCase
     {
         $this->travelTo(CarbonImmutable::create(2026, 12, 15, 11, 0, 0, 'Asia/Jakarta'));
 
-        $creative = Division::create(['code_division' => 'CRT', 'name' => 'Creative']);
+        $creative = Division::where('code_division', Division::CODE_CREATIVE)->firstOrFail();
         $employeeRoleId = Role::where('code_role', Role::EMPLOYEE)->value('id');
 
         $editorOne = Account::create([

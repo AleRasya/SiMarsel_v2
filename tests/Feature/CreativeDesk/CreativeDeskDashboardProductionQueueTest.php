@@ -40,8 +40,8 @@ class CreativeDeskDashboardProductionQueueTest extends TestCase
 
         $this->admin = Account::where('username', 'admin')->firstOrFail();
 
-        $this->creative = Division::create(['code_division' => 'CRT', 'name' => 'Creative']);
-        $this->marketing = Division::create(['code_division' => 'MKT', 'name' => 'Marketing']);
+        $this->creative = Division::where('code_division', Division::CODE_CREATIVE)->firstOrFail();
+        $this->marketing = Division::where('code_division', Division::CODE_MARKETING)->firstOrFail();
 
         $employeeRoleId = Role::where('code_role', Role::EMPLOYEE)->value('id');
 

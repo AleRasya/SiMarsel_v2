@@ -67,7 +67,13 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $exceptions->render(function (AccessDeniedHttpException $e, Request $request) {
             if ($request->is('api/*')) {
-                return response()->json(['message' => 'Anda tidak memiliki akses untuk melakukan aksi ini.'], 403);
+                $message = $e->getMessage();
+
+                if ($message === '' || $message === 'This action is unauthorized.') {
+                    $message = 'Anda tidak memiliki akses untuk melakukan aksi ini.';
+                }
+
+                return response()->json(['message' => $message], 403);
             }
         });
 

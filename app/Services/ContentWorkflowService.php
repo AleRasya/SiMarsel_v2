@@ -7,6 +7,8 @@ use App\Models\Content;
 use App\Models\ContentEvent;
 use App\Models\Division;
 use App\Models\Option;
+use App\Policies\ContentPolicy;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
@@ -30,6 +32,8 @@ class ContentWorkflowService
      * @var list<string>
      */
     private const PRODUCTION_DONE_SEMANTICS = ['Ready', 'Posted'];
+
+    public function __construct(private readonly ContentPolicy $contentPolicy = new ContentPolicy) {}
 
     /**
      * Active SiMarsel accounts in Marketing or Creative divisions eligible for Editor assignment.
@@ -192,12 +196,25 @@ class ContentWorkflowService
             $previousStatus = $locked->creative_status;
             $previousPublishedDate = $locked->published_date?->toDateString();
 
-            $semantic = Option::query()
-                ->where('id', $creativeStatusOptionId)
+            $semantics = Option::query()
                 ->where('key', 'creative')
-                ->value('semantic');
+                ->whereIn('id', array_values(array_filter([$previousStatus, $creativeStatusOptionId])))
+                ->pluck('semantic', 'id');
 
-            $isPosted = $creativeStatusOptionId === 'creative:7' || (string) $semantic === 'Posted';
+            $currentSemantic = $previousStatus !== null ? (string) ($semantics[$previousStatus] ?? '') : '';
+            $semantic = (string) ($semantics[$creativeStatusOptionId] ?? '');
+
+            $authorization = $this->contentPolicy->changeCreativeStatus(
+                $actor,
+                $currentSemantic !== '' ? $currentSemantic : null,
+                $semantic !== '' ? $semantic : null,
+            );
+
+            if ($authorization->denied()) {
+                throw new AuthorizationException($authorization->message());
+            }
+
+            $isPosted = $creativeStatusOptionId === 'creative:7' || $semantic === 'Posted';
 
             if ($isPosted && ($publishedDate === null || trim($publishedDate) === '')) {
                 throw ValidationException::withMessages([

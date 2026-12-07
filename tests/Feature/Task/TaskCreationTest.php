@@ -41,6 +41,7 @@ class TaskCreationTest extends TestCase
         parent::setUp();
 
         $this->seed(DatabaseSeeder::class);
+        Division::query()->delete();
         $this->travelTo('2026-10-23 09:00:00');
 
         // The duplicate guard runs on the same shared, lock-capable store as production (CACHE_STORE=database).
