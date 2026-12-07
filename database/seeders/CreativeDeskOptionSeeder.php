@@ -43,13 +43,13 @@ class CreativeDeskOptionSeeder extends Seeder
                 ['Tidak Diperlukan', 'Tidak Diperlukan'],
             ],
             'creative' => [
-                ['Skrip', 'Skrip'],
-                ['Syuting', 'Syuting'],
+                ['Script', 'Script'],
+                ['Shooting', 'Shooting'],
                 ['Editing', 'Editing'],
                 ['QC', 'QC'],
-                ['Revisi', 'Revisi'],
-                ['Upload', 'Upload'],
-                ['Tayang', 'Tayang'],
+                ['Revision', 'Revision'],
+                ['Ready', 'Ready'],
+                ['Posted', 'Posted'],
             ],
             'qc' => [
                 ['Belum QC', ''],

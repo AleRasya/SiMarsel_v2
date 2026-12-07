@@ -101,7 +101,7 @@ class ContentStatusUpdateTest extends TestCase
         $this->assertNull($c3->fresh()->talent_status);
 
         $this->assertSame(
-            ['Skrip', 'Syuting', 'Editing', 'QC', 'Revisi', 'Upload', 'Tayang'],
+            ['Script', 'Shooting', 'Editing', 'QC', 'Revision', 'Ready', 'Posted'],
             DB::table('options')->where('key', 'creative')->orderBy('sort')->pluck('label')->all(),
         );
         $this->assertSame(
@@ -109,7 +109,7 @@ class ContentStatusUpdateTest extends TestCase
             DB::table('options')->where('key', 'talent')->orderBy('sort')->pluck('label')->all(),
         );
 
-        // Create content with new creative:2 (Syuting), talent:2 (Dijadwalkan), talent:3 (Berjalan) and re-run up().
+        // Create content with new creative:2 (Shooting), talent:2 (Dijadwalkan), talent:3 (Berjalan) and re-run up().
         $cNew1 = Content::factory()->create([
             'creative_status' => 'creative:2',
             'talent_status' => 'talent:2',
@@ -127,7 +127,7 @@ class ContentStatusUpdateTest extends TestCase
         $this->assertSame('talent:3', $cNew2->fresh()->talent_status);
 
         // Verify rollback down() remaps without overwriting newly mapped target IDs:
-        // Syuting/Editing/QC/Revisi -> creative:1 (Belum diedit), Upload/Tayang -> creative:2 (Done),
+        // Shooting/Editing/QC/Revision -> creative:1 (Belum diedit), Ready/Posted -> creative:2 (Done),
         // Dijadwalkan/Berjalan -> talent:1 (Belum take), Selesai -> talent:2 (Done), Tidak Diperlukan -> talent:3 (Tidak perlu).
         $cUpload = Content::factory()->create(['creative_status' => 'creative:6', 'talent_status' => 'talent:4']);
         $cTayang = Content::factory()->create(['creative_status' => 'creative:7', 'talent_status' => 'talent:5']);
@@ -203,7 +203,7 @@ class ContentStatusUpdateTest extends TestCase
 
         $this->assertSame(1, ContentEvent::where('content_id', $content->id)->where('field', 'creative_status')->count());
 
-        // Transition backwards freely: QC -> Revisi -> Editing.
+        // Transition backwards freely: QC -> Revision -> Editing.
         $this->travel(5)->minutes();
         $this->actingAs($this->editor)
             ->patchJson("/api/creative-desk/contents/{$content->id}/creative-status", [
@@ -211,7 +211,7 @@ class ContentStatusUpdateTest extends TestCase
             ])
             ->assertOk()
             ->assertJsonPath('data.creative_status', 'creative:5')
-            ->assertJsonPath('data.creative_status_option.label', 'Revisi')
+            ->assertJsonPath('data.creative_status_option.label', 'Revision')
             ->assertJsonCount(2, 'data.creative_status_history')
             ->assertJsonPath('data.creative_status_history.0.from_value', 'creative:4')
             ->assertJsonPath('data.creative_status_history.0.to_value', 'creative:5')
@@ -254,7 +254,7 @@ class ContentStatusUpdateTest extends TestCase
             ->json('data.individual');
         $this->assertSame([], $kpiBefore);
 
-        // Move to Upload (creative:6): sets creative_done_at and counts in Creative KPI.
+        // Move to Ready (creative:6): sets creative_done_at and counts in Creative KPI.
         $uploadAt = CarbonImmutable::create(2026, 12, 3, 11, 30, 0, 'Asia/Jakarta');
         $this->travelTo($uploadAt);
 
@@ -273,7 +273,7 @@ class ContentStatusUpdateTest extends TestCase
         $this->assertSame('creative', $kpiAtUpload[0]['kpi_type']);
         $this->assertSame(1, $kpiAtUpload[0]['realization']);
 
-        // Move from Upload (creative:6) to Tayang (creative:7) later: preserves original creative_done_at.
+        // Move from Ready (creative:6) to Posted (creative:7) later: preserves original creative_done_at.
         $this->travelTo(CarbonImmutable::create(2026, 12, 4, 15, 0, 0, 'Asia/Jakarta'));
 
         $this->actingAs($this->editor)
@@ -283,7 +283,7 @@ class ContentStatusUpdateTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.creative_done_at', $uploadAt->toIso8601String());
 
-        // Move back to Revisi (creative:5): clears creative_done_at to null and removes from Creative KPI.
+        // Move back to Revision (creative:5): clears creative_done_at to null and removes from Creative KPI.
         $this->actingAs($this->editor)
             ->patchJson("/api/creative-desk/contents/{$content->id}/creative-status", [
                 'creative_status' => 'creative:5',
@@ -299,7 +299,7 @@ class ContentStatusUpdateTest extends TestCase
             ->json('data.individual');
         $this->assertSame([], $kpiAfterRevert);
 
-        // Jump directly to Tayang (creative:7) when creative_done_at is null: sets new timestamp.
+        // Jump directly to Posted (creative:7) when creative_done_at is null: sets new timestamp.
         $directTayangAt = CarbonImmutable::create(2026, 12, 5, 9, 0, 0, 'Asia/Jakarta');
         $this->travelTo($directTayangAt);
 
@@ -480,13 +480,13 @@ class ContentStatusUpdateTest extends TestCase
 
         $this->actingAs($this->employee);
 
-        // Starts in Skrip.
+        // Starts in Script.
         $this->getJson('/api/creative-desk/dashboard/production-queue?month=2026-12')
             ->assertOk()
             ->assertJsonPath('data.total', 1)
             ->assertJsonPath('data.groups.0.count', 1);
 
-        // Move to Syuting -> enters Editing bucket.
+        // Move to Shooting -> enters Editing bucket.
         $this->patchJson("/api/creative-desk/contents/{$content->id}/creative-status", ['creative_status' => 'creative:2'])
             ->assertOk();
 
@@ -495,7 +495,7 @@ class ContentStatusUpdateTest extends TestCase
             ->assertJsonPath('data.total', 1)
             ->assertJsonPath('data.groups.1.count', 1);
 
-        // Move to Tayang -> excluded from production queue entirely.
+        // Move to Posted -> excluded from production queue entirely.
         $this->patchJson("/api/creative-desk/contents/{$content->id}/creative-status", ['creative_status' => 'creative:7'])
             ->assertOk();
 

@@ -158,7 +158,7 @@ class CreateKontenModelAlignmentTest extends TestCase
         $this->assertSame('Skrip ready', $loaded->scriptStatusOption->label);
         $this->assertSame('Dijadwalkan', $loaded->talentStatusOption->label);
         $this->assertSame('Talent 1', $loaded->talentNameOption->label);
-        $this->assertSame('Syuting', $loaded->creativeStatusOption->label);
+        $this->assertSame('Shooting', $loaded->creativeStatusOption->label);
         $this->assertSame('Done', $loaded->qcStatusOption->label);
 
         $this->assertSame($this->marketingAccount->id, $loaded->marketingUser->id);

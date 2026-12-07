@@ -29,7 +29,7 @@ class ContentWorkflowService
      *
      * @var list<string>
      */
-    private const CREATIVE_DONE_SEMANTICS = ['Upload', 'Tayang'];
+    private const CREATIVE_DONE_SEMANTICS = ['Ready', 'Posted'];
 
     /**
      * Active SiMarsel accounts in Marketing or Creative divisions eligible for Editor assignment.
@@ -201,7 +201,7 @@ class ContentWorkflowService
                 $isDoneStage = in_array((string) $semantic, self::CREATIVE_DONE_SEMANTICS, true)
                     || in_array($creativeStatusOptionId, ['creative:6', 'creative:7'], true);
 
-                // Preserve first completion timestamp across Upload -> Tayang; clear when returning to Skrip..Revisi.
+                // Preserve first completion timestamp across Ready -> Posted; clear when returning to Script..Revision.
                 $creativeDoneAt = $isDoneStage
                     ? ($locked->creative_done_at ?? $now)
                     : null;

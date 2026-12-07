@@ -12,8 +12,8 @@ class CreativeDeskDashboardProductionQueueService
     public function __construct(private CreativeDeskDashboardRepository $repository) {}
 
     /**
-     * Group active unpublished contents into Skrip, Editing, QC, Revisi, and Upload without double-counting.
-     * Contents already in Tayang status are excluded from the queue.
+     * Group active unpublished contents into Script, Editing, QC, Revision, and Ready without double-counting.
+     * Contents already in Posted status are excluded from the queue.
      *
      * @return array<string, mixed>
      */
@@ -73,10 +73,10 @@ class CreativeDeskDashboardProductionQueueService
             'groups' => [
                 [
                     'key' => 'script',
-                    'label' => 'Skrip',
+                    'label' => 'Script',
                     'count' => $counts['script'],
                     'criteria' => [
-                        'creative_semantic' => ['Skrip'],
+                        'creative_semantic' => ['Script'],
                     ],
                 ],
                 [
@@ -84,7 +84,7 @@ class CreativeDeskDashboardProductionQueueService
                     'label' => 'Editing',
                     'count' => $counts['editing'],
                     'criteria' => [
-                        'creative_semantic' => ['Syuting', 'Editing'],
+                        'creative_semantic' => ['Shooting', 'Editing'],
                     ],
                 ],
                 [
@@ -97,18 +97,18 @@ class CreativeDeskDashboardProductionQueueService
                 ],
                 [
                     'key' => 'revision',
-                    'label' => 'Revisi',
+                    'label' => 'Revision',
                     'count' => $counts['revision'],
                     'criteria' => [
-                        'creative_semantic' => ['Revisi'],
+                        'creative_semantic' => ['Revision'],
                     ],
                 ],
                 [
                     'key' => 'upload',
-                    'label' => 'Upload',
+                    'label' => 'Ready',
                     'count' => $counts['upload'],
                     'criteria' => [
-                        'creative_semantic' => ['Upload'],
+                        'creative_semantic' => ['Ready'],
                     ],
                 ],
             ],
@@ -116,17 +116,17 @@ class CreativeDeskDashboardProductionQueueService
     }
 
     /**
-     * Mutually exclusive stage mapping by creative_status semantic; Tayang is excluded, unknown returns null (unmapped).
+     * Mutually exclusive stage mapping by creative_status semantic; Posted is excluded, unknown returns null (unmapped).
      */
     private function classify(?string $creativeSemantic): ?string
     {
         return match ($creativeSemantic) {
-            'Skrip' => 'script',
-            'Syuting', 'Editing' => 'editing',
+            'Script' => 'script',
+            'Shooting', 'Editing' => 'editing',
             'QC' => 'qc',
-            'Revisi' => 'revision',
-            'Upload' => 'upload',
-            'Tayang' => self::EXCLUDED_GROUP,
+            'Revision' => 'revision',
+            'Ready' => 'upload',
+            'Posted' => self::EXCLUDED_GROUP,
             default => null,
         };
     }
