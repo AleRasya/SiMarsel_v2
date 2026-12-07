@@ -193,6 +193,25 @@ class CreativeDeskDashboardRepository
     }
 
     /**
+     * Filtered base query for calendar_plan_divisions. Period, apps, types, and division_ids apply.
+     */
+    public function calendarPlanDivisionsQuery(
+        CreativeDeskDashboardFilter $filter,
+        bool $applyPeriod = true,
+    ): Builder {
+        $query = DB::table('calendar_plan_divisions');
+
+        if ($applyPeriod) {
+            $this->applyDatePeriod($query, 'calendar_plan_divisions.date', $filter);
+        }
+
+        return $query
+            ->when($filter->apps !== [], fn (Builder $q) => $q->whereIn('calendar_plan_divisions.app', $filter->apps))
+            ->when($filter->types !== [], fn (Builder $q) => $q->whereIn('calendar_plan_divisions.type', $filter->types))
+            ->when($filter->divisionIds !== [], fn (Builder $q) => $q->whereIn('calendar_plan_divisions.division_id', $filter->divisionIds));
+    }
+
+    /**
      * Filtered base query for events. Content-level filters use whereExists to avoid row duplication.
      */
     public function eventsQuery(
@@ -270,22 +289,6 @@ class CreativeDeskDashboardRepository
         }
 
         return $map;
-    }
-
-    /**
-     * Option IDs for script Ready status resolved via semantic instead of hardcoded IDs.
-     *
-     * @return list<string>
-     */
-    public function readyScriptOptionIds(): array
-    {
-        return DB::table('options')
-            ->where('key', CreativeDeskDashboardFilter::OPTION_KEY_SCRIPT)
-            ->where('semantic', CreativeDeskDashboardFilter::SCRIPT_READY_SEMANTIC)
-            ->pluck('id')
-            ->map(fn ($id) => (string) $id)
-            ->values()
-            ->all();
     }
 
     /**

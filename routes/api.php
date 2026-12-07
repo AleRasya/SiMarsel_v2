@@ -7,6 +7,7 @@ use App\Http\Controllers\CreativeDesk\CreativeDeskDashboardDeadlineController;
 use App\Http\Controllers\CreativeDesk\CreativeDeskDashboardFilterController;
 use App\Http\Controllers\CreativeDesk\CreativeDeskDashboardKpiController;
 use App\Http\Controllers\CreativeDesk\CreativeDeskDashboardProductionQueueController;
+use App\Http\Controllers\CreativeDesk\CreativeDeskTargetController;
 use App\Http\Controllers\Division\DivisionController;
 use App\Http\Controllers\Markaz\MarkazIntegrationController;
 use App\Http\Controllers\Performance\DashboardReportController;
@@ -185,6 +186,10 @@ Route::middleware('auth')->group(function () {
         Route::patch('/contents/{content}/talent-status', [ContentWorkflowController::class, 'updateTalentStatus'])
             ->whereNumber('content')
             ->name('contents.talent-status.update');
+        Route::put('/targets/shared', [CreativeDeskTargetController::class, 'upsertShared'])
+            ->name('targets.shared.upsert');
+        Route::put('/targets/individual', [CreativeDeskTargetController::class, 'upsertIndividual'])
+            ->name('targets.individual.upsert');
     });
 
     Route::prefix('promo-analysis')->name('api.promo-analysis.')->group(function () {

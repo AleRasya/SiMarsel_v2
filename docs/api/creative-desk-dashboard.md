@@ -167,13 +167,14 @@ Accept: application/json
 
 ## `GET /api/creative-desk/dashboard/kpi`
 
-Menyediakan agregasi KPI Summary dan Target Achievement dengan memproses target kalender (`calendar`) dan target KPI individu per staff (`individual`) secara terpisah. Kedua sumber tidak pernah dijumlahkan menjadi satu target dan tidak pernah digabung dalam satu `JOIN`.
+Menyediakan agregasi KPI Summary dan Target Achievement dengan memproses target kalender (`calendar`), pembagian target per divisi (`divisions`), dan target KPI individu per staff (`individual`) secara terpisah. Sumber target tidak pernah dijumlahkan ulang dan tidak pernah digabung dalam satu `JOIN`. Pencatatan target bersama, pembagian divisi, dan target individu tersedia pada [creative-desk-targets.md](creative-desk-targets.md).
 
 ### Sumber Data, Grain, dan Tanggal Acuan
 
 | Bagian | Target | Grain | Tanggal Periode Target | Realisasi | Tanggal Acuan Realisasi |
 |---|---|---|---|---|---|
 | `calendar` | `SUM(calendar_plans.amount)` | `(app, type, date)` | `calendar_plans.date` | Konten unik (`COUNT(DISTINCT contents.id)`) dengan `creative_status` merujuk opsi `options(key = 'creative', semantic = 'Posted')` (termasuk konten arsip; maksimal 1 kredit per konten) | `contents.upload_date` (bulan deadline) |
+| `divisions` | `SUM(calendar_plan_divisions.amount)` per divisi (`Creative`/`Marketing`) | `(app, type, date, division_id)` | `calendar_plan_divisions.date` | Konten `Posted` unik (`COUNT(DISTINCT contents.id)`) dengan `contents.credited_division_id = division_id` (termasuk konten arsip) | `contents.upload_date` (bulan deadline) |
 | `individual` (`kpi_type = 'marketing'`) | `SUM(kpis.amount)` per `(kpis.user_id, kpis.kpi_type)` | `(user_id, kpi_type, app, type, work_date)` | `kpis.work_date` | Konten `Posted` unik dengan `contents.credited_account_id = staff` dan `contents.credited_division_id` termasuk divisi Marketing (`MKT`/`Marketing`) | `contents.upload_date` (bulan deadline) |
 | `individual` (`kpi_type = 'creative'`) | `SUM(kpis.amount)` per `(kpis.user_id, kpis.kpi_type)` | `(user_id, kpi_type, app, type, work_date)` | `kpis.work_date` | Konten `Posted` unik dengan `contents.credited_account_id = staff` dan `contents.credited_division_id` termasuk divisi Creative (`CRT`/`Creative`) | `contents.upload_date` (bulan deadline) |
 
@@ -208,24 +209,25 @@ Pembedaan kondisi target dan realisasi:
   - `unavailable`: tidak ada baris target pada periode/filter, atau seluruh `calendar_plans.amount` bernilai `NULL`.
 - `calendar_plans.amount = NULL` bukan angka `0`. `SUM` mengabaikan baris `NULL`; jika tidak ada baris sama sekali atau seluruh baris bernilai `NULL`, `target` dikembalikan sebagai `null` dan `target_status` sebagai `"unavailable"`.
 - **Realisasi `0` vs realisasi belum tersedia (`null`):**
-  - Pada `calendar`: jika opsi Status Produksi `Posted` (`options(key = 'creative', semantic = 'Posted')`) tersedia dan tidak ada konten yang memenuhi syarat, `realization` bernilai `0` (dengan `achievement`, `difference`, dan `remaining` dihitung normal terhadap `target`). Jika opsi `Posted` tidak ditemukan di master `options`, sistem belum dapat menghitung realisasi sehingga `target` tetap dikembalikan sementara `realization`, `achievement`, `difference`, dan `remaining` bernilai `null`.
+  - Pada `calendar` dan `divisions`: jika opsi Status Produksi `Posted` (`options(key = 'creative', semantic = 'Posted')`) tersedia dan tidak ada konten yang memenuhi syarat, `realization` bernilai `0` (dengan `achievement`, `difference`, dan `remaining` dihitung normal terhadap `target`; apabila realisasi melebihi target, `achievement > 100`, `difference > 0`, dan `remaining = 0`). Jika opsi `Posted` tidak ditemukan di master `options`, sistem belum dapat menghitung realisasi sehingga `target` tetap dikembalikan sementara `realization`, `achievement`, `difference`, dan `remaining` bernilai `null`.
+  - Pada `divisions`: dikembalikan untuk setiap divisi Creative/Marketing (diurutkan `divisions.id ASC`). Jika tidak ada baris `calendar_plan_divisions` yang cocok pada periode/filter, `target` bernilai `null` dan `target_status = "unavailable"`.
   - Pada `individual`: `realization` bernilai integer `>= 0` untuk `kpi_type` `marketing` dan `creative`, atau `null` jika `kpi_type` tidak dikenali.
 
 ### Cakupan Filter per Bagian dan Anti-Duplikasi
 
-| Filter | `calendar` (target & realisasi) | `individual` target (`kpis`) | `individual` realisasi (`contents`) |
-|---|---|---|---|
-| Periode (`month` / `date_from`+`date_to`) | Ya (`calendar_plans.date` / `contents.upload_date`) | Ya (`kpis.work_date`) | Ya (`contents.upload_date`) |
-| `apps[]` | Ya | Ya | Ya |
-| `types[]` | Ya | Ya | Ya |
-| `statuses[]` | Diabaikan | Diabaikan | Diabaikan |
-| `pic_ids[]` | Diabaikan | Ya (`kpis.user_id`) | Ya (`contents.credited_account_id`) |
-| `division_ids[]` | Diabaikan | Ya (`accounts.division_id`) | Ya (`contents.credited_division_id`) |
+| Filter | `calendar` (target & realisasi) | `divisions` (target & realisasi) | `individual` target (`kpis`) | `individual` realisasi (`contents`) |
+|---|---|---|---|---|
+| Periode (`month` / `date_from`+`date_to`) | Ya (`calendar_plans.date` / `contents.upload_date`) | Ya (`calendar_plan_divisions.date` / `contents.upload_date`) | Ya (`kpis.work_date`) | Ya (`contents.upload_date`) |
+| `apps[]` | Ya | Ya | Ya | Ya |
+| `types[]` | Ya | Ya | Ya | Ya |
+| `statuses[]` | Diabaikan | Diabaikan | Diabaikan | Diabaikan |
+| `pic_ids[]` | Diabaikan | Diabaikan | Ya (`kpis.user_id`) | Ya (`contents.credited_account_id`) |
+| `division_ids[]` | Diabaikan | Ya (`division_id` & `credited_division_id`) | Ya (`accounts.division_id`) | Ya (`contents.credited_division_id`) |
 
-- `statuses[]` (Status Produksi) tidak dapat diterapkan pada tabel target (`calendar_plans` dan `kpis`), sehingga diabaikan pula pada realisasi agar nilai achievement tidak terdistorsi (realisasi selalu hanya menghitung konten `Posted`).
-- `pic_ids[]` dan `division_ids[]` diabaikan pada `calendar` karena grain `calendar_plans` tidak memiliki dimensi staff. Pada realisasi `individual`, `pic_ids[]` menyaring `contents.credited_account_id` dan `division_ids[]` menyaring `contents.credited_division_id` (filter target `kpis` tetap menyaring `accounts.division_id` sesuai batas fase F8).
+- `statuses[]` (Status Produksi) tidak dapat diterapkan pada tabel target (`calendar_plans`, `calendar_plan_divisions`, dan `kpis`), sehingga diabaikan pula pada realisasi agar nilai achievement tidak terdistorsi (realisasi selalu hanya menghitung konten `Posted`).
+- `pic_ids[]` dan `division_ids[]` diabaikan pada `calendar` karena grain `calendar_plans` tidak memiliki dimensi staff maupun divisi. Pada `divisions`, `division_ids[]` menyaring daftar divisi Creative/Marketing yang dikembalikan (beserta `calendar_plan_divisions.division_id` dan `contents.credited_division_id`), sedangkan `pic_ids[]` diabaikan karena ringkasan berada pada level divisi. Pada realisasi `individual`, `pic_ids[]` menyaring `contents.credited_account_id` dan `division_ids[]` menyaring `contents.credited_division_id`.
 - Blok `filter` pada response tetap mengembalikan seluruh parameter filter yang dikirim apa adanya.
-- Anti-duplikasi: `calendar_plans`, `kpis`, realisasi kalender, dan realisasi individu (`credited_account_id`, `credited_division_id`) diagregasi lewat query terpisah tanpa saling `JOIN` dan tanpa `JOIN` ke `events`, lalu digabungkan per `(account_id, kpi_type)` di PHP. Banyak baris `kpis` pada satu slot `(app, type, date)` tidak pernah menggandakan target `calendar_plans`.
+- Anti-duplikasi: `calendar_plans`, `calendar_plan_divisions`, `kpis`, realisasi kalender, realisasi per divisi, dan realisasi individu (`credited_account_id`, `credited_division_id`) diagregasi lewat query terpisah tanpa saling `JOIN` dan tanpa `JOIN` ke `events`. Banyak baris `kpis` maupun `calendar_plan_divisions` pada satu slot `(app, type, date)` tidak pernah menggandakan target `calendar_plans`.
 
 ### Contoh Request
 
@@ -261,6 +263,34 @@ Accept: application/json
             "difference": -6,
             "remaining": 6
         },
+        "divisions": [
+            {
+                "division": {
+                    "id": 1,
+                    "code_division": "CRT",
+                    "name": "Creative"
+                },
+                "target": 20,
+                "target_status": "available",
+                "realization": 18,
+                "achievement": 90,
+                "difference": -2,
+                "remaining": 2
+            },
+            {
+                "division": {
+                    "id": 2,
+                    "code_division": "MKT",
+                    "name": "Marketing"
+                },
+                "target": 10,
+                "target_status": "available",
+                "realization": 6,
+                "achievement": 60,
+                "difference": -4,
+                "remaining": 4
+            }
+        ],
         "individual": [
             {
                 "account_id": 2,
@@ -312,6 +342,34 @@ Accept: application/json
             "difference": null,
             "remaining": null
         },
+        "divisions": [
+            {
+                "division": {
+                    "id": 1,
+                    "code_division": "CRT",
+                    "name": "Creative"
+                },
+                "target": null,
+                "target_status": "unavailable",
+                "realization": 0,
+                "achievement": null,
+                "difference": null,
+                "remaining": null
+            },
+            {
+                "division": {
+                    "id": 2,
+                    "code_division": "MKT",
+                    "name": "Marketing"
+                },
+                "target": null,
+                "target_status": "unavailable",
+                "realization": 0,
+                "achievement": null,
+                "difference": null,
+                "remaining": null
+            }
+        ],
         "individual": []
     }
 }
@@ -344,6 +402,34 @@ Accept: application/json
             "difference": 3,
             "remaining": 0
         },
+        "divisions": [
+            {
+                "division": {
+                    "id": 1,
+                    "code_division": "CRT",
+                    "name": "Creative"
+                },
+                "target": 0,
+                "target_status": "zero",
+                "realization": 2,
+                "achievement": null,
+                "difference": 2,
+                "remaining": 0
+            },
+            {
+                "division": {
+                    "id": 2,
+                    "code_division": "MKT",
+                    "name": "Marketing"
+                },
+                "target": null,
+                "target_status": "unavailable",
+                "realization": 1,
+                "achievement": null,
+                "difference": null,
+                "remaining": null
+            }
+        ],
         "individual": [
             {
                 "account_id": 2,

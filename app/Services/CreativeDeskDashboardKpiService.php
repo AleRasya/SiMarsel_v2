@@ -19,8 +19,81 @@ class CreativeDeskDashboardKpiService
         return [
             'filter' => $filter->toArray(),
             'calendar' => $this->calendarMetrics($filter),
+            'divisions' => $this->divisionMetrics($filter),
             'individual' => $this->individualMetrics($filter),
         ];
+    }
+
+    /**
+     * Summarize allocated target (calendar_plan_divisions) and Posted credit realization per Creative/Marketing division.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function divisionMetrics(CreativeDeskDashboardFilter $filter): array
+    {
+        $eligibleDivisions = $this->repository->divisions()
+            ->filter(function (object $division): bool {
+                $code = $division->code_division !== null ? (string) $division->code_division : null;
+                $name = $division->name !== null ? (string) $division->name : null;
+
+                return CreativeDeskDashboardFilter::isMarketingDivision($code, $name)
+                    || CreativeDeskDashboardFilter::isCreativeDivision($code, $name);
+            })
+            ->when($filter->divisionIds !== [], fn ($collection) => $collection->filter(
+                fn (object $division): bool => in_array((int) $division->id, $filter->divisionIds, true),
+            ))
+            ->values();
+
+        if ($eligibleDivisions->isEmpty()) {
+            return [];
+        }
+
+        $eligibleIds = $eligibleDivisions->pluck('id')->map(fn ($id): int => (int) $id)->all();
+
+        $targetsByDivision = $this->repository
+            ->calendarPlanDivisionsQuery($filter)
+            ->whereIn('calendar_plan_divisions.division_id', $eligibleIds)
+            ->select('calendar_plan_divisions.division_id')
+            ->selectRaw('COUNT(calendar_plan_divisions.amount) as row_count, SUM(calendar_plan_divisions.amount) as total_amount')
+            ->groupBy('calendar_plan_divisions.division_id')
+            ->get()
+            ->keyBy('division_id');
+
+        $postedIds = $this->repository->postedStatusOptionIds();
+        $realizationsByDivision = [];
+
+        if ($postedIds !== []) {
+            $realizationsByDivision = $this->repository
+                ->contentsForKpiQuery($filter, dateColumn: 'upload_date')
+                ->whereIn('contents.creative_status', $postedIds)
+                ->whereIn('contents.credited_division_id', $eligibleIds)
+                ->select('contents.credited_division_id as division_id')
+                ->selectRaw('COUNT(DISTINCT contents.id) as total')
+                ->groupBy('contents.credited_division_id')
+                ->pluck('total', 'division_id')
+                ->map(fn ($count): int => (int) $count)
+                ->all();
+        }
+
+        $items = [];
+        foreach ($eligibleDivisions as $division) {
+            $divisionId = (int) $division->id;
+            $targetRow = $targetsByDivision->get($divisionId);
+            $hasTarget = $targetRow !== null && (int) $targetRow->row_count > 0;
+            $target = $hasTarget ? (int) $targetRow->total_amount : null;
+            $realization = $postedIds === [] ? null : ($realizationsByDivision[$divisionId] ?? 0);
+
+            $items[] = [
+                'division' => [
+                    'id' => $divisionId,
+                    'code_division' => (string) $division->code_division,
+                    'name' => (string) $division->name,
+                ],
+                ...$this->calculateMetrics($target, $realization),
+            ];
+        }
+
+        return $items;
     }
 
     /**

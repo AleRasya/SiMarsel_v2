@@ -550,6 +550,22 @@ Table calendar_plans {
   }
 }
 
+Table calendar_plan_divisions {
+  id bigint [pk, increment]
+  app varchar(64) [not null]
+  type varchar(20) [not null]
+  date date [not null]
+  division_id bigint [not null]
+  amount int [not null]
+  created_at timestamp [null]
+  updated_at timestamp [null]
+
+  indexes {
+    (app, type, date, division_id) [unique, name: 'calendar_plan_divisions_slot_division_unique']
+    (date, division_id) [name: 'calendar_plan_divisions_date_division_index']
+  }
+}
+
 Table kpis {
   id bigint [pk, increment]
   user_id bigint [not null]
@@ -680,7 +696,10 @@ Ref: contents.qc_status > options.id [delete: restrict]
 Ref: contents.marketing_user_id > accounts.id [delete: restrict]
 Ref: contents.pic_account_id > accounts.id [delete: restrict]
 Ref: contents.pic_division_id > divisions.id [delete: restrict]
+Ref: contents.credited_account_id > accounts.id [delete: restrict]
+Ref: contents.credited_division_id > divisions.id [delete: restrict]
 Ref: contents.published_by > accounts.id [delete: restrict]
+Ref: calendar_plan_divisions.division_id > divisions.id [delete: restrict]
 Ref: events.content_id > contents.id [delete: restrict]
 Ref: events.user_id > accounts.id [delete: restrict]
 Ref: kpis.user_id > accounts.id [delete: restrict]

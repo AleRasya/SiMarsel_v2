@@ -99,6 +99,18 @@ Modul Create Konten dibangun dari awal (greenfield) dengan pusat data langsung d
 - PK: `(app, type, date)`
 - Index: `date` (`calendar_plans_date_index`)
 
+#### `calendar_plan_divisions`
+- `id` `bigint unsigned` PK auto_increment
+- `app` `varchar(64)` NOT NULL (relasi logis ke `options(id)` `key='app'`, tanpa FK)
+- `type` `varchar(20)` NOT NULL
+- `date` `date` NOT NULL
+- `division_id` `bigint unsigned` NOT NULL, FK -> `divisions(id)` `RESTRICT`
+- `amount` `int unsigned` NOT NULL
+- `created_at`, `updated_at` `timestamp` NULL
+- Unique: `(app, type, date, division_id)` (`calendar_plan_divisions_slot_division_unique`)
+- Index: `(date, division_id)` (`calendar_plan_divisions_date_division_index`)
+- Model: `App\Models\CalendarPlanDivision` (`division()` -> `BelongsTo` `Division`)
+
 #### `kpis`
 - `id` `bigint unsigned` PK auto_increment
 - `user_id` `bigint unsigned` NOT NULL, FK -> `accounts(id)` **`RESTRICT`**
@@ -214,3 +226,5 @@ Migrasi `2026_12_07_120000_add_pic_division_id_to_contents_table.php` menambahka
 Migrasi `2026_12_07_130000_add_production_start_date_to_contents_table.php` menambahkan kolom nullable `contents.production_start_date` (`date`) untuk tanggal rencana mulai produksi tanpa melakukan backfill atas baris konten lama (tetap `NULL`).
 
 Migrasi `2026_12_07_140000_add_credit_columns_to_contents_table.php` menambahkan kolom nullable `contents.credited_account_id` (FK `accounts.id` `RESTRICT`) dan `contents.credited_division_id` (FK `divisions.id` `RESTRICT`) beserta index komposit `contents_credited_account_division_index` dan relasi `Content::creditedAccount()` / `Content::creditedDivision()` tanpa melakukan backfill atas konten lama yang sudah `Posted` (tetap `NULL`).
+
+Migrasi `2026_12_07_150000_create_calendar_plan_divisions_table.php` menambahkan tabel `calendar_plan_divisions` (alokasi target bersama per divisi per slot `(app, type, date, division_id)` dengan FK `division_id -> divisions.id` `RESTRICT`), beserta model `App\Models\CalendarPlanDivision`.
