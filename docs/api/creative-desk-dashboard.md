@@ -173,18 +173,24 @@ Menyediakan agregasi KPI Summary dan Target Achievement dengan memproses target 
 
 | Bagian | Target | Grain | Tanggal Periode Target | Realisasi | Tanggal Acuan Realisasi |
 |---|---|---|---|---|---|
-| `calendar` | `SUM(calendar_plans.amount)` | `(app, type, date)` | `calendar_plans.date` | Konten unik (`COUNT(DISTINCT contents.id)`) dengan `script_status` merujuk opsi `options(key = 'script', semantic = 'Ready')` | `contents.created_date` |
-| `individual` (`kpi_type = 'marketing'`) | `SUM(kpis.amount)` per `(kpis.user_id, kpis.kpi_type)` | `(user_id, kpi_type, app, type, work_date)` | `kpis.work_date` | Konten unik dengan `contents.marketing_user_id = staff` | `contents.script_ready_at` |
-| `individual` (`kpi_type = 'creative'`) | `SUM(kpis.amount)` per `(kpis.user_id, kpis.kpi_type)` | `(user_id, kpi_type, app, type, work_date)` | `kpis.work_date` | Konten unik dengan `contents.pic_account_id = staff` | `contents.production_done_at` (sementara) |
+| `calendar` | `SUM(calendar_plans.amount)` | `(app, type, date)` | `calendar_plans.date` | Konten unik (`COUNT(DISTINCT contents.id)`) dengan `creative_status` merujuk opsi `options(key = 'creative', semantic = 'Posted')` (termasuk konten arsip; maksimal 1 kredit per konten) | `contents.upload_date` (bulan deadline) |
+| `individual` (`kpi_type = 'marketing'`) | `SUM(kpis.amount)` per `(kpis.user_id, kpis.kpi_type)` | `(user_id, kpi_type, app, type, work_date)` | `kpis.work_date` | Konten `Posted` unik dengan `contents.credited_account_id = staff` dan `contents.credited_division_id` termasuk divisi Marketing (`MKT`/`Marketing`) | `contents.upload_date` (bulan deadline) |
+| `individual` (`kpi_type = 'creative'`) | `SUM(kpis.amount)` per `(kpis.user_id, kpis.kpi_type)` | `(user_id, kpi_type, app, type, work_date)` | `kpis.work_date` | Konten `Posted` unik dengan `contents.credited_account_id = staff` dan `contents.credited_division_id` termasuk divisi Creative (`CRT`/`Creative`) | `contents.upload_date` (bulan deadline) |
 
-- `contents.published_date` dan `contents.upload_date` tidak dipakai sebagai tanggal realisasi KPI pada fase ini.
-- **Jenis KPI disimpan pada target (`kpis.kpi_type`):** realisasi individu ditentukan berdasarkan `kpis.kpi_type` (`marketing` -> `script_ready_at`, `creative` -> `production_done_at`), bukan divisi aktif staff saat laporan dibuka. Catatan: penggunaan `contents.production_done_at` untuk realisasi KPI `creative` bersifat sementara, karena aturan kredit KPI baru (dihitung saat `Posted` pada periode bulan deadline) akan menggantikannya di fase berikutnya. Jika staff berpindah divisi (atau `accounts.division_id` diubah menjadi `NULL`), laporan historis tetap menghitung realisasi sesuai `kpi_type` target tersebut. Field `division` pada item `individual` hanya menampilkan metadata divisi akun saat ini.
-- **Catatan realisasi Marketing (`script_ready_at`):** realisasi individu `kpi_type = 'marketing'` saat ini dihitung dari kolom `contents.script_ready_at`. Kolom tersebut belum pernah diisi oleh sistem sampai alur edit worksheet menyertakan pemanggilan `ContentWorkflowService::syncScriptReadyAt()` di PR `#203`, sehingga realisasi Marketing bernilai `0` sampai aturan kredit KPI baru diterapkan pada fase berikutnya (F8).
-- **Satu staff dengan dua jenis target dalam periode yang sama:** apabila satu staff memiliki target `marketing` dan target `creative` pada periode yang sama, keduanya dikembalikan sebagai dua baris terpisah pada `individual` (berurutan `marketing` lalu `creative`).
-- Realisasi individu dihitung per pasangan `(staff, kpi_type)` sepanjang periode filter (tidak dicocokkan per hari terhadap `kpis.work_date`, karena tanggal kerja berbeda dengan tanggal selesai).
+- **Aturan kredit KPI & snapshot penerima kredit (`SAV-55` review):**
+  - Kredit KPI hanya diberikan saat Status Produksi (`contents.creative_status`) saat ini berada pada status `Posted` (`options.semantic = 'Posted'`). Status `Ready` belum memberikan kredit KPI.
+  - Periode realisasi dihitung berdasarkan bulan deadline (`contents.upload_date`). Konten `Posted` tanpa `upload_date` (`upload_date IS NULL`) tidak masuk ke periode mana pun. Jika `upload_date` dipindahkan ke bulan lain lewat `PATCH /deadline`, realisasi otomatis berpindah ke bulan deadline terbaru.
+  - Maksimal satu kredit per konten: saat status berubah masuk ke `Posted`, backend menyalin snapshot `contents.pic_account_id` ke `contents.credited_account_id` dan `contents.pic_division_id` ke `contents.credited_division_id`. Target bersama (`calendar`) menghitung konten `Posted` unik secara langsung (`COUNT(DISTINCT contents.id)`), tanpa menjumlahkan ulang kredit individu, dan tetap menghitung konten `Posted` yang tidak memiliki PIC (`credited_account_id = NULL`) pada bagian `calendar`.
+  - Konten yang sudah `Posted` tetap dihitung pada realisasi KPI meskipun kemudian diarsipkan (`contents.archived = true`).
+  - Mengubah PIC setelah status `Posted` (`PATCH /pic`) tidak memindahkan `credited_account_id`/`credited_division_id`, dan koreksi `published_date` saat sudah `Posted` juga tidak mengubah kredit.
+  - Apabila status mundur dari `Posted` (misalnya ke `Revision`), `credited_account_id` dan `credited_division_id` langsung dikosongkan (`NULL`) sehingga kredit dicabut dari periode tersebut. Jika konten kembali menjadi `Posted` setelah revisi, snapshot kredit diisi ulang dari PIC Produksi yang menyelesaikannya (tetap 1 kredit per konten, tidak ganda).
+  - **Alasan tidak memakai tabel `kpis` untuk menyimpan penerima kredit:** tabel `kpis` tetap khusus menyimpan target KPI individu dan memiliki unique constraint `(user_id, kpi_type, app, type, work_date)` sehingga tidak dapat menyimpan atribusi per konten. Karena maksimal hanya ada satu penerima kredit per konten, snapshot disimpan pada `contents.credited_account_id` dan `contents.credited_division_id`, disertai jejak histori perubahan pada `events` (`field = 'credited_account_id'`).
+- **Jenis KPI dari snapshot divisi (`credited_division_id`):** realisasi individu menentukan `kpi_type` dari divisi kredit yang tercatat saat `Posted` (`CreativeDeskDashboardFilter::isMarketingDivision()` -> `'marketing'`, `CreativeDeskDashboardFilter::isCreativeDivision()` -> `'creative'`), bukan dari divisi aktif akun saat laporan dibuka. Jika PIC berpindah divisi setelah konten `Posted`, realisasi historis tetap menempel pada jenis KPI sesuai `credited_division_id`. Apabila `credited_division_id = NULL`, konten tidak memberi kredit individu namun tetap terhitung di target bersama (`calendar`). Kolom `accounts.division_id` pada baris target `kpis` tidak diubah pada fase F8.
+- **Satu staff dengan dua jenis target dalam periode yang sama:** apabila satu staff memiliki target atau realisasi `marketing` dan `creative` pada periode yang sama, keduanya dikembalikan sebagai dua baris terpisah pada `individual` (berurutan `marketing` lalu `creative`).
+- Realisasi individu dihitung per pasangan `(staff, kpi_type)` sepanjang periode filter berdasarkan `contents.upload_date` (tidak dicocokkan per hari terhadap `kpis.work_date`, karena tanggal kerja berbeda dengan bulan deadline).
 - Jika ada baris `kpis` dengan nilai `kpi_type` di luar `marketing` dan `creative`, baris tetap ditampilkan dengan nilai `target` apa adanya dan `realization: null`, `achievement: null`, `difference: null`, `remaining: null`.
-- Daftar `individual` merupakan gabungan pasangan `(account_id, kpi_type)` dari `kpis` pada periode terpilih dan realisasi pada `contents` (`marketing_user_id` / `pic_account_id`) agar kasus realisasi ada tanpa target tetap terlihat (`target: null`, `target_status: "unavailable"`), diurutkan berdasarkan `fullname`, `id`, lalu `kpi_type` (`marketing`, `creative`).
-- Konten `contents.archived = true` dikecualikan; akun nonaktif (`accounts.is_active = false`) tetap dihitung.
+- Daftar `individual` merupakan gabungan pasangan `(account_id, kpi_type)` dari `kpis` pada periode terpilih dan realisasi pada `contents` (`credited_account_id` + `kpi_type` dari `credited_division_id`) agar kasus realisasi ada tanpa target tetap terlihat (`target: null`, `target_status: "unavailable"`), diurutkan berdasarkan `fullname`, `id`, lalu `kpi_type` (`marketing`, `creative`).
+- Konten `Posted` dengan `contents.archived = true` tetap dihitung pada realisasi KPI, dan akun nonaktif (`accounts.is_active = false`) tetap dihitung.
 
 ### Formula dan Aturan `NULL` vs `0`
 
@@ -202,24 +208,24 @@ Pembedaan kondisi target dan realisasi:
   - `unavailable`: tidak ada baris target pada periode/filter, atau seluruh `calendar_plans.amount` bernilai `NULL`.
 - `calendar_plans.amount = NULL` bukan angka `0`. `SUM` mengabaikan baris `NULL`; jika tidak ada baris sama sekali atau seluruh baris bernilai `NULL`, `target` dikembalikan sebagai `null` dan `target_status` sebagai `"unavailable"`.
 - **Realisasi `0` vs realisasi belum tersedia (`null`):**
-  - Pada `calendar`: jika opsi status naskah `Ready` (`options(key = 'script', semantic = 'Ready')`) tersedia dan tidak ada konten yang memenuhi syarat, `realization` bernilai `0` (dengan `achievement`, `difference`, dan `remaining` dihitung normal terhadap `target`). Jika opsi `Ready` tidak ditemukan di master `options`, sistem belum dapat menghitung realisasi sehingga `target` tetap dikembalikan sementara `realization`, `achievement`, `difference`, dan `remaining` bernilai `null`.
+  - Pada `calendar`: jika opsi Status Produksi `Posted` (`options(key = 'creative', semantic = 'Posted')`) tersedia dan tidak ada konten yang memenuhi syarat, `realization` bernilai `0` (dengan `achievement`, `difference`, dan `remaining` dihitung normal terhadap `target`). Jika opsi `Posted` tidak ditemukan di master `options`, sistem belum dapat menghitung realisasi sehingga `target` tetap dikembalikan sementara `realization`, `achievement`, `difference`, dan `remaining` bernilai `null`.
   - Pada `individual`: `realization` bernilai integer `>= 0` untuk `kpi_type` `marketing` dan `creative`, atau `null` jika `kpi_type` tidak dikenali.
 
 ### Cakupan Filter per Bagian dan Anti-Duplikasi
 
 | Filter | `calendar` (target & realisasi) | `individual` target (`kpis`) | `individual` realisasi (`contents`) |
 |---|---|---|---|
-| Periode (`month` / `date_from`+`date_to`) | Ya | Ya | Ya |
+| Periode (`month` / `date_from`+`date_to`) | Ya (`calendar_plans.date` / `contents.upload_date`) | Ya (`kpis.work_date`) | Ya (`contents.upload_date`) |
 | `apps[]` | Ya | Ya | Ya |
 | `types[]` | Ya | Ya | Ya |
 | `statuses[]` | Diabaikan | Diabaikan | Diabaikan |
-| `pic_ids[]` | Diabaikan | Ya (`kpis.user_id`) | Ya (staff yang sama) |
-| `division_ids[]` | Diabaikan | Ya | Ya (staff yang sama) |
+| `pic_ids[]` | Diabaikan | Ya (`kpis.user_id`) | Ya (`contents.credited_account_id`) |
+| `division_ids[]` | Diabaikan | Ya (`accounts.division_id`) | Ya (`contents.credited_division_id`) |
 
-- `statuses[]` (Status Produksi) tidak dapat diterapkan pada tabel target (`calendar_plans` dan `kpis`), sehingga diabaikan pula pada realisasi agar nilai achievement tidak terdistorsi.
-- `pic_ids[]` dan `division_ids[]` diabaikan pada `calendar` karena grain `calendar_plans` tidak memiliki dimensi staff.
+- `statuses[]` (Status Produksi) tidak dapat diterapkan pada tabel target (`calendar_plans` dan `kpis`), sehingga diabaikan pula pada realisasi agar nilai achievement tidak terdistorsi (realisasi selalu hanya menghitung konten `Posted`).
+- `pic_ids[]` dan `division_ids[]` diabaikan pada `calendar` karena grain `calendar_plans` tidak memiliki dimensi staff. Pada realisasi `individual`, `pic_ids[]` menyaring `contents.credited_account_id` dan `division_ids[]` menyaring `contents.credited_division_id` (filter target `kpis` tetap menyaring `accounts.division_id` sesuai batas fase F8).
 - Blok `filter` pada response tetap mengembalikan seluruh parameter filter yang dikirim apa adanya.
-- Anti-duplikasi: `calendar_plans`, `kpis`, realisasi kalender, realisasi Marketing, dan realisasi Creative diagregasi lewat query terpisah tanpa saling `JOIN` dan tanpa `JOIN` ke `events`, lalu digabungkan per `(account_id, kpi_type)` di PHP. Banyak baris `kpis` pada satu slot `(app, type, date)` tidak pernah menggandakan target `calendar_plans`.
+- Anti-duplikasi: `calendar_plans`, `kpis`, realisasi kalender, dan realisasi individu (`credited_account_id`, `credited_division_id`) diagregasi lewat query terpisah tanpa saling `JOIN` dan tanpa `JOIN` ke `events`, lalu digabungkan per `(account_id, kpi_type)` di PHP. Banyak baris `kpis` pada satu slot `(app, type, date)` tidak pernah menggandakan target `calendar_plans`.
 
 ### Contoh Request
 
@@ -909,4 +915,5 @@ Penyelarasan istilah Dashboard agar konsisten dengan modul Create Konten (`Edito
 | Opsi master `/filters` | `data.editors` | `data.pics` |
 | Key blok `data.filter` | `editor_ids` | `pic_ids` |
 | Kolom database rujukan | `contents.editor_account_id` | `contents.pic_account_id` |
+| Snapshot kredit KPI di konten | Realisasi lama via `script_ready_at` / `production_done_at` | `contents.credited_account_id` & `contents.credited_division_id` saat status `Posted` per `contents.upload_date` |
 | Filter `division_ids[]` (`contents`) | Via `accounts.division_id` pemilik PIC | `contents.pic_division_id` (KPI tetap `accounts.division_id` hingga F8) |

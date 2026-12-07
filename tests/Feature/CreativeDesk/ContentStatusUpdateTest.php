@@ -301,6 +301,7 @@ class ContentStatusUpdateTest extends TestCase
             'upload_date' => '2026-12-10',
             'creative_status' => 'creative:1',
             'production_done_at' => null,
+            'pic_division_id' => $this->creativeDivision->id,
             'pic_account_id' => $this->creativePic->id,
         ]);
 
@@ -318,7 +319,7 @@ class ContentStatusUpdateTest extends TestCase
             ->json('data.individual');
         $this->assertSame([], $kpiBefore);
 
-        // Move to Ready (creative:6): sets production_done_at and counts in Creative KPI.
+        // Move to Ready (creative:6): sets production_done_at, still does NOT grant KPI credit yet.
         $uploadAt = CarbonImmutable::create(2026, 12, 3, 11, 30, 0, 'Asia/Jakarta');
         $this->travelTo($uploadAt);
 
@@ -327,17 +328,16 @@ class ContentStatusUpdateTest extends TestCase
                 'creative_status' => 'creative:6',
             ])
             ->assertOk()
-            ->assertJsonPath('data.production_done_at', $uploadAt->toIso8601String());
+            ->assertJsonPath('data.production_done_at', $uploadAt->toIso8601String())
+            ->assertJsonPath('data.credited_account_id', null);
 
-        $kpiAtUpload = $this->actingAs($this->creativePic)
+        $kpiAtReady = $this->actingAs($this->creativePic)
             ->getJson('/api/creative-desk/dashboard/kpi?month=2026-12&pic_ids[]='.$this->creativePic->id)
             ->assertOk()
             ->json('data.individual');
-        $this->assertCount(1, $kpiAtUpload);
-        $this->assertSame('creative', $kpiAtUpload[0]['kpi_type']);
-        $this->assertSame(1, $kpiAtUpload[0]['realization']);
+        $this->assertSame([], $kpiAtReady);
 
-        // Move from Ready (creative:6) to Posted (creative:7) later: preserves original production_done_at.
+        // Move from Ready (creative:6) to Posted (creative:7): preserves original production_done_at and grants KPI credit.
         $this->travelTo(CarbonImmutable::create(2026, 12, 4, 15, 0, 0, 'Asia/Jakarta'));
 
         $this->actingAs($this->marketing)
@@ -346,15 +346,25 @@ class ContentStatusUpdateTest extends TestCase
                 'published_date' => '2026-12-04',
             ])
             ->assertOk()
-            ->assertJsonPath('data.production_done_at', $uploadAt->toIso8601String());
+            ->assertJsonPath('data.production_done_at', $uploadAt->toIso8601String())
+            ->assertJsonPath('data.credited_account_id', $this->creativePic->id);
 
-        // Move back to Revision (creative:5): clears production_done_at to null and removes from Creative KPI.
+        $kpiAtPosted = $this->actingAs($this->creativePic)
+            ->getJson('/api/creative-desk/dashboard/kpi?month=2026-12&pic_ids[]='.$this->creativePic->id)
+            ->assertOk()
+            ->json('data.individual');
+        $this->assertCount(1, $kpiAtPosted);
+        $this->assertSame('creative', $kpiAtPosted[0]['kpi_type']);
+        $this->assertSame(1, $kpiAtPosted[0]['realization']);
+
+        // Move back to Revision (creative:5): clears production_done_at and revokes Creative KPI credit.
         $this->actingAs($this->marketing)
             ->patchJson("/api/creative-desk/contents/{$content->id}/creative-status", [
                 'creative_status' => 'creative:5',
             ])
             ->assertOk()
-            ->assertJsonPath('data.production_done_at', null);
+            ->assertJsonPath('data.production_done_at', null)
+            ->assertJsonPath('data.credited_account_id', null);
 
         $this->assertNull($content->fresh()->production_done_at);
 

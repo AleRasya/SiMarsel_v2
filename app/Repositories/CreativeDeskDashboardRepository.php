@@ -40,7 +40,7 @@ class CreativeDeskDashboardRepository
     /**
      * @var list<string>
      */
-    private const CONTENT_STAFF_COLUMNS = ['marketing_user_id', 'pic_account_id'];
+    private const CONTENT_STAFF_COLUMNS = ['credited_account_id'];
 
     private const POSTED_STATUS_SEMANTIC = 'Posted';
 
@@ -88,7 +88,7 @@ class CreativeDeskDashboardRepository
     }
 
     /**
-     * Active accounts plus inactive accounts that have history in contents.pic_account_id.
+     * Active accounts plus inactive accounts that have history in contents.pic_account_id or contents.credited_account_id.
      *
      * @return Collection<int, object>
      */
@@ -110,7 +110,10 @@ class CreativeDeskDashboardRepository
                     ->orWhereExists(function (Builder $sub) {
                         $sub->selectRaw('1')
                             ->from('contents')
-                            ->whereColumn('contents.pic_account_id', 'accounts.id');
+                            ->where(function (Builder $w) {
+                                $w->whereColumn('contents.pic_account_id', 'accounts.id')
+                                    ->orWhereColumn('contents.credited_account_id', 'accounts.id');
+                            });
                     });
             })
             ->orderBy('accounts.fullname')
@@ -346,15 +349,16 @@ class CreativeDeskDashboardRepository
 
     /**
      * Filtered base query for KPI realization on contents without creative_status distortion.
-     * Applies period, apps, and types; when $staffColumn is given, applies pic_ids and division_ids to that staff.
+     * Includes archived Posted contents, requires non-null $dateColumn in period, and when $staffColumn
+     * is given, applies pic_ids and division_ids to the credit snapshot columns.
      */
     public function contentsForKpiQuery(
         CreativeDeskDashboardFilter $filter,
-        string $dateColumn,
+        string $dateColumn = 'upload_date',
         ?string $staffColumn = null,
     ): Builder {
         $query = DB::table('contents')
-            ->where('contents.archived', false);
+            ->whereNotNull("contents.{$dateColumn}");
 
         $this->applyContentPeriod($query, $dateColumn, $filter);
 
@@ -369,15 +373,9 @@ class CreativeDeskDashboardRepository
 
             $qualifiedStaff = "contents.{$staffColumn}";
             $query->whereNotNull($qualifiedStaff)
+                ->whereNotNull('contents.credited_division_id')
                 ->when($filter->picIds !== [], fn (Builder $q) => $q->whereIn($qualifiedStaff, $filter->picIds))
-                ->when($filter->divisionIds !== [], function (Builder $q) use ($filter, $qualifiedStaff) {
-                    $q->whereExists(function (Builder $sub) use ($filter, $qualifiedStaff) {
-                        $sub->selectRaw('1')
-                            ->from('accounts')
-                            ->whereColumn('accounts.id', $qualifiedStaff)
-                            ->whereIn('accounts.division_id', $filter->divisionIds);
-                    });
-                });
+                ->when($filter->divisionIds !== [], fn (Builder $q) => $q->whereIn('contents.credited_division_id', $filter->divisionIds));
         }
 
         return $query;

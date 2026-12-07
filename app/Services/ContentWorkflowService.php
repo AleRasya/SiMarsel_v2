@@ -231,6 +231,7 @@ class ContentWorkflowService
                 throw new AuthorizationException($authorization->message());
             }
 
+            $wasPosted = $previousStatus === 'creative:7' || $currentSemantic === 'Posted';
             $isPosted = $creativeStatusOptionId === 'creative:7' || $semantic === 'Posted';
 
             if ($isPosted && ($publishedDate === null || trim($publishedDate) === '')) {
@@ -245,6 +246,9 @@ class ContentWorkflowService
             if ($statusChanged || $publishedDateChanged) {
                 $now = now();
                 $updates = [];
+                $previousCreditedAccountId = $locked->credited_account_id;
+                $nextCreditedAccountId = $previousCreditedAccountId;
+                $creditAccountChanged = false;
 
                 if ($statusChanged) {
                     $isDoneStage = in_array((string) $semantic, self::PRODUCTION_DONE_SEMANTICS, true)
@@ -255,6 +259,18 @@ class ContentWorkflowService
                     $updates['production_done_at'] = $isDoneStage
                         ? ($locked->production_done_at ?? $now)
                         : null;
+
+                    if (! $wasPosted && $isPosted) {
+                        $nextCreditedAccountId = $locked->pic_account_id;
+                        $updates['credited_account_id'] = $nextCreditedAccountId;
+                        $updates['credited_division_id'] = $locked->pic_division_id;
+                        $creditAccountChanged = $previousCreditedAccountId !== $nextCreditedAccountId;
+                    } elseif ($wasPosted && ! $isPosted) {
+                        $nextCreditedAccountId = null;
+                        $updates['credited_account_id'] = null;
+                        $updates['credited_division_id'] = null;
+                        $creditAccountChanged = $previousCreditedAccountId !== null;
+                    }
                 }
 
                 if ($publishedDateChanged) {
@@ -271,6 +287,18 @@ class ContentWorkflowService
                         'field' => 'creative_status',
                         'from_value' => $previousStatus,
                         'to_value' => $creativeStatusOptionId,
+                        'reason' => null,
+                        'at' => $now,
+                    ]);
+                }
+
+                if ($creditAccountChanged) {
+                    ContentEvent::create([
+                        'content_id' => $locked->id,
+                        'user_id' => $actor->id,
+                        'field' => 'credited_account_id',
+                        'from_value' => $previousCreditedAccountId === null ? null : (string) $previousCreditedAccountId,
+                        'to_value' => $nextCreditedAccountId === null ? null : (string) $nextCreditedAccountId,
                         'reason' => null,
                         'at' => $now,
                     ]);
@@ -349,6 +377,8 @@ class ContentWorkflowService
         $content->load([
             'pic.division',
             'picDivision',
+            'creditedAccount.division',
+            'creditedDivision',
             'publisher',
             'talentNameOption',
             'talentStatusOption',

@@ -93,7 +93,7 @@ class CreativeDeskDashboardDataValidatorTest extends TestCase
         $validator = app(CreativeDeskDashboardDataValidator::class);
         $results = $validator->validate();
 
-        $this->assertCount(16, $results);
+        $this->assertCount(17, $results);
         $this->assertTrue($validator->passed($results));
         $this->assertSame($beforeCounts, $this->tableRowCounts());
 
@@ -113,6 +113,7 @@ class CreativeDeskDashboardDataValidatorTest extends TestCase
         $this->assertSame(CreativeDeskDashboardDataValidator::PASS, $byKey['kpi_plan_overlap']['status']);
         $this->assertSame(CreativeDeskDashboardDataValidator::PASS, $byKey['inactive_history']['status']);
         $this->assertSame(CreativeDeskDashboardDataValidator::PASS, $byKey['nullable_impact']['status']);
+        $this->assertSame(CreativeDeskDashboardDataValidator::PASS, $byKey['credit_consistency']['status']);
         $this->assertSame(CreativeDeskDashboardDataValidator::PASS, $byKey['row_counts']['status']);
     }
 
@@ -731,6 +732,41 @@ class CreativeDeskDashboardDataValidatorTest extends TestCase
         $this->assertStringContainsString('contents.upload_date=1', $byKey['nullable_impact']['detail']);
         $this->assertStringContainsString('contents.pic_account_id=1', $byKey['nullable_impact']['detail']);
         $this->assertStringContainsString('calendar_plans.amount=1', $byKey['nullable_impact']['detail']);
+    }
+
+    public function test_validator_reports_inconsistent_credit_rows(): void
+    {
+        // (o) Posted legacy content with pic_account_id but null credited_account_id triggers WARN (not FAIL).
+        $legacyPostedId = $this->insertContent([
+            'creative_status' => 'creative:7',
+            'pic_account_id' => $this->creativeAccount->id,
+            'credited_account_id' => null,
+            'credited_division_id' => null,
+        ]);
+
+        $validator = app(CreativeDeskDashboardDataValidator::class);
+        $warnResults = $validator->validate();
+        $warnByKey = collect($warnResults)->keyBy('key');
+
+        $this->assertTrue($validator->passed($warnResults));
+        $this->assertSame(CreativeDeskDashboardDataValidator::WARN, $warnByKey['credit_consistency']['status']);
+        $this->assertStringContainsString('1 konten Posted', $warnByKey['credit_consistency']['detail']);
+
+        // Non-Posted content holding credit triggers FAIL.
+        $this->insertContent([
+            'creative_status' => 'creative:5',
+            'credited_account_id' => $this->creativeAccount->id,
+            'credited_division_id' => $this->creativeAccount->division_id,
+        ]);
+
+        $failResults = $validator->validate();
+        $failByKey = collect($failResults)->keyBy('key');
+
+        $this->assertFalse($validator->passed($failResults));
+        $this->assertSame(CreativeDeskDashboardDataValidator::FAIL, $failByKey['credit_consistency']['status']);
+        $this->assertStringContainsString('1 konten non-Posted masih menyimpan kredit', $failByKey['credit_consistency']['detail']);
+
+        DB::table('contents')->where('id', $legacyPostedId)->delete();
     }
 
     public function test_artisan_command_outputs_table_json_and_failure_exit_codes(): void

@@ -27,7 +27,8 @@ Audit sebelum implementasi pada `routes/api.php`, `app/Http/Controllers/Creative
 6. **Master Status Produksi & Status Take (`SAV-12` / `SAV-55`):**
    - Master `options.key = 'creative'` (Status Produksi, 7 opsi): `creative:1` Script, `creative:2` Shooting, `creative:3` Editing, `creative:4` QC, `creative:5` Revision, `creative:6` Ready, `creative:7` Posted.
    - Master `options.key = 'talent'` (Status Take, 5 opsi): `talent:1` Menunggu, `talent:2` Dijadwalkan, `talent:3` Berjalan, `talent:4` Selesai, `talent:5` Tidak Diperlukan.
-   - `PATCH /creative-status` menentukan kewenangan perubahan berdasarkan role dan divisi (`MKT`/`CRT` atau nama `'Marketing'`/`'Creative'` via `CreativeDeskDashboardFilter`) melalui `App\Policies\ContentPolicy::changeCreativeStatus()` (dipanggil di dalam `DB::transaction()` setelah `lockForUpdate()` dan `assertNotArchived`), mencatat riwayat di `events` (`field = 'creative_status'`, `reason = null`, no-op jika nilai sama), dan mengelola `contents.production_done_at` sebagai penanda waktu produksi selesai (bukan acuan KPI): diisi `now()` saat masuk `Ready` (`creative:6`) atau `Posted` (`creative:7`) hanya jika sebelumnya `null` (tidak menimpa tanggal pertama saat `Ready -> Posted`), dan direset ke `null` saat kembali ke `Script..Revision` (`creative:1..5`). Evaluasi tahap menggunakan `options.semantic`, bukan `label`.
+   - `PATCH /creative-status` menentukan kewenangan perubahan berdasarkan role dan divisi (`MKT`/`CRT` atau nama `'Marketing'`/`'Creative'` via `CreativeDeskDashboardFilter`) melalui `App\Policies\ContentPolicy::changeCreativeStatus()` (dipanggil di dalam `DB::transaction()` setelah `lockForUpdate()` dan `assertNotArchived`), mencatat riwayat di `events` (`field = 'creative_status'`, `reason = null`, no-op jika nilai sama), mengelola `contents.production_done_at` sebagai penanda waktu produksi selesai (bukan acuan KPI: diisi `now()` saat masuk `Ready` (`creative:6`) atau `Posted` (`creative:7`) hanya jika sebelumnya `null` dan direset ke `null` saat kembali ke `Script..Revision`), serta mengelola snapshot kredit KPI (`contents.credited_account_id` dan `contents.credited_division_id`).
+   - Saat status berubah masuk ke `Posted`, backend menyalin `contents.pic_account_id` -> `contents.credited_account_id` dan `contents.pic_division_id` -> `contents.credited_division_id` dari row terkunci. Saat status mundur keluar dari `Posted`, keduanya dikosongkan ke `null`. Koreksi `published_date` saat sudah `Posted` (status tidak berubah) maupun penggantian PIC lewat `PATCH /pic` tidak mengubah snapshot kredit. Setiap kali `credited_account_id` berubah, event `field = 'credited_account_id'` dicatat di `events`. Evaluasi tahap menggunakan `options.semantic`, bukan `label`.
    - Saat mengubah status ke `Posted` (`creative:7`), `published_date` wajib dikirim (`YYYY-MM-DD`, boleh tanggal lampau atau hari ini `Asia/Jakarta`, menolak tanggal masa depan dan non-`Posted` yang menyertakan `published_date`). Backend menyimpan `published_date` + `published_by` serta mencatat koreksi ke `events` (`field = 'published_date'`) dalam satu transaksi yang sama, dan mempertahankan `published_date` + `published_by` saat status mundur dari `Posted`.
    - `PATCH /talent-status` hanya berlaku untuk konten `type = 'Video'` (non-Video ditolak `422`), menerima opsi aktif `key = 'talent'` atau JSON eksplisit `{"talent_status": null}` (field hilang/kosong/spasi ditolak `422`), dan tidak menyentuh `contents.talent_name`.
    - Production Queue Dashboard (`SAV-26`) mengelompokkan `Script -> script`, `Shooting` + `Editing -> editing`, `QC -> qc`, `Revision -> revision`, `Ready -> upload`, serta mengecualikan `Posted` dari antrean produksi.
@@ -118,6 +119,10 @@ Mengembalikan status workflow konten saat ini, termasuk PIC Produksi historis ya
                 "name": "Creative"
             }
         },
+        "credited_division_id": null,
+        "credited_division": null,
+        "credited_account_id": null,
+        "credited_account": null,
         "talent_name": "talentName:1",
         "talent": {
             "id": "talentName:1",
@@ -251,6 +256,7 @@ Mengembalikan status workflow konten saat ini, termasuk PIC Produksi historis ya
 - Urutan eksekusi: validasi request (`422`) -> `lockForUpdate()` -> `assertNotArchived()` (`422`) -> cek kewenangan (`403`) -> simpan dan catat `events`. Permintaan yang ditolak `403` atau `422` tidak mengubah data maupun menambah event.
 - Efek (dalam satu `DB::transaction()` + `lockForUpdate()`):
   - Mengubah `contents.creative_status` dan memperbarui `contents.production_done_at` (set jika `null` pada `Ready`/`Posted`, pertahankan tanggal pertama pada `Ready -> Posted`, reset ke `null` pada `Script..Revision`), serta mencatat `events` (`field = 'creative_status'`, `reason = null`) hanya jika status berubah.
+  - Mengelola snapshot kredit KPI: saat status berubah masuk `Posted`, mengisi `contents.credited_account_id = pic_account_id` dan `contents.credited_division_id = pic_division_id` (boleh `null` jika PIC belum ditugaskan); saat status berubah keluar dari `Posted`, mengosongkan keduanya ke `null`; koreksi `published_date` saat status sudah `Posted` tidak mengubah kredit. Setiap kali `credited_account_id` berubah, mencatat `events` (`field = 'credited_account_id'`, `from_value`, `to_value`, `user_id = akun login`).
   - Untuk target `Posted`: jika `published_date` berbeda dengan nilai tersimpan (termasuk dari `null`), memperbarui `contents.published_date` dan `contents.published_by` ke akun login serta mencatat `events` (`field = 'published_date'`, `from_value = tanggal lama/null`, `to_value = tanggal baru`, `user_id = akun login`). Jika status sudah `Posted` dan hanya `published_date` dikoreksi, hanya event `published_date` yang dicatat (tanpa event `creative_status`). Jika status dan tanggal sama, menjadi no-op.
   - Saat status mundur dari `Posted` ke tahap sebelumnya, `contents.published_date` dan `contents.published_by` tetap dipertahankan.
 - Response `200 OK`: format sama dengan `ContentWorkflowResource` (termasuk `production_done_at`, `published_date`, `published_by`, `creative_status_history`, dan `published_date_history`).
@@ -291,3 +297,4 @@ Untuk penyelarasan istilah dengan tim Creative, kontrak API dan database menggan
 | Kolom divisi PIC di konten | Belum ada | `contents.pic_division_id` (nullable FK ke `divisions.id`) |
 | Tanggal rencana mulai produksi | Belum ada | `contents.production_start_date` (`date`, nullable) |
 | Penanda skrip H-3 di response workflow | Belum ada | `production_start_date`, `script_due_date`, `script_late` |
+| Snapshot penerima kredit KPI di konten | Belum ada | `contents.credited_account_id` & `contents.credited_division_id` (+ event `credited_account_id`) |

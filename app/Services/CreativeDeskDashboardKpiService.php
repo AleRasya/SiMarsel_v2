@@ -37,13 +37,13 @@ class CreativeDeskDashboardKpiService
             ? (int) $planAggregate->total_amount
             : null;
 
-        $readyScriptIds = $this->repository->readyScriptOptionIds();
-        // Missing Ready master option means realization cannot be computed (null), distinct from 0 matching contents.
-        $realization = $readyScriptIds === []
+        $postedIds = $this->repository->postedStatusOptionIds();
+        // Missing Posted master option means realization cannot be computed (null), distinct from 0 matching contents.
+        $realization = $postedIds === []
             ? null
             : (int) $this->repository
-                ->contentsForKpiQuery($filter, dateColumn: 'created_date')
-                ->whereIn('contents.script_status', $readyScriptIds)
+                ->contentsForKpiQuery($filter, dateColumn: 'upload_date')
+                ->whereIn('contents.creative_status', $postedIds)
                 ->selectRaw('COUNT(DISTINCT contents.id) as total')
                 ->value('total');
 
@@ -74,23 +74,43 @@ class CreativeDeskDashboardKpiService
             ];
         }
 
-        $marketingRealizations = $this->repository
-            ->contentsForKpiQuery($filter, dateColumn: 'script_ready_at', staffColumn: 'marketing_user_id')
-            ->select('contents.marketing_user_id as account_id')
-            ->selectRaw('COUNT(DISTINCT contents.id) as total')
-            ->groupBy('contents.marketing_user_id')
-            ->pluck('total', 'account_id')
-            ->map(fn ($count) => (int) $count)
-            ->all();
+        $kpiTypeByDivisionId = [];
+        foreach ($this->repository->divisions() as $division) {
+            $code = $division->code_division !== null ? (string) $division->code_division : null;
+            $name = $division->name !== null ? (string) $division->name : null;
 
-        $creativeRealizations = $this->repository
-            ->contentsForKpiQuery($filter, dateColumn: 'production_done_at', staffColumn: 'pic_account_id')
-            ->select('contents.pic_account_id as account_id')
-            ->selectRaw('COUNT(DISTINCT contents.id) as total')
-            ->groupBy('contents.pic_account_id')
-            ->pluck('total', 'account_id')
-            ->map(fn ($count) => (int) $count)
-            ->all();
+            if (CreativeDeskDashboardFilter::isMarketingDivision($code, $name)) {
+                $kpiTypeByDivisionId[(int) $division->id] = CreativeDeskDashboardFilter::KPI_TYPE_MARKETING;
+            } elseif (CreativeDeskDashboardFilter::isCreativeDivision($code, $name)) {
+                $kpiTypeByDivisionId[(int) $division->id] = CreativeDeskDashboardFilter::KPI_TYPE_CREATIVE;
+            }
+        }
+
+        $postedIds = $this->repository->postedStatusOptionIds();
+        $marketingRealizations = [];
+        $creativeRealizations = [];
+
+        if ($postedIds !== [] && $kpiTypeByDivisionId !== []) {
+            $realizationRows = $this->repository
+                ->contentsForKpiQuery($filter, dateColumn: 'upload_date', staffColumn: 'credited_account_id')
+                ->whereIn('contents.creative_status', $postedIds)
+                ->select(['contents.credited_account_id as account_id', 'contents.credited_division_id as division_id'])
+                ->selectRaw('COUNT(DISTINCT contents.id) as total')
+                ->groupBy('contents.credited_account_id', 'contents.credited_division_id')
+                ->get();
+
+            foreach ($realizationRows as $row) {
+                $accountId = (int) $row->account_id;
+                $divisionId = (int) $row->division_id;
+                $kpiType = $kpiTypeByDivisionId[$divisionId] ?? null;
+
+                if ($kpiType === CreativeDeskDashboardFilter::KPI_TYPE_MARKETING) {
+                    $marketingRealizations[$accountId] = ($marketingRealizations[$accountId] ?? 0) + (int) $row->total;
+                } elseif ($kpiType === CreativeDeskDashboardFilter::KPI_TYPE_CREATIVE) {
+                    $creativeRealizations[$accountId] = ($creativeRealizations[$accountId] ?? 0) + (int) $row->total;
+                }
+            }
+        }
 
         $candidateIds = array_values(array_unique(array_map('intval', array_merge(
             array_keys($targetsByAccount),

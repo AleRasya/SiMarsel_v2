@@ -33,6 +33,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'marketing_user_id',
     'pic_account_id',
     'pic_division_id',
+    'credited_account_id',
+    'credited_division_id',
     'script_ready_at',
     'talent_done_at',
     'production_done_at',
@@ -135,6 +137,16 @@ class Content extends Model
         return $this->belongsTo(Division::class, 'pic_division_id');
     }
 
+    public function creditedAccount(): BelongsTo
+    {
+        return $this->belongsTo(Account::class, 'credited_account_id');
+    }
+
+    public function creditedDivision(): BelongsTo
+    {
+        return $this->belongsTo(Division::class, 'credited_division_id');
+    }
+
     public function publisher(): BelongsTo
     {
         return $this->belongsTo(Account::class, 'published_by');
@@ -168,6 +180,8 @@ class Content extends Model
             'marketingUser',
             'pic',
             'picDivision',
+            'creditedAccount',
+            'creditedDivision',
             'publisher',
         ]);
     }
