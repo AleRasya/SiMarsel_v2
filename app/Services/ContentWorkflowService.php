@@ -25,11 +25,11 @@ class ContentWorkflowService
     public const ELIGIBLE_DIVISION_NAMES = ['marketing', 'creative'];
 
     /**
-     * Status Produksi semantics that qualify as completed for Creative KPI (creative_done_at).
+     * Status Produksi semantics that mark production completion (production_done_at).
      *
      * @var list<string>
      */
-    private const CREATIVE_DONE_SEMANTICS = ['Ready', 'Posted'];
+    private const PRODUCTION_DONE_SEMANTICS = ['Ready', 'Posted'];
 
     /**
      * Active SiMarsel accounts in Marketing or Creative divisions eligible for Editor assignment.
@@ -198,17 +198,17 @@ class ContentWorkflowService
                     ->where('key', 'creative')
                     ->value('semantic');
 
-                $isDoneStage = in_array((string) $semantic, self::CREATIVE_DONE_SEMANTICS, true)
+                $isDoneStage = in_array((string) $semantic, self::PRODUCTION_DONE_SEMANTICS, true)
                     || in_array($creativeStatusOptionId, ['creative:6', 'creative:7'], true);
 
                 // Preserve first completion timestamp across Ready -> Posted; clear when returning to Script..Revision.
-                $creativeDoneAt = $isDoneStage
-                    ? ($locked->creative_done_at ?? $now)
+                $productionDoneAt = $isDoneStage
+                    ? ($locked->production_done_at ?? $now)
                     : null;
 
                 $locked->forceFill([
                     'creative_status' => $creativeStatusOptionId,
-                    'creative_done_at' => $creativeDoneAt,
+                    'production_done_at' => $productionDoneAt,
                 ])->save();
 
                 ContentEvent::create([

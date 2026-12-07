@@ -337,22 +337,22 @@ class CreativeDeskDashboardFilterTest extends TestCase
         $contentBefore = $this->insertContent([
             'title' => 'Sebelum periode',
             'created_date' => '2026-10-31',
-            'creative_done_at' => '2026-10-31 23:59:59',
+            'production_done_at' => '2026-10-31 23:59:59',
         ]);
         $contentStart = $this->insertContent([
             'title' => 'Tepi awal WIB',
             'created_date' => '2026-11-01',
-            'creative_done_at' => '2026-11-01 00:00:00',
+            'production_done_at' => '2026-11-01 00:00:00',
         ]);
         $contentEnd = $this->insertContent([
             'title' => 'Tepi akhir WIB',
             'created_date' => '2026-11-30',
-            'creative_done_at' => '2026-11-30 23:59:59',
+            'production_done_at' => '2026-11-30 23:59:59',
         ]);
         $contentAfter = $this->insertContent([
             'title' => 'Sesudah periode',
             'created_date' => '2026-12-01',
-            'creative_done_at' => '2026-12-01 00:00:00',
+            'production_done_at' => '2026-12-01 00:00:00',
         ]);
 
         DB::table('events')->insert([
@@ -406,7 +406,7 @@ class CreativeDeskDashboardFilterTest extends TestCase
         $repository = app(CreativeDeskDashboardRepository::class);
         $filter = CreativeDeskDashboardFilter::month('2026-11');
 
-        $doneIds = $repository->contentsQuery($filter, dateColumn: 'creative_done_at')
+        $doneIds = $repository->contentsQuery($filter, dateColumn: 'production_done_at')
             ->orderBy('id')
             ->pluck('id')
             ->all();

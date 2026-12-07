@@ -183,7 +183,7 @@ class ContentStatusUpdateTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.creative_status', 'creative:4')
             ->assertJsonPath('data.creative_status_option.label', 'QC')
-            ->assertJsonPath('data.creative_done_at', null)
+            ->assertJsonPath('data.production_done_at', null)
             ->assertJsonPath('data.talent_status', 'talent:1')
             ->assertJsonPath('data.talent_name', 'talentName:1')
             ->assertJsonCount(1, 'data.creative_status_history')
@@ -228,7 +228,7 @@ class ContentStatusUpdateTest extends TestCase
         $this->assertCount(2, $workflow['creative_status_history']);
     }
 
-    public function test_creative_done_at_lifecycle_and_creative_kpi_realization(): void
+    public function test_production_done_at_lifecycle_and_creative_kpi_realization(): void
     {
         $content = Content::factory()->create([
             'app' => 'app:1',
@@ -236,17 +236,17 @@ class ContentStatusUpdateTest extends TestCase
             'created_date' => '2026-12-03',
             'upload_date' => '2026-12-10',
             'creative_status' => 'creative:1',
-            'creative_done_at' => null,
+            'production_done_at' => null,
             'editor_account_id' => $this->editor->id,
         ]);
 
-        // Move to Editing: creative_done_at stays null, not counted in Creative KPI.
+        // Move to Editing: production_done_at stays null, not counted in Creative KPI.
         $this->actingAs($this->editor)
             ->patchJson("/api/creative-desk/contents/{$content->id}/creative-status", [
                 'creative_status' => 'creative:3',
             ])
             ->assertOk()
-            ->assertJsonPath('data.creative_done_at', null);
+            ->assertJsonPath('data.production_done_at', null);
 
         $kpiBefore = $this->actingAs($this->editor)
             ->getJson('/api/creative-desk/dashboard/kpi?month=2026-12&editor_ids[]='.$this->editor->id)
@@ -254,7 +254,7 @@ class ContentStatusUpdateTest extends TestCase
             ->json('data.individual');
         $this->assertSame([], $kpiBefore);
 
-        // Move to Ready (creative:6): sets creative_done_at and counts in Creative KPI.
+        // Move to Ready (creative:6): sets production_done_at and counts in Creative KPI.
         $uploadAt = CarbonImmutable::create(2026, 12, 3, 11, 30, 0, 'Asia/Jakarta');
         $this->travelTo($uploadAt);
 
@@ -263,7 +263,7 @@ class ContentStatusUpdateTest extends TestCase
                 'creative_status' => 'creative:6',
             ])
             ->assertOk()
-            ->assertJsonPath('data.creative_done_at', $uploadAt->toIso8601String());
+            ->assertJsonPath('data.production_done_at', $uploadAt->toIso8601String());
 
         $kpiAtUpload = $this->actingAs($this->editor)
             ->getJson('/api/creative-desk/dashboard/kpi?month=2026-12&editor_ids[]='.$this->editor->id)
@@ -273,7 +273,7 @@ class ContentStatusUpdateTest extends TestCase
         $this->assertSame('creative', $kpiAtUpload[0]['kpi_type']);
         $this->assertSame(1, $kpiAtUpload[0]['realization']);
 
-        // Move from Ready (creative:6) to Posted (creative:7) later: preserves original creative_done_at.
+        // Move from Ready (creative:6) to Posted (creative:7) later: preserves original production_done_at.
         $this->travelTo(CarbonImmutable::create(2026, 12, 4, 15, 0, 0, 'Asia/Jakarta'));
 
         $this->actingAs($this->editor)
@@ -281,34 +281,136 @@ class ContentStatusUpdateTest extends TestCase
                 'creative_status' => 'creative:7',
             ])
             ->assertOk()
-            ->assertJsonPath('data.creative_done_at', $uploadAt->toIso8601String());
+            ->assertJsonPath('data.production_done_at', $uploadAt->toIso8601String());
 
-        // Move back to Revision (creative:5): clears creative_done_at to null and removes from Creative KPI.
+        // Move back to Revision (creative:5): clears production_done_at to null and removes from Creative KPI.
         $this->actingAs($this->editor)
             ->patchJson("/api/creative-desk/contents/{$content->id}/creative-status", [
                 'creative_status' => 'creative:5',
             ])
             ->assertOk()
-            ->assertJsonPath('data.creative_done_at', null);
+            ->assertJsonPath('data.production_done_at', null);
 
-        $this->assertNull($content->fresh()->creative_done_at);
+        $this->assertNull($content->fresh()->production_done_at);
 
         $kpiAfterRevert = $this->actingAs($this->editor)
             ->getJson('/api/creative-desk/dashboard/kpi?month=2026-12&editor_ids[]='.$this->editor->id)
             ->assertOk()
             ->json('data.individual');
         $this->assertSame([], $kpiAfterRevert);
+    }
 
-        // Jump directly to Posted (creative:7) when creative_done_at is null: sets new timestamp.
-        $directTayangAt = CarbonImmutable::create(2026, 12, 5, 9, 0, 0, 'Asia/Jakarta');
-        $this->travelTo($directTayangAt);
+    public function test_production_done_at_full_lifecycle_events_and_archived_protection(): void
+    {
+        // (a) Revision (creative:5) -> Ready (creative:6): sets production_done_at.
+        $content = Content::factory()->create([
+            'creative_status' => 'creative:5',
+            'production_done_at' => null,
+        ]);
+
+        $t1 = CarbonImmutable::create(2026, 12, 3, 11, 0, 0, 'Asia/Jakarta');
+        $this->travelTo($t1);
 
         $this->actingAs($this->editor)
-            ->patchJson("/api/creative-desk/contents/{$content->id}/creative-status", [
-                'creative_status' => 'creative:7',
-            ])
+            ->patchJson("/api/creative-desk/contents/{$content->id}/creative-status", ['creative_status' => 'creative:6'])
             ->assertOk()
-            ->assertJsonPath('data.creative_done_at', $directTayangAt->toIso8601String());
+            ->assertJsonPath('data.production_done_at', $t1->toIso8601String());
+
+        // (b) Ready (creative:6) -> Posted (creative:7): preserves t1.
+        $t2 = CarbonImmutable::create(2026, 12, 4, 12, 0, 0, 'Asia/Jakarta');
+        $this->travelTo($t2);
+
+        $this->actingAs($this->editor)
+            ->patchJson("/api/creative-desk/contents/{$content->id}/creative-status", ['creative_status' => 'creative:7'])
+            ->assertOk()
+            ->assertJsonPath('data.production_done_at', $t1->toIso8601String());
+
+        // (c) Posted (creative:7) -> Revision (creative:5): clears production_done_at to null.
+        $t3 = CarbonImmutable::create(2026, 12, 4, 15, 0, 0, 'Asia/Jakarta');
+        $this->travelTo($t3);
+
+        $this->actingAs($this->editor)
+            ->patchJson("/api/creative-desk/contents/{$content->id}/creative-status", ['creative_status' => 'creative:5'])
+            ->assertOk()
+            ->assertJsonPath('data.production_done_at', null);
+        $this->assertNull($content->fresh()->production_done_at);
+
+        // (d) Revision (creative:5) -> Ready (creative:6) again: sets new timestamp t4 distinct from t1.
+        $t4 = CarbonImmutable::create(2026, 12, 5, 9, 30, 0, 'Asia/Jakarta');
+        $this->travelTo($t4);
+
+        $this->actingAs($this->editor)
+            ->patchJson("/api/creative-desk/contents/{$content->id}/creative-status", ['creative_status' => 'creative:6'])
+            ->assertOk()
+            ->assertJsonPath('data.production_done_at', $t4->toIso8601String());
+        $this->assertNotSame($t1->toIso8601String(), $t4->toIso8601String());
+
+        // (f) Posted (creative:7) -> Ready (creative:6): preserves existing production_done_at t4.
+        $this->travelTo(CarbonImmutable::create(2026, 12, 5, 14, 0, 0, 'Asia/Jakarta'));
+        $this->actingAs($this->editor)
+            ->patchJson("/api/creative-desk/contents/{$content->id}/creative-status", ['creative_status' => 'creative:7'])
+            ->assertOk()
+            ->assertJsonPath('data.production_done_at', $t4->toIso8601String());
+
+        $this->travelTo(CarbonImmutable::create(2026, 12, 5, 16, 0, 0, 'Asia/Jakarta'));
+        $this->actingAs($this->editor)
+            ->patchJson("/api/creative-desk/contents/{$content->id}/creative-status", ['creative_status' => 'creative:6'])
+            ->assertOk()
+            ->assertJsonPath('data.production_done_at', $t4->toIso8601String());
+
+        // (e) Direct Editing (creative:3) -> Posted (creative:7) when null: sets fallback timestamp t6.
+        $directContent = Content::factory()->create([
+            'creative_status' => 'creative:3',
+            'production_done_at' => null,
+        ]);
+        $t6 = CarbonImmutable::create(2026, 12, 6, 10, 15, 0, 'Asia/Jakarta');
+        $this->travelTo($t6);
+
+        $this->actingAs($this->editor)
+            ->patchJson("/api/creative-desk/contents/{$directContent->id}/creative-status", ['creative_status' => 'creative:7'])
+            ->assertOk()
+            ->assertJsonPath('data.production_done_at', $t6->toIso8601String());
+
+        // (g) Verify every status change recorded a creative_status event with accurate from/to values.
+        $events = ContentEvent::query()
+            ->where('content_id', $content->id)
+            ->where('field', 'creative_status')
+            ->orderBy('id')
+            ->get(['from_value', 'to_value'])
+            ->map(fn (ContentEvent $e): string => "{$e->from_value}->{$e->to_value}")
+            ->all();
+
+        $this->assertSame([
+            'creative:5->creative:6',
+            'creative:6->creative:7',
+            'creative:7->creative:5',
+            'creative:5->creative:6',
+            'creative:6->creative:7',
+            'creative:7->creative:6',
+        ], $events);
+
+        $directEvents = ContentEvent::query()
+            ->where('content_id', $directContent->id)
+            ->where('field', 'creative_status')
+            ->get();
+        $this->assertCount(1, $directEvents);
+        $this->assertSame('creative:3', $directEvents->first()->from_value);
+        $this->assertSame('creative:7', $directEvents->first()->to_value);
+
+        // (h) Archived content returns 422 and preserves production_done_at with no new event.
+        $archivedAt = '2026-12-03 10:00:00';
+        $archived = Content::factory()->archived()->create([
+            'creative_status' => 'creative:6',
+            'production_done_at' => $archivedAt,
+        ]);
+
+        $this->actingAs($this->editor)
+            ->patchJson("/api/creative-desk/contents/{$archived->id}/creative-status", ['creative_status' => 'creative:5'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['content' => 'Konten sudah diarsipkan dan tidak dapat diubah.']);
+
+        $this->assertSame($archivedAt, $archived->fresh()->production_done_at?->format('Y-m-d H:i:s'));
+        $this->assertSame(0, ContentEvent::where('content_id', $archived->id)->count());
     }
 
     public function test_creative_status_rejects_invalid_archived_and_wrong_key_options(): void

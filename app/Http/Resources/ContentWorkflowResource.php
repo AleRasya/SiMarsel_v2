@@ -50,7 +50,7 @@ class ContentWorkflowResource extends JsonResource
             'link_at' => $this->link_at?->toIso8601String(),
             'upload_date' => $this->upload_date?->toDateString(),
             'creative_status' => $this->creative_status,
-            'creative_done_at' => $this->creative_done_at?->toIso8601String(),
+            'production_done_at' => $this->production_done_at?->toIso8601String(),
             'status_label' => 'Status Produksi',
             'creative_status_option' => $this->creativeStatusOption !== null ? [
                 'id' => $this->creativeStatusOption->id,

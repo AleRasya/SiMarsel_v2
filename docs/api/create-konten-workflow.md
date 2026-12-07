@@ -27,7 +27,7 @@ Audit sebelum implementasi pada `routes/api.php`, `app/Http/Controllers/Creative
 6. **Master Status Produksi & Status Take (`SAV-12` / `SAV-55`):**
    - Master `options.key = 'creative'` (Status Produksi, 7 opsi): `creative:1` Script, `creative:2` Shooting, `creative:3` Editing, `creative:4` QC, `creative:5` Revision, `creative:6` Ready, `creative:7` Posted.
    - Master `options.key = 'talent'` (Status Take, 5 opsi): `talent:1` Menunggu, `talent:2` Dijadwalkan, `talent:3` Berjalan, `talent:4` Selesai, `talent:5` Tidak Diperlukan.
-   - `PATCH /creative-status` mengizinkan transisi bebas antar opsi aktif `key = 'creative'` bagi seluruh pengguna yang sudah login, mencatat riwayat di `events` (`field = 'creative_status'`, `reason = null`, no-op jika nilai sama), dan mengelola `contents.creative_done_at`: diisi `now()` saat masuk `Ready` (`creative:6`) atau `Posted` (`creative:7`) hanya jika sebelumnya `null` (tidak menimpa tanggal pertama saat `Ready -> Posted`), dan direset ke `null` saat kembali ke `Script..Revision` (`creative:1..5`).
+   - `PATCH /creative-status` mengizinkan transisi bebas antar opsi aktif `key = 'creative'` bagi seluruh pengguna yang sudah login, mencatat riwayat di `events` (`field = 'creative_status'`, `reason = null`, no-op jika nilai sama), dan mengelola `contents.production_done_at` sebagai penanda waktu produksi selesai (bukan acuan KPI): diisi `now()` saat masuk `Ready` (`creative:6`) atau `Posted` (`creative:7`) hanya jika sebelumnya `null` (tidak menimpa tanggal pertama saat `Ready -> Posted`), dan direset ke `null` saat kembali ke `Script..Revision` (`creative:1..5`).
    - `PATCH /talent-status` hanya berlaku untuk konten `type = 'Video'` (non-Video ditolak `422`), menerima opsi aktif `key = 'talent'` atau JSON eksplisit `{"talent_status": null}` (field hilang/kosong/spasi ditolak `422`), dan tidak menyentuh `contents.talent_name`.
    - Production Queue Dashboard (`SAV-26`) mengelompokkan `Script -> script`, `Shooting` + `Editing -> editing`, `QC -> qc`, `Revision -> revision`, `Ready -> upload`, serta mengecualikan `Posted` dari antrean produksi.
 7. **Deadline & History (`SAV-13` / `SAV-43`):**
@@ -49,7 +49,7 @@ Audit sebelum implementasi pada `routes/api.php`, `app/Http/Controllers/Creative
 | `PATCH` | `/api/creative-desk/contents/{content}/talent` | `api.creative-desk.contents.talent.update` | Isi, ubah, atau kosongkan Talent (`options.key = 'talentName'`) |
 | `PATCH` | `/api/creative-desk/contents/{content}/result-link` | `api.creative-desk.contents.result-link.update` | Isi atau ubah satu Link Hasil (`contents.link`, `contents.link_at`) tanpa mengubah field lain |
 | `PATCH` | `/api/creative-desk/contents/{content}/deadline` | `api.creative-desk.contents.deadline.update` | Isi atau ubah deadline (`contents.upload_date`) + wajib alasan saat ubah + catat event `upload_date` |
-| `PATCH` | `/api/creative-desk/contents/{content}/creative-status` | `api.creative-desk.contents.creative-status.update` | Ubah Status Produksi (`options.key = 'creative'`) + kelola `creative_done_at` + catat event `creative_status` |
+| `PATCH` | `/api/creative-desk/contents/{content}/creative-status` | `api.creative-desk.contents.creative-status.update` | Ubah Status Produksi (`options.key = 'creative'`) + kelola `production_done_at` + catat event `creative_status` |
 | `PATCH` | `/api/creative-desk/contents/{content}/talent-status` | `api.creative-desk.contents.talent-status.update` | Ubah atau kosongkan Status Take (`options.key = 'talent'`, khusus `type = 'Video'`) |
 
 ## 4. Kontrak Request & Response
@@ -116,7 +116,7 @@ Mengembalikan status workflow konten saat ini, termasuk Editor historis yang sud
         "link_at": "2026-12-02T09:15:00+07:00",
         "upload_date": "2026-12-15",
         "creative_status": "creative:1",
-        "creative_done_at": null,
+        "production_done_at": null,
         "status_label": "Status Produksi",
         "creative_status_option": {
             "id": "creative:1",
@@ -208,8 +208,8 @@ Mengembalikan status workflow konten saat ini, termasuk Editor historis yang sud
 
 - Request body: `{"creative_status": "creative:6"}`
 - Validasi (`UpdateContentCreativeStatusRequest`): `required`, `string`, `max:64`, wajib ada di `options` dengan `key = 'creative'` dan `archived = false`. Ditolak `422` jika konten `archived = true`.
-- Efek: mengubah `contents.creative_status`, memperbarui `contents.creative_done_at` (set jika `null` pada `Ready`/`Posted`, pertahankan tanggal pertama pada `Ready -> Posted`, reset ke `null` pada `Script..Revision`), dan mencatat 1 baris di `events` (`field = 'creative_status'`, `reason = null`) dalam `DB::transaction()` + `lockForUpdate()`. No-op jika status tidak berubah. Tidak menyentuh `talent_status`, `talent_name`, maupun field lain.
-- Response `200 OK`: format sama dengan `ContentWorkflowResource` (termasuk `creative_done_at` dan `creative_status_history`).
+- Efek: mengubah `contents.creative_status`, memperbarui `contents.production_done_at` (set jika `null` pada `Ready`/`Posted`, pertahankan tanggal pertama pada `Ready -> Posted`, reset ke `null` pada `Script..Revision`), dan mencatat 1 baris di `events` (`field = 'creative_status'`, `reason = null`) dalam `DB::transaction()` + `lockForUpdate()`. No-op jika status tidak berubah. Tidak menyentuh `talent_status`, `talent_name`, maupun field lain.
+- Response `200 OK`: format sama dengan `ContentWorkflowResource` (termasuk `production_done_at` dan `creative_status_history`).
 
 ### 4.8 `PATCH /api/creative-desk/contents/{content}/talent-status`
 

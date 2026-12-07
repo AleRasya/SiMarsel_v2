@@ -96,7 +96,7 @@ class CreativeDeskDashboardDataValidator
             'editor_account_id' => true,
             'script_ready_at' => true,
             'talent_done_at' => true,
-            'creative_done_at' => true,
+            'production_done_at' => true,
             'link_at' => true,
             'qc_at' => true,
             'published_url' => true,

@@ -66,7 +66,7 @@ Modul Create Konten dibangun dari awal (greenfield) dengan pusat data langsung d
 - `sheet` `longtext` NULL (JSON worksheet per tipe konten)
 - `marketing_user_id` `bigint unsigned` NULL, FK -> `accounts(id)` `RESTRICT`
 - `editor_account_id` `bigint unsigned` NULL, FK -> `accounts(id)` `RESTRICT`
-- `script_ready_at`, `talent_done_at`, `creative_done_at`, `link_at`, `qc_at` `datetime` NULL
+- `script_ready_at`, `talent_done_at`, `production_done_at`, `link_at`, `qc_at` `datetime` NULL
 - `published_url` `text` NULL, `published_date` `date` NULL, `published_by` `bigint unsigned` NULL FK -> `accounts(id)` `RESTRICT`
 - `archived` `boolean` NOT NULL default `false`
 - `revision` `int unsigned` NOT NULL default `1`
@@ -173,7 +173,7 @@ Fondasi model Eloquent untuk modul Create Konten diimplementasikan pada tiga tab
 | Model | Tabel | Konfigurasi Khusus | Relasi (Kolom -> Tujuan) | Scope Dasar |
 |---|---|---|---|---|
 | `App\Models\Option` | `options` | PK string non-incrementing (`id`), cast `sort` (`integer`), `archived` (`boolean`) | - | `forKey(string $key)`, `active()`, `archived(bool $archived = true)` |
-| `App\Models\Content` | `contents` | Cast `created_date`, `upload_date`, `published_date` (`date:Y-m-d`); `sheet` (`array`, JSON); `script_ready_at`, `talent_done_at`, `creative_done_at`, `link_at`, `qc_at` (`datetime`); `archived` (`boolean`); `type_no`, `revision` (`integer`) | `appOption` (`app` -> `Option`), `scriptStatusOption` (`script_status` -> `Option`), `talentStatusOption` (`talent_status` -> `Option`), `talentNameOption` (`talent_name` -> `Option`), `creativeStatusOption` (`creative_status` -> `Option`), `qcStatusOption` (`qc_status` -> `Option`), `marketingUser` (`marketing_user_id` -> `Account`), `editor` (`editor_account_id` -> `Account`), `publisher` (`published_by` -> `Account`), `events` (`hasMany` `ContentEvent`, urutan terbaru `at DESC, id DESC`) | `active()`, `archived(bool $archived = true)`, `withWorksheetRelations()`, `forWorksheet()` |
+| `App\Models\Content` | `contents` | Cast `created_date`, `upload_date`, `published_date` (`date:Y-m-d`); `sheet` (`array`, JSON); `script_ready_at`, `talent_done_at`, `production_done_at`, `link_at`, `qc_at` (`datetime`); `archived` (`boolean`); `type_no`, `revision` (`integer`) | `appOption` (`app` -> `Option`), `scriptStatusOption` (`script_status` -> `Option`), `talentStatusOption` (`talent_status` -> `Option`), `talentNameOption` (`talent_name` -> `Option`), `creativeStatusOption` (`creative_status` -> `Option`), `qcStatusOption` (`qc_status` -> `Option`), `marketingUser` (`marketing_user_id` -> `Account`), `editor` (`editor_account_id` -> `Account`), `publisher` (`published_by` -> `Account`), `events` (`hasMany` `ContentEvent`, urutan terbaru `at DESC, id DESC`) | `active()`, `archived(bool $archived = true)`, `withWorksheetRelations()`, `forWorksheet()` |
 | `App\Models\ContentEvent` | `events` | `$table = 'events'`, `$timestamps = false` (tabel hanya punya kolom `at`), cast `at` (`datetime`) | `content` (`content_id` -> `Content`), `actor` (`user_id` -> `Account`) | - |
 
 ### 5.2 Asumsi Terkonfirmasi & Catatan Desain

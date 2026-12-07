@@ -63,7 +63,7 @@ class CreateKontenSchemaTest extends TestCase
                 'id', 'title', 'app', 'type', 'type_no', 'created_date', 'upload_date',
                 'script_status', 'talent_status', 'talent_name', 'creative_status', 'qc_status', 'priority',
                 'link', 'notes', 'sheet', 'marketing_user_id', 'editor_account_id',
-                'script_ready_at', 'talent_done_at', 'creative_done_at', 'link_at', 'qc_at',
+                'script_ready_at', 'talent_done_at', 'production_done_at', 'link_at', 'qc_at',
                 'published_url', 'published_date', 'published_by', 'archived', 'revision', 'created_at', 'updated_at',
             ],
             'events' => ['id', 'content_id', 'user_id', 'field', 'from_value', 'to_value', 'at'],
@@ -81,6 +81,29 @@ class CreateKontenSchemaTest extends TestCase
                 $this->assertContains($column, $actual, "Missing column {$table}.{$column}");
             }
         }
+
+        $this->assertFalse(Schema::hasColumn('contents', 'creative_done_at'));
+    }
+
+    public function test_production_done_at_rename_migration_preserves_existing_timestamp_and_rolls_back_cleanly(): void
+    {
+        $migration = require database_path('migrations/2026_12_07_100000_rename_creative_done_at_to_production_done_at_on_contents_table.php');
+
+        $migration->down();
+        $this->assertTrue(Schema::hasColumn('contents', 'creative_done_at'));
+        $this->assertFalse(Schema::hasColumn('contents', 'production_done_at'));
+
+        $contentId = $this->insertContent([
+            'creative_done_at' => '2026-12-03 14:15:00',
+        ]);
+
+        $migration->up();
+        $this->assertTrue(Schema::hasColumn('contents', 'production_done_at'));
+        $this->assertFalse(Schema::hasColumn('contents', 'creative_done_at'));
+        $this->assertSame(
+            '2026-12-03 14:15:00',
+            DB::table('contents')->where('id', $contentId)->value('production_done_at'),
+        );
     }
 
     public function test_option_seeder_populates_all_seven_keys_and_is_idempotent(): void

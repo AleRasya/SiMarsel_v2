@@ -492,7 +492,7 @@ Table contents {
   editor_account_id bigint [null]
   script_ready_at datetime [null]
   talent_done_at datetime [null]
-  creative_done_at datetime [null]
+  production_done_at datetime [null]
   link_at datetime [null]
   qc_at datetime [null]
   published_url text [null]

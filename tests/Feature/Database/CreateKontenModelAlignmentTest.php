@@ -113,7 +113,7 @@ class CreateKontenModelAlignmentTest extends TestCase
             'published_by' => $this->publisherAccount->id,
             'script_ready_at' => '2026-12-01 09:00:00',
             'talent_done_at' => '2026-12-02 10:30:00',
-            'creative_done_at' => '2026-12-03 14:15:00',
+            'production_done_at' => '2026-12-03 14:15:00',
             'link_at' => '2026-12-03 14:20:00',
             'qc_at' => '2026-12-04 16:00:00',
             'published_date' => '2026-12-05',
@@ -174,7 +174,7 @@ class CreateKontenModelAlignmentTest extends TestCase
         $this->assertInstanceOf(CarbonInterface::class, $loaded->published_date);
         $this->assertInstanceOf(CarbonInterface::class, $loaded->script_ready_at);
         $this->assertInstanceOf(CarbonInterface::class, $loaded->talent_done_at);
-        $this->assertInstanceOf(CarbonInterface::class, $loaded->creative_done_at);
+        $this->assertInstanceOf(CarbonInterface::class, $loaded->production_done_at);
         $this->assertInstanceOf(CarbonInterface::class, $loaded->link_at);
         $this->assertInstanceOf(CarbonInterface::class, $loaded->qc_at);
         $this->assertFalse($loaded->archived);

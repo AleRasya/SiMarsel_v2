@@ -48,7 +48,7 @@ class ContentFactory extends Factory
             'editor_account_id' => null,
             'script_ready_at' => null,
             'talent_done_at' => null,
-            'creative_done_at' => null,
+            'production_done_at' => null,
             'link_at' => null,
             'qc_at' => null,
             'published_url' => null,

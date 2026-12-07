@@ -175,10 +175,10 @@ Menyediakan agregasi KPI Summary dan Target Achievement dengan memproses target 
 |---|---|---|---|---|---|
 | `calendar` | `SUM(calendar_plans.amount)` | `(app, type, date)` | `calendar_plans.date` | Konten unik (`COUNT(DISTINCT contents.id)`) dengan `script_status` merujuk opsi `options(key = 'script', semantic = 'Ready')` | `contents.created_date` |
 | `individual` (`kpi_type = 'marketing'`) | `SUM(kpis.amount)` per `(kpis.user_id, kpis.kpi_type)` | `(user_id, kpi_type, app, type, work_date)` | `kpis.work_date` | Konten unik dengan `contents.marketing_user_id = staff` | `contents.script_ready_at` |
-| `individual` (`kpi_type = 'creative'`) | `SUM(kpis.amount)` per `(kpis.user_id, kpis.kpi_type)` | `(user_id, kpi_type, app, type, work_date)` | `kpis.work_date` | Konten unik dengan `contents.editor_account_id = staff` | `contents.creative_done_at` |
+| `individual` (`kpi_type = 'creative'`) | `SUM(kpis.amount)` per `(kpis.user_id, kpis.kpi_type)` | `(user_id, kpi_type, app, type, work_date)` | `kpis.work_date` | Konten unik dengan `contents.editor_account_id = staff` | `contents.production_done_at` (sementara) |
 
-- `contents.published_date` dan `contents.upload_date` tidak dipakai sebagai tanggal realisasi KPI.
-- **Jenis KPI disimpan pada target (`kpis.kpi_type`):** realisasi individu ditentukan berdasarkan `kpis.kpi_type` (`marketing` -> `script_ready_at`, `creative` -> `creative_done_at`), bukan divisi aktif staff saat laporan dibuka. Jika staff berpindah divisi (atau `accounts.division_id` diubah menjadi `NULL`), laporan historis tetap menghitung realisasi sesuai `kpi_type` target tersebut. Field `division` pada item `individual` hanya menampilkan metadata divisi akun saat ini.
+- `contents.published_date` dan `contents.upload_date` tidak dipakai sebagai tanggal realisasi KPI pada fase ini.
+- **Jenis KPI disimpan pada target (`kpis.kpi_type`):** realisasi individu ditentukan berdasarkan `kpis.kpi_type` (`marketing` -> `script_ready_at`, `creative` -> `production_done_at`), bukan divisi aktif staff saat laporan dibuka. Catatan: penggunaan `contents.production_done_at` untuk realisasi KPI `creative` bersifat sementara, karena aturan kredit KPI baru (dihitung saat `Posted` pada periode bulan deadline) akan menggantikannya di fase berikutnya. Jika staff berpindah divisi (atau `accounts.division_id` diubah menjadi `NULL`), laporan historis tetap menghitung realisasi sesuai `kpi_type` target tersebut. Field `division` pada item `individual` hanya menampilkan metadata divisi akun saat ini.
 - **Satu staff dengan dua jenis target dalam periode yang sama:** apabila satu staff memiliki target `marketing` dan target `creative` pada periode yang sama, keduanya dikembalikan sebagai dua baris terpisah pada `individual` (berurutan `marketing` lalu `creative`).
 - Realisasi individu dihitung per pasangan `(staff, kpi_type)` sepanjang periode filter (tidak dicocokkan per hari terhadap `kpis.work_date`, karena tanggal kerja berbeda dengan tanggal selesai).
 - Jika ada baris `kpis` dengan nilai `kpi_type` di luar `marketing` dan `creative`, baris tetap ditampilkan dengan nilai `target` apa adanya dan `realization: null`, `achievement: null`, `difference: null`, `remaining: null`.
@@ -894,6 +894,6 @@ $calendarPlans = $this->repository->calendarPlansQuery($filter);
 $events = $this->repository->eventsQuery($filter);
 ```
 
-- Pilih `dateColumn` pada `contentsQuery` sesuai definisi fitur (`created_date`, `upload_date`, `published_date`, `script_ready_at`, `talent_done_at`, `creative_done_at`, `link_at`, `qc_at`, atau `null` jika logika tanggal diterapkan khusus oleh fitur).
+- Pilih `dateColumn` pada `contentsQuery` sesuai definisi fitur (`created_date`, `upload_date`, `published_date`, `script_ready_at`, `talent_done_at`, `production_done_at`, `link_at`, `qc_at`, atau `null` jika logika tanggal diterapkan khusus oleh fitur).
 - Pilih `dateColumn` pada `kpisQuery` (`work_date`, `upload_date`, atau `null`).
 - Agregasikan `kpisQuery($filter)` dan `calendarPlansQuery($filter)` secara terpisah; jangan menggabungkan keduanya dalam satu `JOIN`.

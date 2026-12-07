@@ -25,7 +25,7 @@ class CreativeDeskDashboardRepository
     private const CONTENT_DATETIME_COLUMNS = [
         'script_ready_at',
         'talent_done_at',
-        'creative_done_at',
+        'production_done_at',
         'link_at',
         'qc_at',
         'created_at',
