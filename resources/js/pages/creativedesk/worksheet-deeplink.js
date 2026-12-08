@@ -7,7 +7,7 @@ export const WORKSHEET_PATH = '/creative-desk/create-konten';
 export const CONTENT_TYPES = Object.freeze(['Video', 'Carousel', 'Singlepost']);
 export const DEADLINE_CATEGORIES = Object.freeze(['upcoming', 'due_today', 'overdue']);
 export const QUEUE_GROUPS = Object.freeze(['script', 'editing', 'qc', 'revision', 'upload']);
-export const EDITOR_METRICS = Object.freeze(['assigned', 'completed']);
+export const CONTRIBUTION_METRICS = Object.freeze(['assigned', 'completed']);
 export const NON_DRILLDOWN_INDICATORS = Object.freeze(['calendar_target', 'individual_kpi']);
 
 const APP_ID_PATTERN = /^app:\d+$/;
@@ -36,13 +36,13 @@ function dimensionParams(globalFilter = {}) {
     const types = uniqueValid(globalFilter.types, isType);
     const statuses = uniqueValid(globalFilter.statuses, isStatusId);
     const divisionIds = uniqueValid(globalFilter.divisionIds ?? globalFilter.division_ids, isPositiveInt);
-    const editorIds = uniqueValid(globalFilter.editorIds ?? globalFilter.editor_ids, isPositiveInt);
+    const picIds = uniqueValid(globalFilter.picIds ?? globalFilter.pic_ids, isPositiveInt);
 
     if (apps.length > 0) params.apps = apps;
     if (types.length > 0) params.types = types;
     if (statuses.length > 0) params.statuses = statuses;
     if (divisionIds.length > 0) params.division_ids = divisionIds;
-    if (editorIds.length > 0) params.editor_ids = editorIds;
+    if (picIds.length > 0) params.pic_ids = picIds;
 
     return params;
 }
@@ -77,11 +77,11 @@ export function toWorksheetQuery(params = {}) {
         query.set('queue_group', params.queue_group);
     }
 
-    for (const editorId of uniqueValid(params.editor_ids, isPositiveInt)) {
-        query.append('editor_ids[]', String(editorId));
+    for (const picId of uniqueValid(params.pic_ids, isPositiveInt)) {
+        query.append('pic_ids[]', String(picId));
     }
 
-    if (EDITOR_METRICS.includes(params.editor_metric)) {
+    if (CONTRIBUTION_METRICS.includes(params.editor_metric)) {
         query.set('editor_metric', params.editor_metric);
     }
 
@@ -162,17 +162,18 @@ export function buildQueueDeepLink(group, globalFilter = {}) {
     return finalize({ queue_group: key, ...periodParams(globalFilter), ...dimensionParams(globalFilter) });
 }
 
-// SAV-8 (SAV-29): Editing Contribution metric -> Worksheet deep-link for one Editor (accounts.id).
+// SAV-8 (SAV-29): PIC Produksi contribution metric -> Worksheet deep-link for one PIC Produksi (accounts.id).
+// editor_metric ('assigned' | 'completed') follows the drilldown context of the SAV-29 contract (#201).
 // Proposal until SAV-29 publishes its response: built from the row's accounts.id and the active global
-// filter only. The clicked Editor replaces any global editor_ids[]; division_ids[] is never inferred from the row.
-export function buildEditorContributionDeepLink(contribution, globalFilter = {}) {
-    if (!contribution || !EDITOR_METRICS.includes(contribution.metric) || !isPositiveInt(contribution.accountId)) {
+// filter only. The clicked PIC replaces any global pic_ids[]; division_ids[] is never inferred from the row.
+export function buildPicContributionDeepLink(contribution, globalFilter = {}) {
+    if (!contribution || !CONTRIBUTION_METRICS.includes(contribution.metric) || !isPositiveInt(contribution.accountId)) {
         return null;
     }
 
     return finalize({
         ...dimensionParams(globalFilter),
-        editor_ids: [contribution.accountId],
+        pic_ids: [contribution.accountId],
         editor_metric: contribution.metric,
         ...periodParams(globalFilter),
     });
@@ -186,8 +187,8 @@ export function buildWorksheetDeepLink(indicator, payload, globalFilter = {}) {
             return buildDeadlineDeepLink(payload, globalFilter);
         case 'production_queue':
             return buildQueueDeepLink(payload, globalFilter);
-        case 'editor_contribution':
-            return buildEditorContributionDeepLink(payload, globalFilter);
+        case 'pic_contribution':
+            return buildPicContributionDeepLink(payload, globalFilter);
         default:
             return null;
     }

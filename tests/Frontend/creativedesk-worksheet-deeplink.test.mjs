@@ -6,7 +6,7 @@ const mod = await loadCreativeDeskModule('worksheet-deeplink.js');
 const {
     WORKSHEET_PATH,
     buildDeadlineDeepLink,
-    buildEditorContributionDeepLink,
+    buildPicContributionDeepLink,
     buildQueueDeepLink,
     buildWorksheetDeepLink,
     toWorksheetUrl,
@@ -65,31 +65,31 @@ test('production queue indicators forward exact SAV-26 group keys and active per
     assert.equal(buildQueueDeepLink({ key: 'unknown_group' }, {}), null);
 });
 
-test('editor contribution indicators keep assigned and completed metrics separate per accounts.id', () => {
-    const assigned = plain(buildEditorContributionDeepLink(
+test('PIC Produksi contribution keeps assigned and completed metrics separate per accounts.id', () => {
+    const assigned = plain(buildPicContributionDeepLink(
         { metric: 'assigned', accountId: 7 },
         { dateFrom: '2026-12-01', dateTo: '2026-12-31', apps: ['app:1'], types: ['Video'] },
     ));
     assert.equal(
         decode(assigned.url),
-        '/creative-desk/create-konten?editor_ids[]=7&editor_metric=assigned&date_from=2026-12-01&date_to=2026-12-31&apps[]=app:1&types[]=Video',
+        '/creative-desk/create-konten?pic_ids[]=7&editor_metric=assigned&date_from=2026-12-01&date_to=2026-12-31&apps[]=app:1&types[]=Video',
     );
     assert.equal('division_ids' in assigned.params, false);
     assert.equal(decode(assigned.url).includes('date_basis'), false);
 
-    // The clicked Editor replaces a global editor filter; an active division filter is kept.
-    const completed = plain(buildEditorContributionDeepLink(
+    // The clicked PIC replaces the global PIC filter; an active division filter is kept.
+    const completed = plain(buildPicContributionDeepLink(
         { metric: 'completed', accountId: 7 },
-        { month: '2026-12', divisionIds: [2], editorIds: [9] },
+        { month: '2026-12', divisionIds: [2], picIds: [9] },
     ));
     assert.equal(
         decode(completed.url),
-        '/creative-desk/create-konten?editor_ids[]=7&editor_metric=completed&month=2026-12&division_ids[]=2',
+        '/creative-desk/create-konten?pic_ids[]=7&editor_metric=completed&month=2026-12&division_ids[]=2',
     );
 
     // Rejects display names, non-integer identifiers and unknown metrics.
-    assert.equal(buildEditorContributionDeepLink({ metric: 'assigned', accountId: 'Budi Editor' }, {}), null);
-    assert.equal(buildEditorContributionDeepLink({ metric: 'total', accountId: 7 }, {}), null);
+    assert.equal(buildPicContributionDeepLink({ metric: 'assigned', accountId: 'Budi PIC' }, {}), null);
+    assert.equal(buildPicContributionDeepLink({ metric: 'total', accountId: 7 }, {}), null);
 });
 
 test('deadline and queue drilldowns forward every active global dimension filter so Worksheet matches the Dashboard count', () => {
@@ -99,7 +99,7 @@ test('deadline and queue drilldowns forward every active global dimension filter
         types: ['Video'],
         statuses: ['creative:1'],
         divisionIds: [2],
-        editorIds: [7],
+        picIds: [7],
     };
     const dimensions = '&apps[]=app:1&types[]=Video&statuses[]=creative:1&division_ids[]=2';
 
@@ -109,13 +109,13 @@ test('deadline and queue drilldowns forward every active global dimension filter
     ));
     assert.equal(
         decode(deadline.url),
-        `/creative-desk/create-konten?deadline=due_today&editor_ids[]=7&date_from=2026-12-08&date_to=2026-12-08${dimensions}`,
+        `/creative-desk/create-konten?deadline=due_today&pic_ids[]=7&date_from=2026-12-08&date_to=2026-12-08${dimensions}`,
     );
 
     const queue = plain(buildQueueDeepLink({ key: 'qc' }, globalFilter));
     assert.equal(
         decode(queue.url),
-        `/creative-desk/create-konten?queue_group=qc&editor_ids[]=7&month=2026-12${dimensions}`,
+        `/creative-desk/create-konten?queue_group=qc&pic_ids[]=7&month=2026-12${dimensions}`,
     );
 });
 
@@ -123,6 +123,7 @@ test('SAV-5 target indicators (calendar_plans and kpis) never produce Worksheet 
     assert.equal(buildWorksheetDeepLink('calendar_target', { target: 20, realization: 16 }, {}), null);
     assert.equal(buildWorksheetDeepLink('individual_kpi', { account_id: 7, target: 10 }, {}), null);
     assert.equal(buildWorksheetDeepLink('unknown', {}, {}), null);
+    assert.equal(buildWorksheetDeepLink('editor_contribution', { metric: 'assigned', accountId: 7 }, {}), null);
 });
 
 test('display labels and invalid identifiers are dropped instead of replacing source IDs', () => {
@@ -130,7 +131,7 @@ test('display labels and invalid identifiers are dropped instead of replacing so
         apps: ['JadiASN', 'app:1', 'app:1'],
         types: ['Video', 'Reel'],
         statuses: ['Belum diedit', 'creative:2'],
-        editor_ids: ['Budi', 0, -1, 5],
+        pic_ids: ['Budi', 0, -1, 5],
         division_ids: ['Creative', 3],
         date_from: '2026-12-01',
         date_to: '2026-12-31',
@@ -138,6 +139,6 @@ test('display labels and invalid identifiers are dropped instead of replacing so
 
     assert.equal(
         url,
-        '/creative-desk/create-konten?editor_ids[]=5&date_from=2026-12-01&date_to=2026-12-31&apps[]=app:1&types[]=Video&statuses[]=creative:2&division_ids[]=3',
+        '/creative-desk/create-konten?pic_ids[]=5&date_from=2026-12-01&date_to=2026-12-31&apps[]=app:1&types[]=Video&statuses[]=creative:2&division_ids[]=3',
     );
 });
