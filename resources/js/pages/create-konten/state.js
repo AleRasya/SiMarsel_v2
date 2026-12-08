@@ -463,12 +463,36 @@ export function isValidIsoDate(value) {
     );
 }
 
-export function computeDeadlineMeta(isoDate, referenceDate = '2026-11-30') {
+export function getTodayWibDate(now = new Date()) {
+    const parsed = now instanceof Date ? now : new Date(now);
+    const parts = new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Asia/Jakarta',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+    }).formatToParts(parsed);
+
+    const byType = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+    return `${byType.year}-${byType.month}-${byType.day}`;
+}
+
+export function isContentPosted(content) {
+    if (!content) {
+        return false;
+    }
+    return content.creative_status === 'creative:7';
+}
+
+export function computeDeadlineMeta(isoDate, referenceDate = getTodayWibDate(), options = {}) {
+    if (options?.isPosted) {
+        return { deadline_state: 'done', deadline_note: 'Selesai tayang' };
+    }
     if (!isoDate || !isValidIsoDate(isoDate)) {
         return { deadline_state: 'none', deadline_note: 'Belum ditetapkan' };
     }
+    const refDate = referenceDate && isValidIsoDate(referenceDate) ? referenceDate : getTodayWibDate();
     const [y, m, d] = isoDate.split('-').map(Number);
-    const [ry, rm, rd] = referenceDate.split('-').map(Number);
+    const [ry, rm, rd] = refDate.split('-').map(Number);
     const targetMs = Date.UTC(y, m - 1, d);
     const refMs = Date.UTC(ry, rm - 1, rd);
     const diffDays = Math.round((targetMs - refMs) / 86400000);
@@ -522,7 +546,7 @@ export function applyDeadlineUpdate(
     reason = '',
     actor = { name: 'Pengguna Contoh', active: true },
     timestamp = 'Baru saja',
-    referenceDate = '2026-11-30',
+    referenceDate = getTodayWibDate(),
 ) {
     if (!content || content.archived) {
         return { changed: false, status: 'blocked', errors: {}, content, event: null };
@@ -539,7 +563,7 @@ export function applyDeadlineUpdate(
         };
     }
 
-    const meta = computeDeadlineMeta(validation.nextDate, referenceDate);
+    const meta = computeDeadlineMeta(validation.nextDate, referenceDate, { isPosted: isContentPosted(content) });
     const existingEvents = Array.isArray(content.events) ? content.events : [];
     const nextEventId = existingEvents.reduce((max, ev) => Math.max(max, Number(ev.id) || 0), 0) + 1;
     const event = {
@@ -580,7 +604,7 @@ export function applyContentEdit(
     editorCandidates = [],
     actor = { name: 'Pengguna Contoh', active: true },
     timestamp = 'Baru saja',
-    referenceDate = '2026-11-30',
+    referenceDate = getTodayWibDate(),
 ) {
     if (!existing || existing.archived) {
         return {

@@ -55,9 +55,9 @@
     </div>
 
     {{-- 2-Column Editorial Layout --}}
-    <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
+    <div class="grid grid-cols-1 items-start gap-x-6 gap-y-5 lg:grid-cols-[minmax(0,1fr)_300px]">
         {{-- Left Editorial Sheet --}}
-        <div class="space-y-5">
+        <div class="space-y-5 lg:col-start-1 lg:row-start-1">
             {{-- Section 0 (Edit Mode Only): Kontrol Produksi & Penugasan (6-tile grid matching Detail Konten) --}}
             <section
                 x-show="form.mode === 'edit'"
@@ -118,7 +118,7 @@
                             x-transition:leave="transition ease-in duration-100 origin-top-left"
                             x-transition:leave-start="opacity-100 scale-100 translate-y-0"
                             x-transition:leave-end="opacity-0 scale-[0.96] -translate-y-1"
-                            class="absolute left-0 z-40 mt-2 w-64 rounded-[10px] border border-tile-line p-[6px] shadow-[0_12px_32px_rgba(23,33,43,0.16)]"
+                            class="absolute left-0 z-40 mt-2 w-64 rounded-[10px] border border-tile-line p-[6px] shadow-[0_12px_32px_rgba(23,33,43,0.16)] max-sm:w-full"
                             :class="darkMode ? 'bg-[#141B23]' : 'bg-white'"
                             role="listbox"
                             aria-label="Daftar Kandidat Editor"
@@ -206,7 +206,7 @@
                             x-transition:leave="transition ease-in duration-100 origin-top-left"
                             x-transition:leave-start="opacity-100 scale-100 translate-y-0"
                             x-transition:leave-end="opacity-0 scale-[0.96] -translate-y-1"
-                            class="absolute left-0 z-40 mt-2 w-[280px] max-w-[90vw] overflow-hidden rounded-[10px] border border-tile-line shadow-[0_12px_32px_rgba(23,33,43,0.16)]"
+                            class="absolute left-0 z-40 mt-2 w-[280px] max-w-[90vw] overflow-hidden rounded-[10px] border border-tile-line shadow-[0_12px_32px_rgba(23,33,43,0.16)] max-sm:w-full max-sm:max-w-none"
                             :class="darkMode ? 'bg-[#141B23]' : 'bg-white'"
                         >
                             <div class="p-3">
@@ -372,7 +372,7 @@
                             x-transition:leave="transition ease-in duration-100 origin-top-left"
                             x-transition:leave-start="opacity-100 scale-100 translate-y-0"
                             x-transition:leave-end="opacity-0 scale-[0.96] -translate-y-1"
-                            class="absolute left-0 z-40 mt-2 w-60 rounded-[10px] border border-tile-line p-[6px] shadow-[0_12px_32px_rgba(23,33,43,0.16)]"
+                            class="absolute left-0 z-40 mt-2 w-60 rounded-[10px] border border-tile-line p-[6px] shadow-[0_12px_32px_rgba(23,33,43,0.16)] max-sm:w-full"
                             :class="darkMode ? 'bg-[#141B23]' : 'bg-white'"
                             role="listbox"
                             aria-label="Daftar Talent dan Status Take Edit"
@@ -730,7 +730,7 @@
                             x-transition:leave="transition ease-in duration-100 origin-top-left"
                             x-transition:leave-start="opacity-100 scale-100 translate-y-0"
                             x-transition:leave-end="opacity-0 scale-[0.96] -translate-y-1"
-                            class="absolute left-0 z-40 mt-1.5 w-[280px] max-w-[90vw] overflow-hidden rounded-[10px] border border-tile-line shadow-[0_12px_32px_rgba(23,33,43,0.16)]"
+                            class="absolute left-0 z-40 mt-1.5 w-[280px] max-w-[90vw] overflow-hidden rounded-[10px] border border-tile-line shadow-[0_12px_32px_rgba(23,33,43,0.16)] max-sm:w-full max-sm:max-w-none"
                             :class="darkMode ? 'bg-[#141B23]' : 'bg-white'"
                         >
                             <div class="p-3">
@@ -988,7 +988,7 @@
                     class="rounded-2xl border p-5"
                     :class="darkMode ? 'border-tile-line bg-[#141B23]' : 'border-tile-line bg-white'"
                 >
-                    <div class="mb-4 flex items-center justify-between">
+                    <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                         <div>
                             <h2 class="text-sm font-semibold">Naskah &amp; tahapan Video</h2>
                             <p class="mt-0.5 text-xs" :class="darkMode ? 'text-[#94A3B8]' : 'text-[#64748B]'">
@@ -998,7 +998,7 @@
                         <button
                             type="button"
                             @click="addVideoStage()"
-                            class="inline-flex h-8 items-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition-colors"
+                            class="inline-flex h-8 shrink-0 items-center gap-1.5 self-start whitespace-nowrap rounded-lg border px-3 text-xs font-medium transition-colors active:scale-[0.97] sm:self-auto"
                             :class="darkMode ? 'border-field-line bg-[#161E27] text-[#E8EDF2] hover:bg-[#1E293B]' : 'border-field-line bg-white text-[#17212B] hover:bg-[#F8FAFC]'"
                         >
                             <span>+ Tambah tahapan</span>
@@ -1022,7 +1022,9 @@
                     <div class="space-y-4">
                         <template x-for="(stage, idx) in form.video.stages" :key="stage.id">
                             <div
-                                class="rounded-xl border border-tile-line bg-tile p-4"
+                                :data-row-id="stage.id"
+                                class="rounded-xl border border-tile-line bg-tile p-4 transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)]"
+                                :class="removingRowId === stage.id ? 'pointer-events-none -translate-y-1 scale-[0.97] opacity-0' : (recentRowId === stage.id ? 'ck-row-enter ring-2 ring-[#3D5A80]/35' : '')"
                             >
                                 <div class="mb-3 flex items-center justify-between gap-2">
                                     <div class="flex items-center gap-2">
@@ -1042,8 +1044,9 @@
                                     <button
                                         type="button"
                                         x-show="form.video.stages.length > 1"
+                                        :disabled="removingRowId === stage.id"
                                         @click="requestDeleteRow('stage', idx)"
-                                        class="rounded-md px-2 py-1 text-xs font-medium text-[#DC2626] transition-colors hover:bg-[#FEF2F2]"
+                                        class="rounded-md px-2 py-1 text-xs font-medium text-[#DC2626] transition-colors hover:bg-[#FEF2F2] active:scale-[0.97] disabled:opacity-50"
                                         :class="darkMode ? 'hover:bg-[#2B1418]' : 'hover:bg-[#FEF2F2]'"
                                     >
                                         Hapus
@@ -1158,7 +1161,7 @@
                     class="rounded-2xl border p-5"
                     :class="darkMode ? 'border-tile-line bg-[#141B23]' : 'border-tile-line bg-white'"
                 >
-                    <div class="mb-4 flex items-center justify-between">
+                    <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                         <div>
                             <h2 class="text-sm font-semibold">Daftar Slide Carousel</h2>
                             <p class="mt-0.5 text-xs" :class="darkMode ? 'text-[#94A3B8]' : 'text-[#64748B]'">
@@ -1168,7 +1171,7 @@
                         <button
                             type="button"
                             @click="addCarouselSlide()"
-                            class="inline-flex h-8 items-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition-colors"
+                            class="inline-flex h-8 shrink-0 items-center gap-1.5 self-start whitespace-nowrap rounded-lg border px-3 text-xs font-medium transition-colors active:scale-[0.97] sm:self-auto"
                             :class="darkMode ? 'border-field-line bg-[#161E27] text-[#E8EDF2] hover:bg-[#1E293B]' : 'border-field-line bg-white text-[#17212B] hover:bg-[#F8FAFC]'"
                         >
                             <span>+ Tambah slide</span>
@@ -1178,7 +1181,9 @@
                     <div class="space-y-3.5">
                         <template x-for="(slide, idx) in form.carousel.slides" :key="slide.id">
                             <div
-                                class="rounded-xl border border-tile-line bg-tile p-4"
+                                :data-row-id="slide.id"
+                                class="rounded-xl border border-tile-line bg-tile p-4 transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)]"
+                                :class="removingRowId === slide.id ? 'pointer-events-none -translate-y-1 scale-[0.97] opacity-0' : (recentRowId === slide.id ? 'ck-row-enter ring-2 ring-[#3D5A80]/35' : '')"
                             >
                                 <div class="mb-3 flex items-center justify-between gap-2">
                                     <div class="flex items-center gap-2">
@@ -1198,8 +1203,9 @@
                                     <button
                                         type="button"
                                         x-show="form.carousel.slides.length > 1"
+                                        :disabled="removingRowId === slide.id"
                                         @click="requestDeleteRow('slide', idx)"
-                                        class="rounded-md px-2 py-1 text-xs font-medium text-[#DC2626] transition-colors"
+                                        class="rounded-md px-2 py-1 text-xs font-medium text-[#DC2626] transition-colors active:scale-[0.97] disabled:opacity-50"
                                         :class="darkMode ? 'hover:bg-[#2B1418]' : 'hover:bg-[#FEF2F2]'"
                                     >
                                         Hapus
@@ -1347,37 +1353,11 @@
                 </section>
             </div>
 
-            {{-- Bottom Action Bar --}}
-            <div
-                class="flex flex-col-reverse gap-2 rounded-2xl border p-4 sm:flex-row sm:items-center sm:justify-between"
-                :class="darkMode ? 'border-tile-line bg-[#141B23]' : 'border-tile-line bg-white'"
-            >
-                <p class="text-xs" :class="darkMode ? 'text-[#94A3B8]' : 'text-[#64748B]'">
-                    Pastikan kolom wajib Apps dan Judul konten sudah terisi sebelum menyimpan.
-                </p>
-                <div class="flex items-center justify-end gap-2">
-                    <button
-                        type="button"
-                        @click="openWorksheet()"
-                        class="inline-flex h-9 items-center justify-center rounded-lg border px-3.5 text-sm font-medium transition-colors"
-                        :class="darkMode ? 'border-field-line bg-[#161E27] text-[#CBD5E1] hover:bg-[#1E293B]' : 'border-field-line bg-white text-[#334155] hover:bg-[#F8FAFC]'"
-                    >
-                        Batal
-                    </button>
-                    <button
-                        type="button"
-                        @click="submitForm()"
-                        :disabled="saving"
-                        class="inline-flex h-9 items-center justify-center rounded-lg bg-[#3D5A80] px-4 text-sm font-medium text-white transition-colors hover:bg-[#324B6B] disabled:opacity-60"
-                        x-text="saving ? 'Menyimpan...' : (form.mode === 'edit' ? 'Simpan Perubahan' : 'Simpan Konten')"
-                    ></button>
-                </div>
-            </div>
         </div>
 
         {{-- Right Sticky Rail: Resume Konten (Sesudah) --}}
         <aside
-            class="rounded-2xl border p-5 lg:sticky lg:top-6"
+            class="rounded-2xl border p-5 lg:col-start-2 lg:row-start-1 lg:row-span-2 lg:sticky lg:top-6"
             :class="darkMode ? 'border-tile-line bg-[#141B23]' : 'border-tile-line bg-white'"
         >
             {{-- Header with 36x36 Type Icon Box --}}
@@ -1504,6 +1484,33 @@
                 </template>
             </div>
         </aside>
+
+        {{-- Bottom Action Bar --}}
+        <div
+            class="flex flex-col-reverse gap-2 rounded-2xl border p-4 sm:flex-row sm:items-center sm:justify-between lg:col-start-1 lg:row-start-2"
+            :class="darkMode ? 'border-tile-line bg-[#141B23]' : 'border-tile-line bg-white'"
+        >
+            <p class="text-xs" :class="darkMode ? 'text-[#94A3B8]' : 'text-[#64748B]'">
+                Pastikan kolom wajib Apps dan Judul konten sudah terisi sebelum menyimpan.
+            </p>
+            <div class="flex items-center justify-end gap-2">
+                <button
+                    type="button"
+                    @click="openWorksheet()"
+                    class="inline-flex h-9 items-center justify-center rounded-lg border px-3.5 text-sm font-medium transition-colors"
+                    :class="darkMode ? 'border-field-line bg-[#161E27] text-[#CBD5E1] hover:bg-[#1E293B]' : 'border-field-line bg-white text-[#334155] hover:bg-[#F8FAFC]'"
+                >
+                    Batal
+                </button>
+                <button
+                    type="button"
+                    @click="submitForm()"
+                    :disabled="saving"
+                    class="inline-flex h-9 items-center justify-center rounded-lg bg-[#3D5A80] px-4 text-sm font-medium text-white transition-colors hover:bg-[#324B6B] disabled:opacity-60"
+                    x-text="saving ? 'Menyimpan...' : (form.mode === 'edit' ? 'Simpan Perubahan' : 'Simpan Konten')"
+                ></button>
+            </div>
+        </div>
     </div>
 
     {{-- Dialog: Konfirmasi Tutup Tanpa Menyimpan --}}
