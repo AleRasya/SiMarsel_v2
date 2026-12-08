@@ -52,6 +52,8 @@ class CreativeDeskDashboardPageTest extends TestCase
                 ->assertSee('x-data="creativeDeskTarget"', false)
                 ->assertSee('x-data="creativeDeskDeadline"', false)
                 ->assertSee(':data-deadline-category="category.key"', false)
+                ->assertSee('x-data="creativeDeskQueue"', false)
+                ->assertSee(':data-queue-group="group.key"', false)
                 ->assertSeeInOrder(['id="target-tab-calendar"', 'id="target-tab-individual"'], false);
         }
     }
