@@ -65,42 +65,57 @@ test('production queue indicators forward exact SAV-26 group keys and active per
     assert.equal(buildQueueDeepLink({ key: 'unknown_group' }, {}), null);
 });
 
-test('editor contribution indicators keep assigned and completed metrics separate with SAV-29 date basis and accounts.id', () => {
+test('editor contribution indicators keep assigned and completed metrics separate per accounts.id', () => {
     const assigned = plain(buildEditorContributionDeepLink(
-        {
-            editor_ids: [7],
-            editor_metric: 'assigned',
-            date_basis: 'events.at',
-            date_from: '2026-12-01',
-            date_to: '2026-12-31',
-        },
-        { apps: ['app:1'], types: ['Video'] },
+        { metric: 'assigned', accountId: 7 },
+        { dateFrom: '2026-12-01', dateTo: '2026-12-31', apps: ['app:1'], types: ['Video'] },
     ));
     assert.equal(
         decode(assigned.url),
-        '/creative-desk/create-konten?editor_ids[]=7&editor_metric=assigned&date_basis=events.at&date_from=2026-12-01&date_to=2026-12-31&apps[]=app:1&types[]=Video',
+        '/creative-desk/create-konten?editor_ids[]=7&editor_metric=assigned&date_from=2026-12-01&date_to=2026-12-31&apps[]=app:1&types[]=Video',
     );
     assert.equal('division_ids' in assigned.params, false);
+    assert.equal(decode(assigned.url).includes('date_basis'), false);
 
+    // The clicked Editor replaces a global editor filter; an active division filter is kept.
     const completed = plain(buildEditorContributionDeepLink(
-        {
-            editor_ids: [7, 7],
-            editor_metric: 'completed',
-            date_basis: 'contents.creative_done_at',
-            date_from: '2026-12-01',
-            date_to: '2026-12-31',
-        },
-        { divisionIds: [2] },
+        { metric: 'completed', accountId: 7 },
+        { month: '2026-12', divisionIds: [2], editorIds: [9] },
     ));
     assert.equal(
         decode(completed.url),
-        '/creative-desk/create-konten?editor_ids[]=7&editor_metric=completed&date_basis=contents.creative_done_at&date_from=2026-12-01&date_to=2026-12-31&division_ids[]=2',
+        '/creative-desk/create-konten?editor_ids[]=7&editor_metric=completed&month=2026-12&division_ids[]=2',
     );
 
-    // Rejects display names or non-integer editor identifiers.
+    // Rejects display names, non-integer identifiers and unknown metrics.
+    assert.equal(buildEditorContributionDeepLink({ metric: 'assigned', accountId: 'Budi Editor' }, {}), null);
+    assert.equal(buildEditorContributionDeepLink({ metric: 'total', accountId: 7 }, {}), null);
+});
+
+test('deadline and queue drilldowns forward every active global dimension filter so Worksheet matches the Dashboard count', () => {
+    const globalFilter = {
+        month: '2026-12',
+        apps: ['app:1'],
+        types: ['Video'],
+        statuses: ['creative:1'],
+        divisionIds: [2],
+        editorIds: [7],
+    };
+    const dimensions = '&apps[]=app:1&types[]=Video&statuses[]=creative:1&division_ids[]=2';
+
+    const deadline = plain(buildDeadlineDeepLink(
+        { key: 'due_today', deadline_from: '2026-12-08', deadline_to: '2026-12-08' },
+        globalFilter,
+    ));
     assert.equal(
-        buildEditorContributionDeepLink({ editor_ids: ['Budi Editor'], editor_metric: 'assigned' }, {}),
-        null,
+        decode(deadline.url),
+        `/creative-desk/create-konten?deadline=due_today&editor_ids[]=7&date_from=2026-12-08&date_to=2026-12-08${dimensions}`,
+    );
+
+    const queue = plain(buildQueueDeepLink({ key: 'qc' }, globalFilter));
+    assert.equal(
+        decode(queue.url),
+        `/creative-desk/create-konten?queue_group=qc&editor_ids[]=7&month=2026-12${dimensions}`,
     );
 });
 

@@ -7,10 +7,7 @@ export const WORKSHEET_PATH = '/creative-desk/create-konten';
 export const CONTENT_TYPES = Object.freeze(['Video', 'Carousel', 'Singlepost']);
 export const DEADLINE_CATEGORIES = Object.freeze(['upcoming', 'due_today', 'overdue']);
 export const QUEUE_GROUPS = Object.freeze(['script', 'editing', 'qc', 'revision', 'upload']);
-export const EDITOR_METRIC_DATE_BASIS = Object.freeze({
-    assigned: 'events.at',
-    completed: 'contents.creative_done_at',
-});
+export const EDITOR_METRICS = Object.freeze(['assigned', 'completed']);
 export const NON_DRILLDOWN_INDICATORS = Object.freeze(['calendar_target', 'individual_kpi']);
 
 const APP_ID_PATTERN = /^app:\d+$/;
@@ -19,6 +16,11 @@ const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const ISO_MONTH_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 const isPositiveInt = (value) => Number.isInteger(value) && value > 0;
+const isAppId = (value) => typeof value === 'string' && APP_ID_PATTERN.test(value);
+const isStatusId = (value) => typeof value === 'string' && STATUS_ID_PATTERN.test(value);
+const isType = (value) => CONTENT_TYPES.includes(value);
+const isDate = (value) => typeof value === 'string' && ISO_DATE_PATTERN.test(value);
+const isMonth = (value) => typeof value === 'string' && ISO_MONTH_PATTERN.test(value);
 
 function uniqueValid(values, predicate) {
     if (!Array.isArray(values)) return [];
@@ -26,25 +28,52 @@ function uniqueValid(values, predicate) {
     return [...new Set(values.filter(predicate))];
 }
 
-function normalizeGlobalScope(globalFilter = {}) {
-    const apps = uniqueValid(globalFilter.apps, (value) => typeof value === 'string' && APP_ID_PATTERN.test(value));
-    const types = uniqueValid(globalFilter.types, (value) => CONTENT_TYPES.includes(value));
-    const statuses = uniqueValid(globalFilter.statuses, (value) => typeof value === 'string' && STATUS_ID_PATTERN.test(value));
+// Every active global dimension filter also shapes the Dashboard count (SAV-23 / SAV-26 apply them through
+// contentsQuery), so all of them are forwarded; only empty ones are left out.
+function dimensionParams(globalFilter = {}) {
+    const params = {};
+    const apps = uniqueValid(globalFilter.apps, isAppId);
+    const types = uniqueValid(globalFilter.types, isType);
+    const statuses = uniqueValid(globalFilter.statuses, isStatusId);
     const divisionIds = uniqueValid(globalFilter.divisionIds ?? globalFilter.division_ids, isPositiveInt);
+    const editorIds = uniqueValid(globalFilter.editorIds ?? globalFilter.editor_ids, isPositiveInt);
 
-    return { apps, types, statuses, divisionIds };
+    if (apps.length > 0) params.apps = apps;
+    if (types.length > 0) params.types = types;
+    if (statuses.length > 0) params.statuses = statuses;
+    if (divisionIds.length > 0) params.division_ids = divisionIds;
+    if (editorIds.length > 0) params.editor_ids = editorIds;
+
+    return params;
 }
 
-// Serialize a validated deep-link parameter object into `/creative-desk/create-konten?...`.
-// Empty/null/irrelevant fields are omitted; arrays are deduplicated.
+// Active Dashboard period: either `month` or `date_from`/`date_to`, never both.
+function periodParams(globalFilter = {}) {
+    const month = globalFilter.month;
+    const dateFrom = globalFilter.dateFrom ?? globalFilter.date_from;
+    const dateTo = globalFilter.dateTo ?? globalFilter.date_to;
+
+    if (isMonth(month) && !dateFrom && !dateTo) {
+        return { month };
+    }
+
+    const params = {};
+    if (isDate(dateFrom)) params.date_from = dateFrom;
+    if (isDate(dateTo)) params.date_to = dateTo;
+
+    return params;
+}
+
+// Serialize a deep-link parameter object into a query string.
+// Empty/null/invalid fields are omitted; arrays are deduplicated.
 export function toWorksheetQuery(params = {}) {
     const query = new URLSearchParams();
 
-    if (params.deadline && DEADLINE_CATEGORIES.includes(params.deadline)) {
+    if (DEADLINE_CATEGORIES.includes(params.deadline)) {
         query.set('deadline', params.deadline);
     }
 
-    if (params.queue_group && QUEUE_GROUPS.includes(params.queue_group)) {
+    if (QUEUE_GROUPS.includes(params.queue_group)) {
         query.set('queue_group', params.queue_group);
     }
 
@@ -52,31 +81,26 @@ export function toWorksheetQuery(params = {}) {
         query.append('editor_ids[]', String(editorId));
     }
 
-    if (params.editor_metric && Object.hasOwn(EDITOR_METRIC_DATE_BASIS, params.editor_metric)) {
+    if (EDITOR_METRICS.includes(params.editor_metric)) {
         query.set('editor_metric', params.editor_metric);
-        query.set('date_basis', params.date_basis || EDITOR_METRIC_DATE_BASIS[params.editor_metric]);
     }
 
-    if (typeof params.month === 'string' && ISO_MONTH_PATTERN.test(params.month) && !params.date_from && !params.date_to) {
+    if (isMonth(params.month) && !params.date_from && !params.date_to) {
         query.set('month', params.month);
     } else {
-        if (typeof params.date_from === 'string' && ISO_DATE_PATTERN.test(params.date_from)) {
-            query.set('date_from', params.date_from);
-        }
-        if (typeof params.date_to === 'string' && ISO_DATE_PATTERN.test(params.date_to)) {
-            query.set('date_to', params.date_to);
-        }
+        if (isDate(params.date_from)) query.set('date_from', params.date_from);
+        if (isDate(params.date_to)) query.set('date_to', params.date_to);
     }
 
-    for (const app of uniqueValid(params.apps, (value) => typeof value === 'string' && APP_ID_PATTERN.test(value))) {
+    for (const app of uniqueValid(params.apps, isAppId)) {
         query.append('apps[]', app);
     }
 
-    for (const type of uniqueValid(params.types, (value) => CONTENT_TYPES.includes(value))) {
+    for (const type of uniqueValid(params.types, isType)) {
         query.append('types[]', type);
     }
 
-    for (const status of uniqueValid(params.statuses, (value) => typeof value === 'string' && STATUS_ID_PATTERN.test(value))) {
+    for (const status of uniqueValid(params.statuses, isStatusId)) {
         query.append('statuses[]', status);
     }
 
@@ -105,33 +129,26 @@ function finalize(params) {
 }
 
 // SAV-6 (SAV-23 / SAV-56): Deadline Monitoring category -> Worksheet deep-link.
-// Supports bounded ranges (upcoming, due_today) and open-ended overdue (deadline_from: null, deadline_to: yesterday).
+// The category range replaces the active period; open-ended overdue sends only date_to.
 // Returns null when category is invalid or both deadline bounds are null (no overlap with active period).
 export function buildDeadlineDeepLink(category, globalFilter = {}) {
     if (!category || !DEADLINE_CATEGORIES.includes(category.key)) {
         return null;
     }
 
-    const dateFrom = typeof category.deadline_from === 'string' && ISO_DATE_PATTERN.test(category.deadline_from)
-        ? category.deadline_from
-        : null;
-    const dateTo = typeof category.deadline_to === 'string' && ISO_DATE_PATTERN.test(category.deadline_to)
-        ? category.deadline_to
-        : null;
+    const dateFrom = isDate(category.deadline_from) ? category.deadline_from : null;
+    const dateTo = isDate(category.deadline_to) ? category.deadline_to : null;
 
     if (!dateFrom && !dateTo) {
         return null;
     }
 
-    const { apps, types } = normalizeGlobalScope(globalFilter);
     const params = { deadline: category.key };
 
     if (dateFrom) params.date_from = dateFrom;
     if (dateTo) params.date_to = dateTo;
-    if (apps.length > 0) params.apps = apps;
-    if (types.length > 0) params.types = types;
 
-    return finalize(params);
+    return finalize({ ...params, ...dimensionParams(globalFilter) });
 }
 
 // SAV-7 (SAV-26): Production Queue group -> Worksheet deep-link.
@@ -142,69 +159,28 @@ export function buildQueueDeepLink(group, globalFilter = {}) {
         return null;
     }
 
-    const { apps, types } = normalizeGlobalScope(globalFilter);
-    const params = { queue_group: key };
-
-    const month = globalFilter.month;
-    const dateFrom = globalFilter.dateFrom ?? globalFilter.date_from;
-    const dateTo = globalFilter.dateTo ?? globalFilter.date_to;
-
-    if (typeof month === 'string' && ISO_MONTH_PATTERN.test(month) && !dateFrom && !dateTo) {
-        params.month = month;
-    } else {
-        if (typeof dateFrom === 'string' && ISO_DATE_PATTERN.test(dateFrom)) params.date_from = dateFrom;
-        if (typeof dateTo === 'string' && ISO_DATE_PATTERN.test(dateTo)) params.date_to = dateTo;
-    }
-
-    if (apps.length > 0) params.apps = apps;
-    if (types.length > 0) params.types = types;
-
-    return finalize(params);
+    return finalize({ queue_group: key, ...periodParams(globalFilter), ...dimensionParams(globalFilter) });
 }
 
-// SAV-8 (SAV-29): Editing Contribution metric (assigned vs completed) -> Worksheet deep-link.
-// Accepts the `item.drilldown.assigned` or `item.drilldown.completed` object from SAV-29.
-// Never infers division_ids[] from editor metadata unless explicitly active in globalFilter.
-export function buildEditorContributionDeepLink(metricPayload, globalFilter = {}) {
-    if (!metricPayload || typeof metricPayload !== 'object') {
+// SAV-8 (SAV-29): Editing Contribution metric -> Worksheet deep-link for one Editor (accounts.id).
+// Proposal until SAV-29 publishes its response: built from the row's accounts.id and the active global
+// filter only. The clicked Editor replaces any global editor_ids[]; division_ids[] is never inferred from the row.
+export function buildEditorContributionDeepLink(contribution, globalFilter = {}) {
+    if (!contribution || !EDITOR_METRICS.includes(contribution.metric) || !isPositiveInt(contribution.accountId)) {
         return null;
     }
 
-    const metric = metricPayload.editor_metric;
-    if (!Object.hasOwn(EDITOR_METRIC_DATE_BASIS, metric)) {
-        return null;
-    }
-
-    const editorIds = uniqueValid(metricPayload.editor_ids, isPositiveInt);
-    if (editorIds.length === 0) {
-        return null;
-    }
-
-    const { apps, types, divisionIds } = normalizeGlobalScope(globalFilter);
-    const params = {
-        editor_ids: editorIds,
-        editor_metric: metric,
-        date_basis: EDITOR_METRIC_DATE_BASIS[metric],
-    };
-
-    const dateFrom = metricPayload.date_from ?? globalFilter.dateFrom ?? globalFilter.date_from;
-    const dateTo = metricPayload.date_to ?? globalFilter.dateTo ?? globalFilter.date_to;
-    if (typeof dateFrom === 'string' && ISO_DATE_PATTERN.test(dateFrom)) params.date_from = dateFrom;
-    if (typeof dateTo === 'string' && ISO_DATE_PATTERN.test(dateTo)) params.date_to = dateTo;
-    if (apps.length > 0) params.apps = apps;
-    if (types.length > 0) params.types = types;
-    if (divisionIds.length > 0) params.division_ids = divisionIds;
-
-    return finalize(params);
+    return finalize({
+        ...dimensionParams(globalFilter),
+        editor_ids: [contribution.accountId],
+        editor_metric: contribution.metric,
+        ...periodParams(globalFilter),
+    });
 }
 
 // Unified indicator dispatcher. Target indicators from SAV-5 (calendar_target, individual_kpi)
 // have no direct content-record drilldown and explicitly return null.
 export function buildWorksheetDeepLink(indicator, payload, globalFilter = {}) {
-    if (NON_DRILLDOWN_INDICATORS.includes(indicator)) {
-        return null;
-    }
-
     switch (indicator) {
         case 'deadline':
             return buildDeadlineDeepLink(payload, globalFilter);
