@@ -539,6 +539,28 @@ class CreativeDeskDashboardProductionQueueTest extends TestCase
     /**
      * @param  array<string, mixed>  $overrides
      */
+    public function test_new_production_statuses_drive_queue_without_legacy_tuple_or_id_assumptions(): void
+    {
+        foreach (['Script', 'Shooting', 'Editing', 'QC', 'Revision', 'Ready', 'Posted', 'Unknown'] as $semantic) {
+            $id = 'creative:test_'.strtolower($semantic);
+            DB::table('options')->insert([
+                'id' => $id, 'key' => 'creative', 'label' => $semantic,
+                'semantic' => $semantic, 'sort' => 90, 'archived' => false,
+                'created_at' => now(), 'updated_at' => now(),
+            ]);
+            $this->insertContent(['creative_status' => $id]);
+        }
+
+        $data = $this->actingAs($this->admin)->getJson(self::ENDPOINT.'?month=2026-12')
+            ->assertOk()->json('data');
+
+        $this->assertSame(7, $data['total']);
+        $this->assertSame(6, $data['mapped_total']);
+        $this->assertSame(1, $data['unmapped_count']);
+        $this->assertSame([1, 2, 1, 1, 1], array_column($data['groups'], 'count'));
+        $this->assertSame(['Script', 'Editing', 'QC', 'Revision', 'Ready'], array_column($data['groups'], 'label'));
+    }
+
     private function insertContent(array $overrides = []): int
     {
         return (int) DB::table('contents')->insertGetId(array_merge([

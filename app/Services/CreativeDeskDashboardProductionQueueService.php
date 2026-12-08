@@ -7,6 +7,14 @@ use App\Support\CreativeDeskDashboardFilter;
 
 class CreativeDeskDashboardProductionQueueService
 {
+    private const PRODUCTION_GROUPS = [
+        'script' => ['Script', 'Skrip'],
+        'editing' => ['Shooting', 'Syuting', 'Editing'],
+        'qc' => ['QC'],
+        'revision' => ['Revision', 'Revisi'],
+        'upload' => ['Ready', 'Upload'],
+    ];
+
     public function __construct(private CreativeDeskDashboardRepository $repository) {}
 
     /**
@@ -18,9 +26,16 @@ class CreativeDeskDashboardProductionQueueService
     {
         $semantics = $this->repository->workflowOptionSemantics();
 
+        $productionSemantics = $semantics[CreativeDeskDashboardFilter::OPTION_KEY_STATUS] ?? [];
+        $postedIds = array_keys(array_filter($productionSemantics, fn ($value) => in_array($value, ['Posted', 'Tayang'], true)));
+
         $query = $this->repository
             ->contentsQuery($filter, dateColumn: null)
             ->whereNull('contents.published_date');
+
+        if ($postedIds !== []) {
+            $query->where(fn ($q) => $q->whereNull('contents.creative_status')->orWhereNotIn('contents.creative_status', $postedIds));
+        }
 
         // Group by workflow status tuple in SQL so unique content IDs are counted once without joining options/events.
         $buckets = $this->repository
@@ -58,7 +73,7 @@ class CreativeDeskDashboardProductionQueueService
 
         $mappedTotal = array_sum($counts);
 
-        return [
+        $result = [
             'filter' => $filter->toArray(),
             'date_basis' => 'upload_date',
             'date_basis_fallback' => 'created_date',
@@ -118,6 +133,17 @@ class CreativeDeskDashboardProductionQueueService
                 ],
             ],
         ];
+
+        // New status masters own the workflow; legacy tuples remain supported until migration.
+        if (array_intersect($productionSemantics, array_merge(...array_values(self::PRODUCTION_GROUPS))) !== []) {
+            foreach ($result['groups'] as &$group) {
+                $group['label'] = $group['key'] === 'editing' ? 'Editing' : self::PRODUCTION_GROUPS[$group['key']][0];
+                $group['criteria'] = ['creative_semantic' => self::PRODUCTION_GROUPS[$group['key']]];
+            }
+            unset($group);
+        }
+
+        return $result;
     }
 
     /**
@@ -125,6 +151,12 @@ class CreativeDeskDashboardProductionQueueService
      */
     private function classify(?string $scriptSemantic, ?string $creativeSemantic, ?string $qcSemantic): ?string
     {
+        foreach (self::PRODUCTION_GROUPS as $key => $values) {
+            if (in_array($creativeSemantic, $values, true)) {
+                return $key;
+            }
+        }
+
         if ($scriptSemantic === 'Ready' && $qcSemantic === 'Revisi' && in_array($creativeSemantic, ['Belum', 'Done'], true)) {
             return 'revision';
         }
