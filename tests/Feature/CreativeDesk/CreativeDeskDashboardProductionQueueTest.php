@@ -539,6 +539,62 @@ class CreativeDeskDashboardProductionQueueTest extends TestCase
     /**
      * @param  array<string, mixed>  $overrides
      */
+    public function test_reopened_production_reenters_queue_despite_retained_publication_date(): void
+    {
+        DB::table('options')->insert([
+            'id' => 'creative:revision_test', 'key' => 'creative', 'label' => 'Revision',
+            'semantic' => 'Revision', 'sort' => 90, 'archived' => false,
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+        DB::table('options')->insert([
+            'id' => 'creative:posted_test', 'key' => 'creative', 'label' => 'Posted',
+            'semantic' => 'Posted', 'sort' => 91, 'archived' => false,
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $id = $this->insertContent([
+            'creative_status' => 'creative:posted_test', 'published_date' => '2026-12-02',
+        ]);
+        $endpoint = self::ENDPOINT.'?month=2026-12';
+        $this->actingAs($this->admin)->getJson($endpoint)->assertOk()->assertJsonPath('data.total', 0);
+
+        DB::table('contents')->where('id', $id)->update(['creative_status' => 'creative:revision_test']);
+        $this->getJson($endpoint)->assertOk()
+            ->assertJsonPath('data.total', 1)->assertJsonPath('data.groups.3.count', 1);
+
+        DB::table('contents')->where('id', $id)->update(['archived' => true]);
+        $this->getJson($endpoint)->assertOk()->assertJsonPath('data.total', 0);
+
+        DB::table('contents')->where('id', $id)->update(['archived' => false, 'upload_date' => '2026-11-30']);
+        $this->getJson($endpoint)->assertOk()->assertJsonPath('data.total', 0);
+
+        DB::table('contents')->where('id', $id)->update([
+            'upload_date' => '2026-12-15', 'creative_status' => 'creative:posted_test',
+        ]);
+        $this->getJson($endpoint)->assertOk()->assertJsonPath('data.total', 0);
+    }
+
+    public function test_new_production_statuses_drive_queue_without_legacy_tuple_or_id_assumptions(): void
+    {
+        foreach (['Script', 'Shooting', 'Editing', 'QC', 'Revision', 'Ready', 'Posted', 'Unknown'] as $semantic) {
+            $id = 'creative:test_'.strtolower($semantic);
+            DB::table('options')->insert([
+                'id' => $id, 'key' => 'creative', 'label' => $semantic,
+                'semantic' => $semantic, 'sort' => 90, 'archived' => false,
+                'created_at' => now(), 'updated_at' => now(),
+            ]);
+            $this->insertContent(['creative_status' => $id]);
+        }
+
+        $data = $this->actingAs($this->admin)->getJson(self::ENDPOINT.'?month=2026-12')
+            ->assertOk()->json('data');
+
+        $this->assertSame(7, $data['total']);
+        $this->assertSame(6, $data['mapped_total']);
+        $this->assertSame(1, $data['unmapped_count']);
+        $this->assertSame([1, 2, 1, 1, 1], array_column($data['groups'], 'count'));
+        $this->assertSame(['Script', 'Editing', 'QC', 'Revision', 'Ready'], array_column($data['groups'], 'label'));
+    }
+
     private function insertContent(array $overrides = []): int
     {
         return (int) DB::table('contents')->insertGetId(array_merge([
