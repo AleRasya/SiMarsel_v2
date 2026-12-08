@@ -29,7 +29,10 @@ import {
 export function createKonten() {
     return {
         options: INITIAL_OPTIONS,
-        contents: INITIAL_CONTENTS.map((item) => structuredClone(item)),
+        contents: INITIAL_CONTENTS.map((item) => ({
+            ...structuredClone(item),
+            is_fixture: true,
+        })),
         filters: defaultFilters(),
         view: 'worksheet',
         uiState: 'success',
@@ -63,6 +66,8 @@ export function createKonten() {
         historyError: '',
         historyRequestToken: 0,
         workflowVersions: {},
+        recentRowId: null,
+        removingRowId: null,
         calendarYear: 2026,
         calendarMonth: 10,
         periodPreset: 'this_month',
@@ -338,7 +343,15 @@ export function createKonten() {
             return (this.workflowVersions[contentId] ?? 0) === version;
         },
 
+        isBackendContent(content) {
+            return Boolean(content && content.id !== null && content.id !== undefined && !content.is_fixture);
+        },
+
         async syncEditDeadlineFromBackend(contentId) {
+            const target = this.contents.find((item) => item.id === contentId);
+            if (!this.isBackendContent(target)) {
+                return;
+            }
             const version = this.bumpWorkflowVersion(contentId);
             try {
                 const workflowData = await fetchContentWorkflow(contentId);
@@ -384,6 +397,12 @@ export function createKonten() {
             }
             const requestToken = ++this.historyRequestToken;
             const version = this.bumpWorkflowVersion(contentId);
+            const target = this.contents.find((item) => item.id === contentId);
+            if (!this.isBackendContent(target)) {
+                this.historyState = 'success';
+                this.historyError = '';
+                return;
+            }
             this.historyState = 'loading';
             this.historyError = '';
 
@@ -590,6 +609,11 @@ export function createKonten() {
             if (!this.selectedContent || this.selectedContent.archived || this.deadlineSaving) {
                 return;
             }
+            if (!this.isBackendContent(this.selectedContent)) {
+                this.deadlineErrors = {};
+                this.deadlineSubmitError = 'Data contoh tidak dapat mengubah deadline di server. Gunakan konten dari backend.';
+                return;
+            }
             const validation = validateDeadlineChange(
                 this.selectedContent.upload_date,
                 this.deadlineDraftDate,
@@ -749,10 +773,38 @@ export function createKonten() {
             this.formDirty = true;
         },
 
+        highlightNewRow(id) {
+            this.recentRowId = id;
+            setTimeout(() => {
+                if (this.recentRowId === id) {
+                    this.recentRowId = null;
+                }
+            }, 900);
+        },
+
+        removeRowWithAnimation(kind, rowId) {
+            if (!rowId) {
+                return;
+            }
+            this.removingRowId = rowId;
+            setTimeout(() => {
+                const list = kind === 'stage' ? this.form.video.stages : this.form.carousel.slides;
+                const idx = list.findIndex((item) => item.id === rowId);
+                if (idx !== -1) {
+                    list.splice(idx, 1);
+                    this.formDirty = true;
+                }
+                if (this.removingRowId === rowId) {
+                    this.removingRowId = null;
+                }
+            }, 180);
+        },
+
         addVideoStage() {
             const count = this.form.video.stages.length;
+            const id = `stage-${Date.now()}`;
             this.form.video.stages.push({
-                id: `stage-${Date.now()}`,
+                id,
                 label: `Tahapan ${count}`,
                 script: '',
                 footage_mode: 'link',
@@ -763,23 +815,26 @@ export function createKonten() {
                 editing_note: '',
             });
             this.formDirty = true;
+            this.highlightNewRow(id);
         },
 
         addCarouselSlide() {
             const count = this.form.carousel.slides.length;
+            const id = `slide-${Date.now()}`;
             this.form.carousel.slides.push({
-                id: `slide-${Date.now()}`,
+                id,
                 label: `Slide ${count}`,
                 text: '',
                 visual_note: '',
             });
             this.formDirty = true;
+            this.highlightNewRow(id);
         },
 
         requestDeleteRow(kind, index) {
             const list = kind === 'stage' ? this.form.video.stages : this.form.carousel.slides;
             const row = list[index];
-            if (!row) {
+            if (!row || this.removingRowId === row.id) {
                 return;
             }
             const hasContent = kind === 'stage'
@@ -787,22 +842,21 @@ export function createKonten() {
                 : Boolean(String(row.text ?? '').trim() || String(row.visual_note ?? '').trim());
 
             if (hasContent) {
-                this.pendingRowDelete = { kind, index, label: row.label };
+                this.pendingRowDelete = { kind, index, id: row.id, label: row.label };
                 return;
             }
-            list.splice(index, 1);
-            this.formDirty = true;
+            this.removeRowWithAnimation(kind, row.id);
         },
 
         confirmDeleteRow() {
             if (!this.pendingRowDelete) {
                 return;
             }
-            const { kind, index } = this.pendingRowDelete;
-            const list = kind === 'stage' ? this.form.video.stages : this.form.carousel.slides;
-            list.splice(index, 1);
+            const { kind, id, index } = this.pendingRowDelete;
             this.pendingRowDelete = null;
-            this.formDirty = true;
+            const list = kind === 'stage' ? this.form.video.stages : this.form.carousel.slides;
+            const rowId = id ?? list[index]?.id;
+            this.removeRowWithAnimation(kind, rowId);
         },
 
         async submitForm() {
@@ -841,6 +895,11 @@ export function createKonten() {
                 let workflowData = null;
 
                 if (deadlineChanged) {
+                    if (!this.isBackendContent(previous)) {
+                        this.saving = false;
+                        this.formSubmitError = 'Data contoh tidak dapat mengubah deadline di server. Gunakan konten dari backend.';
+                        return;
+                    }
                     try {
                         const response = await updateContentDeadline(previous.id, {
                             currentUploadDate: previous.upload_date,
@@ -902,11 +961,17 @@ export function createKonten() {
                 return;
             }
 
+            this.historyRequestToken += 1;
+            if (this.selectedId !== null) {
+                this.bumpWorkflowVersion(this.selectedId);
+            }
+
             setTimeout(() => {
                 const nextId = Math.max(0, ...this.contents.map((item) => item.id)) + 1;
                 const prefix = payload.type === 'Video' ? 'V' : payload.type === 'Carousel' ? 'C' : 'S';
                 const created = {
                     id: nextId,
+                    is_fixture: true,
                     code: `#${prefix}-${String(nextId + 14).padStart(3, '0')}`,
                     type_no: nextId + 14,
                     created_date: '2026-11-30',
@@ -927,6 +992,10 @@ export function createKonten() {
                 };
                 this.contents.unshift(created);
                 this.selectedId = created.id;
+                this.historyRequestToken += 1;
+                this.bumpWorkflowVersion(created.id);
+                this.historyState = 'success';
+                this.historyError = '';
                 showToast({ title: 'Konten tersimpan', text: 'Konten baru ditambahkan ke daftar Worksheet.' });
 
                 this.saving = false;

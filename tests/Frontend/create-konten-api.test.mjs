@@ -311,6 +311,7 @@ test('stale GET /workflow from openDetail is ignored after PATCH /deadline succe
     });
 
     const vmState = createKonten();
+    vmState.contents[0].is_fixture = false;
     vmState.contents[0].upload_date = '2026-12-10';
 
     // Start Detail load (GET #1 is held)
@@ -398,6 +399,7 @@ test('stale GET /workflow from syncEditDeadlineFromBackend is ignored after subm
     });
 
     const vmState = createKonten();
+    vmState.contents[0].is_fixture = false;
     vmState.contents[0].upload_date = '2026-12-10';
 
     // Open Edit -> triggers syncEditDeadlineFromBackend (GET held)
@@ -460,19 +462,30 @@ test('mergeWorkflowDeadlineState classifies past, today, upcoming, none, Ready, 
     assert.equal(readyPast.deadline_state, 'overdue');
     assert.equal(readyPast.deadline_note, 'Lewat 6 hari');
 
-    // 3. Posted (published_date set or creative:7) exits deadline monitoring even if upload_date is in the past (#198)
-    const postedByDate = mergeWorkflowDeadlineState(
-        { ...baseUnpublished, published_date: '2026-12-02' },
-        { upload_date: '2026-12-01', deadline_history: [] },
-        '2026-12-07',
+    // 3. Posted -> Revision (creative:5) with published_date/url still stored returns to Overdue (#198)
+    const revertedToRevision = mergeWorkflowDeadlineState(
+        { ...baseUnpublished, creative_status: 'creative:5', published_date: '2026-12-02', published_url: 'https://example.com/post' },
+        { upload_date: '2026-12-01', creative_status: 'creative:5', deadline_history: [] },
+        '2026-12-08',
     );
-    assert.equal(postedByDate.deadline_state, 'done');
-    assert.equal(postedByDate.deadline_note, 'Selesai tayang');
+    assert.equal(revertedToRevision.creative_status, 'creative:5');
+    assert.equal(revertedToRevision.deadline_state, 'overdue');
+    assert.equal(revertedToRevision.deadline_note, 'Lewat 7 hari');
 
+    // 4. Ready (creative:6, unpublished) past deadline stays Overdue (#198)
+    const readyPastDec8 = mergeWorkflowDeadlineState(
+        { ...baseUnpublished, creative_status: 'creative:6' },
+        { upload_date: '2026-12-01', creative_status: 'creative:6', deadline_history: [] },
+        '2026-12-08',
+    );
+    assert.equal(readyPastDec8.deadline_state, 'overdue');
+    assert.equal(readyPastDec8.deadline_note, 'Lewat 7 hari');
+
+    // 5. Posted again (creative:7) exits deadline monitoring even if upload_date is in the past (#198)
     const postedByStatus = mergeWorkflowDeadlineState(
-        { ...baseUnpublished, creative_status: 'creative:7' },
+        { ...baseUnpublished, creative_status: 'creative:7', published_date: '2026-12-02' },
         { upload_date: '2026-12-01', creative_status: 'creative:7', deadline_history: [] },
-        '2026-12-07',
+        '2026-12-08',
     );
     assert.equal(postedByStatus.deadline_state, 'done');
     assert.equal(postedByStatus.deadline_note, 'Selesai tayang');
@@ -507,4 +520,85 @@ test('mergeWorkflowDeadlineState classifies past, today, upcoming, none, Ready, 
 
     // 8. UTC Dec 31 18:00Z is already 2027-01-01 01:00 in Asia/Jakarta (WIB)
     assert.equal(getTodayWibDate(new Date('2026-12-31T18:00:00Z')), '2027-01-01');
+});
+
+test('fixture contents from INITIAL_CONTENTS cannot mutate backend deadline via saveDeadlineChange or submitForm', async () => {
+    const fetchCalls = [];
+    const { createKonten } = await loadCreateKontenModule(async (url, options = {}) => {
+        fetchCalls.push({ url, options });
+        return { ok: true, status: 200, json: async () => ({ data: null }) };
+    });
+
+    const vmState = createKonten();
+    assert.equal(vmState.contents[0].id, 1);
+    assert.equal(vmState.contents[0].is_fixture, true);
+
+    // 1. openDetail & saveDeadlineChange on fixture ID=1 must not send GET/PATCH to server
+    vmState.openDetail(1);
+    assert.equal(vmState.historyState, 'success');
+    vmState.openDeadlineModal();
+    vmState.deadlineDraftDate = '2026-12-15';
+    vmState.deadlineDraftReason = 'Tes ubah fixture';
+    await vmState.saveDeadlineChange();
+
+    assert.equal(fetchCalls.length, 0);
+    assert.match(vmState.deadlineSubmitError, /Data contoh tidak dapat mengubah deadline di server/);
+
+    // 2. openEdit & submitForm with deadline change on fixture ID=1 must not send GET/PATCH to server
+    vmState.openEdit(vmState.contents[0]);
+    vmState.pickFormDeadline('2026-12-16');
+    vmState.form.deadline_reason = 'Tes edit fixture';
+    await vmState.submitForm();
+
+    assert.equal(fetchCalls.length, 0);
+    assert.match(vmState.formSubmitError, /Data contoh tidak dapat mengubah deadline di server/);
+});
+
+test('create flow resets prior History error and invalidates pending History request from previous content', async () => {
+    const pendingHistoryGet = createDeferred();
+
+    const { createKonten } = await loadCreateKontenModule(async (url) => {
+        if (url.endsWith('/workflow')) {
+            return pendingHistoryGet.promise;
+        }
+        return { ok: true, status: 200, json: async () => ({ data: null }) };
+    });
+
+    const vmState = createKonten();
+    vmState.contents[0].is_fixture = false;
+
+    // Case A: Prior content had an error in History, then user creates a new content
+    vmState.selectedId = 1;
+    vmState.historyState = 'error';
+    vmState.historyError = 'Gagal memuat riwayat dari konten sebelumnya.';
+
+    vmState.openCreate();
+    vmState.form.app = 'app:1';
+    vmState.form.title = 'Konten Baru Setelah Error';
+    await vmState.submitForm();
+    await new Promise((r) => setTimeout(r, 250));
+
+    assert.equal(vmState.view, 'detail');
+    assert.equal(vmState.historyState, 'success');
+    assert.equal(vmState.historyError, '');
+
+    // Case B: Prior content has a pending GET /workflow that rejects after Create opens Detail
+    vmState.openDetail(1);
+    assert.equal(vmState.historyState, 'loading');
+
+    vmState.openCreate();
+    vmState.form.app = 'app:1';
+    vmState.form.title = 'Konten Baru Saat Request Lama Tertunda';
+    await vmState.submitForm();
+    await new Promise((r) => setTimeout(r, 250));
+
+    assert.equal(vmState.view, 'detail');
+    assert.equal(vmState.historyState, 'success');
+    assert.equal(vmState.historyError, '');
+
+    pendingHistoryGet.reject(new Error('Network error dari konten lama'));
+    await new Promise((r) => setTimeout(r, 30));
+
+    assert.equal(vmState.historyState, 'success');
+    assert.equal(vmState.historyError, '');
 });

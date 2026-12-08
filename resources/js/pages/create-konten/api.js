@@ -55,15 +55,17 @@ export function mergeWorkflowDeadlineState(existingContent, workflowData, refere
         : [];
 
     const nextUploadDate = workflowData.upload_date ?? null;
+    const nextCreativeStatus = workflowData.creative_status ?? existingContent.creative_status;
     const isPosted = isContentPosted({
         ...existingContent,
-        creative_status: workflowData.creative_status ?? existingContent.creative_status,
+        creative_status: nextCreativeStatus,
     });
     const deadlineMeta = computeDeadlineMeta(nextUploadDate, referenceDate, { isPosted });
 
     return {
         ...existingContent,
         archived: typeof workflowData.archived === 'boolean' ? workflowData.archived : existingContent.archived,
+        creative_status: nextCreativeStatus,
         upload_date: nextUploadDate,
         deadline_state: deadlineMeta.deadline_state,
         deadline_note: deadlineMeta.deadline_note,

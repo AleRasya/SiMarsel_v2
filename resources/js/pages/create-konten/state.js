@@ -477,7 +477,10 @@ export function getTodayWibDate(now = new Date()) {
 }
 
 export function isContentPosted(content) {
-    return Boolean(content && (content.published_date || content.published_url || content.creative_status === 'creative:7'));
+    if (!content) {
+        return false;
+    }
+    return content.creative_status === 'creative:7';
 }
 
 export function computeDeadlineMeta(isoDate, referenceDate = getTodayWibDate(), options = {}) {

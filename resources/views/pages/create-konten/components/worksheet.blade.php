@@ -65,7 +65,7 @@
         :class="darkMode ? 'border-tile-line bg-[#18212B]' : 'border-tile-line bg-[#F0F4F8]'"
     >
         {{-- Row 1: Segmented Type + Search + Apps + Period --}}
-        <div class="flex flex-wrap items-center gap-2.5">
+        <div class="flex flex-wrap items-center gap-2.5 max-sm:relative">
             <div
                 class="inline-flex rounded-full border p-1"
                 :class="darkMode ? 'border-tile-line bg-[#151B22]' : 'border-tile-line bg-white'"
@@ -160,7 +160,7 @@
             </div>
 
             {{-- Custom Popover: Periode WIB (FigCraft Bar Filter Style) --}}
-            <div class="relative" @click.outside="if (openMenu === 'period') openMenu = null">
+            <div class="sm:relative" @click.outside="if (openMenu === 'period') openMenu = null">
                 <button
                     type="button"
                     @click="toggleMenu('period')"
@@ -187,12 +187,12 @@
                     x-transition:leave="transition ease-in duration-100 origin-top-right"
                     x-transition:leave-start="opacity-100 scale-100 translate-y-0"
                     x-transition:leave-end="opacity-0 scale-[0.96] -translate-y-1"
-                    class="absolute right-0 z-40 mt-2 w-[360px] max-w-[92vw] overflow-hidden rounded-2xl border shadow-[0_16px_40px_rgba(23,33,43,0.16)]"
+                    class="absolute right-0 z-40 mt-2 w-[360px] max-w-[92vw] overflow-hidden rounded-2xl border shadow-[0_16px_40px_rgba(23,33,43,0.16)] max-sm:left-0 max-sm:right-0 max-sm:w-full max-sm:max-w-none"
                     :class="darkMode ? 'border-tile-line bg-[#151B22]' : 'border-tile-line bg-white'"
                 >
-                    <div class="grid grid-cols-[136px_minmax(0,1fr)]">
+                    <div class="grid grid-cols-1 sm:grid-cols-[136px_minmax(0,1fr)]">
                         {{-- Presets --}}
-                        <div class="space-y-1 border-r p-2.5" :class="darkMode ? 'border-[#26303A]' : 'border-[#EEF1F4]'">
+                        <div class="grid grid-cols-2 gap-1 border-b p-2.5 sm:block sm:space-y-1 sm:border-r sm:border-b-0" :class="darkMode ? 'border-[#26303A]' : 'border-[#EEF1F4]'">
                             <template x-for="preset in periodPresets" :key="preset.id">
                                 <button
                                     type="button"
@@ -247,7 +247,7 @@
         </div>
 
         {{-- Row 2: Secondary Custom Popover Filters + Reset --}}
-        <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center justify-between gap-2 max-sm:relative">
             <div class="flex flex-wrap items-center gap-2">
                 {{-- Status Produksi Popover --}}
                 <div class="relative" @click.outside="if (openMenu === 'status') openMenu = null">
@@ -302,7 +302,7 @@
                 </div>
 
                 {{-- Editor Popover --}}
-                <div class="relative" @click.outside="if (openMenu === 'editor') openMenu = null">
+                <div class="sm:relative" @click.outside="if (openMenu === 'editor') openMenu = null">
                     <button
                         type="button"
                         @click="toggleMenu('editor')"
@@ -327,7 +327,7 @@
                         x-transition:leave="transition ease-in duration-100 origin-top-left"
                         x-transition:leave-start="opacity-100 scale-100 translate-y-0"
                         x-transition:leave-end="opacity-0 scale-[0.96] -translate-y-1"
-                        class="absolute left-0 z-40 mt-1.5 w-56 rounded-xl border p-1.5 shadow-[0_12px_32px_rgba(23,33,43,0.14)]"
+                        class="absolute left-0 z-40 mt-1.5 w-56 rounded-xl border p-1.5 shadow-[0_12px_32px_rgba(23,33,43,0.14)] max-sm:right-0 max-sm:w-auto"
                         :class="darkMode ? 'border-tile-line bg-[#151B22]' : 'border-tile-line bg-white'"
                     >
                         <button
