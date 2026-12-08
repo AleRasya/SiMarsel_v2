@@ -18,7 +18,7 @@ class CreativeDeskDashboardProductionQueueService
     public function __construct(private CreativeDeskDashboardRepository $repository) {}
 
     /**
-     * Group active unpublished contents into Skrip, Editing, QC, Revisi, and Upload without double-counting.
+     * Group active production statuses, retaining the legacy unpublished workflow until migration.
      *
      * @return array<string, mixed>
      */
@@ -29,9 +29,19 @@ class CreativeDeskDashboardProductionQueueService
         $productionSemantics = $semantics[CreativeDeskDashboardFilter::OPTION_KEY_STATUS] ?? [];
         $postedIds = array_keys(array_filter($productionSemantics, fn ($value) => in_array($value, ['Posted', 'Tayang'], true)));
 
+        $activeStatusIds = array_keys(array_filter(
+            $productionSemantics,
+            fn ($value) => in_array($value, array_merge(...array_values(self::PRODUCTION_GROUPS)), true),
+        ));
+
         $query = $this->repository
             ->contentsQuery($filter, dateColumn: null)
-            ->whereNull('contents.published_date');
+            ->where(function ($query) use ($activeStatusIds) {
+                $query->whereNull('contents.published_date');
+                if ($activeStatusIds !== []) {
+                    $query->orWhereIn('contents.creative_status', $activeStatusIds);
+                }
+            });
 
         if ($postedIds !== []) {
             $query->where(fn ($q) => $q->whereNull('contents.creative_status')->orWhereNotIn('contents.creative_status', $postedIds));
