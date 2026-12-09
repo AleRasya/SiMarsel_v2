@@ -302,7 +302,8 @@ class WorksheetContentTest extends TestCase
             ->assertJsonPath('data.sheet.concept', 'Vertikal 9:16')
             ->assertJsonCount(1, 'data.assignment_history')
             ->assertJsonCount(1, 'data.deadline_history')
-            ->assertJsonCount(1, 'data.creative_status_history');
+            ->assertJsonCount(1, 'data.creative_status_history')
+            ->assertJsonCount(0, 'data.published_date_history');
 
         // Archived content remains readable (200 OK).
         $this->getJson(self::ENDPOINT."/{$archived->id}")
@@ -312,6 +313,38 @@ class WorksheetContentTest extends TestCase
 
         $this->getJson(self::ENDPOINT.'/999999')
             ->assertNotFound();
+    }
+
+    public function test_detail_includes_published_date_history_for_corrections_and_keeps_existing_histories(): void
+    {
+        $content = Content::factory()->create(['creative_status' => 'creative:6']);
+        $patch = fn (array $payload) => $this->actingAs($this->user)
+            ->patchJson(self::ENDPOINT."/{$content->id}/creative-status", $payload)
+            ->assertOk();
+
+        $this->travelTo(CarbonImmutable::create(2026, 12, 9, 10, 0, 0, 'Asia/Jakarta'));
+        $patch(['creative_status' => 'creative:7', 'published_date' => '2026-12-05']);
+
+        $this->travelTo(CarbonImmutable::create(2026, 12, 9, 11, 0, 0, 'Asia/Jakarta'));
+        $patch(['creative_status' => 'creative:7', 'published_date' => '2026-12-09']);
+
+        $this->getJson(self::ENDPOINT."/{$content->id}")
+            ->assertOk()
+            ->assertJsonPath('data.published_date', '2026-12-09')
+            ->assertJsonCount(2, 'data.published_date_history')
+            ->assertJsonPath('data.published_date_history.0.field', 'published_date')
+            ->assertJsonPath('data.published_date_history.0.from_value', '2026-12-05')
+            ->assertJsonPath('data.published_date_history.0.to_value', '2026-12-09')
+            ->assertJsonPath('data.published_date_history.0.user_id', $this->user->id)
+            ->assertJsonPath('data.published_date_history.0.actor_fullname', 'Nadia Marketing')
+            ->assertJsonPath('data.published_date_history.0.at', CarbonImmutable::create(2026, 12, 9, 11, 0, 0, 'Asia/Jakarta')->toIso8601String())
+            ->assertJsonPath('data.published_date_history.1.from_value', null)
+            ->assertJsonPath('data.published_date_history.1.to_value', '2026-12-05')
+            ->assertJsonCount(1, 'data.creative_status_history');
+
+        $this->patchJson(self::ENDPOINT."/{$content->id}", ['title' => 'Judul Baru'])
+            ->assertOk()
+            ->assertJsonCount(2, 'data.published_date_history');
     }
 
     public function test_store_creates_video_carousel_and_singlepost_with_type_isolated_validation(): void

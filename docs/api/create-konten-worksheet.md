@@ -26,7 +26,7 @@ Audit sebelum implementasi pada backend dan UI Worksheet FE di upstream:
    - Pembuat konten harus berwenang menetapkan status awal tersebut menurut `ContentPolicy::changeCreativeStatus()`: Marketing, Admin, dan Manager bebas; Creative (termasuk Supervisor) sampai `QC`; divisi lain `403`. Divisi dikenali dari `code_division` (`MKT`/`CRT`).
    - Setiap perubahan `script_status` (Create maupun Update) memanggil `ContentWorkflowService::syncScriptReadyAt()`: `script_ready_at` terisi sekali saat status skrip ber-semantic `Ready` dan dikosongkan saat keluar dari `Ready`.
 5. **Nomor konten (`type_no`):** opsional (`nullable`, integer >= 1) dan divalidasi unik per `(type, type_no)` mengikuti unique index `contents_type_no_unique`.
-6. **Detail & Riwayat (`GET /contents/{content}`):** membaca konten aktif maupun arsip (`200 OK`) dan memuat `assignment_history`, `deadline_history`, serta `creative_status_history` langsung melalui `ContentWorkflowService::show()` dan `ContentWorkflowResource` tanpa membuat mekanisme History baru.
+6. **Detail & Riwayat (`GET /contents/{content}`):** membaca konten aktif maupun arsip (`200 OK`) dan memuat `assignment_history`, `deadline_history`, `creative_status_history`, serta `published_date_history` (koreksi tanggal publikasi: `from_value`, `to_value`, `user_id`, `actor_fullname`, `at`; terbaru lebih dulu; `[]` bila belum ada koreksi) langsung melalui `ContentWorkflowService::show()` dan `ContentWorkflowResource` tanpa membuat mekanisme History baru.
 
 ## 3. Daftar Endpoint
 
@@ -127,7 +127,7 @@ Request (`Video`):
 }
 ```
 
-Response: `201 Created` dengan `WorksheetContentDetailResource` (menyertakan seluruh relasi opsi, `pic`, `pic_division`, `talent`, `sheet`, serta `assignment_history`, `deadline_history`, `creative_status_history`).
+Response: `201 Created` dengan `WorksheetContentDetailResource` (menyertakan seluruh relasi opsi, `pic`, `pic_division`, `talent`, `sheet`, serta `assignment_history`, `deadline_history`, `creative_status_history`, `published_date_history`).
 
 ### 5.3 `PATCH /api/creative-desk/contents/{content}`
 
@@ -158,3 +158,4 @@ Response: `200 OK` dengan `WorksheetContentDetailResource` terbaru; field di lua
 - Edit Konten tidak dapat mengubah PIC; `PATCH /pic` menolak perubahan PIC saat `Posted` dan data PIC tetap.
 - `production_start_date` pada Create/Update beserta `script_due_date`/`script_late`, serta siklus `script_ready_at` (terisi sekali, dikosongkan saat keluar dari `Ready`).
 - Create menolak status awal `Ready`/`Posted` (`422`), Creative boleh membuat sampai `QC`, dan divisi `OPS` (meski bernama mirip Marketing) ditolak `403`.
+- Detail memuat `published_date_history`: koreksi tanggal publikasi 5 → 9 Desember menampilkan tanggal lama, tanggal baru, pelaku, dan waktu perubahan (terbaru dulu), `[]` bila belum ada koreksi, dan riwayat tetap utuh setelah Edit Konten.

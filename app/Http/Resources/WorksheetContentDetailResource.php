@@ -20,6 +20,7 @@ class WorksheetContentDetailResource extends WorksheetContentResource
             'assignment_history' => $workflow['assignment_history'],
             'deadline_history' => $workflow['deadline_history'],
             'creative_status_history' => $workflow['creative_status_history'],
+            'published_date_history' => $workflow['published_date_history'],
         ];
     }
 }
