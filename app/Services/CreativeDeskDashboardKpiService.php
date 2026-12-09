@@ -25,7 +25,7 @@ class CreativeDeskDashboardKpiService
     }
 
     /**
-     * Summarize allocated target (calendar_plan_divisions) and Posted credit realization per Creative/Marketing division.
+     * Summarize allocated target (calendar_plan_divisions) and Posted realization per Creative/Marketing division from contents.pic_division_id.
      *
      * @return list<array<string, mixed>>
      */
@@ -65,10 +65,10 @@ class CreativeDeskDashboardKpiService
             $realizationsByDivision = $this->repository
                 ->contentsForKpiQuery($filter, dateColumn: 'upload_date')
                 ->whereIn('contents.creative_status', $postedIds)
-                ->whereIn('contents.credited_division_id', $eligibleIds)
-                ->select('contents.credited_division_id as division_id')
+                ->whereIn('contents.pic_division_id', $eligibleIds)
+                ->select('contents.pic_division_id as division_id')
                 ->selectRaw('COUNT(DISTINCT contents.id) as total')
-                ->groupBy('contents.credited_division_id')
+                ->groupBy('contents.pic_division_id')
                 ->pluck('total', 'division_id')
                 ->map(fn ($count): int => (int) $count)
                 ->all();
@@ -163,11 +163,11 @@ class CreativeDeskDashboardKpiService
 
         if ($postedIds !== [] && $kpiTypeByDivisionId !== []) {
             $realizationRows = $this->repository
-                ->contentsForKpiQuery($filter, dateColumn: 'upload_date', staffColumn: 'credited_account_id')
+                ->contentsForKpiQuery($filter, dateColumn: 'upload_date', staffColumn: 'pic_account_id')
                 ->whereIn('contents.creative_status', $postedIds)
-                ->select(['contents.credited_account_id as account_id', 'contents.credited_division_id as division_id'])
+                ->select(['contents.pic_account_id as account_id', 'contents.pic_division_id as division_id'])
                 ->selectRaw('COUNT(DISTINCT contents.id) as total')
-                ->groupBy('contents.credited_account_id', 'contents.credited_division_id')
+                ->groupBy('contents.pic_account_id', 'contents.pic_division_id')
                 ->get();
 
             foreach ($realizationRows as $row) {

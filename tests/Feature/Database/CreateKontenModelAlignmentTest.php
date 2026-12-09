@@ -112,8 +112,6 @@ class CreateKontenModelAlignmentTest extends TestCase
             'marketing_user_id' => $this->marketingAccount->id,
             'pic_account_id' => $this->picAccount->id,
             'pic_division_id' => $this->picAccount->division_id,
-            'credited_account_id' => $this->picAccount->id,
-            'credited_division_id' => $this->picAccount->division_id,
             'published_by' => $this->publisherAccount->id,
             'script_ready_at' => '2026-12-01 09:00:00',
             'talent_done_at' => '2026-12-02 10:30:00',
@@ -155,8 +153,6 @@ class CreateKontenModelAlignmentTest extends TestCase
             'marketingUser',
             'pic',
             'picDivision',
-            'creditedAccount',
-            'creditedDivision',
             'publisher',
             'events.actor',
         ])->findOrFail($content->id);
@@ -171,8 +167,6 @@ class CreateKontenModelAlignmentTest extends TestCase
         $this->assertSame($this->marketingAccount->id, $loaded->marketingUser->id);
         $this->assertSame($this->picAccount->id, $loaded->pic->id);
         $this->assertSame($this->picAccount->division_id, $loaded->picDivision->id);
-        $this->assertSame($this->picAccount->id, $loaded->creditedAccount->id);
-        $this->assertSame($this->picAccount->division_id, $loaded->creditedDivision->id);
         $this->assertSame($this->publisherAccount->id, $loaded->publisher->id);
 
         $this->assertSame([$newerEvent->id, $olderEvent->id], $loaded->events->pluck('id')->all());
@@ -210,8 +204,6 @@ class CreateKontenModelAlignmentTest extends TestCase
             'marketing_user_id' => null,
             'pic_account_id' => null,
             'pic_division_id' => null,
-            'credited_account_id' => null,
-            'credited_division_id' => null,
             'published_by' => null,
             'published_date' => null,
         ]);
@@ -225,8 +217,6 @@ class CreateKontenModelAlignmentTest extends TestCase
         $this->assertNull($loaded->marketingUser);
         $this->assertNull($loaded->pic);
         $this->assertNull($loaded->picDivision);
-        $this->assertNull($loaded->creditedAccount);
-        $this->assertNull($loaded->creditedDivision);
         $this->assertNull($loaded->publisher);
         $this->assertCount(0, $loaded->events);
 

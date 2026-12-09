@@ -41,25 +41,6 @@ class ContentWorkflowResource extends JsonResource
                     'name' => $this->pic->division->name,
                 ] : null,
             ] : null,
-            'credited_division_id' => $this->credited_division_id,
-            'credited_division' => $this->creditedDivision !== null ? [
-                'id' => $this->creditedDivision->id,
-                'code_division' => $this->creditedDivision->code_division,
-                'name' => $this->creditedDivision->name,
-            ] : null,
-            'credited_account_id' => $this->credited_account_id,
-            'credited_account' => $this->creditedAccount !== null ? [
-                'id' => $this->creditedAccount->id,
-                'fullname' => $this->creditedAccount->fullname,
-                'username' => $this->creditedAccount->username,
-                'is_active' => (bool) $this->creditedAccount->is_active,
-                'division_id' => $this->creditedAccount->division_id,
-                'division' => $this->creditedAccount->division !== null ? [
-                    'id' => $this->creditedAccount->division->id,
-                    'code_division' => $this->creditedAccount->division->code_division,
-                    'name' => $this->creditedAccount->division->name,
-                ] : null,
-            ] : null,
             'talent_name' => $this->talent_name,
             'talent' => $this->talentNameOption !== null ? [
                 'id' => $this->talentNameOption->id,

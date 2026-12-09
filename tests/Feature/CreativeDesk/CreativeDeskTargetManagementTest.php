@@ -450,7 +450,7 @@ class CreativeDeskTargetManagementTest extends TestCase
 
     public function test_kpi_dashboard_divisions_summarizes_division_targets_and_posted_realizations_including_overachievement(): void
     {
-        // (i) divisions summarizes calendar_plan_divisions target vs Posted credited_division_id realization (archived included, >100% allowed).
+        // (i) divisions summarizes calendar_plan_divisions target vs Posted pic_division_id realization (archived included, >100% allowed).
         $this->actingAs($this->marketingSupervisor)
             ->putJson(self::SHARED_ENDPOINT, [
                 'app' => 'app:1',
@@ -472,8 +472,6 @@ class CreativeDeskTargetManagementTest extends TestCase
                 'creative_status' => 'creative:7',
                 'pic_account_id' => $this->creativeStaff->id,
                 'pic_division_id' => $this->creativeDivision->id,
-                'credited_account_id' => $this->creativeStaff->id,
-                'credited_division_id' => $this->creativeDivision->id,
                 'archived' => $archived,
             ]);
         }
@@ -486,8 +484,6 @@ class CreativeDeskTargetManagementTest extends TestCase
             'creative_status' => 'creative:7',
             'pic_account_id' => $this->marketingStaff->id,
             'pic_division_id' => $this->marketingDivision->id,
-            'credited_account_id' => $this->marketingStaff->id,
-            'credited_division_id' => $this->marketingDivision->id,
         ]);
         Content::factory()->create([
             'app' => 'app:1',
@@ -580,8 +576,6 @@ class CreativeDeskTargetManagementTest extends TestCase
             'creative_status' => 'creative:7',
             'pic_account_id' => $this->creativeStaff->id,
             'pic_division_id' => $this->creativeDivision->id,
-            'credited_account_id' => $this->creativeStaff->id,
-            'credited_division_id' => $this->creativeDivision->id,
         ]);
 
         $data = $this->actingAs($this->creativeStaff)

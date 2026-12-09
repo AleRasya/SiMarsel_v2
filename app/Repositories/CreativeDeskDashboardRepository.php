@@ -40,7 +40,7 @@ class CreativeDeskDashboardRepository
     /**
      * @var list<string>
      */
-    private const CONTENT_STAFF_COLUMNS = ['credited_account_id'];
+    private const CONTENT_STAFF_COLUMNS = ['pic_account_id'];
 
     private const POSTED_STATUS_SEMANTIC = 'Posted';
 
@@ -88,7 +88,7 @@ class CreativeDeskDashboardRepository
     }
 
     /**
-     * Active accounts plus inactive accounts that have history in contents.pic_account_id or contents.credited_account_id.
+     * Active accounts plus inactive accounts that have history in contents.pic_account_id.
      *
      * @return Collection<int, object>
      */
@@ -110,10 +110,7 @@ class CreativeDeskDashboardRepository
                     ->orWhereExists(function (Builder $sub) {
                         $sub->selectRaw('1')
                             ->from('contents')
-                            ->where(function (Builder $w) {
-                                $w->whereColumn('contents.pic_account_id', 'accounts.id')
-                                    ->orWhereColumn('contents.credited_account_id', 'accounts.id');
-                            });
+                            ->whereColumn('contents.pic_account_id', 'accounts.id');
                     });
             })
             ->orderBy('accounts.fullname')
@@ -353,7 +350,7 @@ class CreativeDeskDashboardRepository
     /**
      * Filtered base query for KPI realization on contents without creative_status distortion.
      * Includes archived Posted contents, requires non-null $dateColumn in period, and when $staffColumn
-     * is given, applies pic_ids and division_ids to the credit snapshot columns.
+     * is given, applies pic_ids and division_ids to contents.pic_account_id and contents.pic_division_id.
      */
     public function contentsForKpiQuery(
         CreativeDeskDashboardFilter $filter,
@@ -376,9 +373,9 @@ class CreativeDeskDashboardRepository
 
             $qualifiedStaff = "contents.{$staffColumn}";
             $query->whereNotNull($qualifiedStaff)
-                ->whereNotNull('contents.credited_division_id')
+                ->whereNotNull('contents.pic_division_id')
                 ->when($filter->picIds !== [], fn (Builder $q) => $q->whereIn($qualifiedStaff, $filter->picIds))
-                ->when($filter->divisionIds !== [], fn (Builder $q) => $q->whereIn('contents.credited_division_id', $filter->divisionIds));
+                ->when($filter->divisionIds !== [], fn (Builder $q) => $q->whereIn('contents.pic_division_id', $filter->divisionIds));
         }
 
         return $query;

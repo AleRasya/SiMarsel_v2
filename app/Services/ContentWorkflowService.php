@@ -86,9 +86,10 @@ class ContentWorkflowService
         return DB::transaction(function () use ($content, $picDivisionId, $picAccountId, $actor): Content {
             $locked = Content::query()->lockForUpdate()->findOrFail($content->id);
             $this->assertNotArchived($locked);
+            $this->assertPicChangeAllowed($locked, $picDivisionId, $picAccountId);
 
-            $previousDivisionId = $locked->pic_division_id;
-            $previousPicId = $locked->pic_account_id;
+            $previousDivisionId = $locked->pic_division_id === null ? null : (int) $locked->pic_division_id;
+            $previousPicId = $locked->pic_account_id === null ? null : (int) $locked->pic_account_id;
 
             if ($previousDivisionId !== $picDivisionId || $previousPicId !== $picAccountId) {
                 $locked->forceFill([
@@ -111,6 +112,27 @@ class ContentWorkflowService
 
             return $this->loadWorkflowRelations($locked->fresh());
         });
+    }
+
+    /**
+     * Prevent PIC or PIC division changes while the content is in Posted status.
+     */
+    public function assertPicChangeAllowed(Content $locked, ?int $picDivisionId, ?int $picAccountId): void
+    {
+        $previousDivisionId = $locked->pic_division_id === null ? null : (int) $locked->pic_division_id;
+        $previousPicId = $locked->pic_account_id === null ? null : (int) $locked->pic_account_id;
+
+        if ($previousDivisionId === $picDivisionId && $previousPicId === $picAccountId) {
+            return;
+        }
+
+        if ($this->isPostedStatus($locked->creative_status)) {
+            $field = $previousPicId !== $picAccountId ? 'pic_account_id' : 'pic_division_id';
+
+            throw ValidationException::withMessages([
+                $field => ['PIC Produksi dan divisi PIC tidak dapat diubah saat konten berstatus Posted. Ubah status ke Revision terlebih dahulu.'],
+            ]);
+        }
     }
 
     public function updateTalent(Content $content, ?string $talentNameOptionId): Content
@@ -231,7 +253,6 @@ class ContentWorkflowService
                 throw new AuthorizationException($authorization->message());
             }
 
-            $wasPosted = $previousStatus === 'creative:7' || $currentSemantic === 'Posted';
             $isPosted = $creativeStatusOptionId === 'creative:7' || $semantic === 'Posted';
 
             if ($isPosted && ($publishedDate === null || trim($publishedDate) === '')) {
@@ -246,9 +267,6 @@ class ContentWorkflowService
             if ($statusChanged || $publishedDateChanged) {
                 $now = now();
                 $updates = [];
-                $previousCreditedAccountId = $locked->credited_account_id;
-                $nextCreditedAccountId = $previousCreditedAccountId;
-                $creditAccountChanged = false;
 
                 if ($statusChanged) {
                     $isDoneStage = in_array((string) $semantic, self::PRODUCTION_DONE_SEMANTICS, true)
@@ -259,18 +277,6 @@ class ContentWorkflowService
                     $updates['production_done_at'] = $isDoneStage
                         ? ($locked->production_done_at ?? $now)
                         : null;
-
-                    if (! $wasPosted && $isPosted) {
-                        $nextCreditedAccountId = $locked->pic_account_id;
-                        $updates['credited_account_id'] = $nextCreditedAccountId;
-                        $updates['credited_division_id'] = $locked->pic_division_id;
-                        $creditAccountChanged = $previousCreditedAccountId !== $nextCreditedAccountId;
-                    } elseif ($wasPosted && ! $isPosted) {
-                        $nextCreditedAccountId = null;
-                        $updates['credited_account_id'] = null;
-                        $updates['credited_division_id'] = null;
-                        $creditAccountChanged = $previousCreditedAccountId !== null;
-                    }
                 }
 
                 if ($publishedDateChanged) {
@@ -287,18 +293,6 @@ class ContentWorkflowService
                         'field' => 'creative_status',
                         'from_value' => $previousStatus,
                         'to_value' => $creativeStatusOptionId,
-                        'reason' => null,
-                        'at' => $now,
-                    ]);
-                }
-
-                if ($creditAccountChanged) {
-                    ContentEvent::create([
-                        'content_id' => $locked->id,
-                        'user_id' => $actor->id,
-                        'field' => 'credited_account_id',
-                        'from_value' => $previousCreditedAccountId === null ? null : (string) $previousCreditedAccountId,
-                        'to_value' => $nextCreditedAccountId === null ? null : (string) $nextCreditedAccountId,
                         'reason' => null,
                         'at' => $now,
                     ]);
@@ -363,6 +357,24 @@ class ContentWorkflowService
         ]);
     }
 
+    private function isPostedStatus(?string $statusOptionId): bool
+    {
+        if ($statusOptionId === null || $statusOptionId === '') {
+            return false;
+        }
+
+        if ($statusOptionId === 'creative:7') {
+            return true;
+        }
+
+        $semantic = Option::query()
+            ->where('key', 'creative')
+            ->where('id', $statusOptionId)
+            ->value('semantic');
+
+        return (string) $semantic === 'Posted';
+    }
+
     private function assertNotArchived(Content $content): void
     {
         if ($content->archived) {
@@ -377,8 +389,6 @@ class ContentWorkflowService
         $content->load([
             'pic.division',
             'picDivision',
-            'creditedAccount.division',
-            'creditedDivision',
             'publisher',
             'talentNameOption',
             'talentStatusOption',

@@ -233,7 +233,6 @@ class CreativeDeskDashboardDataValidator
             $this->kpiCalendarPlanOverlap($db, $schema),
             $this->inactiveAccountsWithHistory($db, $schema),
             $this->nullableFieldsImpact($db, $schema),
-            $this->creditConsistency($db, $schema),
             $this->sourceTableRowCounts($db, $schema),
         ];
     }
@@ -925,61 +924,6 @@ class CreativeDeskDashboardDataValidator
             self::WARN,
             "Nilai NULL ditemukan ({$parts}); tangani eksplisit pada filter deadline, PIC Produksi, target, dan aktor",
         );
-    }
-
-    private function creditConsistency(ConnectionInterface $db, SchemaBuilder $schema): array
-    {
-        $check = 'Konsistensi kredit KPI pada contents';
-
-        if (! $this->hasColumns($schema, 'contents', ['creative_status', 'pic_account_id', 'credited_account_id', 'credited_division_id'])
-            || ! $this->hasColumns($schema, 'options', ['id', 'key', 'semantic'])) {
-            return $this->result('credit_consistency', $check, self::SKIP, 'Kolom kredit contents atau tabel options belum lengkap');
-        }
-
-        $postedIds = $db->table('options')
-            ->where('key', CreativeDeskDashboardFilter::OPTION_KEY_STATUS)
-            ->where('semantic', 'Posted')
-            ->pluck('id')
-            ->map(fn ($id) => (string) $id)
-            ->all();
-
-        if ($postedIds === []) {
-            return $this->result('credit_consistency', $check, self::SKIP, 'Opsi Status Produksi Posted belum tersedia di tabel options');
-        }
-
-        $postedMissingCredit = $db->table('contents')
-            ->whereIn('creative_status', $postedIds)
-            ->whereNull('credited_account_id')
-            ->whereNotNull('pic_account_id')
-            ->count();
-
-        $nonPostedWithCredit = $db->table('contents')
-            ->whereNotIn('creative_status', $postedIds)
-            ->where(function ($query) {
-                $query->whereNotNull('credited_account_id')
-                    ->orWhereNotNull('credited_division_id');
-            })
-            ->count();
-
-        if ($nonPostedWithCredit > 0) {
-            $detail = "{$nonPostedWithCredit} konten non-Posted masih menyimpan kredit";
-            if ($postedMissingCredit > 0) {
-                $detail .= "; {$postedMissingCredit} konten Posted lama tanpa kredit meski pic_account_id terisi";
-            }
-
-            return $this->result('credit_consistency', $check, self::FAIL, $detail);
-        }
-
-        if ($postedMissingCredit > 0) {
-            return $this->result(
-                'credit_consistency',
-                $check,
-                self::WARN,
-                "{$postedMissingCredit} konten Posted memiliki pic_account_id tetapi credited_account_id NULL (konten lama tanpa backfill kredit)",
-            );
-        }
-
-        return $this->result('credit_consistency', $check, self::PASS, '0 konten dengan status kredit tidak konsisten');
     }
 
     private function sourceTableRowCounts(ConnectionInterface $db, SchemaBuilder $schema): array

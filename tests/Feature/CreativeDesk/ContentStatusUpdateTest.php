@@ -329,7 +329,7 @@ class ContentStatusUpdateTest extends TestCase
             ])
             ->assertOk()
             ->assertJsonPath('data.production_done_at', $uploadAt->toIso8601String())
-            ->assertJsonPath('data.credited_account_id', null);
+            ->assertJsonMissingPath('data.credited_account_id');
 
         $kpiAtReady = $this->actingAs($this->creativePic)
             ->getJson('/api/creative-desk/dashboard/kpi?month=2026-12&pic_ids[]='.$this->creativePic->id)
@@ -347,7 +347,7 @@ class ContentStatusUpdateTest extends TestCase
             ])
             ->assertOk()
             ->assertJsonPath('data.production_done_at', $uploadAt->toIso8601String())
-            ->assertJsonPath('data.credited_account_id', $this->creativePic->id);
+            ->assertJsonPath('data.pic_account_id', $this->creativePic->id);
 
         $kpiAtPosted = $this->actingAs($this->creativePic)
             ->getJson('/api/creative-desk/dashboard/kpi?month=2026-12&pic_ids[]='.$this->creativePic->id)
@@ -364,7 +364,7 @@ class ContentStatusUpdateTest extends TestCase
             ])
             ->assertOk()
             ->assertJsonPath('data.production_done_at', null)
-            ->assertJsonPath('data.credited_account_id', null);
+            ->assertJsonMissingPath('data.credited_account_id');
 
         $this->assertNull($content->fresh()->production_done_at);
 

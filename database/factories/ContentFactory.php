@@ -48,8 +48,6 @@ class ContentFactory extends Factory
             'marketing_user_id' => null,
             'pic_account_id' => null,
             'pic_division_id' => null,
-            'credited_account_id' => null,
-            'credited_division_id' => null,
             'script_ready_at' => null,
             'talent_done_at' => null,
             'production_done_at' => null,

@@ -233,8 +233,6 @@ class CreativeDeskDashboardKpiTest extends TestCase
                 'creative_status' => 'creative:7',
                 'pic_account_id' => $rina->id,
                 'pic_division_id' => $this->marketing->id,
-                'credited_account_id' => $rina->id,
-                'credited_division_id' => $this->marketing->id,
                 'published_date' => $date,
             ]);
         }
@@ -251,8 +249,6 @@ class CreativeDeskDashboardKpiTest extends TestCase
             'creative_status' => 'creative:7',
             'pic_account_id' => $rina->id,
             'pic_division_id' => $this->creative->id,
-            'credited_account_id' => $rina->id,
-            'credited_division_id' => $this->creative->id,
             'published_date' => '2026-12-03',
         ]);
 
@@ -341,8 +337,6 @@ class CreativeDeskDashboardKpiTest extends TestCase
                 'creative_status' => 'creative:7',
                 'pic_account_id' => $rina->id,
                 'pic_division_id' => $this->marketing->id,
-                'credited_account_id' => $rina->id,
-                'credited_division_id' => $this->marketing->id,
                 'published_date' => $date,
             ]);
         }
@@ -356,8 +350,6 @@ class CreativeDeskDashboardKpiTest extends TestCase
                 'creative_status' => 'creative:7',
                 'pic_account_id' => $rina->id,
                 'pic_division_id' => $this->creative->id,
-                'credited_account_id' => $rina->id,
-                'credited_division_id' => $this->creative->id,
                 'published_date' => $date,
             ]);
         }
@@ -404,8 +396,6 @@ class CreativeDeskDashboardKpiTest extends TestCase
             'creative_status' => 'creative:7',
             'pic_account_id' => $this->mktOne->id,
             'pic_division_id' => $this->marketing->id,
-            'credited_account_id' => $this->mktOne->id,
-            'credited_division_id' => $this->marketing->id,
             'published_date' => '2026-12-10',
         ]);
         $this->insertContent([
@@ -416,8 +406,6 @@ class CreativeDeskDashboardKpiTest extends TestCase
             'creative_status' => 'creative:7',
             'pic_account_id' => $this->crtOne->id,
             'pic_division_id' => $this->creative->id,
-            'credited_account_id' => $this->crtOne->id,
-            'credited_division_id' => $this->creative->id,
             'published_date' => '2026-12-10',
         ]);
 
@@ -425,7 +413,7 @@ class CreativeDeskDashboardKpiTest extends TestCase
             [
                 'content_id' => $contentOneId,
                 'user_id' => $this->mktOne->id,
-                'field' => 'credited_account_id',
+                'field' => 'pic_account_id',
                 'from_value' => null,
                 'to_value' => (string) $this->mktOne->id,
                 'reason' => null,
@@ -505,8 +493,6 @@ class CreativeDeskDashboardKpiTest extends TestCase
             'creative_status' => 'creative:custom_posted',
             'pic_account_id' => $this->mktOne->id,
             'pic_division_id' => $this->marketing->id,
-            'credited_account_id' => $this->mktOne->id,
-            'credited_division_id' => $this->marketing->id,
         ]);
 
         // Standard Posted status with upload_date in Dec -> counts in Dec for Creative.
@@ -517,8 +503,6 @@ class CreativeDeskDashboardKpiTest extends TestCase
             'creative_status' => 'creative:7',
             'pic_account_id' => $this->crtOne->id,
             'pic_division_id' => $this->creative->id,
-            'credited_account_id' => $this->crtOne->id,
-            'credited_division_id' => $this->creative->id,
         ]);
 
         // Posted in November upload_date (even if created_date/published_date are Dec) -> must NOT count in Dec.
@@ -529,8 +513,6 @@ class CreativeDeskDashboardKpiTest extends TestCase
             'creative_status' => 'creative:7',
             'pic_account_id' => $this->mktOne->id,
             'pic_division_id' => $this->marketing->id,
-            'credited_account_id' => $this->mktOne->id,
-            'credited_division_id' => $this->marketing->id,
         ]);
 
         // Posted without upload_date -> must NOT enter any period.
@@ -541,8 +523,6 @@ class CreativeDeskDashboardKpiTest extends TestCase
             'creative_status' => 'creative:7',
             'pic_account_id' => $this->crtOne->id,
             'pic_division_id' => $this->creative->id,
-            'credited_account_id' => $this->crtOne->id,
-            'credited_division_id' => $this->creative->id,
         ]);
 
         // Non-Posted (Ready) with upload_date in Dec -> must NOT count in calendar or individual realization.
@@ -581,50 +561,50 @@ class CreativeDeskDashboardKpiTest extends TestCase
         $this->insertContent([
             'upload_date' => '2026-10-31',
             'creative_status' => 'creative:7',
-            'credited_account_id' => $this->mktOne->id,
-            'credited_division_id' => $this->marketing->id,
+            'pic_account_id' => $this->mktOne->id,
+            'pic_division_id' => $this->marketing->id,
         ]);
 
         // Exact start edge (Nov 1 upload_date).
         $this->insertContent([
             'upload_date' => '2026-11-01',
             'creative_status' => 'creative:7',
-            'credited_account_id' => $this->mktOne->id,
-            'credited_division_id' => $this->marketing->id,
+            'pic_account_id' => $this->mktOne->id,
+            'pic_division_id' => $this->marketing->id,
         ]);
         $this->insertContent([
             'upload_date' => '2026-11-01',
             'creative_status' => 'creative:7',
-            'credited_account_id' => $this->crtOne->id,
-            'credited_division_id' => $this->creative->id,
+            'pic_account_id' => $this->crtOne->id,
+            'pic_division_id' => $this->creative->id,
         ]);
 
         // Exact end edge (Nov 30 upload_date).
         $this->insertContent([
             'upload_date' => '2026-11-30',
             'creative_status' => 'creative:7',
-            'credited_account_id' => $this->mktOne->id,
-            'credited_division_id' => $this->marketing->id,
+            'pic_account_id' => $this->mktOne->id,
+            'pic_division_id' => $this->marketing->id,
         ]);
         $this->insertContent([
             'upload_date' => '2026-11-30',
             'creative_status' => 'creative:7',
-            'credited_account_id' => $this->crtOne->id,
-            'credited_division_id' => $this->creative->id,
+            'pic_account_id' => $this->crtOne->id,
+            'pic_division_id' => $this->creative->id,
         ]);
 
         // Outside after end (Dec 1 upload_date) and null upload_date.
         $this->insertContent([
             'upload_date' => '2026-12-01',
             'creative_status' => 'creative:7',
-            'credited_account_id' => $this->crtOne->id,
-            'credited_division_id' => $this->creative->id,
+            'pic_account_id' => $this->crtOne->id,
+            'pic_division_id' => $this->creative->id,
         ]);
         $this->insertContent([
             'upload_date' => null,
             'creative_status' => 'creative:7',
-            'credited_account_id' => $this->crtOne->id,
-            'credited_division_id' => $this->creative->id,
+            'pic_account_id' => $this->crtOne->id,
+            'pic_division_id' => $this->creative->id,
         ]);
 
         $data = $this->actingAs($this->admin)
@@ -658,16 +638,16 @@ class CreativeDeskDashboardKpiTest extends TestCase
             'type' => 'Video',
             'upload_date' => '2026-12-05',
             'creative_status' => 'creative:7',
-            'credited_account_id' => $this->mktOne->id,
-            'credited_division_id' => $this->marketing->id,
+            'pic_account_id' => $this->mktOne->id,
+            'pic_division_id' => $this->marketing->id,
         ]);
         $this->insertContent([
             'app' => 'app:1',
             'type' => 'Video',
             'upload_date' => '2026-12-06',
             'creative_status' => 'creative:7',
-            'credited_account_id' => $this->crtOne->id,
-            'credited_division_id' => $this->creative->id,
+            'pic_account_id' => $this->crtOne->id,
+            'pic_division_id' => $this->creative->id,
         ]);
 
         $data = $this->actingAs($this->admin)
@@ -750,7 +730,7 @@ class CreativeDeskDashboardKpiTest extends TestCase
         $this->insertKpi(['user_id' => $this->crtInactive->id, 'kpi_type' => 'creative', 'app' => 'app:1', 'type' => 'Video', 'work_date' => '2026-12-10', 'amount' => 4]);
         $this->insertKpi(['user_id' => $this->crtOne->id, 'kpi_type' => 'creative', 'app' => 'app:2', 'type' => 'Carousel', 'work_date' => '2026-12-10', 'amount' => 5]);
 
-        // Active Posted content credited to inactive Creative account.
+        // Active Posted content assigned to inactive Creative account.
         $this->insertContent([
             'app' => 'app:1',
             'type' => 'Video',
@@ -758,8 +738,6 @@ class CreativeDeskDashboardKpiTest extends TestCase
             'creative_status' => 'creative:7',
             'pic_account_id' => $this->crtInactive->id,
             'pic_division_id' => $this->creative->id,
-            'credited_account_id' => $this->crtInactive->id,
-            'credited_division_id' => $this->creative->id,
         ]);
 
         // Archived Posted content MUST stay included in calendar and individual realization.
@@ -770,12 +748,10 @@ class CreativeDeskDashboardKpiTest extends TestCase
             'creative_status' => 'creative:7',
             'pic_account_id' => $this->crtInactive->id,
             'pic_division_id' => $this->creative->id,
-            'credited_account_id' => $this->crtInactive->id,
-            'credited_division_id' => $this->creative->id,
             'archived' => true,
         ]);
 
-        // Posted content for app:2 + Carousel credited to Marketing.
+        // Posted content for app:2 + Carousel assigned to Marketing.
         $this->insertContent([
             'app' => 'app:2',
             'type' => 'Carousel',
@@ -783,8 +759,6 @@ class CreativeDeskDashboardKpiTest extends TestCase
             'creative_status' => 'creative:7',
             'pic_account_id' => $this->mktOne->id,
             'pic_division_id' => $this->marketing->id,
-            'credited_account_id' => $this->mktOne->id,
-            'credited_division_id' => $this->marketing->id,
         ]);
 
         // Multi-app and multi-type filter + statuses[] (statuses[] must NOT alter calendar or individual metrics).
@@ -846,8 +820,6 @@ class CreativeDeskDashboardKpiTest extends TestCase
                 'creative_status' => 'creative:7',
                 'pic_account_id' => $this->crtOne->id,
                 'pic_division_id' => $this->creative->id,
-                'credited_account_id' => $this->crtOne->id,
-                'credited_division_id' => $this->creative->id,
             ]);
         }
 
@@ -858,8 +830,6 @@ class CreativeDeskDashboardKpiTest extends TestCase
             'creative_status' => 'creative:7',
             'pic_account_id' => $this->crtInactive->id,
             'pic_division_id' => $this->creative->id,
-            'credited_account_id' => $this->crtInactive->id,
-            'credited_division_id' => $this->creative->id,
             'archived' => true,
         ]);
 
@@ -896,14 +866,14 @@ class CreativeDeskDashboardKpiTest extends TestCase
         ))->keyBy(fn (object $r) => "{$r->user_id}:{$r->kpi_type}");
 
         $sqlCrtReal = collect(DB::select(
-            "SELECT c.credited_account_id AS user_id, COUNT(DISTINCT c.id) AS total
+            "SELECT c.pic_account_id AS user_id, COUNT(DISTINCT c.id) AS total
             FROM contents c
             WHERE c.upload_date >= '2026-12-01' AND c.upload_date < '2027-01-01'
               AND c.app IN ('app:1', 'app:2')
               AND c.type = 'Video'
               AND c.creative_status IN (SELECT id FROM options WHERE key = 'creative' AND semantic = 'Posted')
-              AND c.credited_division_id = ?
-            GROUP BY c.credited_account_id",
+              AND c.pic_division_id = ?
+            GROUP BY c.pic_account_id",
             [$this->creative->id],
         ))->pluck('total', 'user_id')->map(fn ($v) => (int) $v)->all();
 
@@ -985,8 +955,6 @@ class CreativeDeskDashboardKpiTest extends TestCase
             'priority' => 'priority:1',
             'marketing_user_id' => $this->mktOne->id,
             'pic_account_id' => $this->crtOne->id,
-            'credited_account_id' => null,
-            'credited_division_id' => null,
             'script_ready_at' => null,
             'production_done_at' => null,
             'published_date' => null,
