@@ -14,6 +14,7 @@ Kontrak ini menjadi dasar bersama bagi endpoint fitur Dashboard berikutnya (`SAV
 | `GET /api/creative-desk/dashboard/kpi` | `api.creative-desk.dashboard.kpi` | Mengagregasi target dan realisasi kalender (`calendar_plans`) serta KPI individu per staff (`kpis`) secara terpisah |
 | `GET /api/creative-desk/dashboard/deadlines` | `api.creative-desk.dashboard.deadlines` | Mengklasifikasikan dan menghitung konten aktif pada kategori `Upcoming`, `Due Today`, dan `Overdue` |
 | `GET /api/creative-desk/dashboard/production-queue` | `api.creative-desk.dashboard.production-queue` | Mengelompokkan dan menghitung antrean produksi aktif ke lima tahap (`Script`, `Editing`, `QC`, `Revision`, `Ready`) |
+| `GET /api/creative-desk/dashboard/pic-contributions` | `api.creative-desk.dashboard.pic-contributions` | Kontribusi PIC Produksi: Jumlah Penugasan dan Jumlah Editing Selesai sebagai dua metrik terpisah (`SAV-29`) |
 
 ## Identifier Utama
 
@@ -817,6 +818,107 @@ Accept: application/json
 
 - `401 Unauthenticated`: request tanpa sesi login (mengikuti bagian Respons Error di bawah).
 - `422 Unprocessable Entity`: parameter periode atau filter invalid (mengikuti seluruh aturan validasi `CreativeDeskDashboardFilterRequest` pada bagian Respons Error).
+
+## `GET /api/creative-desk/dashboard/pic-contributions`
+
+Kontribusi PIC Produksi per akun dan divisi kredit (`SAV-8` / `SAV-29`). Dua metrik dihitung terpisah dan tidak pernah digabung. Endpoint read-only dan tidak mengubah assignment.
+
+### Definisi Metrik
+
+| Metrik | Sumber | Tanggal acuan | Atribusi | Keunikan |
+|---|---|---|---|---|
+| `assigned_count` (Jumlah Penugasan) | `events` dengan `field = 'pic_account_id'`, dari `PATCH /api/creative-desk/contents/{content}/pic` | `events.at` dalam periode (WIB) | Akun pada `events.to_value` saat event terjadi. Reassign berikutnya tidak memindahkan penugasan lama. | Konten unik per PIC per divisi dalam periode. Assign ulang konten yang sama ke PIC yang sama dihitung satu kali. |
+| `completed_count` (Jumlah Editing Selesai) | `contents` berstatus `Posted` (`options.semantic`) | `contents.upload_date` dalam periode | `contents.pic_account_id` (PIC terkunci selama `Posted`, aturan #198) | Satu kredit per konten. |
+
+- **Divisi kredit** kedua metrik memakai `contents.pic_division_id` (pilihan divisi pada konten), bukan `accounts.division_id`. Akun yang pindah divisi tetap tercatat pada divisi kontennya. Satu PIC bisa muncul di lebih dari satu baris `items` bila kontennya berada di divisi berbeda.
+- **Keterbatasan divisi penugasan:** `events` tidak menyimpan divisi saat assignment, jadi `assigned_count` memakai `contents.pic_division_id` saat laporan dibuka. Jika konten kemudian dipindah ke PIC divisi lain, penugasan lama ikut tampil di divisi konten yang baru.
+- **Filter:** `month` / `date_from` + `date_to`, `apps[]`, `types[]`, `division_ids[]` (ke `contents.pic_division_id`), dan `pic_ids[]`. Untuk `assigned_count`, `pic_ids[]` mencocokkan akun pada event (`events.to_value`), bukan PIC saat ini. `statuses[]` divalidasi tetapi tidak dipakai, sama seperti KPI. Konten arsip tetap dihitung karena pekerjaannya sudah terjadi.
+- **Akun nonaktif** tetap tampil dengan `is_active: false`.
+- **Nol vs kosong:** `is_empty: true` dengan `items: []` berarti tidak ada penugasan maupun konten selesai dalam cakupan filter. Item dengan `0` berarti PIC punya salah satu metrik, tetapi metrik lainnya nol.
+
+### `data_limitations`
+
+| Field | Arti |
+|---|---|
+| `contents_without_assignment_history_count` | Konten (periode `upload_date`, fallback `created_date`, filter apps/types/PIC/divisi saat ini) yang PIC saat ini tidak punya event `pic_account_id` dengan `to_value` yang sama. Konten ini tidak masuk `assigned_count`. Contoh: data impor atau konten yang PIC-nya diisi saat dibuat tanpa event. Backend tidak merekonstruksi penugasan dari PIC saat ini. |
+| `invalid_assignment_event_count` | Penugasan dalam periode (konten unik per `to_value`) dari event `pic_account_id` yang `to_value`-nya bukan ID akun valid atau akunnya tidak ditemukan. Dilaporkan, tidak dikreditkan. |
+
+Konten `Posted` tanpa PIC tidak mungkin terjadi: `contents.pic_account_id` dan `contents.pic_division_id` `NOT NULL`, dan `PATCH /pic` tidak menerima `null`.
+
+### Contoh Request
+
+```http
+GET /api/creative-desk/dashboard/pic-contributions?month=2026-12
+Accept: application/json
+```
+
+### Contoh Response 200 OK
+
+```json
+{
+  "data": {
+    "filter": {
+      "mode": "month",
+      "timezone": "Asia/Jakarta",
+      "month": "2026-12",
+      "date_from": "2026-12-01",
+      "date_to": "2026-12-31",
+      "start_at": "2026-12-01T00:00:00+07:00",
+      "end_at": "2026-12-31T23:59:59+07:00",
+      "apps": [],
+      "types": [],
+      "statuses": [],
+      "division_ids": [],
+      "pic_ids": []
+    },
+    "is_empty": false,
+    "summary": {
+      "assigned_total": 4,
+      "completed_total": 3
+    },
+    "items": [
+      {
+        "account_id": 2,
+        "fullname": "Ayu Creative",
+        "username": "ayu.crt",
+        "is_active": true,
+        "division": { "id": 1, "code_division": "CRT", "name": "Creative" },
+        "assigned_count": 1,
+        "completed_count": 2
+      },
+      {
+        "account_id": 3,
+        "fullname": "Bima Creative",
+        "username": "bima.crt",
+        "is_active": false,
+        "division": { "id": 1, "code_division": "CRT", "name": "Creative" },
+        "assigned_count": 2,
+        "completed_count": 0
+      },
+      {
+        "account_id": 4,
+        "fullname": "Citra Marketing",
+        "username": "citra.mkt",
+        "is_active": true,
+        "division": { "id": 2, "code_division": "MKT", "name": "Marketing" },
+        "assigned_count": 0,
+        "completed_count": 1
+      }
+    ],
+    "data_limitations": {
+      "contents_without_assignment_history_count": 2,
+      "invalid_assignment_event_count": 0
+    }
+  }
+}
+```
+
+Urutan `items`: `fullname`, lalu `id` akun, lalu `division.id`.
+
+### Error
+
+- `401 Unauthenticated`: request tanpa sesi login.
+- `422 Unprocessable Entity`: parameter periode atau filter invalid (aturan `CreativeDeskDashboardFilterRequest`).
 
 ## Kontrak Filter Bersama
 
