@@ -30,6 +30,9 @@ export function createEmptyForm(type = 'Video') {
         deadline_reason: '',
         editor_account_id: null,
         creative_status: 'creative:1',
+        original_creative_status: null,
+        published_date: '',
+        original_published_date: '',
         link: '',
         notes: '',
         talent_name: safeType === 'Video' ? 'talentName:1' : null,
@@ -107,6 +110,9 @@ export function contentToForm(content) {
     form.deadline_reason = '';
     form.editor_account_id = content.editor_account_id ?? null;
     form.creative_status = content.creative_status ?? 'creative:1';
+    form.original_creative_status = form.creative_status;
+    form.published_date = content.published_date ?? '';
+    form.original_published_date = form.published_date;
     form.link = content.link ?? '';
     form.notes = content.notes ?? '';
 
@@ -165,6 +171,17 @@ export function validateContentForm(form) {
         const linkError = validateResultLink(form.link);
         if (linkError) {
             errors.link = linkError;
+        }
+        // Validate on entering Posted, or when the date of an already-Posted content was changed.
+        const publishedDateChanged = (form.published_date || '') !== (form.original_published_date || '');
+        if (
+            form.creative_status === POSTED_STATUS_ID
+            && (form.original_creative_status !== POSTED_STATUS_ID || publishedDateChanged)
+        ) {
+            const publishedError = validatePublishedDate(form.published_date);
+            if (publishedError) {
+                errors.published_date = publishedError;
+            }
         }
         if (form.original_upload_date && form.upload_date !== form.original_upload_date) {
             const deadlineCheck = validateDeadlineChange(
@@ -476,11 +493,27 @@ export function getTodayWibDate(now = new Date()) {
     return `${byType.year}-${byType.month}-${byType.day}`;
 }
 
+export const POSTED_STATUS_ID = 'creative:7';
+
 export function isContentPosted(content) {
     if (!content) {
         return false;
     }
-    return content.creative_status === 'creative:7';
+    return content.creative_status === POSTED_STATUS_ID;
+}
+
+export function validatePublishedDate(value, today = getTodayWibDate()) {
+    const trimmed = String(value ?? '').trim();
+    if (!trimmed) {
+        return 'Tanggal tayang wajib diisi saat status Posted.';
+    }
+    if (!isValidIsoDate(trimmed)) {
+        return 'Format tanggal tayang harus YYYY-MM-DD yang valid.';
+    }
+    if (trimmed > today) {
+        return 'Tanggal tayang tidak boleh melebihi hari ini (WIB).';
+    }
+    return null;
 }
 
 export function computeDeadlineMeta(isoDate, referenceDate = getTodayWibDate(), options = {}) {

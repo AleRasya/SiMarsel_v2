@@ -306,7 +306,7 @@
                     <button
                         type="button"
                         @click="toggleMenu('editor')"
-                        aria-label="Filter Editor"
+                        aria-label="Filter PIC Produksi"
                         class="inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-all duration-150 active:scale-[0.98]"
                         :class="openMenu === 'editor'
                             ? (darkMode ? 'border-[#8FB0D6] bg-[#1B2634] text-[#E8EDF2]' : 'border-[#3D5A80] bg-white text-[#17212B]')
@@ -314,7 +314,7 @@
                                 ? (darkMode ? 'border-[#344A64] bg-[#1B2938] text-[#8FB0D6]' : 'border-[#CBD8E8] bg-[#EFF4FA] text-[#3D5A80]')
                                 : (darkMode ? 'border-field-line bg-[#151B22] text-[#E8EDF2] hover:bg-[#1B232C]' : 'border-field-line bg-white text-[#17212B] hover:bg-[#F8FAFB]')"
                     >
-                        <span>Editor: <strong class="font-semibold" x-text="editorFilterLabel"></strong></span>
+                        <span>PIC Produksi: <strong class="font-semibold" x-text="editorFilterLabel"></strong></span>
                         <svg class="size-3.5 transition-transform duration-150" :class="openMenu === 'editor' ? 'rotate-180' : ''" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
                     </button>
 
@@ -595,7 +595,7 @@
                             <th class="px-3 py-3">Skrip</th>
                             <th class="px-3 py-3">Take</th>
                             <th class="px-3 py-3">QC</th>
-                            <th class="px-3 py-3">Editor &amp; Divisi</th>
+                            <th class="px-3 py-3">PIC Produksi &amp; Divisi</th>
                             <th class="px-3 py-3">Talent</th>
                             <th class="px-3 py-3">Link Hasil</th>
                             <th class="px-4 py-3 text-right">Aksi</th>
@@ -955,7 +955,7 @@
 
                     <div class="space-y-1.5 text-xs" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">
                         <div class="flex flex-wrap items-center gap-1.5">
-                            <span>Editor: <strong class="font-semibold" :class="darkMode ? 'text-[#E8EDF2]' : 'text-[#17212B]'" x-text="editorObj(item.editor_account_id)?.fullname ?? 'Belum ditugaskan'"></strong></span>
+                            <span>PIC Produksi: <strong class="font-semibold" :class="darkMode ? 'text-[#E8EDF2]' : 'text-[#17212B]'" x-text="editorObj(item.editor_account_id)?.fullname ?? 'Belum ditugaskan'"></strong></span>
                             <span
                                 x-show="editorObj(item.editor_account_id)"
                                 class="inline-flex items-center rounded border px-1.5 py-0.5 text-[10px] font-semibold"
