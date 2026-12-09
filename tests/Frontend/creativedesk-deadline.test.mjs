@@ -23,7 +23,7 @@ const mod = await loadCreativeDeskModule('deadline.js', {
 });
 
 const deadline = mod.default;
-const { FILTER_ERROR_EVENT, FILTER_EVENT, RETRY_EVENT, allZero, contextOf, createDeadlinePanel, isEmpty, labelOf, mapDeadlines } = mod;
+const { FILTER_ERROR_EVENT, FILTER_EVENT, RETRY_EVENT, allZero, createDeadlinePanel, linkOf, isEmpty, labelOf, mapDeadlines } = mod;
 const decode = (url) => decodeURIComponent(url);
 
 // Example `data` from docs/api/creative-desk-dashboard.md (today = 2026-12-01, current month).
@@ -98,13 +98,24 @@ test('zero counts differ from an empty response', () => {
     assert.equal(isEmpty(null), true);
 });
 
-test('drilldown context supports bounded ranges, open-ended Overdue (SAV-56), and null when no overlap', () => {
-    assert.deepEqual(plain(contextOf(response.categories[0])), { deadline: 'upcoming', date_from: '2026-12-02', date_to: '2026-12-04' });
-    assert.deepEqual(
-        plain(contextOf({ key: 'overdue', label: 'Overdue', count: 3, deadline_from: null, deadline_to: '2026-11-30' })),
-        { deadline: 'overdue', date_from: null, date_to: '2026-11-30' },
+test('Worksheet links (SAV-32) carry the category range and active filter, open-ended Overdue, and none without contents', () => {
+    const filter = { dateFrom: '2026-12-01', dateTo: '2026-12-31', apps: ['app:1'], types: ['Video'] };
+
+    assert.equal(
+        decode(linkOf(response.categories[0], filter)),
+        '/creative-desk/create-konten?deadline=upcoming&date_from=2026-12-02&date_to=2026-12-04&apps[]=app:1&types[]=Video',
     );
-    assert.equal(contextOf(response.categories[2]), null);
+    assert.equal(
+        decode(linkOf({ key: 'overdue', label: 'Overdue', count: 3, deadline_from: null, deadline_to: '2026-11-30' }, {})),
+        '/creative-desk/create-konten?deadline=overdue&date_to=2026-11-30',
+    );
+    // No contents, or contents without a usable range: the card is not a link.
+    assert.equal(linkOf(response.categories[2], filter), null);
+    assert.equal(linkOf({ key: 'due_today', count: 4, deadline_from: null, deadline_to: null }, filter), null);
+
+    const panel = createDeadlinePanel({ target: null });
+    panel.activeFilter = { apps: ['app:2'] };
+    assert.equal(decode(panel.linkTo(response.categories[1])), '/creative-desk/create-konten?deadline=due_today&date_from=2026-12-01&date_to=2026-12-01&apps[]=app:2');
 });
 
 test('load fetches GET /api/creative-desk/dashboard/deadlines with SAV-16 filter params and maps response', async () => {

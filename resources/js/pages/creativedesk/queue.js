@@ -2,6 +2,7 @@
 // Groups, labels, counts, and optional percentages come from SAV-26
 // (GET /api/creative-desk/dashboard/production-queue); no status mapping or recalculation here.
 import { describeError, fetchDashboard } from './api';
+import { buildQueueDeepLink } from './worksheet-deeplink';
 
 export const FILTER_EVENT = 'creativedesk-filter-change';
 export const FILTER_ERROR_EVENT = 'creativedesk-filter-error';
@@ -34,6 +35,15 @@ export function barWidth(group, maxCount = 0) {
     }
 
     return Math.min((group.count / maxCount) * 100, 100);
+}
+
+// Worksheet drilldown URL (SAV-32) built from the SAV-33 contract; null when the group has no contents.
+export function linkOf(group, filter = {}) {
+    if (!(group.count > 0)) {
+        return null;
+    }
+
+    return buildQueueDeepLink(group, filter)?.url ?? null;
 }
 
 // Map SAV-26 `data` without altering workflow group keys, labels, or counts.
@@ -87,6 +97,9 @@ export function createQueuePanel({
         allZero,
         amount,
         barWidth,
+        linkTo(group) {
+            return linkOf(group, this.activeFilter ?? {});
+        },
 
         get maxCount() {
             return this.groups.reduce((max, group) => Math.max(max, group.count), 0);
