@@ -45,6 +45,7 @@ class UpdateWorksheetContentRequest extends FormRequest
                     ->ignore($content?->id),
             ],
             'created_date' => ['sometimes', 'required', 'string', 'regex:/^\d{4}-\d{2}-\d{2}$/', 'date_format:Y-m-d'],
+            'production_start_date' => ['sometimes', 'nullable', 'string', 'regex:/^\d{4}-\d{2}-\d{2}$/', 'date_format:Y-m-d'],
             'script_status' => ['sometimes', 'required', 'string', 'max:64'],
             'qc_status' => ['sometimes', 'required', 'string', 'max:64'],
             'priority' => ['sometimes', 'required', 'string', 'max:64'],
@@ -62,7 +63,9 @@ class UpdateWorksheetContentRequest extends FormRequest
                 }
 
                 $this->rejectDedicatedEndpointFields($validator, [
-                    'editor_account_id',
+                    'pic_account_id',
+                    'pic_division_id',
+                    'published_date',
                     'talent_name',
                     'link',
                     'link_at',
@@ -111,6 +114,8 @@ class UpdateWorksheetContentRequest extends FormRequest
             'created_date.required' => 'Tanggal buat wajib diisi.',
             'created_date.regex' => 'Tanggal buat harus berformat YYYY-MM-DD.',
             'created_date.date_format' => 'Tanggal buat harus berformat YYYY-MM-DD.',
+            'production_start_date.regex' => 'Tanggal rencana mulai produksi harus berformat YYYY-MM-DD.',
+            'production_start_date.date_format' => 'Tanggal rencana mulai produksi harus berformat YYYY-MM-DD.',
             'script_status.required' => 'Status Skrip wajib diisi.',
             'qc_status.required' => 'Status QC wajib diisi.',
             'priority.required' => 'Prioritas wajib diisi.',

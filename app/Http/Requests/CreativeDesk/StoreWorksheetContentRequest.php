@@ -36,6 +36,7 @@ class StoreWorksheetContentRequest extends FormRequest
                 Rule::unique('contents', 'type_no')->where(fn ($query) => $query->where('type', $type)),
             ],
             'created_date' => ['nullable', 'string', 'regex:/^\d{4}-\d{2}-\d{2}$/', 'date_format:Y-m-d'],
+            'production_start_date' => ['nullable', 'string', 'regex:/^\d{4}-\d{2}-\d{2}$/', 'date_format:Y-m-d'],
             'script_status' => ['required', 'string', 'max:64'],
             'creative_status' => ['required', 'string', 'max:64'],
             'qc_status' => ['required', 'string', 'max:64'],
@@ -53,7 +54,9 @@ class StoreWorksheetContentRequest extends FormRequest
         return [
             function (Validator $validator): void {
                 $this->rejectDedicatedEndpointFields($validator, [
-                    'editor_account_id',
+                    'pic_account_id',
+                    'pic_division_id',
+                    'published_date',
                     'talent_name',
                     'link',
                     'link_at',
@@ -100,6 +103,8 @@ class StoreWorksheetContentRequest extends FormRequest
             'type_no.unique' => 'Nomor konten sudah digunakan pada tipe yang sama.',
             'created_date.regex' => 'Tanggal buat harus berformat YYYY-MM-DD.',
             'created_date.date_format' => 'Tanggal buat harus berformat YYYY-MM-DD.',
+            'production_start_date.regex' => 'Tanggal rencana mulai produksi harus berformat YYYY-MM-DD.',
+            'production_start_date.date_format' => 'Tanggal rencana mulai produksi harus berformat YYYY-MM-DD.',
             'script_status.required' => 'Status Skrip wajib diisi.',
             'creative_status.required' => 'Status Produksi wajib diisi.',
             'qc_status.required' => 'Status QC wajib diisi.',

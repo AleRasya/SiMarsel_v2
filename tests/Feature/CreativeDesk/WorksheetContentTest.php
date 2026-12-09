@@ -22,9 +22,9 @@ class WorksheetContentTest extends TestCase
 
     private Account $user;
 
-    private Account $editorCreative;
+    private Account $picCreative;
 
-    private Account $editorMarketing;
+    private Account $picMarketing;
 
     private Division $creativeDivision;
 
@@ -55,7 +55,7 @@ class WorksheetContentTest extends TestCase
             'is_active' => true,
         ]);
 
-        $this->editorCreative = Account::create([
+        $this->picCreative = Account::create([
             'role_id' => $employeeRoleId,
             'division_id' => $this->creativeDivision->id,
             'fullname' => 'Dimas Creative',
@@ -64,7 +64,7 @@ class WorksheetContentTest extends TestCase
             'is_active' => true,
         ]);
 
-        $this->editorMarketing = Account::create([
+        $this->picMarketing = Account::create([
             'role_id' => $employeeRoleId,
             'division_id' => $this->marketingDivision->id,
             'fullname' => 'Raka Marketing',
@@ -92,7 +92,8 @@ class WorksheetContentTest extends TestCase
             'type' => 'Video',
             'created_date' => '2026-12-05',
             'creative_status' => 'creative:1',
-            'editor_account_id' => $this->editorCreative->id,
+            'pic_account_id' => $this->picCreative->id,
+            'pic_division_id' => $this->creativeDivision->id,
             'archived' => false,
         ]);
 
@@ -109,7 +110,8 @@ class WorksheetContentTest extends TestCase
             'type' => 'Carousel',
             'created_date' => '2026-12-06',
             'creative_status' => 'creative:3',
-            'editor_account_id' => $this->editorMarketing->id,
+            'pic_account_id' => $this->picMarketing->id,
+            'pic_division_id' => $this->marketingDivision->id,
             'archived' => false,
         ]);
 
@@ -119,7 +121,8 @@ class WorksheetContentTest extends TestCase
             'type' => 'Singlepost',
             'created_date' => '2026-11-20',
             'creative_status' => 'creative:1',
-            'editor_account_id' => $this->editorCreative->id,
+            'pic_account_id' => $this->picCreative->id,
+            'pic_division_id' => $this->creativeDivision->id,
             'archived' => false,
         ]);
 
@@ -130,7 +133,8 @@ class WorksheetContentTest extends TestCase
             'type' => 'Video',
             'created_date' => '2026-12-05',
             'creative_status' => 'creative:1',
-            'editor_account_id' => $this->editorCreative->id,
+            'pic_account_id' => $this->picCreative->id,
+            'pic_division_id' => $this->creativeDivision->id,
         ]);
 
         $this->actingAs($this->user);
@@ -163,8 +167,8 @@ class WorksheetContentTest extends TestCase
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.id', $c2->id);
 
-        // Filter editor_ids[].
-        $this->getJson(self::ENDPOINT.'?month=2026-12&editor_ids[]='.$this->editorCreative->id)
+        // Filter pic_ids[].
+        $this->getJson(self::ENDPOINT.'?month=2026-12&pic_ids[]='.$this->picCreative->id)
             ->assertOk()
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.id', $c1->id);
@@ -188,7 +192,7 @@ class WorksheetContentTest extends TestCase
             ->assertJsonCount(2, 'data');
 
         // Combined filters.
-        $this->getJson(self::ENDPOINT.'?month=2026-12&apps[]=app:1&types[]=Video&statuses[]=creative:1&editor_ids[]='.$this->editorCreative->id.'&division_ids[]='.$this->creativeDivision->id)
+        $this->getJson(self::ENDPOINT.'?month=2026-12&apps[]=app:1&types[]=Video&statuses[]=creative:1&pic_ids[]='.$this->picCreative->id.'&division_ids[]='.$this->creativeDivision->id)
             ->assertOk()
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.id', $c1->id);
@@ -237,7 +241,8 @@ class WorksheetContentTest extends TestCase
             'talent_name' => 'talentName:1',
             'talent_status' => 'talent:2',
             'creative_status' => 'creative:3',
-            'editor_account_id' => $this->editorCreative->id,
+            'pic_account_id' => $this->picCreative->id,
+            'pic_division_id' => $this->creativeDivision->id,
             'link' => 'https://drive.google.com/file/d/result-12/view',
             'link_at' => '2026-12-07 09:00:00',
             'sheet' => [
@@ -251,9 +256,9 @@ class WorksheetContentTest extends TestCase
         ContentEvent::factory()->create([
             'content_id' => $content->id,
             'user_id' => $this->user->id,
-            'field' => 'editor_account_id',
+            'field' => 'pic_account_id',
             'from_value' => null,
-            'to_value' => (string) $this->editorCreative->id,
+            'to_value' => (string) $this->picCreative->id,
             'reason' => null,
             'at' => '2026-12-07 08:00:00',
         ]);
@@ -270,7 +275,7 @@ class WorksheetContentTest extends TestCase
 
         ContentEvent::factory()->create([
             'content_id' => $content->id,
-            'user_id' => $this->editorCreative->id,
+            'user_id' => $this->picCreative->id,
             'field' => 'creative_status',
             'from_value' => 'creative:1',
             'to_value' => 'creative:3',
@@ -286,8 +291,8 @@ class WorksheetContentTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.id', $content->id)
             ->assertJsonPath('data.app_option.id', 'app:1')
-            ->assertJsonPath('data.editor.fullname', 'Dimas Creative')
-            ->assertJsonPath('data.editor.division.code_division', 'CRT')
+            ->assertJsonPath('data.pic.fullname', 'Dimas Creative')
+            ->assertJsonPath('data.pic.division.code_division', 'CRT')
             ->assertJsonPath('data.talent.id', 'talentName:1')
             ->assertJsonPath('data.talent_status_option.id', 'talent:2')
             ->assertJsonPath('data.creative_status_option.id', 'creative:3')
@@ -455,13 +460,15 @@ class WorksheetContentTest extends TestCase
             'script_status' => 'script:1',
             'creative_status' => 'creative:1',
             'qc_status' => 'qc:1',
-            'editor_account_id' => $this->editorCreative->id,
+            'pic_account_id' => $this->picCreative->id,
+            'pic_division_id' => $this->creativeDivision->id,
+            'published_date' => '2026-12-01',
             'talent_name' => 'talentName:1',
             'link' => 'https://drive.google.com/file/d/x',
             'upload_date' => '2026-12-20',
         ])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['editor_account_id', 'talent_name', 'link', 'upload_date']);
+            ->assertJsonValidationErrors(['pic_account_id', 'pic_division_id', 'published_date', 'talent_name', 'link', 'upload_date']);
 
         $this->assertSame(1, Content::count());
     }
@@ -474,7 +481,8 @@ class WorksheetContentTest extends TestCase
             'type' => 'Carousel',
             'type_no' => 5,
             'notes' => 'Catatan awal',
-            'editor_account_id' => $this->editorCreative->id,
+            'pic_account_id' => $this->picCreative->id,
+            'pic_division_id' => $this->creativeDivision->id,
             'upload_date' => '2026-12-20',
             'creative_status' => 'creative:2',
             'sheet' => [
@@ -489,7 +497,7 @@ class WorksheetContentTest extends TestCase
 
         $this->actingAs($this->user);
 
-        // Partial PATCH updates only title; notes, sheet, editor, upload_date, creative_status stay intact.
+        // Partial PATCH updates only title; notes, sheet, PIC, upload_date, creative_status stay intact.
         $this->patchJson(self::ENDPOINT."/{$content->id}", [
             'title' => 'Judul Diperbarui',
         ])
@@ -497,7 +505,7 @@ class WorksheetContentTest extends TestCase
             ->assertJsonPath('data.title', 'Judul Diperbarui')
             ->assertJsonPath('data.notes', 'Catatan awal')
             ->assertJsonPath('data.sheet.theme', 'Tema awal')
-            ->assertJsonPath('data.editor_account_id', $this->editorCreative->id)
+            ->assertJsonPath('data.pic_account_id', $this->picCreative->id)
             ->assertJsonPath('data.upload_date', '2026-12-20')
             ->assertJsonPath('data.creative_status', 'creative:2');
 
@@ -519,7 +527,8 @@ class WorksheetContentTest extends TestCase
         $this->patchJson(self::ENDPOINT."/{$content->id}", [
             'type' => 'Video',
             'type_no' => $other->type_no,
-            'editor_account_id' => $this->editorMarketing->id,
+            'pic_account_id' => $this->picMarketing->id,
+            'pic_division_id' => $this->marketingDivision->id,
             'talent_name' => 'talentName:1',
             'link' => 'https://drive.google.com/file/d/abc',
             'upload_date' => '2026-12-25',
@@ -531,7 +540,8 @@ class WorksheetContentTest extends TestCase
             ->assertJsonValidationErrors([
                 'type',
                 'type_no',
-                'editor_account_id',
+                'pic_account_id',
+                'pic_division_id',
                 'talent_name',
                 'link',
                 'upload_date',
@@ -552,5 +562,123 @@ class WorksheetContentTest extends TestCase
             ->assertJsonValidationErrors(['content' => 'Konten sudah diarsipkan dan tidak dapat diubah.']);
 
         $this->assertSame('Arsip Tetap', $archived->fresh()->title);
+    }
+
+    public function test_edit_konten_cannot_change_pic_of_posted_content_and_points_to_locked_pic_endpoint(): void
+    {
+        // Review SAV-55 point 2: PIC is only writable through PATCH /pic, which locks it while Posted.
+        $content = Content::factory()->create([
+            'type' => 'Video',
+            'creative_status' => 'creative:7',
+            'published_date' => '2026-12-05',
+            'pic_account_id' => $this->picCreative->id,
+            'pic_division_id' => $this->creativeDivision->id,
+        ]);
+
+        $this->actingAs($this->user)
+            ->patchJson(self::ENDPOINT."/{$content->id}", [
+                'pic_account_id' => $this->picMarketing->id,
+                'pic_division_id' => $this->marketingDivision->id,
+            ])
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.pic_account_id.0', 'Field pic_account_id tidak dapat diubah lewat endpoint ini; gunakan PATCH /api/creative-desk/contents/{content}/pic.');
+
+        $this->actingAs($this->user)
+            ->patchJson("/api/creative-desk/contents/{$content->id}/pic", [
+                'pic_division_id' => $this->marketingDivision->id,
+                'pic_account_id' => $this->picMarketing->id,
+            ])
+            ->assertUnprocessable();
+
+        $this->assertSame($this->picCreative->id, (int) $content->fresh()->pic_account_id);
+        $this->assertSame($this->creativeDivision->id, (int) $content->fresh()->pic_division_id);
+    }
+
+    public function test_production_start_date_and_script_ready_at_follow_create_and_update(): void
+    {
+        $this->actingAs($this->user);
+
+        $id = $this->postJson(self::ENDPOINT, [
+            'title' => 'Konten H-3',
+            'app' => 'app:1',
+            'type' => 'Video',
+            'script_status' => 'script:1',
+            'creative_status' => 'creative:1',
+            'qc_status' => 'qc:1',
+            'production_start_date' => '2026-12-20',
+        ])
+            ->assertCreated()
+            ->assertJsonPath('data.production_start_date', '2026-12-20')
+            ->assertJsonPath('data.script_due_date', '2026-12-17')
+            ->assertJsonPath('data.script_late', false)
+            ->json('data.id');
+
+        $this->assertNull(Content::find($id)->script_ready_at);
+
+        $this->patchJson(self::ENDPOINT."/{$id}", ['script_status' => 'script:2', 'production_start_date' => '2026-12-22'])
+            ->assertOk()
+            ->assertJsonPath('data.production_start_date', '2026-12-22');
+        $readyAt = Content::find($id)->script_ready_at;
+        $this->assertNotNull($readyAt);
+
+        // Resending the same Ready status keeps the first timestamp; leaving Ready clears it.
+        $this->travel(1)->hours();
+        $this->patchJson(self::ENDPOINT."/{$id}", ['script_status' => 'script:2'])->assertOk();
+        $this->assertTrue($readyAt->equalTo(Content::find($id)->script_ready_at));
+
+        $this->patchJson(self::ENDPOINT."/{$id}", ['script_status' => 'script:1'])->assertOk();
+        $this->assertNull(Content::find($id)->script_ready_at);
+
+        $this->patchJson(self::ENDPOINT."/{$id}", ['production_start_date' => '20-12-2026'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['production_start_date']);
+    }
+
+    public function test_store_rejects_ready_or_posted_initial_status(): void
+    {
+        foreach (['creative:6', 'creative:7'] as $status) {
+            $this->actingAs($this->user)
+                ->postJson(self::ENDPOINT, [
+                    'title' => 'Langsung '.$status,
+                    'app' => 'app:1',
+                    'type' => 'Carousel',
+                    'script_status' => 'script:1',
+                    'creative_status' => $status,
+                    'qc_status' => 'qc:1',
+                ])
+                ->assertUnprocessable()
+                ->assertJsonValidationErrors(['creative_status']);
+        }
+
+        $this->assertSame(0, Content::count());
+    }
+
+    public function test_store_follows_creative_status_authority_by_division_code(): void
+    {
+        $payload = [
+            'title' => 'Konten Creative',
+            'app' => 'app:1',
+            'type' => 'Carousel',
+            'script_status' => 'script:1',
+            'creative_status' => 'creative:4',
+            'qc_status' => 'qc:1',
+        ];
+
+        // Creative may start a content up to QC.
+        $this->actingAs($this->picCreative)->postJson(self::ENDPOINT, $payload)->assertCreated();
+
+        // Other divisions cannot set Status Produksi, even when their display name says Marketing.
+        $ops = Account::create([
+            'role_id' => $this->user->role_id,
+            'division_id' => Division::create(['code_division' => 'OPS', 'name' => 'Marketing Ops'])->id,
+            'fullname' => 'Ops Staff',
+            'username' => 'ops.staff',
+            'password' => 'Secret123!',
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($ops)->postJson(self::ENDPOINT, [...$payload, 'title' => 'Konten OPS'])->assertForbidden();
+
+        $this->assertSame(1, Content::count());
     }
 }

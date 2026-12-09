@@ -39,7 +39,7 @@ class WorksheetContentController extends Controller
 
     public function store(StoreWorksheetContentRequest $request): JsonResponse
     {
-        $created = $this->worksheetService->create($request->validated());
+        $created = $this->worksheetService->create($request->validated(), $request->user());
 
         return WorksheetContentDetailResource::make($created)
             ->response()

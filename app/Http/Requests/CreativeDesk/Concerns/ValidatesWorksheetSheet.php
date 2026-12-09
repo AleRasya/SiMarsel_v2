@@ -19,18 +19,20 @@ trait ValidatesWorksheetSheet
     ];
 
     /**
-     * Fields owned by dedicated workflow endpoints (SAV-39, SAV-43, SAV-55).
+     * Fields owned by dedicated workflow endpoints (SAV-39, SAV-43, SAV-55); PIC goes through /pic so the Posted lock applies.
      *
      * @var array<string, string>
      */
     private const DEDICATED_FIELD_ENDPOINTS = [
-        'editor_account_id' => 'PATCH /api/creative-desk/contents/{content}/editor',
+        'pic_account_id' => 'PATCH /api/creative-desk/contents/{content}/pic',
+        'pic_division_id' => 'PATCH /api/creative-desk/contents/{content}/pic',
         'talent_name' => 'PATCH /api/creative-desk/contents/{content}/talent',
         'link' => 'PATCH /api/creative-desk/contents/{content}/result-link',
         'link_at' => 'PATCH /api/creative-desk/contents/{content}/result-link',
         'upload_date' => 'PATCH /api/creative-desk/contents/{content}/deadline',
         'creative_status' => 'PATCH /api/creative-desk/contents/{content}/creative-status',
         'talent_status' => 'PATCH /api/creative-desk/contents/{content}/talent-status',
+        'published_date' => 'PATCH /api/creative-desk/contents/{content}/creative-status',
     ];
 
     /**
