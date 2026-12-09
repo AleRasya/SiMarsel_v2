@@ -11,6 +11,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use RuntimeException;
 use Tests\TestCase;
 
 class CreateKontenSchemaTest extends TestCase
@@ -134,6 +135,28 @@ class CreateKontenSchemaTest extends TestCase
         $this->assertSame('creative:3', DB::table('contents')->where('id', $contentId)->value('production_status'));
         $this->assertSame(0, DB::table('events')->where('field', 'creative_status')->count());
         $this->assertSame(1, DB::table('events')->where('field', 'production_status')->count());
+    }
+
+    public function test_pic_required_migration_refuses_null_pic_rows_and_rolls_back_cleanly(): void
+    {
+        $migration = require database_path('migrations/2026_12_09_110000_make_pic_columns_required_on_contents_table.php');
+
+        $this->assertThrows(fn () => $this->insertContent(['pic_account_id' => null]), QueryException::class);
+        $this->assertThrows(fn () => $this->insertContent(['pic_division_id' => null]), QueryException::class);
+
+        $migration->down();
+        $nullPicId = $this->insertContent(['pic_account_id' => null, 'pic_division_id' => null]);
+
+        $this->assertThrows(fn () => $migration->up(), RuntimeException::class, '1 konten belum memiliki pic_account_id atau pic_division_id');
+        $this->assertSame(1, DB::table('contents')->where('id', $nullPicId)->count());
+
+        DB::table('contents')->where('id', $nullPicId)->update([
+            'pic_account_id' => $this->creativeAccount->id,
+            'pic_division_id' => $this->creativeAccount->division_id,
+        ]);
+        $migration->up();
+
+        $this->assertThrows(fn () => $this->insertContent(['pic_account_id' => null]), QueryException::class);
     }
 
     public function test_option_seeder_populates_all_five_keys_and_is_idempotent(): void
@@ -329,6 +352,7 @@ class CreateKontenSchemaTest extends TestCase
             'priority' => 'priority:1',
             'marketing_user_id' => $this->marketingAccount->id,
             'pic_account_id' => $this->creativeAccount->id,
+            'pic_division_id' => $this->creativeAccount->division_id,
             'archived' => false,
             'revision' => 1,
         ], $overrides));

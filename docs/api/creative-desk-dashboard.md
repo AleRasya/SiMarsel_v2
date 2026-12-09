@@ -670,7 +670,7 @@ Status lama (`Skrip`, `Syuting`, `Revisi`, `Upload`, `Tayang`) tidak lagi diduku
   - konten yang dibuat `2026-11-25` dengan deadline `2026-12-03` masuk antrean `month=2026-12`;
   - konten tanpa deadline (`upload_date = NULL`) yang dibuat `2026-12-02` juga masuk antrean `month=2026-12`.
 - **Publikasi dan kondisi keluar antrean:** hanya status `Posted` (`contents.production_status` merujuk `options.key = 'creative'`, `options.semantic = 'Posted'`) yang mengeluarkan konten dari antrean produksi. Kolom `published_date`, `published_url`, dan `published_by` tidak dipakai untuk mengeluarkan konten non-`Posted` dari antrean. Konten arsip (`contents.archived = true`) juga dikecualikan.
-- **Konten tanpa PIC Produksi dan akun nonaktif:** konten dengan `pic_account_id = NULL` tetap masuk total antrean selama filter `pic_ids[]`/`division_ids[]` kosong; konten milik akun nonaktif (`accounts.is_active = false`) tetap dihitung.
+- **Akun nonaktif:** setiap konten wajib memiliki PIC Produksi (`contents.pic_account_id` `NOT NULL`); konten milik akun nonaktif (`accounts.is_active = false`) tetap dihitung.
 - **Lima kelompok saling eksklusif** (setiap konten unik dihitung maksimal satu kali menggunakan `COUNT(DISTINCT contents.id)` tanpa join ke `events`):
 
 | `key` | `label` | `options.semantic` (`creative`) |
@@ -867,7 +867,7 @@ Aturan integritas query bersama:
 - **Anti-duplikasi target:** `kpis` dan `calendar_plans` selalu dikueri secara terpisah dan tidak pernah digabung dalam satu `JOIN` agregasi. Beberapa baris `kpis` untuk beberapa staff pada satu slot `(app, type, date)` tidak akan menggandakan baris `calendar_plans`.
 - **Anti-duplikasi filter relasional:** filter `division_ids[]` pada `kpis` maupun filter dimensi `events` memakai `whereExists` (semi-join), bukan `JOIN`, sedangkan filter `division_ids[]` pada `contents` (deadline monitoring dan antrean produksi) memfilter langsung kolom `contents.pic_division_id` agar perpindahan divisi akun PIC di masa depan tidak menggeser atribusi divisi konten. Endpoint KPI (`kpis` target dan `contentsForKpiQuery` realisasi) tetap memakai divisi akun (`accounts.division_id`) hingga fase kredit KPI (`F8`).
 - **Retensi akun nonaktif:** seluruh base query tidak menyaring `accounts.is_active = true`, sehingga data historis milik akun nonaktif tetap terbaca.
-- **Akun `division_id = NULL`:** ketika `division_ids[]` dikirim, konten dengan `contents.pic_division_id = NULL` (dan akun target KPI dengan `division_id = NULL`) tidak cocok dengan filter divisi mana pun. Saat `division_ids[]` kosong, seluruh akun termasuk yang ber-`division_id = NULL` dan konten dengan `pic_division_id = NULL` / `pic_account_id = NULL` tetap masuk. Tidak ada opsi sintetis "tanpa divisi" di kontrak filter ini (pengelompokan tampilan menjadi tanggung jawab `SAV-29`).
+- **Akun `division_id = NULL`:** filter konten memakai `contents.pic_division_id` (`NOT NULL`), bukan `accounts.division_id`; akun target KPI dengan `division_id = NULL` tidak cocok dengan filter divisi mana pun. Saat `division_ids[]` kosong, seluruh akun termasuk yang ber-`division_id = NULL` tetap masuk. Tidak ada opsi sintetis "tanpa divisi" di kontrak filter ini (pengelompokan tampilan menjadi tanggung jawab `SAV-29`).
 
 ### Blok `filter` dan Standar Response
 

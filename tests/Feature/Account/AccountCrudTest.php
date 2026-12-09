@@ -373,6 +373,9 @@ class AccountCrudTest extends TestCase
             'type' => 'Video',
             'created_date' => '2026-11-30',
             'production_status' => 'creative:1',
+            // PIC is required; the manager never blocks deleting the employee under test.
+            'pic_account_id' => $this->manager->id,
+            'pic_division_id' => Division::firstOrCreate(['code_division' => Division::CODE_CREATIVE], ['name' => 'Creative'])->id,
         ];
 
         match ($reference) {

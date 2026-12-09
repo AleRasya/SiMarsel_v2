@@ -38,13 +38,10 @@ class ContentWorkflowController extends Controller
 
     public function updatePic(UpdateContentPicRequest $request, Content $content): ContentWorkflowResource
     {
-        $picDivisionId = $request->validated('pic_division_id');
-        $picAccountId = $request->validated('pic_account_id');
-
         $updated = $this->workflowService->assignPic(
             $content,
-            $picDivisionId === null ? null : (int) $picDivisionId,
-            $picAccountId === null ? null : (int) $picAccountId,
+            (int) $request->validated('pic_division_id'),
+            (int) $request->validated('pic_account_id'),
             $request->user(),
         );
 

@@ -786,6 +786,7 @@ class CreativeDeskDashboardDeadlineTest extends TestCase
             'priority' => 'priority:1',
             'marketing_user_id' => $this->admin->id,
             'pic_account_id' => $this->picUser->id,
+            'pic_division_id' => Division::firstOrCreate(['code_division' => Division::CODE_CREATIVE], ['name' => 'Creative'])->id,
             'published_date' => null,
             'archived' => false,
             'revision' => 1,

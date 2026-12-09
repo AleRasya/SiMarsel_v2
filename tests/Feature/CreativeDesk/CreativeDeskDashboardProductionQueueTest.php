@@ -115,11 +115,10 @@ class CreativeDeskDashboardProductionQueueTest extends TestCase
 
     public function test_groups_all_five_stages_mutually_exclusively_and_excludes_posted_published_and_archived(): void
     {
-        // Script (creative:1), including null upload_date and null pic_account_id.
+        // Script (creative:1), including null upload_date.
         $this->insertContent([
-            'title' => 'Script tanpa deadline dan pic',
+            'title' => 'Script tanpa deadline',
             'upload_date' => null,
-            'pic_account_id' => null,
             'production_status' => 'creative:1',
         ]);
 
@@ -388,8 +387,6 @@ class CreativeDeskDashboardProductionQueueTest extends TestCase
             'app' => 'app:1',
             'type' => 'Video',
             'production_status' => 'creative:1',
-            'pic_account_id' => null,
-            'pic_division_id' => null,
         ]);
 
         // Case 4: upload_date NULL, created_date outside Dec (Nov 28) -> EXCLUDED.
@@ -400,8 +397,6 @@ class CreativeDeskDashboardProductionQueueTest extends TestCase
             'app' => 'app:1',
             'type' => 'Video',
             'production_status' => 'creative:1',
-            'pic_account_id' => null,
-            'pic_division_id' => null,
         ]);
 
         // Upper inclusive boundary: upload_date on last day of Dec (Dec 31) -> INCLUDED (QC).
@@ -667,6 +662,7 @@ class CreativeDeskDashboardProductionQueueTest extends TestCase
             'priority' => 'priority:1',
             'marketing_user_id' => $this->marketingStaff->id,
             'pic_account_id' => $this->picActive->id,
+            'pic_division_id' => $this->creative->id,
             'published_date' => null,
             'archived' => false,
             'revision' => 1,

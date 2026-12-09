@@ -661,7 +661,6 @@ class CreativeDeskDashboardDataValidatorTest extends TestCase
 
         $this->insertContent([
             'upload_date' => null,
-            'pic_account_id' => null,
             'marketing_user_id' => $this->marketingAccount->id,
         ]);
 
@@ -723,7 +722,7 @@ class CreativeDeskDashboardDataValidatorTest extends TestCase
 
         $this->assertSame(CreativeDeskDashboardDataValidator::WARN, $byKey['nullable_impact']['status']);
         $this->assertStringContainsString('contents.upload_date=1', $byKey['nullable_impact']['detail']);
-        $this->assertStringContainsString('contents.pic_account_id=1', $byKey['nullable_impact']['detail']);
+        $this->assertStringNotContainsString('contents.pic_account_id', $byKey['nullable_impact']['detail']);
         $this->assertStringContainsString('calendar_plans.amount=1', $byKey['nullable_impact']['detail']);
     }
 
@@ -776,6 +775,7 @@ class CreativeDeskDashboardDataValidatorTest extends TestCase
             'priority' => 'priority:1',
             'marketing_user_id' => $this->marketingAccount->id,
             'pic_account_id' => $this->creativeAccount->id,
+            'pic_division_id' => $this->creativeAccount->division_id,
             'archived' => false,
             'revision' => 1,
         ], $overrides));

@@ -192,8 +192,6 @@ class CreateKontenModelAlignmentTest extends TestCase
             'talent_status' => null,
             'talent_name' => null,
             'marketing_user_id' => null,
-            'pic_account_id' => null,
-            'pic_division_id' => null,
             'published_by' => null,
             'published_date' => null,
         ]);
@@ -205,8 +203,6 @@ class CreateKontenModelAlignmentTest extends TestCase
         $this->assertNull($loaded->talentStatusOption);
         $this->assertNull($loaded->talentNameOption);
         $this->assertNull($loaded->marketingUser);
-        $this->assertNull($loaded->pic);
-        $this->assertNull($loaded->picDivision);
         $this->assertNull($loaded->publisher);
         $this->assertCount(0, $loaded->events);
 

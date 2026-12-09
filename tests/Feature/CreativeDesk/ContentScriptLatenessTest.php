@@ -317,6 +317,8 @@ class ContentScriptLatenessTest extends TestCase
             'created_date' => '2026-12-01',
             'production_status' => 'creative:1',
             'priority' => 'priority:1',
+            'pic_account_id' => $this->actor->id,
+            'pic_division_id' => $this->actor->division_id,
             'archived' => false,
             'revision' => 1,
             'created_at' => now(),

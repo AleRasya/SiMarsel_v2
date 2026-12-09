@@ -86,15 +86,15 @@ class ContentWorkflowService
         return $this->loadWorkflowRelations($content);
     }
 
-    public function assignPic(Content $content, ?int $picDivisionId, ?int $picAccountId, Account $actor): Content
+    public function assignPic(Content $content, int $picDivisionId, int $picAccountId, Account $actor): Content
     {
         return DB::transaction(function () use ($content, $picDivisionId, $picAccountId, $actor): Content {
             $locked = Content::query()->lockForUpdate()->findOrFail($content->id);
             $this->assertNotArchived($locked);
             $this->assertPicChangeAllowed($locked, $picDivisionId, $picAccountId);
 
-            $previousDivisionId = $locked->pic_division_id === null ? null : (int) $locked->pic_division_id;
-            $previousPicId = $locked->pic_account_id === null ? null : (int) $locked->pic_account_id;
+            $previousDivisionId = (int) $locked->pic_division_id;
+            $previousPicId = (int) $locked->pic_account_id;
 
             if ($previousDivisionId !== $picDivisionId || $previousPicId !== $picAccountId) {
                 $locked->forceFill([
@@ -130,10 +130,10 @@ class ContentWorkflowService
     /**
      * Prevent PIC or PIC division changes while the content is in Posted status.
      */
-    public function assertPicChangeAllowed(Content $locked, ?int $picDivisionId, ?int $picAccountId): void
+    public function assertPicChangeAllowed(Content $locked, int $picDivisionId, int $picAccountId): void
     {
-        $previousDivisionId = $locked->pic_division_id === null ? null : (int) $locked->pic_division_id;
-        $previousPicId = $locked->pic_account_id === null ? null : (int) $locked->pic_account_id;
+        $previousDivisionId = (int) $locked->pic_division_id;
+        $previousPicId = (int) $locked->pic_account_id;
 
         if ($previousDivisionId === $picDivisionId && $previousPicId === $picAccountId) {
             return;

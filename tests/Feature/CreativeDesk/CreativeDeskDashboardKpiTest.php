@@ -952,6 +952,7 @@ class CreativeDeskDashboardKpiTest extends TestCase
             'priority' => 'priority:1',
             'marketing_user_id' => $this->mktOne->id,
             'pic_account_id' => $this->crtOne->id,
+            'pic_division_id' => $this->creative->id,
             'script_ready_at' => null,
             'production_done_at' => null,
             'published_date' => null,

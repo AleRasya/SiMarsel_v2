@@ -91,7 +91,7 @@ class CreativeDeskDashboardDataValidator
             'notes' => true,
             'sheet' => true,
             'marketing_user_id' => true,
-            'pic_account_id' => true,
+            'pic_account_id' => false,
             'script_ready_at' => true,
             'talent_done_at' => true,
             'production_done_at' => true,
@@ -328,7 +328,7 @@ class CreativeDeskDashboardDataValidator
             'columns',
             $check,
             self::PASS,
-            '7 tabel selaras kolom dan nullability (termasuk contents.pic_account_id dan contents.upload_date nullable)',
+            '7 tabel selaras kolom dan nullability (termasuk contents.pic_account_id wajib dan contents.upload_date nullable)',
         );
     }
 
@@ -891,7 +891,7 @@ class CreativeDeskDashboardDataValidator
     {
         $check = 'Audit nilai nullable berdampak pada Dashboard';
 
-        if (! $this->hasColumns($schema, 'contents', ['upload_date', 'pic_account_id'])
+        if (! $this->hasColumns($schema, 'contents', ['upload_date'])
             || ! $this->hasColumns($schema, 'calendar_plans', ['amount'])
             || ! $this->hasColumns($schema, 'events', ['user_id'])) {
             return $this->result('nullable_impact', $check, self::SKIP, 'Tabel atau kolom contents/calendar_plans/events belum lengkap');
@@ -899,7 +899,6 @@ class CreativeDeskDashboardDataValidator
 
         $counts = [
             'contents.upload_date' => $db->table('contents')->whereNull('upload_date')->count(),
-            'contents.pic_account_id' => $db->table('contents')->whereNull('pic_account_id')->count(),
             'calendar_plans.amount' => $db->table('calendar_plans')->whereNull('amount')->count(),
             'events.user_id' => $db->table('events')->whereNull('user_id')->count(),
         ];
@@ -915,7 +914,7 @@ class CreativeDeskDashboardDataValidator
             'nullable_impact',
             $check,
             self::WARN,
-            "Nilai NULL ditemukan ({$parts}); tangani eksplisit pada filter deadline, PIC Produksi, target, dan aktor",
+            "Nilai NULL ditemukan ({$parts}); tangani eksplisit pada filter deadline, target, dan aktor",
         );
     }
 

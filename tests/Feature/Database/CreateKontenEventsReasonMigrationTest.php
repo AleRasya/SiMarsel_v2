@@ -64,6 +64,8 @@ class CreateKontenEventsReasonMigrationTest extends TestCase
             'production_status' => 'creative:1',
             'priority' => 'priority:1',
             'marketing_user_id' => $actor->id,
+            'pic_account_id' => $actor->id,
+            'pic_division_id' => $actor->division_id,
             'archived' => false,
             'revision' => 1,
         ]);
