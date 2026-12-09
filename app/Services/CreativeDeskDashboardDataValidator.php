@@ -1000,7 +1000,6 @@ class CreativeDeskDashboardDataValidator
     {
         return CreativeDeskDashboardFilter::isMarketingDivision(
             $division->code_division !== null ? (string) $division->code_division : null,
-            $division->name !== null ? (string) $division->name : null,
         );
     }
 
@@ -1008,7 +1007,6 @@ class CreativeDeskDashboardDataValidator
     {
         return CreativeDeskDashboardFilter::isCreativeDivision(
             $division->code_division !== null ? (string) $division->code_division : null,
-            $division->name !== null ? (string) $division->name : null,
         );
     }
 

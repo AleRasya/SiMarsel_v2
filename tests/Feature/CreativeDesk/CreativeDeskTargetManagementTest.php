@@ -618,4 +618,45 @@ class CreativeDeskTargetManagementTest extends TestCase
         $migration->up();
         $this->assertTrue(Schema::hasTable('calendar_plan_divisions'));
     }
+
+    public function test_supervisor_in_ops_division_named_marketing_is_forbidden_from_shared_target(): void
+    {
+        // (f) Supervisor in OPS division with display name 'Marketing' cannot upsert shared target -> 403.
+        $this->marketingDivision->update(['name' => 'Marketing Utama']);
+        $this->operationsDivision->update(['name' => 'Marketing']);
+
+        $this->actingAs($this->operationsSupervisor)
+            ->putJson(self::SHARED_ENDPOINT, [
+                'app' => 'app:1',
+                'type' => 'Video',
+                'date' => '2026-12-10',
+                'amount' => 10,
+                'divisions' => [
+                    ['division_id' => $this->creativeDivision->id, 'amount' => 5],
+                    ['division_id' => $this->marketingDivision->id, 'amount' => 5],
+                ],
+            ])
+            ->assertForbidden()
+            ->assertJsonPath('message', 'Hanya Supervisor divisi Creative atau Marketing yang dapat mengatur target bersama.');
+    }
+
+    public function test_kpi_dashboard_divisions_only_includes_crt_and_mkt_codes_ignoring_display_name(): void
+    {
+        // (h) KPI divisions list includes only CRT/MKT codes even when an OPS division is named 'Creative'.
+        $this->creativeDivision->update(['name' => 'Creative Utama']);
+        $this->operationsDivision->update(['name' => 'Creative']);
+
+        $data = $this->actingAs($this->creativeStaff)
+            ->getJson(self::KPI_ENDPOINT.'?month=2026-12')
+            ->assertOk()
+            ->json('data');
+
+        $divisionIds = collect($data['divisions'])->pluck('division.id')->all();
+
+        $this->assertEqualsCanonicalizing(
+            [$this->creativeDivision->id, $this->marketingDivision->id],
+            $divisionIds,
+        );
+        $this->assertNotContains($this->operationsDivision->id, $divisionIds);
+    }
 }

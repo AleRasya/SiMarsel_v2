@@ -20,8 +20,8 @@ class UpsertIndividualTargetRequest extends FormRequest
         $actor->loadMissing(['role', 'division']);
 
         $isEligibleDivision = $actor->division !== null
-            && (CreativeDeskDashboardFilter::isMarketingDivision($actor->division->code_division, $actor->division->name)
-                || CreativeDeskDashboardFilter::isCreativeDivision($actor->division->code_division, $actor->division->name));
+            && (CreativeDeskDashboardFilter::isMarketingDivision($actor->division->code_division)
+                || CreativeDeskDashboardFilter::isCreativeDivision($actor->division->code_division));
 
         if (! $actor->isSupervisor() || ! $isEligibleDivision) {
             return Response::deny('Hanya Supervisor divisi Creative atau Marketing yang dapat mengatur target individu.');

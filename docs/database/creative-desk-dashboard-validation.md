@@ -127,7 +127,7 @@ FROM (
   FROM kpis k
   JOIN accounts a ON a.id = k.user_id
   JOIN divisions d ON d.id = a.division_id
-  WHERE UPPER(d.code_division) = 'MKT' OR LOWER(d.name) = 'marketing'
+  WHERE UPPER(TRIM(d.code_division)) = 'MKT'
   GROUP BY k.app, k.type, k.work_date
 ) mk
 LEFT JOIN calendar_plans cp

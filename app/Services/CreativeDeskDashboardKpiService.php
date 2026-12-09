@@ -34,10 +34,9 @@ class CreativeDeskDashboardKpiService
         $eligibleDivisions = $this->repository->divisions()
             ->filter(function (object $division): bool {
                 $code = $division->code_division !== null ? (string) $division->code_division : null;
-                $name = $division->name !== null ? (string) $division->name : null;
 
-                return CreativeDeskDashboardFilter::isMarketingDivision($code, $name)
-                    || CreativeDeskDashboardFilter::isCreativeDivision($code, $name);
+                return CreativeDeskDashboardFilter::isMarketingDivision($code)
+                    || CreativeDeskDashboardFilter::isCreativeDivision($code);
             })
             ->when($filter->divisionIds !== [], fn ($collection) => $collection->filter(
                 fn (object $division): bool => in_array((int) $division->id, $filter->divisionIds, true),
@@ -150,11 +149,10 @@ class CreativeDeskDashboardKpiService
         $kpiTypeByDivisionId = [];
         foreach ($this->repository->divisions() as $division) {
             $code = $division->code_division !== null ? (string) $division->code_division : null;
-            $name = $division->name !== null ? (string) $division->name : null;
 
-            if (CreativeDeskDashboardFilter::isMarketingDivision($code, $name)) {
+            if (CreativeDeskDashboardFilter::isMarketingDivision($code)) {
                 $kpiTypeByDivisionId[(int) $division->id] = CreativeDeskDashboardFilter::KPI_TYPE_MARKETING;
-            } elseif (CreativeDeskDashboardFilter::isCreativeDivision($code, $name)) {
+            } elseif (CreativeDeskDashboardFilter::isCreativeDivision($code)) {
                 $kpiTypeByDivisionId[(int) $division->id] = CreativeDeskDashboardFilter::KPI_TYPE_CREATIVE;
             }
         }

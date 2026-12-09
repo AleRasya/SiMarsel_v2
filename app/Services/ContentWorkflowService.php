@@ -61,8 +61,8 @@ class ContentWorkflowService
             return false;
         }
 
-        return CreativeDeskDashboardFilter::isMarketingDivision($division->code_division, $division->name)
-            || CreativeDeskDashboardFilter::isCreativeDivision($division->code_division, $division->name);
+        return CreativeDeskDashboardFilter::isMarketingDivision($division->code_division)
+            || CreativeDeskDashboardFilter::isCreativeDivision($division->code_division);
     }
 
     public function isEligiblePicAccount(?Account $account): bool

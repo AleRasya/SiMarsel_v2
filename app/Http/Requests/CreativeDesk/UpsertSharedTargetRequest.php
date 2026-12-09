@@ -22,8 +22,8 @@ class UpsertSharedTargetRequest extends FormRequest
         $actor->loadMissing(['role', 'division']);
 
         $isEligibleDivision = $actor->division !== null
-            && (CreativeDeskDashboardFilter::isMarketingDivision($actor->division->code_division, $actor->division->name)
-                || CreativeDeskDashboardFilter::isCreativeDivision($actor->division->code_division, $actor->division->name));
+            && (CreativeDeskDashboardFilter::isMarketingDivision($actor->division->code_division)
+                || CreativeDeskDashboardFilter::isCreativeDivision($actor->division->code_division));
 
         if (! $actor->isSupervisor() || ! $isEligibleDivision) {
             return Response::deny('Hanya Supervisor divisi Creative atau Marketing yang dapat mengatur target bersama.');
@@ -82,8 +82,8 @@ class UpsertSharedTargetRequest extends FormRequest
                         continue;
                     }
 
-                    $isEligible = CreativeDeskDashboardFilter::isMarketingDivision($division->code_division, $division->name)
-                        || CreativeDeskDashboardFilter::isCreativeDivision($division->code_division, $division->name);
+                    $isEligible = CreativeDeskDashboardFilter::isMarketingDivision($division->code_division)
+                        || CreativeDeskDashboardFilter::isCreativeDivision($division->code_division);
 
                     if (! $isEligible) {
                         $validator->errors()->add($field, 'Divisi pembagian target harus berasal dari divisi Marketing atau Creative.');

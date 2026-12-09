@@ -2,7 +2,7 @@
 
 Kontrak backend untuk pencatatan target bersama (`calendar_plans`), pembagian target per divisi (`calendar_plan_divisions`), dan target KPI individu per staff (`kpis`) pada modul CreativeDesk (`SAV-55` review).
 
-Seluruh endpoint berada di bawah middleware `auth` existing SiMarsel (**wajib login** dengan aturan sesi & CSRF mengikuti [authentication.md](authentication.md)), namun akses dibatasi khusus untuk **Supervisor (`code_role = 'SPV'`)** dari divisi Creative (`CRT` / `'Creative'`) atau Marketing (`MKT` / `'Marketing'`).
+Seluruh endpoint berada di bawah middleware `auth` existing SiMarsel (**wajib login** dengan aturan sesi & CSRF mengikuti [authentication.md](authentication.md)), namun akses dibatasi khusus untuk **Supervisor (`code_role = 'SPV'`)** dari divisi Creative (`code_division = 'CRT'`) atau Marketing (`code_division = 'MKT'`).
 
 ## 1. Daftar Endpoint
 
@@ -19,7 +19,7 @@ Menyimpan target bersama per slot `(app, type, date)` ke `calendar_plans` sekali
 
 ### Hak Akses
 
-- **Diizinkan (`Account::isSupervisor()`):** hanya akun aktif login dengan role Supervisor (`SPV`) dari divisi Marketing atau Creative (dikenali lewat `CreativeDeskDashboardFilter::isMarketingDivision()` / `isCreativeDivision()`).
+- **Diizinkan (`Account::isSupervisor()`):** hanya akun aktif login dengan role Supervisor (`SPV`) dari divisi Marketing atau Creative (dikenali hanya lewat `code_division` `'MKT'`/`'CRT'` pada `CreativeDeskDashboardFilter::isMarketingDivision()` / `isCreativeDivision()`, tanpa fallback nama tampilan).
 - **Ditolak (`403 Forbidden`):** staff biasa, Admin, Manager, Supervisor divisi lain, atau akun tanpa divisi -> `"Hanya Supervisor divisi Creative atau Marketing yang dapat mengatur target bersama."`.
 - **Guest (`401 Unauthorized`):** `"Silakan login terlebih dahulu."`.
 

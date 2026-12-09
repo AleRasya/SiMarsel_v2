@@ -34,13 +34,12 @@ class ContentPolicy
         }
 
         $divisionCode = $actor->division?->code_division;
-        $divisionName = $actor->division?->name;
 
-        if (CreativeDeskDashboardFilter::isMarketingDivision($divisionCode, $divisionName)) {
+        if (CreativeDeskDashboardFilter::isMarketingDivision($divisionCode)) {
             return Response::allow();
         }
 
-        if (CreativeDeskDashboardFilter::isCreativeDivision($divisionCode, $divisionName)) {
+        if (CreativeDeskDashboardFilter::isCreativeDivision($divisionCode)) {
             if (in_array((string) $currentSemantic, self::MARKETING_LOCKED_CURRENT_SEMANTICS, true)) {
                 return Response::deny('Konten berstatus Ready atau Posted hanya dapat diubah oleh Marketing.');
             }

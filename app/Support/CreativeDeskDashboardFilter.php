@@ -232,16 +232,14 @@ final class CreativeDeskDashboardFilter
         ];
     }
 
-    public static function isMarketingDivision(?string $codeDivision, ?string $name): bool
+    public static function isMarketingDivision(?string $codeDivision): bool
     {
-        return strtoupper((string) $codeDivision) === Division::CODE_MARKETING
-            || strcasecmp((string) $name, 'Marketing') === 0;
+        return strtoupper(trim((string) $codeDivision)) === Division::CODE_MARKETING;
     }
 
-    public static function isCreativeDivision(?string $codeDivision, ?string $name): bool
+    public static function isCreativeDivision(?string $codeDivision): bool
     {
-        return strtoupper((string) $codeDivision) === Division::CODE_CREATIVE
-            || strcasecmp((string) $name, 'Creative') === 0;
+        return strtoupper(trim((string) $codeDivision)) === Division::CODE_CREATIVE;
     }
 
     /**

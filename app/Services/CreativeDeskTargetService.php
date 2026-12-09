@@ -129,14 +129,14 @@ class CreativeDeskTargetService
         $targetAccount = Account::query()->with('division')->findOrFail($accountId);
 
         $actorIsMarketing = $actor->division !== null
-            && CreativeDeskDashboardFilter::isMarketingDivision($actor->division->code_division, $actor->division->name);
+            && CreativeDeskDashboardFilter::isMarketingDivision($actor->division->code_division);
         $actorIsCreative = $actor->division !== null
-            && CreativeDeskDashboardFilter::isCreativeDivision($actor->division->code_division, $actor->division->name);
+            && CreativeDeskDashboardFilter::isCreativeDivision($actor->division->code_division);
 
         $targetIsMarketing = $targetAccount->division !== null
-            && CreativeDeskDashboardFilter::isMarketingDivision($targetAccount->division->code_division, $targetAccount->division->name);
+            && CreativeDeskDashboardFilter::isMarketingDivision($targetAccount->division->code_division);
         $targetIsCreative = $targetAccount->division !== null
-            && CreativeDeskDashboardFilter::isCreativeDivision($targetAccount->division->code_division, $targetAccount->division->name);
+            && CreativeDeskDashboardFilter::isCreativeDivision($targetAccount->division->code_division);
 
         if (! $actor->isSupervisor() || (! $actorIsMarketing && ! $actorIsCreative)) {
             throw new AuthorizationException('Hanya Supervisor divisi Creative atau Marketing yang dapat mengatur target individu.');

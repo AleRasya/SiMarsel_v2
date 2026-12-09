@@ -864,6 +864,27 @@ class ContentPicAssignmentTest extends TestCase
         $this->assertSame($nextLink, $event->to_value);
     }
 
+    public function test_pic_assignment_and_candidates_reject_ops_division_named_creative(): void
+    {
+        // (g) OPS division with display name 'Creative' is rejected (422) on both PATCH /pic and GET /pic-candidates.
+        $this->creativeDivision->update(['name' => 'Creative Utama']);
+        $opsNamedCreative = Division::create(['code_division' => 'OPS', 'name' => 'Creative']);
+        $content = Content::factory()->create();
+
+        $this->actingAs($this->actor)
+            ->patchJson("/api/creative-desk/contents/{$content->id}/pic", [
+                'pic_division_id' => $opsNamedCreative->id,
+                'pic_account_id' => null,
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['pic_division_id']);
+
+        $this->actingAs($this->actor)
+            ->getJson("/api/creative-desk/pic-candidates?division_id={$opsNamedCreative->id}")
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['division_id']);
+    }
+
     private function createAccount(string $fullname, string $username, ?int $divisionId, bool $isActive): Account
     {
         return Account::create([
