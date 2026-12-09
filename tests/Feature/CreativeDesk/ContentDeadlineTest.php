@@ -228,15 +228,15 @@ class ContentDeadlineTest extends TestCase
             'upload_date' => '2026-12-10',
             'published_date' => '2026-12-20',
             'creative_status' => 'creative:1',
-            'editor_account_id' => $this->actor->id,
+            'pic_account_id' => $this->actor->id,
             'talent_name' => 'talentName:1',
             'link' => 'https://drive.google.com/file/d/existing',
         ]);
 
-        $editorEvent = ContentEvent::factory()->create([
+        $picEvent = ContentEvent::factory()->create([
             'content_id' => $content->id,
             'user_id' => $this->actor->id,
-            'field' => 'editor_account_id',
+            'field' => 'pic_account_id',
             'from_value' => null,
             'to_value' => (string) $this->actor->id,
             'reason' => null,
@@ -265,11 +265,11 @@ class ContentDeadlineTest extends TestCase
         $this->assertSame('2026-12-14', $fresh->upload_date->toDateString());
         $this->assertSame('2026-12-20', $fresh->published_date->toDateString());
         $this->assertSame('creative:1', $fresh->creative_status);
-        $this->assertSame($this->actor->id, $fresh->editor_account_id);
+        $this->assertSame($this->actor->id, $fresh->pic_account_id);
         $this->assertSame('talentName:1', $fresh->talent_name);
         $this->assertSame('https://drive.google.com/file/d/existing', $fresh->link);
 
-        $this->assertDatabaseHas('events', ['id' => $editorEvent->id, 'field' => 'editor_account_id']);
+        $this->assertDatabaseHas('events', ['id' => $picEvent->id, 'field' => 'pic_account_id']);
         $this->assertDatabaseHas('events', ['id' => $linkEvent->id, 'field' => 'link']);
     }
 
@@ -341,13 +341,13 @@ class ContentDeadlineTest extends TestCase
 
         $content = Content::factory()->create([
             'upload_date' => '2026-12-15',
-            'editor_account_id' => $this->actor->id,
+            'pic_account_id' => $this->actor->id,
         ]);
 
         ContentEvent::factory()->create([
             'content_id' => $content->id,
             'user_id' => $this->actor->id,
-            'field' => 'editor_account_id',
+            'field' => 'pic_account_id',
             'from_value' => null,
             'to_value' => (string) $this->actor->id,
             'reason' => null,
@@ -379,7 +379,7 @@ class ContentDeadlineTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.upload_date', '2026-12-15')
             ->assertJsonCount(1, 'data.assignment_history')
-            ->assertJsonPath('data.assignment_history.0.field', 'editor_account_id')
+            ->assertJsonPath('data.assignment_history.0.field', 'pic_account_id')
             ->assertJsonCount(2, 'data.deadline_history')
             ->assertJsonPath('data.deadline_history.0.id', $secondDeadlineEvent->id)
             ->assertJsonPath('data.deadline_history.0.from_value', '2026-12-10')

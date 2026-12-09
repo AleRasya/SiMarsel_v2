@@ -1,0 +1,305 @@
+<?php
+
+namespace Tests\Feature\CreativeDesk;
+
+use App\Models\Account;
+use App\Models\Content;
+use App\Models\Division;
+use App\Models\Option;
+use App\Models\Role;
+use App\Services\ContentWorkflowService;
+use Carbon\CarbonImmutable;
+use Database\Seeders\CreativeDeskOptionSeeder;
+use Database\Seeders\RoleSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Tests\TestCase;
+
+class ContentScriptLatenessTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private Account $actor;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        config(['app.timezone' => 'Asia/Jakarta']);
+
+        $this->seed([
+            RoleSeeder::class,
+            CreativeDeskOptionSeeder::class,
+        ]);
+
+        $staffRoleId = (int) Role::where('code_role', Role::EMPLOYEE)->value('id');
+        $marketingDivision = Division::create(['code_division' => 'MKT', 'name' => 'Marketing']);
+
+        $this->actor = Account::create([
+            'role_id' => $staffRoleId,
+            'division_id' => $marketingDivision->id,
+            'fullname' => 'Nadia Marketing',
+            'username' => 'nadia.mkt',
+            'password' => 'Secret123!',
+            'is_active' => true,
+        ]);
+    }
+
+    public function test_null_production_start_date_returns_null_script_due_date_and_script_late(): void
+    {
+        // (a) production_start_date null produces null script_due_date and null script_late, even for Trend/Urgent.
+        $regular = Content::factory()->create([
+            'production_start_date' => null,
+            'script_ready_at' => null,
+            'priority' => 'priority:1',
+        ]);
+
+        $trend = Content::factory()->create([
+            'production_start_date' => null,
+            'script_ready_at' => null,
+            'priority' => 'priority:2',
+        ]);
+
+        $this->actingAs($this->actor)
+            ->getJson("/api/creative-desk/contents/{$regular->id}/workflow")
+            ->assertOk()
+            ->assertJsonPath('data.production_start_date', null)
+            ->assertJsonPath('data.script_due_date', null)
+            ->assertJsonPath('data.script_late', null);
+
+        $this->actingAs($this->actor)
+            ->getJson("/api/creative-desk/contents/{$trend->id}/workflow")
+            ->assertOk()
+            ->assertJsonPath('data.production_start_date', null)
+            ->assertJsonPath('data.script_due_date', null)
+            ->assertJsonPath('data.script_late', null);
+    }
+
+    public function test_script_ready_on_h_minus_3_due_date_is_not_late(): void
+    {
+        // (b) Start 2026-12-10, script Ready on 2026-12-07 10:00 WIB -> due 2026-12-07, script_late false.
+        $content = Content::factory()->create([
+            'production_start_date' => '2026-12-10',
+            'script_status' => 'script:2',
+            'script_ready_at' => CarbonImmutable::create(2026, 12, 7, 10, 0, 0, 'Asia/Jakarta'),
+            'priority' => 'priority:1',
+        ]);
+
+        $this->actingAs($this->actor)
+            ->getJson("/api/creative-desk/contents/{$content->id}/workflow")
+            ->assertOk()
+            ->assertJsonPath('data.production_start_date', '2026-12-10')
+            ->assertJsonPath('data.script_due_date', '2026-12-07')
+            ->assertJsonPath('data.script_late', false);
+    }
+
+    public function test_script_ready_after_h_minus_3_due_date_is_late(): void
+    {
+        // (c) Start 2026-12-10, script Ready on 2026-12-08 WIB -> script_late true.
+        $content = Content::factory()->create([
+            'production_start_date' => '2026-12-10',
+            'script_status' => 'script:2',
+            'script_ready_at' => CarbonImmutable::create(2026, 12, 8, 9, 0, 0, 'Asia/Jakarta'),
+            'priority' => 'priority:1',
+        ]);
+
+        $this->actingAs($this->actor)
+            ->getJson("/api/creative-desk/contents/{$content->id}/workflow")
+            ->assertOk()
+            ->assertJsonPath('data.production_start_date', '2026-12-10')
+            ->assertJsonPath('data.script_due_date', '2026-12-07')
+            ->assertJsonPath('data.script_late', true);
+    }
+
+    public function test_unready_script_crosses_midnight_wib_boundary_for_lateness(): void
+    {
+        // (d) Start 2026-12-10, script not Ready: 2026-12-07 23:59 WIB false -> 2026-12-08 00:01 WIB true.
+        $content = Content::factory()->create([
+            'production_start_date' => '2026-12-10',
+            'script_status' => 'script:1',
+            'script_ready_at' => null,
+            'priority' => 'priority:1',
+        ]);
+
+        $this->travelTo(CarbonImmutable::create(2026, 12, 7, 23, 59, 0, 'Asia/Jakarta'));
+
+        $this->actingAs($this->actor)
+            ->getJson("/api/creative-desk/contents/{$content->id}/workflow")
+            ->assertOk()
+            ->assertJsonPath('data.script_due_date', '2026-12-07')
+            ->assertJsonPath('data.script_late', false);
+
+        $this->travelTo(CarbonImmutable::create(2026, 12, 8, 0, 1, 0, 'Asia/Jakarta'));
+
+        $this->actingAs($this->actor)
+            ->getJson("/api/creative-desk/contents/{$content->id}/workflow")
+            ->assertOk()
+            ->assertJsonPath('data.script_due_date', '2026-12-07')
+            ->assertJsonPath('data.script_late', true);
+    }
+
+    public function test_script_due_date_handles_cross_month_and_cross_year_calendar_days(): void
+    {
+        // (e) Cross-month 2027-03-02 -> 2027-02-27; cross-year 2027-01-02 -> 2026-12-30.
+        $crossMonth = Content::factory()->create([
+            'production_start_date' => '2027-03-02',
+            'script_ready_at' => CarbonImmutable::create(2027, 2, 27, 15, 0, 0, 'Asia/Jakarta'),
+        ]);
+
+        $crossYear = Content::factory()->create([
+            'production_start_date' => '2027-01-02',
+            'script_ready_at' => CarbonImmutable::create(2026, 12, 31, 8, 0, 0, 'Asia/Jakarta'),
+        ]);
+
+        $this->actingAs($this->actor)
+            ->getJson("/api/creative-desk/contents/{$crossMonth->id}/workflow")
+            ->assertOk()
+            ->assertJsonPath('data.script_due_date', '2027-02-27')
+            ->assertJsonPath('data.script_late', false);
+
+        $this->actingAs($this->actor)
+            ->getJson("/api/creative-desk/contents/{$crossYear->id}/workflow")
+            ->assertOk()
+            ->assertJsonPath('data.script_due_date', '2026-12-30')
+            ->assertJsonPath('data.script_late', true);
+    }
+
+    public function test_script_due_date_handles_leap_year_february_calendar_days(): void
+    {
+        // (f) Leap year 2028-03-02 -> due 2028-02-28 (Feb has 29 days).
+        $leapYear = Content::factory()->create([
+            'production_start_date' => '2028-03-02',
+            'script_ready_at' => CarbonImmutable::create(2028, 2, 28, 12, 0, 0, 'Asia/Jakarta'),
+        ]);
+
+        $this->actingAs($this->actor)
+            ->getJson("/api/creative-desk/contents/{$leapYear->id}/workflow")
+            ->assertOk()
+            ->assertJsonPath('data.script_due_date', '2028-02-28')
+            ->assertJsonPath('data.script_late', false);
+    }
+
+    public function test_trend_and_urgent_priorities_are_exempt_from_script_lateness(): void
+    {
+        // (g) Trend (priority:2) and Urgent (priority:3) never mark script_late true even when past H-3.
+        $trendLateReady = Content::factory()->create([
+            'production_start_date' => '2026-12-10',
+            'script_status' => 'script:2',
+            'script_ready_at' => CarbonImmutable::create(2026, 12, 8, 10, 0, 0, 'Asia/Jakarta'),
+            'priority' => 'priority:2',
+        ]);
+
+        $urgentUnready = Content::factory()->create([
+            'production_start_date' => '2026-12-10',
+            'script_status' => 'script:1',
+            'script_ready_at' => null,
+            'priority' => 'priority:3',
+        ]);
+
+        $this->travelTo(CarbonImmutable::create(2026, 12, 9, 9, 0, 0, 'Asia/Jakarta'));
+
+        $this->actingAs($this->actor)
+            ->getJson("/api/creative-desk/contents/{$trendLateReady->id}/workflow")
+            ->assertOk()
+            ->assertJsonPath('data.script_due_date', '2026-12-07')
+            ->assertJsonPath('data.script_late', false);
+
+        $this->actingAs($this->actor)
+            ->getJson("/api/creative-desk/contents/{$urgentUnready->id}/workflow")
+            ->assertOk()
+            ->assertJsonPath('data.script_due_date', '2026-12-07')
+            ->assertJsonPath('data.script_late', false);
+    }
+
+    public function test_sync_script_ready_at_tracks_ready_semantic_without_saving_or_depending_on_label(): void
+    {
+        // (h) syncScriptReadyAt: fill on Ready, preserve while Ready, clear on exit, resolve by semantic only.
+        $service = app(ContentWorkflowService::class);
+        $content = Content::factory()->create([
+            'script_status' => 'script:1',
+            'script_ready_at' => null,
+        ]);
+
+        // Rename options.label on both defaults to prove label is ignored.
+        Option::query()->where('id', 'script:1')->update(['label' => 'Ready Palsu']);
+        Option::query()->where('id', 'script:2')->update(['label' => 'Label Custom Bukan Ready']);
+
+        $firstReadyTime = CarbonImmutable::create(2026, 12, 5, 10, 0, 0, 'Asia/Jakarta');
+        $this->travelTo($firstReadyTime);
+
+        // Entering Ready fills script_ready_at on the model only; caller handles save().
+        $service->syncScriptReadyAt($content, 'script:2');
+        $this->assertSame(
+            '2026-12-05 10:00:00',
+            $content->script_ready_at?->copy()->setTimezone('Asia/Jakarta')->format('Y-m-d H:i:s'),
+        );
+        $this->assertNull(DB::table('contents')->where('id', $content->id)->value('script_ready_at'));
+
+        $content->forceFill(['script_status' => 'script:2'])->save();
+
+        // Staying Ready preserves the original timestamp even at a later date.
+        $this->travelTo(CarbonImmutable::create(2026, 12, 6, 14, 30, 0, 'Asia/Jakarta'));
+        $service->syncScriptReadyAt($content, 'script:2');
+        $this->assertSame(
+            '2026-12-05 10:00:00',
+            $content->script_ready_at?->copy()->setTimezone('Asia/Jakarta')->format('Y-m-d H:i:s'),
+        );
+
+        // Leaving Ready clears script_ready_at back to null (without auto-saving).
+        $service->syncScriptReadyAt($content, 'script:1');
+        $this->assertNull($content->script_ready_at);
+        $this->assertNotNull(DB::table('contents')->where('id', $content->id)->value('script_ready_at'));
+
+        $content->forceFill(['script_status' => 'script:1'])->save();
+        $this->assertNull(DB::table('contents')->where('id', $content->id)->value('script_ready_at'));
+
+        // A custom script option with semantic = 'Ready' and an unrelated label still fills script_ready_at.
+        Option::create([
+            'id' => 'script:9',
+            'key' => 'script',
+            'label' => 'Tahap Final Lain',
+            'semantic' => 'Ready',
+            'sort' => 9,
+            'archived' => false,
+            'category' => 'Custom',
+        ]);
+
+        $customReadyTime = CarbonImmutable::create(2026, 12, 7, 8, 15, 0, 'Asia/Jakarta');
+        $this->travelTo($customReadyTime);
+        $service->syncScriptReadyAt($content, 'script:9');
+        $this->assertSame(
+            '2026-12-07 08:15:00',
+            $content->script_ready_at?->copy()->setTimezone('Asia/Jakarta')->format('Y-m-d H:i:s'),
+        );
+    }
+
+    public function test_production_start_date_migration_keeps_legacy_rows_null_and_rolls_back_cleanly(): void
+    {
+        // (i) New migration column exists, legacy rows stay NULL after migrate, down() removes column cleanly.
+        $migration = require database_path('migrations/2026_12_07_130000_add_production_start_date_to_contents_table.php');
+
+        $migration->down();
+        $this->assertFalse(Schema::hasColumn('contents', 'production_start_date'));
+
+        $legacyId = DB::table('contents')->insertGetId([
+            'title' => 'Konten Lama Sebelum F7',
+            'app' => 'app:1',
+            'type' => 'Video',
+            'created_date' => '2026-12-01',
+            'script_status' => 'script:1',
+            'creative_status' => 'creative:1',
+            'qc_status' => 'qc:1',
+            'priority' => 'priority:1',
+            'archived' => false,
+            'revision' => 1,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $migration->up();
+
+        $this->assertTrue(Schema::hasColumn('contents', 'production_start_date'));
+        $this->assertNull(DB::table('contents')->where('id', $legacyId)->value('production_start_date'));
+    }
+}

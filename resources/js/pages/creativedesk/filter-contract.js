@@ -1,7 +1,7 @@
 // Shared filter contract of the CreativeDesk Dashboard (SAV-17), following SAV-16
 // (docs/api/creative-desk-dashboard.md, "Parameter Filter Bersama"). Pure: no DOM, no fetch.
 //
-// A filter is { month, dateFrom, dateTo, apps, types, statuses, divisionIds, editorIds } with contract values:
+// A filter is { month, dateFrom, dateTo, apps, types, statuses, divisionIds, picIds } with contract values:
 // apps 'app:<id>', types 'Video' | 'Carousel' | 'Singlepost', statuses 'creative:<id>', ids as integers.
 // Filter state and how the UI fills it belong to SAV-19.
 
@@ -10,7 +10,7 @@ const ARRAYS = [
     ['types', 'types[]'],
     ['statuses', 'statuses[]'],
     ['divisionIds', 'division_ids[]'],
-    ['editorIds', 'editor_ids[]'],
+    ['picIds', 'pic_ids[]'],
 ];
 
 const present = (value) => value !== null && value !== undefined && value !== '';
@@ -61,12 +61,12 @@ export function mapFilterOptions(data) {
         statuses: (data?.statuses ?? []).map((status) => ({ value: status.id, label: status.label })),
         statusLabel: data?.status_label ?? 'Status Produksi',
         divisions: (data?.divisions ?? []).map((division) => ({ value: division.id, label: division.name })),
-        editors: (data?.editors ?? []).map((editor) => ({
-            value: editor.id,
-            label: editor.fullname,
-            isActive: editor.is_active,
-            divisionId: editor.division_id,
-            division: editor.division?.name ?? null,
+        pics: (data?.pics ?? []).map((pic) => ({
+            value: pic.id,
+            label: pic.fullname,
+            isActive: pic.is_active,
+            divisionId: pic.division_id,
+            division: pic.division?.name ?? null,
         })),
         defaults: data?.defaults ?? null,
     };

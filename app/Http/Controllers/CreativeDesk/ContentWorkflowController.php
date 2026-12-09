@@ -3,11 +3,14 @@
 namespace App\Http\Controllers\CreativeDesk;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\CreativeDesk\PicCandidatesRequest;
+use App\Http\Requests\CreativeDesk\UpdateContentCreativeStatusRequest;
 use App\Http\Requests\CreativeDesk\UpdateContentDeadlineRequest;
-use App\Http\Requests\CreativeDesk\UpdateContentEditorRequest;
+use App\Http\Requests\CreativeDesk\UpdateContentPicRequest;
 use App\Http\Requests\CreativeDesk\UpdateContentResultLinkRequest;
 use App\Http\Requests\CreativeDesk\UpdateContentTalentRequest;
-use App\Http\Resources\ContentEditorCandidateResource;
+use App\Http\Requests\CreativeDesk\UpdateContentTalentStatusRequest;
+use App\Http\Resources\ContentPicCandidateResource;
 use App\Http\Resources\ContentWorkflowResource;
 use App\Models\Content;
 use App\Services\ContentWorkflowService;
@@ -17,10 +20,12 @@ class ContentWorkflowController extends Controller
 {
     public function __construct(private ContentWorkflowService $workflowService) {}
 
-    public function editorCandidates(): AnonymousResourceCollection
+    public function picCandidates(PicCandidatesRequest $request): AnonymousResourceCollection
     {
-        return ContentEditorCandidateResource::collection(
-            $this->workflowService->editorCandidates(),
+        $divisionId = $request->validated('division_id');
+
+        return ContentPicCandidateResource::collection(
+            $this->workflowService->picCandidates($divisionId === null ? null : (int) $divisionId),
         );
     }
 
@@ -31,13 +36,15 @@ class ContentWorkflowController extends Controller
         );
     }
 
-    public function updateEditor(UpdateContentEditorRequest $request, Content $content): ContentWorkflowResource
+    public function updatePic(UpdateContentPicRequest $request, Content $content): ContentWorkflowResource
     {
-        $editorAccountId = $request->validated('editor_account_id');
+        $picDivisionId = $request->validated('pic_division_id');
+        $picAccountId = $request->validated('pic_account_id');
 
-        $updated = $this->workflowService->assignEditor(
+        $updated = $this->workflowService->assignPic(
             $content,
-            $editorAccountId === null ? null : (int) $editorAccountId,
+            $picDivisionId === null ? null : (int) $picDivisionId,
+            $picAccountId === null ? null : (int) $picAccountId,
             $request->user(),
         );
 
@@ -72,6 +79,28 @@ class ContentWorkflowController extends Controller
             $request->validated('upload_date'),
             $request->validated('reason'),
             $request->user(),
+        );
+
+        return ContentWorkflowResource::make($updated);
+    }
+
+    public function updateCreativeStatus(UpdateContentCreativeStatusRequest $request, Content $content): ContentWorkflowResource
+    {
+        $updated = $this->workflowService->updateCreativeStatus(
+            $content,
+            $request->validated('creative_status'),
+            $request->user(),
+            $request->validated('published_date'),
+        );
+
+        return ContentWorkflowResource::make($updated);
+    }
+
+    public function updateTalentStatus(UpdateContentTalentStatusRequest $request, Content $content): ContentWorkflowResource
+    {
+        $updated = $this->workflowService->updateTalentStatus(
+            $content,
+            $request->validated('talent_status'),
         );
 
         return ContentWorkflowResource::make($updated);

@@ -30,7 +30,7 @@ class AccountRepository
      * @var array<string, array<int, string>>
      */
     private const CREATE_KONTEN_REFERENCES = [
-        'contents' => ['marketing_user_id', 'editor_account_id', 'published_by'],
+        'contents' => ['marketing_user_id', 'pic_account_id', 'published_by'],
         'events' => ['user_id'],
         'footage' => ['uploaded_by'],
         'kpis' => ['user_id'],

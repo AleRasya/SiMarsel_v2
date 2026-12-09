@@ -300,7 +300,7 @@ class AccountCrudTest extends TestCase
     {
         return [
             'contents.marketing_user_id' => ['contents.marketing_user_id'],
-            'contents.editor_account_id' => ['contents.editor_account_id'],
+            'contents.pic_account_id' => ['contents.pic_account_id'],
             'contents.published_by' => ['contents.published_by'],
             'events.user_id' => ['events.user_id'],
             'footage.uploaded_by' => ['footage.uploaded_by'],
@@ -333,7 +333,7 @@ class AccountCrudTest extends TestCase
             'password' => 'Employee123!',
         ]);
 
-        $this->seedCreateKontenReference('contents.editor_account_id', $referencedAccount->id);
+        $this->seedCreateKontenReference('contents.pic_account_id', $referencedAccount->id);
         $this->seedCreateKontenReference('kpis.user_id', $referencedAccount->id);
 
         $this->actingAs($this->manager)
@@ -342,7 +342,7 @@ class AccountCrudTest extends TestCase
             ->assertJson(['message' => 'Akun berhasil dihapus.']);
 
         $this->assertDatabaseMissing('accounts', ['id' => $this->employee->id]);
-        $this->assertDatabaseHas('contents', ['editor_account_id' => $referencedAccount->id]);
+        $this->assertDatabaseHas('contents', ['pic_account_id' => $referencedAccount->id]);
         $this->assertDatabaseHas('kpis', ['user_id' => $referencedAccount->id]);
     }
 
@@ -353,7 +353,7 @@ class AccountCrudTest extends TestCase
             'division_id' => $division->id,
             'creator_id' => $this->manager->id,
         ]);
-        $this->seedCreateKontenReference('contents.editor_account_id', $this->employee->id);
+        $this->seedCreateKontenReference('contents.pic_account_id', $this->employee->id);
 
         $this->actingAs($this->manager)
             ->deleteJson("/api/accounts/{$this->employee->id}")
@@ -381,8 +381,8 @@ class AccountCrudTest extends TestCase
             'contents.marketing_user_id' => DB::table('contents')->insert(array_merge($baseContent, [
                 'marketing_user_id' => $accountId,
             ])),
-            'contents.editor_account_id' => DB::table('contents')->insert(array_merge($baseContent, [
-                'editor_account_id' => $accountId,
+            'contents.pic_account_id' => DB::table('contents')->insert(array_merge($baseContent, [
+                'pic_account_id' => $accountId,
             ])),
             'contents.published_by' => DB::table('contents')->insert(array_merge($baseContent, [
                 'published_by' => $accountId,

@@ -25,7 +25,7 @@ class CreativeDeskDashboardRepository
     private const CONTENT_DATETIME_COLUMNS = [
         'script_ready_at',
         'talent_done_at',
-        'creative_done_at',
+        'production_done_at',
         'link_at',
         'qc_at',
         'created_at',
@@ -40,7 +40,9 @@ class CreativeDeskDashboardRepository
     /**
      * @var list<string>
      */
-    private const CONTENT_STAFF_COLUMNS = ['marketing_user_id', 'editor_account_id'];
+    private const CONTENT_STAFF_COLUMNS = ['pic_account_id'];
+
+    private const POSTED_STATUS_SEMANTIC = 'Posted';
 
     /**
      * Active Apps options from options(key=app), isolated from platforms.
@@ -86,11 +88,11 @@ class CreativeDeskDashboardRepository
     }
 
     /**
-     * Active accounts plus inactive accounts that have history in contents.editor_account_id.
+     * Active accounts plus inactive accounts that have history in contents.pic_account_id.
      *
      * @return Collection<int, object>
      */
-    public function editorOptions(): Collection
+    public function picOptions(): Collection
     {
         return DB::table('accounts')
             ->leftJoin('divisions', 'divisions.id', '=', 'accounts.division_id')
@@ -108,7 +110,7 @@ class CreativeDeskDashboardRepository
                     ->orWhereExists(function (Builder $sub) {
                         $sub->selectRaw('1')
                             ->from('contents')
-                            ->whereColumn('contents.editor_account_id', 'accounts.id');
+                            ->whereColumn('contents.pic_account_id', 'accounts.id');
                     });
             })
             ->orderBy('accounts.fullname')
@@ -157,7 +159,7 @@ class CreativeDeskDashboardRepository
         return $query
             ->when($filter->apps !== [], fn (Builder $q) => $q->whereIn('kpis.app', $filter->apps))
             ->when($filter->types !== [], fn (Builder $q) => $q->whereIn('kpis.type', $filter->types))
-            ->when($filter->editorIds !== [], fn (Builder $q) => $q->whereIn('kpis.user_id', $filter->editorIds))
+            ->when($filter->picIds !== [], fn (Builder $q) => $q->whereIn('kpis.user_id', $filter->picIds))
             ->when($filter->divisionIds !== [], function (Builder $q) use ($filter) {
                 // Semi-join keeps grain one row per kpis.id and retains inactive accounts.
                 $q->whereExists(function (Builder $sub) use ($filter) {
@@ -188,6 +190,25 @@ class CreativeDeskDashboardRepository
     }
 
     /**
+     * Filtered base query for calendar_plan_divisions. Period, apps, types, and division_ids apply.
+     */
+    public function calendarPlanDivisionsQuery(
+        CreativeDeskDashboardFilter $filter,
+        bool $applyPeriod = true,
+    ): Builder {
+        $query = DB::table('calendar_plan_divisions');
+
+        if ($applyPeriod) {
+            $this->applyDatePeriod($query, 'calendar_plan_divisions.date', $filter);
+        }
+
+        return $query
+            ->when($filter->apps !== [], fn (Builder $q) => $q->whereIn('calendar_plan_divisions.app', $filter->apps))
+            ->when($filter->types !== [], fn (Builder $q) => $q->whereIn('calendar_plan_divisions.type', $filter->types))
+            ->when($filter->divisionIds !== [], fn (Builder $q) => $q->whereIn('calendar_plan_divisions.division_id', $filter->divisionIds));
+    }
+
+    /**
      * Filtered base query for events. Content-level filters use whereExists to avoid row duplication.
      */
     public function eventsQuery(
@@ -204,7 +225,7 @@ class CreativeDeskDashboardRepository
         $needsContentScope = $filter->apps !== []
             || $filter->types !== []
             || $filter->statuses !== []
-            || $filter->editorIds !== []
+            || $filter->picIds !== []
             || $filter->divisionIds !== []
             || ! $includeArchivedContents;
 
@@ -268,19 +289,33 @@ class CreativeDeskDashboardRepository
     }
 
     /**
-     * Option IDs for script Ready status resolved via semantic instead of hardcoded IDs.
+     * Option IDs for creative Posted status resolved via semantic instead of hardcoded IDs or labels.
      *
      * @return list<string>
      */
-    public function readyScriptOptionIds(): array
+    public function postedStatusOptionIds(): array
     {
         return DB::table('options')
-            ->where('key', CreativeDeskDashboardFilter::OPTION_KEY_SCRIPT)
-            ->where('semantic', CreativeDeskDashboardFilter::SCRIPT_READY_SEMANTIC)
+            ->where('key', CreativeDeskDashboardFilter::OPTION_KEY_STATUS)
+            ->where('semantic', self::POSTED_STATUS_SEMANTIC)
             ->pluck('id')
             ->map(fn ($id) => (string) $id)
             ->values()
             ->all();
+    }
+
+    /**
+     * Exclude contents whose Status Produksi is Posted (regardless of stored published_date).
+     */
+    public function applyNotPostedStatus(Builder $query): Builder
+    {
+        $postedIds = $this->postedStatusOptionIds();
+
+        if ($postedIds !== []) {
+            $query->whereNotIn('contents.creative_status', $postedIds);
+        }
+
+        return $query;
     }
 
     /**
@@ -314,15 +349,16 @@ class CreativeDeskDashboardRepository
 
     /**
      * Filtered base query for KPI realization on contents without creative_status distortion.
-     * Applies period, apps, and types; when $staffColumn is given, applies editor_ids and division_ids to that staff.
+     * Includes archived Posted contents, requires non-null $dateColumn in period, and when $staffColumn
+     * is given, applies pic_ids and division_ids to contents.pic_account_id and contents.pic_division_id.
      */
     public function contentsForKpiQuery(
         CreativeDeskDashboardFilter $filter,
-        string $dateColumn,
+        string $dateColumn = 'upload_date',
         ?string $staffColumn = null,
     ): Builder {
         $query = DB::table('contents')
-            ->where('contents.archived', false);
+            ->whereNotNull("contents.{$dateColumn}");
 
         $this->applyContentPeriod($query, $dateColumn, $filter);
 
@@ -337,15 +373,9 @@ class CreativeDeskDashboardRepository
 
             $qualifiedStaff = "contents.{$staffColumn}";
             $query->whereNotNull($qualifiedStaff)
-                ->when($filter->editorIds !== [], fn (Builder $q) => $q->whereIn($qualifiedStaff, $filter->editorIds))
-                ->when($filter->divisionIds !== [], function (Builder $q) use ($filter, $qualifiedStaff) {
-                    $q->whereExists(function (Builder $sub) use ($filter, $qualifiedStaff) {
-                        $sub->selectRaw('1')
-                            ->from('accounts')
-                            ->whereColumn('accounts.id', $qualifiedStaff)
-                            ->whereIn('accounts.division_id', $filter->divisionIds);
-                    });
-                });
+                ->whereNotNull('contents.pic_division_id')
+                ->when($filter->picIds !== [], fn (Builder $q) => $q->whereIn($qualifiedStaff, $filter->picIds))
+                ->when($filter->divisionIds !== [], fn (Builder $q) => $q->whereIn('contents.pic_division_id', $filter->divisionIds));
         }
 
         return $query;
@@ -374,15 +404,8 @@ class CreativeDeskDashboardRepository
             ->when($filter->apps !== [], fn (Builder $q) => $q->whereIn('contents.app', $filter->apps))
             ->when($filter->types !== [], fn (Builder $q) => $q->whereIn('contents.type', $filter->types))
             ->when($filter->statuses !== [], fn (Builder $q) => $q->whereIn('contents.creative_status', $filter->statuses))
-            ->when($filter->editorIds !== [], fn (Builder $q) => $q->whereIn('contents.editor_account_id', $filter->editorIds))
-            ->when($filter->divisionIds !== [], function (Builder $q) use ($filter) {
-                $q->whereExists(function (Builder $sub) use ($filter) {
-                    $sub->selectRaw('1')
-                        ->from('accounts')
-                        ->whereColumn('accounts.id', 'contents.editor_account_id')
-                        ->whereIn('accounts.division_id', $filter->divisionIds);
-                });
-            });
+            ->when($filter->picIds !== [], fn (Builder $q) => $q->whereIn('contents.pic_account_id', $filter->picIds))
+            ->when($filter->divisionIds !== [], fn (Builder $q) => $q->whereIn('contents.pic_division_id', $filter->divisionIds));
     }
 
     /**

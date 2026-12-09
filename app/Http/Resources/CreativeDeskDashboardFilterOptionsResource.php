@@ -18,7 +18,7 @@ class CreativeDeskDashboardFilterOptionsResource extends JsonResource
             'statuses' => $this->resource['statuses'],
             'status_label' => $this->resource['status_label'],
             'divisions' => $this->resource['divisions'],
-            'editors' => $this->resource['editors'],
+            'pics' => $this->resource['pics'],
             'defaults' => $this->resource['defaults'],
         ];
     }

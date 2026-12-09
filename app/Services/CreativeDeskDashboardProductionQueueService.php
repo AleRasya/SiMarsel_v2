@@ -7,18 +7,13 @@ use App\Support\CreativeDeskDashboardFilter;
 
 class CreativeDeskDashboardProductionQueueService
 {
-    private const PRODUCTION_GROUPS = [
-        'script' => ['Script', 'Skrip'],
-        'editing' => ['Shooting', 'Syuting', 'Editing'],
-        'qc' => ['QC'],
-        'revision' => ['Revision', 'Revisi'],
-        'upload' => ['Ready', 'Upload'],
-    ];
+    private const EXCLUDED_GROUP = '__excluded__';
 
     public function __construct(private CreativeDeskDashboardRepository $repository) {}
 
     /**
-     * Group active production statuses, retaining the legacy unpublished workflow until migration.
+     * Group active non-Posted contents into Script, Editing, QC, Revision, and Ready without double-counting.
+     * Contents in Posted status are excluded regardless of published_date.
      *
      * @return array<string, mixed>
      */
@@ -26,33 +21,16 @@ class CreativeDeskDashboardProductionQueueService
     {
         $semantics = $this->repository->workflowOptionSemantics();
 
-        $productionSemantics = $semantics[CreativeDeskDashboardFilter::OPTION_KEY_STATUS] ?? [];
-        $postedIds = array_keys(array_filter($productionSemantics, fn ($value) => in_array($value, ['Posted', 'Tayang'], true)));
+        $query = $this->repository->applyNotPostedStatus(
+            $this->repository->contentsQuery($filter, dateColumn: null),
+        );
 
-        $activeStatusIds = array_keys(array_filter(
-            $productionSemantics,
-            fn ($value) => in_array($value, array_merge(...array_values(self::PRODUCTION_GROUPS)), true),
-        ));
-
-        $query = $this->repository
-            ->contentsQuery($filter, dateColumn: null)
-            ->where(function ($query) use ($activeStatusIds) {
-                $query->whereNull('contents.published_date');
-                if ($activeStatusIds !== []) {
-                    $query->orWhereIn('contents.creative_status', $activeStatusIds);
-                }
-            });
-
-        if ($postedIds !== []) {
-            $query->where(fn ($q) => $q->whereNull('contents.creative_status')->orWhereNotIn('contents.creative_status', $postedIds));
-        }
-
-        // Group by workflow status tuple in SQL so unique content IDs are counted once without joining options/events.
+        // Group by creative_status in SQL so unique content IDs are counted once without joining options/events.
         $buckets = $this->repository
             ->applyUploadDatePeriodWithCreatedFallback($query, $filter)
-            ->select(['contents.script_status', 'contents.creative_status', 'contents.qc_status'])
+            ->select(['contents.creative_status'])
             ->selectRaw('COUNT(DISTINCT contents.id) as total')
-            ->groupBy('contents.script_status', 'contents.creative_status', 'contents.qc_status')
+            ->groupBy('contents.creative_status')
             ->get();
 
         $counts = [
@@ -66,11 +44,13 @@ class CreativeDeskDashboardProductionQueueService
 
         foreach ($buckets as $bucket) {
             $rowTotal = (int) $bucket->total;
-            $scriptSemantic = $semantics[CreativeDeskDashboardFilter::OPTION_KEY_SCRIPT][(string) $bucket->script_status] ?? null;
             $creativeSemantic = $semantics[CreativeDeskDashboardFilter::OPTION_KEY_STATUS][(string) $bucket->creative_status] ?? null;
-            $qcSemantic = $semantics[CreativeDeskDashboardFilter::OPTION_KEY_QC][(string) $bucket->qc_status] ?? null;
 
-            $groupKey = $this->classify($scriptSemantic, $creativeSemantic, $qcSemantic);
+            $groupKey = $this->classify($creativeSemantic);
+
+            if ($groupKey === self::EXCLUDED_GROUP) {
+                continue;
+            }
 
             if ($groupKey === null) {
                 $unmappedCount += $rowTotal;
@@ -83,7 +63,7 @@ class CreativeDeskDashboardProductionQueueService
 
         $mappedTotal = array_sum($counts);
 
-        $result = [
+        return [
             'filter' => $filter->toArray(),
             'date_basis' => 'upload_date',
             'date_basis_fallback' => 'created_date',
@@ -93,12 +73,10 @@ class CreativeDeskDashboardProductionQueueService
             'groups' => [
                 [
                     'key' => 'script',
-                    'label' => 'Skrip',
+                    'label' => 'Script',
                     'count' => $counts['script'],
                     'criteria' => [
-                        'script_semantic' => 'Draft',
-                        'creative_semantic' => ['Belum'],
-                        'qc_semantic' => '',
+                        'creative_semantic' => ['Script'],
                     ],
                 ],
                 [
@@ -106,9 +84,7 @@ class CreativeDeskDashboardProductionQueueService
                     'label' => 'Editing',
                     'count' => $counts['editing'],
                     'criteria' => [
-                        'script_semantic' => 'Ready',
-                        'creative_semantic' => ['Belum'],
-                        'qc_semantic' => '',
+                        'creative_semantic' => ['Shooting', 'Editing'],
                     ],
                 ],
                 [
@@ -116,77 +92,42 @@ class CreativeDeskDashboardProductionQueueService
                     'label' => 'QC',
                     'count' => $counts['qc'],
                     'criteria' => [
-                        'script_semantic' => 'Ready',
-                        'creative_semantic' => ['Done'],
-                        'qc_semantic' => '',
+                        'creative_semantic' => ['QC'],
                     ],
                 ],
                 [
                     'key' => 'revision',
-                    'label' => 'Revisi',
+                    'label' => 'Revision',
                     'count' => $counts['revision'],
                     'criteria' => [
-                        'script_semantic' => 'Ready',
-                        'creative_semantic' => ['Belum', 'Done'],
-                        'qc_semantic' => 'Revisi',
+                        'creative_semantic' => ['Revision'],
                     ],
                 ],
                 [
                     'key' => 'upload',
-                    'label' => 'Upload',
+                    'label' => 'Ready',
                     'count' => $counts['upload'],
                     'criteria' => [
-                        'script_semantic' => 'Ready',
-                        'creative_semantic' => ['Done'],
-                        'qc_semantic' => 'Done',
+                        'creative_semantic' => ['Ready'],
                     ],
                 ],
             ],
         ];
-
-        // New status masters own the workflow; legacy tuples remain supported until migration.
-        if (array_intersect($productionSemantics, array_merge(...array_values(self::PRODUCTION_GROUPS))) !== []) {
-            foreach ($result['groups'] as &$group) {
-                $group['label'] = $group['key'] === 'editing' ? 'Editing' : self::PRODUCTION_GROUPS[$group['key']][0];
-                $group['criteria'] = ['creative_semantic' => self::PRODUCTION_GROUPS[$group['key']]];
-            }
-            unset($group);
-        }
-
-        return $result;
     }
 
     /**
-     * Mutually exclusive workflow stage mapping; inconsistent or unknown combinations return null (unmapped).
+     * Mutually exclusive stage mapping by creative_status semantic; Posted is excluded, unknown returns null (unmapped).
      */
-    private function classify(?string $scriptSemantic, ?string $creativeSemantic, ?string $qcSemantic): ?string
+    private function classify(?string $creativeSemantic): ?string
     {
-        foreach (self::PRODUCTION_GROUPS as $key => $values) {
-            if (in_array($creativeSemantic, $values, true)) {
-                return $key;
-            }
-        }
-
-        if ($scriptSemantic === 'Ready' && $qcSemantic === 'Revisi' && in_array($creativeSemantic, ['Belum', 'Done'], true)) {
-            return 'revision';
-        }
-
-        if ($scriptSemantic === 'Ready' && $creativeSemantic === 'Done' && $qcSemantic === 'Done') {
-            return 'upload';
-        }
-
-        if ($scriptSemantic === 'Ready' && $creativeSemantic === 'Done' && $qcSemantic === '') {
-            return 'qc';
-        }
-
-        if ($scriptSemantic === 'Ready' && $creativeSemantic === 'Belum' && $qcSemantic === '') {
-            return 'editing';
-        }
-
-        if ($scriptSemantic === 'Draft' && $creativeSemantic === 'Belum' && $qcSemantic === '') {
-            return 'script';
-        }
-
-        return null;
+        return match ($creativeSemantic) {
+            'Script' => 'script',
+            'Shooting', 'Editing' => 'editing',
+            'QC' => 'qc',
+            'Revision' => 'revision',
+            'Ready' => 'upload',
+            'Posted' => self::EXCLUDED_GROUP,
+            default => null,
+        };
     }
 }

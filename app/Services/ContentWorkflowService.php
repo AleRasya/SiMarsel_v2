@@ -6,7 +6,10 @@ use App\Models\Account;
 use App\Models\Content;
 use App\Models\ContentEvent;
 use App\Models\Division;
-use Illuminate\Database\Eloquent\Builder;
+use App\Models\Option;
+use App\Policies\ContentPolicy;
+use App\Support\CreativeDeskDashboardFilter;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -14,33 +17,55 @@ use Illuminate\Validation\ValidationException;
 class ContentWorkflowService
 {
     /**
+     * Status Produksi semantics that mark production completion (production_done_at).
+     *
      * @var list<string>
      */
-    public const ELIGIBLE_DIVISION_CODES = ['MKT', 'CRT'];
+    private const PRODUCTION_DONE_SEMANTICS = ['Ready', 'Posted'];
+
+    public function __construct(private readonly ContentPolicy $contentPolicy = new ContentPolicy) {}
 
     /**
-     * @var list<string>
-     */
-    public const ELIGIBLE_DIVISION_NAMES = ['marketing', 'creative'];
-
-    /**
-     * Active SiMarsel accounts in Marketing or Creative divisions eligible for Editor assignment.
+     * Active SiMarsel accounts in Marketing or Creative divisions eligible for PIC Produksi assignment.
      *
      * @return Collection<int, Account>
      */
-    public function editorCandidates(): Collection
+    public function picCandidates(?int $divisionId = null): Collection
     {
-        return Account::query()
+        $query = Account::query()
             ->with('division')
             ->where('is_active', true)
-            ->whereNotNull('division_id')
-            ->whereHas('division', fn (Builder $query) => $this->applyEligibleDivisionFilter($query))
             ->orderBy('fullname')
-            ->orderBy('id')
-            ->get();
+            ->orderBy('id');
+
+        if ($divisionId !== null) {
+            return $query->where('division_id', $divisionId)->get();
+        }
+
+        $eligibleDivisionIds = Division::query()
+            ->get(['id', 'code_division', 'name'])
+            ->filter(fn (Division $division): bool => $this->isEligiblePicDivision($division))
+            ->pluck('id')
+            ->all();
+
+        if ($eligibleDivisionIds === []) {
+            return new Collection;
+        }
+
+        return $query->whereIn('division_id', $eligibleDivisionIds)->get();
     }
 
-    public function isEligibleEditorAccount(?Account $account): bool
+    public function isEligiblePicDivision(?Division $division): bool
+    {
+        if ($division === null) {
+            return false;
+        }
+
+        return CreativeDeskDashboardFilter::isMarketingDivision($division->code_division)
+            || CreativeDeskDashboardFilter::isCreativeDivision($division->code_division);
+    }
+
+    public function isEligiblePicAccount(?Account $account): bool
     {
         if ($account === null || ! $account->is_active || $account->division_id === null) {
             return false;
@@ -48,7 +73,7 @@ class ContentWorkflowService
 
         $division = $account->relationLoaded('division') ? $account->division : $account->division()->first();
 
-        return $division !== null && $this->isEligibleDivision($division);
+        return $this->isEligiblePicDivision($division);
     }
 
     public function show(Content $content): Content
@@ -56,32 +81,58 @@ class ContentWorkflowService
         return $this->loadWorkflowRelations($content);
     }
 
-    public function assignEditor(Content $content, ?int $editorAccountId, Account $actor): Content
+    public function assignPic(Content $content, ?int $picDivisionId, ?int $picAccountId, Account $actor): Content
     {
-        return DB::transaction(function () use ($content, $editorAccountId, $actor): Content {
+        return DB::transaction(function () use ($content, $picDivisionId, $picAccountId, $actor): Content {
             $locked = Content::query()->lockForUpdate()->findOrFail($content->id);
             $this->assertNotArchived($locked);
+            $this->assertPicChangeAllowed($locked, $picDivisionId, $picAccountId);
 
-            $previousEditorId = $locked->editor_account_id;
+            $previousDivisionId = $locked->pic_division_id === null ? null : (int) $locked->pic_division_id;
+            $previousPicId = $locked->pic_account_id === null ? null : (int) $locked->pic_account_id;
 
-            if ($previousEditorId !== $editorAccountId) {
+            if ($previousDivisionId !== $picDivisionId || $previousPicId !== $picAccountId) {
                 $locked->forceFill([
-                    'editor_account_id' => $editorAccountId,
+                    'pic_division_id' => $picDivisionId,
+                    'pic_account_id' => $picAccountId,
                 ])->save();
 
-                ContentEvent::create([
-                    'content_id' => $locked->id,
-                    'user_id' => $actor->id,
-                    'field' => 'editor_account_id',
-                    'from_value' => $previousEditorId === null ? null : (string) $previousEditorId,
-                    'to_value' => $editorAccountId === null ? null : (string) $editorAccountId,
-                    'reason' => null,
-                    'at' => now(),
-                ]);
+                if ($previousPicId !== $picAccountId) {
+                    ContentEvent::create([
+                        'content_id' => $locked->id,
+                        'user_id' => $actor->id,
+                        'field' => 'pic_account_id',
+                        'from_value' => $previousPicId === null ? null : (string) $previousPicId,
+                        'to_value' => $picAccountId === null ? null : (string) $picAccountId,
+                        'reason' => null,
+                        'at' => now(),
+                    ]);
+                }
             }
 
             return $this->loadWorkflowRelations($locked->fresh());
         });
+    }
+
+    /**
+     * Prevent PIC or PIC division changes while the content is in Posted status.
+     */
+    public function assertPicChangeAllowed(Content $locked, ?int $picDivisionId, ?int $picAccountId): void
+    {
+        $previousDivisionId = $locked->pic_division_id === null ? null : (int) $locked->pic_division_id;
+        $previousPicId = $locked->pic_account_id === null ? null : (int) $locked->pic_account_id;
+
+        if ($previousDivisionId === $picDivisionId && $previousPicId === $picAccountId) {
+            return;
+        }
+
+        if ($this->isPostedStatus($locked->creative_status)) {
+            $field = $previousPicId !== $picAccountId ? 'pic_account_id' : 'pic_division_id';
+
+            throw ValidationException::withMessages([
+                $field => ['PIC Produksi dan divisi PIC tidak dapat diubah saat konten berstatus Posted. Ubah status ke Revision terlebih dahulu.'],
+            ]);
+        }
     }
 
     public function updateTalent(Content $content, ?string $talentNameOptionId): Content
@@ -175,6 +226,155 @@ class ContentWorkflowService
         });
     }
 
+    public function updateCreativeStatus(Content $content, string $creativeStatusOptionId, Account $actor, ?string $publishedDate = null): Content
+    {
+        return DB::transaction(function () use ($content, $creativeStatusOptionId, $actor, $publishedDate): Content {
+            $locked = Content::query()->lockForUpdate()->findOrFail($content->id);
+            $this->assertNotArchived($locked);
+
+            $previousStatus = $locked->creative_status;
+            $previousPublishedDate = $locked->published_date?->toDateString();
+
+            $semantics = Option::query()
+                ->where('key', 'creative')
+                ->whereIn('id', array_values(array_filter([$previousStatus, $creativeStatusOptionId])))
+                ->pluck('semantic', 'id');
+
+            $currentSemantic = $previousStatus !== null ? (string) ($semantics[$previousStatus] ?? '') : '';
+            $semantic = (string) ($semantics[$creativeStatusOptionId] ?? '');
+
+            $authorization = $this->contentPolicy->changeCreativeStatus(
+                $actor,
+                $currentSemantic !== '' ? $currentSemantic : null,
+                $semantic !== '' ? $semantic : null,
+            );
+
+            if ($authorization->denied()) {
+                throw new AuthorizationException($authorization->message());
+            }
+
+            $isPosted = $creativeStatusOptionId === 'creative:7' || $semantic === 'Posted';
+
+            if ($isPosted && ($publishedDate === null || trim($publishedDate) === '')) {
+                throw ValidationException::withMessages([
+                    'published_date' => ['Tanggal publikasi wajib diisi saat Status Produksi diubah ke Posted.'],
+                ]);
+            }
+
+            $statusChanged = $previousStatus !== $creativeStatusOptionId;
+            $publishedDateChanged = $isPosted && $publishedDate !== null && $previousPublishedDate !== $publishedDate;
+
+            if ($statusChanged || $publishedDateChanged) {
+                $now = now();
+                $updates = [];
+
+                if ($statusChanged) {
+                    $isDoneStage = in_array((string) $semantic, self::PRODUCTION_DONE_SEMANTICS, true)
+                        || in_array($creativeStatusOptionId, ['creative:6', 'creative:7'], true);
+
+                    // Preserve first completion timestamp across Ready -> Posted; clear when returning to Script..Revision.
+                    $updates['creative_status'] = $creativeStatusOptionId;
+                    $updates['production_done_at'] = $isDoneStage
+                        ? ($locked->production_done_at ?? $now)
+                        : null;
+                }
+
+                if ($publishedDateChanged) {
+                    $updates['published_date'] = $publishedDate;
+                    $updates['published_by'] = $actor->id;
+                }
+
+                $locked->forceFill($updates)->save();
+
+                if ($statusChanged) {
+                    ContentEvent::create([
+                        'content_id' => $locked->id,
+                        'user_id' => $actor->id,
+                        'field' => 'creative_status',
+                        'from_value' => $previousStatus,
+                        'to_value' => $creativeStatusOptionId,
+                        'reason' => null,
+                        'at' => $now,
+                    ]);
+                }
+
+                if ($publishedDateChanged) {
+                    ContentEvent::create([
+                        'content_id' => $locked->id,
+                        'user_id' => $actor->id,
+                        'field' => 'published_date',
+                        'from_value' => $previousPublishedDate,
+                        'to_value' => $publishedDate,
+                        'reason' => null,
+                        'at' => $now,
+                    ]);
+                }
+            }
+
+            return $this->loadWorkflowRelations($locked->fresh());
+        });
+    }
+
+    public function updateTalentStatus(Content $content, ?string $talentStatusOptionId): Content
+    {
+        return DB::transaction(function () use ($content, $talentStatusOptionId): Content {
+            $locked = Content::query()->lockForUpdate()->findOrFail($content->id);
+            $this->assertNotArchived($locked);
+
+            if ($locked->type !== 'Video') {
+                throw ValidationException::withMessages([
+                    'talent_status' => ['Status Take hanya berlaku untuk konten bertipe Video.'],
+                ]);
+            }
+
+            if ($locked->talent_status !== $talentStatusOptionId) {
+                $locked->forceFill([
+                    'talent_status' => $talentStatusOptionId,
+                ])->save();
+            }
+
+            return $this->loadWorkflowRelations($locked->fresh());
+        });
+    }
+
+    /**
+     * Sync script_ready_at on an already-locked Content model based on options(key='script', semantic='Ready').
+     * Caller owns the DB transaction, lockForUpdate(), and save().
+     */
+    public function syncScriptReadyAt(Content $locked, string $newScriptStatus): void
+    {
+        $semantic = Option::query()
+            ->where('key', CreativeDeskDashboardFilter::OPTION_KEY_SCRIPT)
+            ->where('id', $newScriptStatus)
+            ->value('semantic');
+
+        $isReady = (string) $semantic === CreativeDeskDashboardFilter::SCRIPT_READY_SEMANTIC;
+
+        $locked->forceFill([
+            'script_ready_at' => $isReady
+                ? ($locked->script_ready_at ?? now())
+                : null,
+        ]);
+    }
+
+    private function isPostedStatus(?string $statusOptionId): bool
+    {
+        if ($statusOptionId === null || $statusOptionId === '') {
+            return false;
+        }
+
+        if ($statusOptionId === 'creative:7') {
+            return true;
+        }
+
+        $semantic = Option::query()
+            ->where('key', 'creative')
+            ->where('id', $statusOptionId)
+            ->value('semantic');
+
+        return (string) $semantic === 'Posted';
+    }
+
     private function assertNotArchived(Content $content): void
     {
         if ($content->archived) {
@@ -187,11 +387,14 @@ class ContentWorkflowService
     private function loadWorkflowRelations(Content $content): Content
     {
         $content->load([
-            'editor.division',
+            'pic.division',
+            'picDivision',
+            'publisher',
             'talentNameOption',
+            'talentStatusOption',
             'creativeStatusOption',
             'events' => fn ($query) => $query
-                ->where('field', 'editor_account_id')
+                ->where('field', 'pic_account_id')
                 ->with('actor')
                 ->orderByDesc('at')
                 ->orderByDesc('id'),
@@ -208,21 +411,26 @@ class ContentWorkflowService
 
         $content->setRelation('deadlineEvents', $deadlineEvents);
 
+        $creativeStatusEvents = ContentEvent::query()
+            ->where('content_id', $content->id)
+            ->where('field', 'creative_status')
+            ->with('actor')
+            ->orderByDesc('at')
+            ->orderByDesc('id')
+            ->get();
+
+        $content->setRelation('creativeStatusEvents', $creativeStatusEvents);
+
+        $publishedDateEvents = ContentEvent::query()
+            ->where('content_id', $content->id)
+            ->where('field', 'published_date')
+            ->with('actor')
+            ->orderByDesc('at')
+            ->orderByDesc('id')
+            ->get();
+
+        $content->setRelation('publishedDateEvents', $publishedDateEvents);
+
         return $content;
-    }
-
-    private function applyEligibleDivisionFilter(Builder $query): void
-    {
-        $query->where(function (Builder $divisionQuery) {
-            $divisionQuery
-                ->whereRaw('UPPER(code_division) IN (?, ?)', self::ELIGIBLE_DIVISION_CODES)
-                ->orWhereRaw('LOWER(name) IN (?, ?)', self::ELIGIBLE_DIVISION_NAMES);
-        });
-    }
-
-    private function isEligibleDivision(Division $division): bool
-    {
-        return in_array(strtoupper((string) $division->code_division), self::ELIGIBLE_DIVISION_CODES, true)
-            || in_array(strtolower((string) $division->name), self::ELIGIBLE_DIVISION_NAMES, true);
     }
 }

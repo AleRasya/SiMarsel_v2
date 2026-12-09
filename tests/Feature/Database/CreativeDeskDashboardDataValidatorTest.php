@@ -294,7 +294,7 @@ class CreativeDeskDashboardDataValidatorTest extends TestCase
                 $table->string('qc_status', 64);
                 $table->string('priority', 64)->default('priority:1');
                 $table->unsignedBigInteger('marketing_user_id')->nullable();
-                $table->unsignedBigInteger('editor_account_id')->nullable();
+                $table->unsignedBigInteger('pic_account_id')->nullable();
                 $table->unsignedBigInteger('published_by')->nullable();
             });
             $schema->create('kpis', function (Blueprint $table) {
@@ -344,7 +344,7 @@ class CreativeDeskDashboardDataValidatorTest extends TestCase
                     'creative_status' => 'creative:1',
                     'qc_status' => 'qc:1',
                     'priority' => 'priority:1',
-                    'editor_account_id' => 99999,
+                    'pic_account_id' => 99999,
                 ],
                 [
                     'title' => 'Konten Duplikat TypeNo',
@@ -357,7 +357,7 @@ class CreativeDeskDashboardDataValidatorTest extends TestCase
                     'creative_status' => 'creative:1',
                     'qc_status' => 'qc:1',
                     'priority' => 'priority:1',
-                    'editor_account_id' => $accountId,
+                    'pic_account_id' => $accountId,
                 ],
             ]);
 
@@ -405,7 +405,7 @@ class CreativeDeskDashboardDataValidatorTest extends TestCase
             $this->assertStringContainsString('orphan', strtolower($byKey['accounts_divisions']['detail']));
 
             $this->assertSame(CreativeDeskDashboardDataValidator::FAIL, $byKey['orphan_refs']['status']);
-            $this->assertStringContainsString('contents.editor_account_id', $byKey['orphan_refs']['detail']);
+            $this->assertStringContainsString('contents.pic_account_id', $byKey['orphan_refs']['detail']);
             $this->assertStringContainsString('kpis.user_id', $byKey['orphan_refs']['detail']);
             $this->assertStringContainsString('events.content_id', $byKey['orphan_refs']['detail']);
 
@@ -667,13 +667,13 @@ class CreativeDeskDashboardDataValidatorTest extends TestCase
 
         $this->insertContent([
             'upload_date' => null,
-            'editor_account_id' => null,
+            'pic_account_id' => null,
             'marketing_user_id' => $this->marketingAccount->id,
         ]);
 
         $this->insertContent([
-            'title' => 'Konten Editor Nonaktif',
-            'editor_account_id' => $this->creativeAccount->id,
+            'title' => 'Konten PIC Nonaktif',
+            'pic_account_id' => $this->creativeAccount->id,
         ]);
 
         DB::table('calendar_plans')->insert([
@@ -729,7 +729,7 @@ class CreativeDeskDashboardDataValidatorTest extends TestCase
 
         $this->assertSame(CreativeDeskDashboardDataValidator::WARN, $byKey['nullable_impact']['status']);
         $this->assertStringContainsString('contents.upload_date=1', $byKey['nullable_impact']['detail']);
-        $this->assertStringContainsString('contents.editor_account_id=1', $byKey['nullable_impact']['detail']);
+        $this->assertStringContainsString('contents.pic_account_id=1', $byKey['nullable_impact']['detail']);
         $this->assertStringContainsString('calendar_plans.amount=1', $byKey['nullable_impact']['detail']);
     }
 
@@ -783,7 +783,7 @@ class CreativeDeskDashboardDataValidatorTest extends TestCase
             'qc_status' => 'qc:1',
             'priority' => 'priority:1',
             'marketing_user_id' => $this->marketingAccount->id,
-            'editor_account_id' => $this->creativeAccount->id,
+            'pic_account_id' => $this->creativeAccount->id,
             'archived' => false,
             'revision' => 1,
         ], $overrides));

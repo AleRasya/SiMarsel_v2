@@ -9,7 +9,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
 /**
  * @mixin Account
  */
-class ContentEditorCandidateResource extends JsonResource
+class ContentPicCandidateResource extends JsonResource
 {
     /**
      * @return array<string, mixed>

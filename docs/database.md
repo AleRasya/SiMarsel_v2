@@ -32,7 +32,7 @@ php artisan migrate --seed
 | `promo_code_versions` | Riwayat funnel/source kode promo beserta rentang waktu berlakunya |
 | `transaction_promo_codes` | Kode promo yang dipakai setiap transaksi, beserta snapshot funnel/source-nya |
 | `options` | Master dropdown Create Konten (`app`, `talentName`, `script`, `talent`, `creative`, `qc`, `priority`), terpisah dari `platforms` |
-| `contents` | Data konten Video, Carousel, dan Singlepost beserta status produksi, Editor, Link Hasil, dan timestamp workflow |
+| `contents` | Data konten Video, Carousel, dan Singlepost beserta status produksi, PIC Produksi, Link Hasil, dan timestamp workflow |
 | `events` | Riwayat perubahan konten (termasuk pengisian pertama dan perubahan deadline dengan kolom `reason` nullable) |
 | `calendar_plans` | Target rencana kalender konten per `(app, type, date)` |
 | `kpis` | Target KPI konten per staff (`accounts.id`), `app`, `type`, dan `work_date` |
@@ -62,7 +62,7 @@ php artisan migrate --seed
 | `transaction_promo_codes.promo_code_id` → `promo_codes.id` | Tidak | **Ditolak** selama kode promo sudah dipakai transaksi |
 | `transaction_promo_codes.funnel_id_snapshot`, `.source_id_snapshot` | Tidak | Menjadi **NULL**, nama snapshot tetap tersimpan |
 | `contents.app`, `.script_status`, `.talent_status`, `.talent_name`, `.creative_status`, `.qc_status` → `options.id` | Sebagian wajib | **Ditolak** (`RESTRICT`) selama opsi dipakai konten; gunakan `options.archived` untuk pengarsipan |
-| `contents.marketing_user_id`, `.editor_account_id`, `.published_by` → `accounts.id` | Tidak | **Ditolak** (`RESTRICT`) selama akun dirujuk konten; gunakan `accounts.is_active = false` |
+| `contents.marketing_user_id`, `.pic_account_id`, `.published_by` -> `accounts.id` | Tidak | **Ditolak** (`RESTRICT`) selama akun dirujuk konten; gunakan `accounts.is_active = false` |
 | `events.content_id` → `contents.id`, `events.user_id` → `accounts.id` | `content_id` ya | **Ditolak** (`RESTRICT`) agar History tidak terhapus permanen secara diam-diam |
 | `kpis.user_id`, `user_apps.user_id`, `footage.uploaded_by` → `accounts.id` | Sebagian wajib | **Ditolak** (`RESTRICT`) selama akun masih memiliki data |
 | `footage.content_id` → `contents.id` | Tidak | Menjadi **NULL** (`SET NULL`), record footage tetap tersimpan |

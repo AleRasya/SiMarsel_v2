@@ -61,7 +61,7 @@ class CreativeDeskDashboardFilterTest extends TestCase
             types: ['Video'],
             statuses: ['creative:1'],
             divisionIds: ['1', 2, 1],
-            editorIds: ['5', 5],
+            picIds: ['5', 5],
         );
 
         $array = $filter->toArray();
@@ -76,6 +76,6 @@ class CreativeDeskDashboardFilterTest extends TestCase
         $this->assertSame(['Video'], $array['types']);
         $this->assertSame(['creative:1'], $array['statuses']);
         $this->assertSame([1, 2], $array['division_ids']);
-        $this->assertSame([5], $array['editor_ids']);
+        $this->assertSame([5], $array['pic_ids']);
     }
 }
