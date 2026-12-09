@@ -656,6 +656,23 @@ Saat tidak ada konten yang memenuhi filter, endpoint tetap mengembalikan **200 O
 
 Mengelompokkan dan menghitung konten aktif di antrean produksi ke dalam lima tahapan workflow (`Script`, `Editing`, `QC`, `Revision`, dan `Ready`) berdasarkan `creative_status` yang dibaca melalui `options.semantic` (status `Posted` dikecualikan dari antrean). Endpoint ini bersifat read-only dan tidak mengubah data workflow konten.
 
+### Penyesuaian workflow produksi (#198)
+
+Saat master Status Produksi baru tersedia, antrean membaca `options.semantic` dari
+`contents.creative_status`: Script/Skrip → `script`, Shooting/Syuting/Editing →
+`editing`, QC → `qc`, Revision/Revisi → `revision`, Ready/Upload → `upload`.
+Lima key kelompok tetap kompatibel dengan panel #207; label baru adalah Script,
+Editing, QC, Revision, dan Ready. `criteria.creative_semantic` mencantumkan nilai
+semantic yang termasuk kelompok. ID opsi tidak di-hardcode.
+
+Posted/Tayang tidak masuk `total`, `mapped_total`, maupun `unmapped_count`.
+Status produksi aktif kembali masuk antrean meskipun `published_date` masih
+tersimpan (misalnya Posted → Revision). Arsip dan filter periode tetap berlaku.
+Semantic tidak dikenal tidak dipaksakan ke kelompok lain. Sebelum master baru
+tersedia, kombinasi legacy dan pengecualian publikasi lama tetap didukung seperti
+kontrak di bawah. Perubahan ini tidak memigrasikan master atau menulis status;
+penerapan master dan workflow baru tetap mengikuti #198.
+
 ### Aturan Pengelompokan dan Cakupan Antrean
 
 - **Tanggal acuan periode (`date_basis: "upload_date"`, `date_basis_fallback: "created_date"`):** periode difilter berdasarkan `contents.upload_date` di dalam rentang periode (dasar periode yang sama dengan `Upcoming` dan `Due Today` pada endpoint `deadlines`). Apabila `contents.upload_date IS NULL`, periode memakai `contents.created_date` di dalam rentang periode agar konten tanpa deadline tetap muncul di kelompok `Script`. Contoh untuk filter `month=2026-12`:

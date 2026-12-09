@@ -52,7 +52,14 @@
                 'emptyTitle' => 'Belum ada data deadline untuk filter ini.',
                 'emptyText' => 'Kategori deadline belum tersedia pada filter terpilih.',
             ])
-            @include('pages.creativedesk.components.panel', ['key' => 'queue', 'title' => 'Antrean produksi'])
+            @include('pages.creativedesk.components.panel', [
+                'key' => 'queue',
+                'title' => 'Antrean produksi',
+                'alpine' => 'creativeDeskQueue',
+                'content' => 'pages.creativedesk.components.queue-content',
+                'emptyTitle' => 'Belum ada data antrean produksi untuk filter ini.',
+                'emptyText' => 'Kelompok antrean produksi belum tersedia pada filter terpilih.',
+            ])
         </div>
 
         @include('pages.creativedesk.components.panel', [

@@ -1,6 +1,6 @@
-# Dokumentasi UI Modul Create Konten (SAV-37, SAV-40 & SAV-44)
+# Dokumentasi UI Modul Create Konten (SAV-37, SAV-40, SAV-44 & SAV-50)
 
-Dokumen ini merangkum arsitektur komponen, aturan pemisahan field form, kontrol produksi & penugasan, dialog alasan perubahan deadline & panel History, interaksi UI, serta skenario pengujian untuk halaman **Create Konten** di SiMarsel V2 (subtask `SAV-37` pada parent `SAV-11`, subtask `SAV-40` pada parent `SAV-12`, dan subtask `SAV-44` pada parent `SAV-13`).
+Dokumen ini merangkum arsitektur komponen, aturan pemisahan field form, kontrol produksi & penugasan, dialog/input alasan perubahan deadline & panel History beserta integrasi API-nya, interaksi UI, serta skenario pengujian untuk halaman **Create Konten** di SiMarsel V2 (subtask `SAV-37` pada parent `SAV-11`, subtask `SAV-40` pada parent `SAV-12`, serta subtask `SAV-44` dan `SAV-50` pada parent `SAV-13`).
 
 ## 1. Struktur File & Komponen
 
@@ -45,9 +45,13 @@ Dokumen ini merangkum arsitektur komponen, aturan pemisahan field form, kontrol 
   - **Detail Konten Read-Only & Kontrol Produksi di Paling Atas Edit Konten:** Halaman **Detail Konten** ditampilkan dalam mode baca (read-only, tanpa menghapus tile/informasi maupun tombol `Buka` tautan, dengan flag `detailEditable: false` agar mudah dibalikkan bila diperlukan). Seluruh kontrol produksi yang dapat diubah (**Editor & Divisi**, **Status Produksi**, **Deadline (WIB)** + **Alasan perubahan deadline**, **Talent & Status Take**, serta **Link Hasil**) ditempatkan di bagian paling atas halaman **Edit Konten** agar mudah diakses. Dropdown ubah **Status Produksi** langsung pada tabel Desktop dan kartu Mobile di Worksheet tetap dipertahankan.
   - **Aturan Alasan Perubahan Deadline:** Pengisian deadline pertama kali tidak mewajibkan alasan dan dicatat ke `events` (`field = upload_date`, `from_value = null`, `reason = null`) dengan keterangan *"Deadline pertama kali ditetapkan"*. Perubahan deadline yang sudah terisi ke tanggal berbeda mewajibkan alasan (menolak kosong atau hanya spasi). Memilih tanggal yang sama dengan deadline saat ini tidak memproses perubahan baru.
   - **Panel Riwayat Konten Existing:** Menampilkan deadline lama, deadline baru, alasan perubahan, nama pelaku (beserta penanda `Nonaktif` untuk akun historis), dan waktu pencatatan, tanpa mengubah event History lain. Dilengkapi state `loading`, `empty`, `error` (+ `Coba lagi`), dan `success`.
-  - **Catatan Integrasi Backend (`SAV-43` & `SAV-50`):** Endpoint backend perubahan deadline dan History (`SAV-43`) sudah tersedia di `dev`; integrasi API dari frontend merupakan scope tiket `SAV-50`, sehingga perubahan deadline dan pencatatan History di `SAV-44` saat ini masih bersifat lokal di UI (hilang saat halaman di-refresh).
-- **Batasan Scope (`SAV-37`, `SAV-40` & `SAV-44`):**
-  - Integrasi API CRUD/filter merupakan scope `SAV-38`; integrasi API Editor/Link Hasil/Status Produksi merupakan scope `SAV-41` (dengan BE `SAV-55`); integrasi API Deadline & History merupakan scope `SAV-50` (dengan BE `SAV-43`); deep-link Dashboard merupakan scope `SAV-46`.
+  - **Catatan Integrasi Backend (`SAV-43` & `SAV-50`):**
+    - Modul API [resources/js/pages/create-konten/api.js](../resources/js/pages/create-konten/api.js) memakai helper `http()`, `errorMessage()`, dan `validationErrors()` dari [resources/js/http.js](../resources/js/http.js) untuk memanggil `GET /api/creative-desk/contents/{content}/workflow` (memuat `upload_date` dan `deadline_history` saat Detail Konten dibuka) serta `PATCH /api/creative-desk/contents/{content}/deadline` (mengirim `{"upload_date":"YYYY-MM-DD"}` pada pengisian pertama tanpa mewajibkan `reason`, mengirim `{"upload_date":"YYYY-MM-DD","reason":"..."}` saat mengubah deadline existing, dan melewati request jika tanggal sama).
+    - Frontend tidak menulis event History deadline secara lokal; seluruh entri `upload_date` pada panel **Riwayat Konten** dan nilai `upload_date` terbaru diambil langsung dari response backend (`data.deadline_history` dengan `actor_fullname` dari backend, `reason: null` / `is_initial: true` untuk penetapan pertama, dan format waktu WIB).
+    - Penanganan error mencakup `422` (validasi `upload_date`, `reason`, dan konten arsip `content`), `404` (konten tidak ditemukan), `401`/`419` (sesi/CSRF), serta gangguan jaringan dengan tombol `Coba lagi`.
+    - *Catatan gap:* `ContentWorkflowResource` (`SAV-43`) saat ini mengirim `actor_fullname` dan `user_id` pada `deadline_history` tanpa field `actor_is_active`; frontend menampilkan `actor_fullname` apa adanya dari backend tanpa lookup identitas mandiri, dan siap menampilkan penanda `Nonaktif` apabila backend menambahkan `actor_is_active: false`.
+- **Batasan Scope (`SAV-37`, `SAV-40`, `SAV-44` & `SAV-50`):**
+  - Integrasi API CRUD/filter daftar Worksheet merupakan scope `SAV-38` (`SAV-51`); integrasi API Editor/Link Hasil/Status Produksi merupakan scope `SAV-41` (`SAV-55`); deep-link Dashboard merupakan scope `SAV-46`.
 
 ## 4. Skenario Pengujian UI
 

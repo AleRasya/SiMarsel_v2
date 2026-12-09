@@ -12,6 +12,7 @@ import {
 } from './filter-state';
 import { PRESETS, calendarDays, formatRange, monthLabel, pickDate, presetRange, shiftMonth } from './period';
 import creativeDeskDeadline from './deadline';
+import creativeDeskQueue from './queue';
 import creativeDeskTarget from './target';
 
 // Values match the SAV-16 contract so they go to the URL and API unchanged.
@@ -270,4 +271,5 @@ export function createCreativeDeskDashboard(today) {
 
 Alpine.data('creativeDeskDashboard', createCreativeDeskDashboard);
 Alpine.data('creativeDeskDeadline', creativeDeskDeadline);
+Alpine.data('creativeDeskQueue', creativeDeskQueue);
 Alpine.data('creativeDeskTarget', creativeDeskTarget);
