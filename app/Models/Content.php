@@ -2,6 +2,9 @@
 
 namespace App\Models;
 
+use App\Support\CreativeDeskDashboardFilter;
+use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
 use Database\Factories\ContentFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -17,6 +20,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'type_no',
     'created_date',
     'upload_date',
+    'production_start_date',
     'script_status',
     'talent_status',
     'talent_name',
@@ -27,10 +31,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'notes',
     'sheet',
     'marketing_user_id',
-    'editor_account_id',
+    'pic_account_id',
+    'pic_division_id',
     'script_ready_at',
     'talent_done_at',
-    'creative_done_at',
+    'production_done_at',
     'link_at',
     'qc_at',
     'published_url',
@@ -43,6 +48,15 @@ class Content extends Model
 {
     /** @use HasFactory<ContentFactory> */
     use HasFactory;
+
+    public const SCRIPT_DUE_DAYS_BEFORE_START = 3;
+
+    /**
+     * Priorities exempt from per-stage H-3 script lateness (Trend, Urgent; rule D3).
+     *
+     * @var list<string>
+     */
+    public const SCRIPT_LATENESS_EXEMPT_PRIORITIES = ['priority:2', 'priority:3'];
 
     /**
      * @var array<string, mixed>
@@ -62,10 +76,11 @@ class Content extends Model
             'type_no' => 'integer',
             'created_date' => 'date:Y-m-d',
             'upload_date' => 'date:Y-m-d',
+            'production_start_date' => 'date:Y-m-d',
             'sheet' => 'array',
             'script_ready_at' => 'datetime',
             'talent_done_at' => 'datetime',
-            'creative_done_at' => 'datetime',
+            'production_done_at' => 'datetime',
             'link_at' => 'datetime',
             'qc_at' => 'datetime',
             'published_date' => 'date:Y-m-d',
@@ -110,9 +125,14 @@ class Content extends Model
         return $this->belongsTo(Account::class, 'marketing_user_id');
     }
 
-    public function editor(): BelongsTo
+    public function pic(): BelongsTo
     {
-        return $this->belongsTo(Account::class, 'editor_account_id');
+        return $this->belongsTo(Account::class, 'pic_account_id');
+    }
+
+    public function picDivision(): BelongsTo
+    {
+        return $this->belongsTo(Division::class, 'pic_division_id');
     }
 
     public function publisher(): BelongsTo
@@ -146,7 +166,8 @@ class Content extends Model
             'creativeStatusOption',
             'qcStatusOption',
             'marketingUser',
-            'editor',
+            'pic',
+            'picDivision',
             'publisher',
         ]);
     }
@@ -154,5 +175,49 @@ class Content extends Model
     public function scopeForWorksheet(Builder $query): void
     {
         $query->active()->withWorksheetRelations();
+    }
+
+    public function scriptDueDate(): ?string
+    {
+        if ($this->production_start_date === null) {
+            return null;
+        }
+
+        return CarbonImmutable::createFromFormat(
+            '!Y-m-d',
+            $this->production_start_date->toDateString(),
+            CreativeDeskDashboardFilter::TIMEZONE,
+        )
+            ->subDays(self::SCRIPT_DUE_DAYS_BEFORE_START)
+            ->toDateString();
+    }
+
+    public function isScriptLate(?CarbonInterface $now = null): ?bool
+    {
+        $dueDate = $this->scriptDueDate();
+
+        if ($dueDate === null) {
+            return null;
+        }
+
+        if (in_array($this->priority, self::SCRIPT_LATENESS_EXEMPT_PRIORITIES, true)) {
+            return false;
+        }
+
+        if ($this->script_ready_at !== null) {
+            $readyDateWib = $this->script_ready_at
+                ->copy()
+                ->setTimezone(CreativeDeskDashboardFilter::TIMEZONE)
+                ->toDateString();
+
+            return $readyDateWib > $dueDate;
+        }
+
+        $todayWib = ($now ?? now())
+            ->copy()
+            ->setTimezone(CreativeDeskDashboardFilter::TIMEZONE)
+            ->toDateString();
+
+        return $todayWib > $dueDate;
     }
 }

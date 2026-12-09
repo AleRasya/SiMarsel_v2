@@ -3,6 +3,7 @@
 namespace App\Http\Requests\CreativeDesk;
 
 use App\Models\Option;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
 
@@ -20,6 +21,7 @@ class UpdateContentCreativeStatusRequest extends FormRequest
     {
         return [
             'creative_status' => ['required', 'string', 'max:64'],
+            'published_date' => ['nullable', 'string'],
         ];
     }
 
@@ -33,14 +35,55 @@ class UpdateContentCreativeStatusRequest extends FormRequest
 
                 $statusId = (string) $this->input('creative_status');
 
-                $exists = Option::query()
+                $option = Option::query()
                     ->where('id', $statusId)
                     ->where('key', 'creative')
                     ->where('archived', false)
-                    ->exists();
+                    ->first();
 
-                if (! $exists) {
+                if ($option === null) {
                     $validator->errors()->add('creative_status', 'Status Produksi tidak valid; pilih opsi Status Produksi aktif yang tersedia.');
+
+                    return;
+                }
+
+                $isPosted = $option->id === 'creative:7' || (string) $option->semantic === 'Posted';
+
+                if (! $isPosted) {
+                    if ($this->exists('published_date')) {
+                        $validator->errors()->add('published_date', 'Tanggal publikasi hanya boleh dikirim saat Status Produksi diubah ke Posted.');
+                    }
+
+                    return;
+                }
+
+                if ($validator->errors()->has('published_date')) {
+                    return;
+                }
+
+                $rawDate = $this->input('published_date');
+
+                if ($rawDate === null || trim((string) $rawDate) === '') {
+                    $validator->errors()->add('published_date', 'Tanggal publikasi wajib diisi saat Status Produksi diubah ke Posted.');
+
+                    return;
+                }
+
+                $rawDate = (string) $rawDate;
+                $parsed = preg_match('/^\d{4}-\d{2}-\d{2}$/', $rawDate) === 1
+                    ? CarbonImmutable::createFromFormat('!Y-m-d', $rawDate, 'Asia/Jakarta')
+                    : false;
+
+                if ($parsed === false || $parsed->format('Y-m-d') !== $rawDate) {
+                    $validator->errors()->add('published_date', 'Tanggal publikasi harus berformat YYYY-MM-DD yang valid.');
+
+                    return;
+                }
+
+                $todayWib = now()->setTimezone('Asia/Jakarta')->toDateString();
+
+                if ($rawDate > $todayWib) {
+                    $validator->errors()->add('published_date', 'Tanggal publikasi tidak boleh di masa depan (WIB).');
                 }
             },
         ];
@@ -55,6 +98,7 @@ class UpdateContentCreativeStatusRequest extends FormRequest
             'creative_status.required' => 'Status Produksi wajib diisi.',
             'creative_status.string' => 'Status Produksi harus berupa ID opsi yang valid.',
             'creative_status.max' => 'ID Status Produksi terlalu panjang.',
+            'published_date.string' => 'Tanggal publikasi harus berupa teks berformat YYYY-MM-DD.',
         ];
     }
 }

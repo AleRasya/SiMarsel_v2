@@ -11,6 +11,9 @@ import {
     toUrlQuery,
 } from './filter-state';
 import { PRESETS, calendarDays, formatRange, monthLabel, pickDate, presetRange, shiftMonth } from './period';
+import creativeDeskDeadline from './deadline';
+import creativeDeskQueue from './queue';
+import creativeDeskTarget from './target';
 
 // Values match the SAV-16 contract so they go to the URL and API unchanged.
 export const CONTENT_TYPES = [
@@ -22,7 +25,7 @@ export const CONTENT_TYPES = [
 
 // Event every panel integration listens to; detail = { filter (contract filter), query }.
 export const FILTER_EVENT = 'creativedesk-filter-change';
-// Master options for panel-level controls (Divisi, Editor); detail = mapped /filters options.
+// Master options for panel-level controls (Divisi, PIC Produksi); detail = mapped /filters options.
 export const OPTIONS_EVENT = 'creativedesk-filter-options';
 // Dispatched by panels when a Dashboard API returns 422; detail = raw 422 error or describeError() output.
 export const FILTER_ERROR_EVENT = 'creativedesk-filter-error';
@@ -267,3 +270,6 @@ export function createCreativeDeskDashboard(today) {
 }
 
 Alpine.data('creativeDeskDashboard', createCreativeDeskDashboard);
+Alpine.data('creativeDeskDeadline', creativeDeskDeadline);
+Alpine.data('creativeDeskQueue', creativeDeskQueue);
+Alpine.data('creativeDeskTarget', creativeDeskTarget);

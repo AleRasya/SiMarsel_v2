@@ -31,17 +31,17 @@ Seluruh indikator Dashboard CreativeDesk membaca 7 tabel langsung pada database 
 
 | Tabel | Peran untuk Dashboard | Primary Key / Grain Unik | Referensi Utama |
 |---|---|---|---|
-| `accounts` | Master akun staff/Editor (aktif dan nonaktif berhistori) | `id` (`bigint unsigned`), unique `username` | `division_id -> divisions.id` (`SET NULL`) |
+| `accounts` | Master akun staff/PIC Produksi (aktif dan nonaktif berhistori) | `id` (`bigint unsigned`), unique `username` | `division_id -> divisions.id` (`SET NULL`) |
 | `divisions` | Master divisi (`Marketing`, `Creative`, dst.) | `id` (`bigint unsigned`), unique `code_division`, `name` | Referensi target `accounts.division_id` |
 | `options` | Master dropdown Apps (`key = 'app'`) dan status workflow (`script`, `talent`, `talentName`, `creative`, `qc`, `priority`) | `id` (`varchar(64)`), index `(key, archived, sort)` | Terpisah dari tabel `platforms` SiMarsel |
-| `contents` | Sumber data konten (`Video`, `Carousel`, `Singlepost`), status produksi, deadline (`upload_date`), Editor (`editor_account_id`), dan publikasi | `id` (`bigint unsigned`), unique `(type, type_no)` | 6 FK ke `options.id` (`RESTRICT`), 3 FK ke `accounts.id` (`RESTRICT`), relasi logis `priority` ke `options(key='priority')` |
+| `contents` | Sumber data konten (`Video`, `Carousel`, `Singlepost`), status produksi, deadline (`upload_date`), PIC Produksi (`pic_account_id`), dan publikasi | `id` (`bigint unsigned`), unique `(type, type_no)` | 6 FK ke `options.id` (`RESTRICT`), 3 FK ke `accounts.id` (`RESTRICT`), relasi logis `priority` ke `options(key='priority')` |
 | `calendar_plans` | Target rencana kalender per `(app, type, date)`. Asumsi sementara (menunggu `DECISION-01`): untuk slot yang terhubung KPI, `calendar_plans.amount` diharapkan sama dengan `SUM(kpis.amount)` divisi Marketing pada slot yang sama; kalender juga dapat diedit manual, dan KPI divisi Creative tidak masuk ke `calendar_plans` | Composite PK `(app, type, date)` | Relasi logis `app` ke `options(key='app')` (tanpa FK fisik) |
 | `kpis` | Target KPI individu per staff. Satu slot `(app, type, work_date)` memiliki lebih dari satu baris KPI (beberapa staff pada hari yang sama) adalah kondisi normal | `id` (`bigint unsigned`), unique `(user_id, app, type, work_date)` | FK `user_id -> accounts.id` (`RESTRICT`), relasi logis `app` ke `options(key='app')` |
 | `events` | Histori aktivitas dan perubahan field konten (termasuk penugasan dan perubahan deadline dengan kolom `reason` nullable) | `id` (`bigint unsigned`), index `(content_id, at)`, `(content_id, field)` | FK `content_id -> contents.id` (`RESTRICT`), `user_id -> accounts.id` (`RESTRICT`) |
 
 ### Aturan Isolasi, Identitas Aktor, dan Timezone
 - **Isolasi Apps:** Filter Apps Dashboard menggunakan `options.id` dengan `key = 'app'` (10 Apps default dari `CreativeDeskOptionSeeder`), terpisah dari `platforms.id` (13 baris pada `PlatformSeeder`).
-- **Identitas Aktor dan Tanpa Mapping Akun Lama:** Mapping akun lama tidak diperlukan karena modul dibangun dari nol (greenfield) di database SiMarsel V2; seluruh referensi aktor (`contents.marketing_user_id`, `contents.editor_account_id`, `contents.published_by`, `kpis.user_id`, `events.user_id`) langsung merujuk ke `accounts.id` (`bigint unsigned`) tanpa tabel `users` terpisah maupun tabel mapping akun (rujuk [create-konten-erd.md](create-konten-erd.md) bagian 1 poin 2 dan `GAP-03`).
+- **Identitas Aktor dan Tanpa Mapping Akun Lama:** Mapping akun lama tidak diperlukan karena modul dibangun dari nol (greenfield) di database SiMarsel V2; seluruh referensi aktor (`contents.marketing_user_id`, `contents.pic_account_id`, `contents.published_by`, `kpis.user_id`, `events.user_id`) langsung merujuk ke `accounts.id` (`bigint unsigned`) tanpa tabel `users` terpisah maupun tabel mapping akun (rujuk [create-konten-erd.md](create-konten-erd.md) bagian 1 poin 2 dan `GAP-03`).
 - **Timezone:** `APP_TIMEZONE` terverifikasi `Asia/Jakarta` agar batas tanggal periode, KPI, dan klasifikasi deadline (`Upcoming`, `Due Today`, `Overdue`) konsisten di WIB.
 
 ---
@@ -62,7 +62,7 @@ Hasil pemeriksaan langsung pada `information_schema.REFERENTIAL_CONSTRAINTS` di 
 | `contents` | `creative_status` | `options.id` | `RESTRICT` | Sesuai |
 | `contents` | `qc_status` | `options.id` | `RESTRICT` | Sesuai |
 | `contents` | `marketing_user_id` | `accounts.id` | `RESTRICT` | Sesuai |
-| `contents` | `editor_account_id` | `accounts.id` | `RESTRICT` | Sesuai |
+| `contents` | `pic_account_id` | `accounts.id` | `RESTRICT` | Sesuai |
 | `contents` | `published_by` | `accounts.id` | `RESTRICT` | Sesuai |
 | `kpis` | `user_id` | `accounts.id` | `RESTRICT` | Sesuai |
 | `events` | `content_id` | `contents.id` | `RESTRICT` | Sesuai |
@@ -82,7 +82,7 @@ Selain itu, validator memeriksa kecocokan domain `options.key` pada seluruh 6 ko
 ### 3.3 Index dan Unique Constraint (14 Index Dasar + Index `events_content_field_index`)
 
 - `options`: PK `(id)`, index `(key, archived, sort)`
-- `contents`: unique `(type, type_no)`, index `(upload_date)`, `(created_date)`, `(app, type, archived)`, `(editor_account_id, archived)`, `(creative_status, archived)`
+- `contents`: unique `(type, type_no)`, index `(upload_date)`, `(created_date)`, `(app, type, archived)`, `(pic_account_id, archived)`, `(creative_status, archived)`
 - `kpis`: unique `(user_id, app, type, work_date)`, index `(app, type, work_date)`, `(upload_date)`
 - `calendar_plans`: PK `(app, type, date)`, index `(date)`
 - `events`: index `(content_id, at)` (`events_content_at_index`) dan index `(content_id, field)` (`events_content_field_index`, diterapkan lewat PR #171 `SAV-13 / SAV-42` dan diverifikasi wajib ada bersama kolom `events.reason` nullable pada cek `events_reason`).
@@ -127,7 +127,7 @@ FROM (
   FROM kpis k
   JOIN accounts a ON a.id = k.user_id
   JOIN divisions d ON d.id = a.division_id
-  WHERE UPPER(d.code_division) = 'MKT' OR LOWER(d.name) = 'marketing'
+  WHERE UPPER(TRIM(d.code_division)) = 'MKT'
   GROUP BY k.app, k.type, k.work_date
 ) mk
 LEFT JOIN calendar_plans cp
@@ -175,10 +175,10 @@ Subquery `mk` juga kompatibel penuh dengan mode ketat `ONLY_FULL_GROUP_BY` pada 
 |---|---|---|---|---|
 | `GAP-01` | **Terselesaikan (PR #171)** | Kolom `events.reason` (`text` nullable) dan index `events_content_field_index` (`content_id, field`) telah diterapkan di `dev` (`d20d29e`). Validator kini mengembalikan **`FAIL`** (bukan `WARN`) jika kolom `events.reason` atau index `events(content_id, field)` hilang maupun jika `reason` tidak nullable. | Schema histori deadline sudah selaras 100% dengan ERD To-Be `SAV-48`. Environment yang belum menjalankan migration PR #171 akan langsung ditandai `FAIL` oleh validator. | `SAV-13` / `SAV-42` (merged PR #171) |
 | `DECISION-01` | **Perlu keputusan `SAV-48`** | Belum ada ketetapan tertulis di ERD/spesifikasi To-Be apakah modul Create Konten di SiMarsel V2 tetap menerapkan mekanisme sinkronisasi otomatis `SUM(kpis.amount)` divisi Marketing ke `calendar_plans.amount` pada slot `(app, type, work_date)` (dengan dukungan edit manual kalender dan pengecualian KPI divisi Creative), atau mengelola keduanya dengan aturan sinkronisasi lain. | Menentukan apakah `calendar_plans.amount` diharapkan sama dengan turunan KPI Marketing (kecuali override manual) serta bagaimana Dashboard `SAV-20` menampilkan target kalender vs KPI individu saat terjadi selisih. Tidak boleh diasumsikan sendiri oleh tim Dashboard. | Tim Create Konten (`SAV-48` / `SAV-10`) |
-| `NOTE-01` | Master divisi | `DatabaseSeeder` sengaja tidak mengisi tabel `divisions` (menjaga kompatibilitas `DivisionCrudTest`), dan `accounts.division_id` bersifat nullable. | Filter divisi dan kontribusi Editor (`SAV-16`, `SAV-29`) harus menangani daftar divisi kosong serta mengelompokkan akun `division_id = NULL` sebagai tanpa divisi secara eksplisit. Pemeriksaan sinkronisasi target otomatis `SKIP` bila divisi Marketing belum tersedia. | Operasional Master Divisi, `SAV-16`, `SAV-29` |
+| `NOTE-01` | Master divisi | `DatabaseSeeder` sengaja tidak mengisi tabel `divisions` (menjaga kompatibilitas `DivisionCrudTest`), dan `accounts.division_id` bersifat nullable. | Filter divisi dan kontribusi PIC Produksi (`SAV-16`, `SAV-29`) harus menangani daftar divisi kosong serta mengelompokkan akun `division_id = NULL` sebagai tanpa divisi secara eksplisit. Pemeriksaan sinkronisasi target otomatis `SKIP` bila divisi Marketing belum tersedia. | Operasional Master Divisi, `SAV-16`, `SAV-29` |
 | `NOTE-02` | Hubungan `calendar_plans` dan `kpis` (asumsi sementara) | Asumsi sementara (menunggu `DECISION-01`): untuk slot yang terhubung KPI, `calendar_plans.amount` diharapkan sama dengan `SUM(kpis.amount)` divisi Marketing pada `(app, type, work_date)` (kalender juga bisa diedit manual, dan KPI divisi Creative tidak masuk ke `calendar_plans`). Satu slot memiliki >1 baris `kpis` (beberapa staff pada hari yang sama) adalah kondisi normal. | Di bawah asumsi sementara `DECISION-01`, Dashboard (`SAV-16` / `SAV-20`) tidak menjumlahkan `calendar_plans.amount` + KPI Marketing pada slot yang sama karena keduanya merepresentasikan target yang sama, dan tetap mengagregasi kedua tabel secara terpisah agar join 1-ke-banyak tidak menggandakan nilai kalender. Validator menandai pemeriksaan ini dengan label `asumsi DECISION-01` dan melaporkan selisih (`drift`) sebagai `WARN`. | `SAV-16`, `SAV-20`, `SAV-48` |
-| `NOTE-03` | Akun nonaktif | Kebijakan `ON DELETE RESTRICT` mempertahankan referensi akun nonaktif (`accounts.is_active = false`) pada `contents`, `kpis`, dan `events`. | Query agregasi historis Dashboard tidak boleh menyaring keluar akun nonaktif agar angka KPI, realisasi, dan kontribusi Editor historis tetap akurat. | `SAV-16`, `SAV-20`, `SAV-29` |
-| `NOTE-04` | Nilai nullable | `contents.upload_date`, `contents.editor_account_id`, `calendar_plans.amount`, dan `events.user_id` diizinkan `NULL` oleh ERD To-Be. | Konten tanpa `upload_date` dikecualikan dari `Upcoming`/`Due Today`/`Overdue` (`SAV-23`); `calendar_plans.amount = NULL` dibedakan dari target `0` (`SAV-20`); konten tanpa Editor tidak boleh hilang dari total antrean (`SAV-26`). | `SAV-20`, `SAV-23`, `SAV-26`, `SAV-29` |
+| `NOTE-03` | Akun nonaktif | Kebijakan `ON DELETE RESTRICT` mempertahankan referensi akun nonaktif (`accounts.is_active = false`) pada `contents`, `kpis`, dan `events`. | Query agregasi historis Dashboard tidak boleh menyaring keluar akun nonaktif agar angka KPI, realisasi, dan kontribusi PIC Produksi historis tetap akurat. | `SAV-16`, `SAV-20`, `SAV-29` |
+| `NOTE-04` | Nilai nullable | `contents.upload_date`, `contents.pic_account_id`, `calendar_plans.amount`, dan `events.user_id` diizinkan `NULL` oleh ERD To-Be. | Konten tanpa `upload_date` dikecualikan dari `Upcoming`/`Due Today`/`Overdue` (`SAV-23`); `calendar_plans.amount = NULL` dibedakan dari target `0` (`SAV-20`); konten tanpa PIC Produksi tidak boleh hilang dari total antrean (`SAV-26`). | `SAV-20`, `SAV-23`, `SAV-26`, `SAV-29` |
 | `NOTE-05` | Lingkungan runtime lokal | Database runtime lokal yang belum menjalankan `php artisan migrate` masih belum memiliki tabel Create Konten. | Jalankan `php artisan migrate` dan `CreativeDeskOptionSeeder` pada environment target, lalu jalankan ulang `php artisan creative-desk:validate-dashboard-data` hingga `0 FAIL`. | Deployment / Environment |
 
 ---

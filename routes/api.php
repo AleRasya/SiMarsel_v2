@@ -7,6 +7,7 @@ use App\Http\Controllers\CreativeDesk\CreativeDeskDashboardDeadlineController;
 use App\Http\Controllers\CreativeDesk\CreativeDeskDashboardFilterController;
 use App\Http\Controllers\CreativeDesk\CreativeDeskDashboardKpiController;
 use App\Http\Controllers\CreativeDesk\CreativeDeskDashboardProductionQueueController;
+use App\Http\Controllers\CreativeDesk\CreativeDeskTargetController;
 use App\Http\Controllers\CreativeDesk\WorksheetContentController;
 use App\Http\Controllers\Division\DivisionController;
 use App\Http\Controllers\Markaz\MarkazIntegrationController;
@@ -173,14 +174,14 @@ Route::middleware('auth')->group(function () {
         Route::match(['put', 'patch'], '/contents/{content}', [WorksheetContentController::class, 'update'])
             ->whereNumber('content')
             ->name('contents.update');
-        Route::get('/editor-candidates', [ContentWorkflowController::class, 'editorCandidates'])
-            ->name('editor-candidates');
+        Route::get('/pic-candidates', [ContentWorkflowController::class, 'picCandidates'])
+            ->name('pic-candidates');
         Route::get('/contents/{content}/workflow', [ContentWorkflowController::class, 'show'])
             ->whereNumber('content')
             ->name('contents.workflow.show');
-        Route::patch('/contents/{content}/editor', [ContentWorkflowController::class, 'updateEditor'])
+        Route::patch('/contents/{content}/pic', [ContentWorkflowController::class, 'updatePic'])
             ->whereNumber('content')
-            ->name('contents.editor.update');
+            ->name('contents.pic.update');
         Route::patch('/contents/{content}/talent', [ContentWorkflowController::class, 'updateTalent'])
             ->whereNumber('content')
             ->name('contents.talent.update');
@@ -196,6 +197,10 @@ Route::middleware('auth')->group(function () {
         Route::patch('/contents/{content}/talent-status', [ContentWorkflowController::class, 'updateTalentStatus'])
             ->whereNumber('content')
             ->name('contents.talent-status.update');
+        Route::put('/targets/shared', [CreativeDeskTargetController::class, 'upsertShared'])
+            ->name('targets.shared.upsert');
+        Route::put('/targets/individual', [CreativeDeskTargetController::class, 'upsertIndividual'])
+            ->name('targets.individual.upsert');
     });
 
     Route::prefix('promo-analysis')->name('api.promo-analysis.')->group(function () {

@@ -206,10 +206,10 @@ test('applyCreativeStatus only accepts existing statuses and applyTalentUpdate r
     assert.equal(untouchedCarousel.talent_status, null);
 });
 
-test('status lists match final labels and new content defaults to Skrip and Menunggu', () => {
+test('status lists match final labels and new content defaults to Script and Menunggu', () => {
     assert.deepEqual(
         INITIAL_OPTIONS.creativeStatuses.map((s) => s.label),
-        ['Skrip', 'Syuting', 'Editing', 'QC', 'Revisi', 'Upload', 'Tayang'],
+        ['Script', 'Shooting', 'Editing', 'QC', 'Revision', 'Ready', 'Posted'],
     );
     assert.deepEqual(
         INITIAL_OPTIONS.talentStatuses.map((s) => s.label),
@@ -219,7 +219,7 @@ test('status lists match final labels and new content defaults to Skrip and Menu
     const newVideo = createEmptyForm('Video');
     assert.equal(newVideo.talent_status, 'talent:1');
     assert.equal(INITIAL_OPTIONS.creativeStatuses[0].id, 'creative:1');
-    assert.equal(INITIAL_OPTIONS.creativeStatuses[0].label, 'Skrip');
+    assert.equal(INITIAL_OPTIONS.creativeStatuses[0].label, 'Script');
     assert.equal(INITIAL_OPTIONS.talentStatuses[0].label, 'Menunggu');
 });
 

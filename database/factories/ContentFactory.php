@@ -26,6 +26,7 @@ class ContentFactory extends Factory
             'type_no' => null,
             'created_date' => now()->toDateString(),
             'upload_date' => null,
+            'production_start_date' => null,
             'script_status' => fn () => Option::firstOrCreate(
                 ['id' => 'script:1'],
                 ['key' => 'script', 'label' => 'Draft', 'semantic' => 'Draft', 'sort' => 0, 'archived' => false],
@@ -34,7 +35,7 @@ class ContentFactory extends Factory
             'talent_name' => null,
             'creative_status' => fn () => Option::firstOrCreate(
                 ['id' => 'creative:1'],
-                ['key' => 'creative', 'label' => 'Skrip', 'semantic' => 'Skrip', 'sort' => 0, 'archived' => false],
+                ['key' => 'creative', 'label' => 'Script', 'semantic' => 'Script', 'sort' => 0, 'archived' => false],
             )->id,
             'qc_status' => fn () => Option::firstOrCreate(
                 ['id' => 'qc:1'],
@@ -45,10 +46,11 @@ class ContentFactory extends Factory
             'notes' => null,
             'sheet' => null,
             'marketing_user_id' => null,
-            'editor_account_id' => null,
+            'pic_account_id' => null,
+            'pic_division_id' => null,
             'script_ready_at' => null,
             'talent_done_at' => null,
-            'creative_done_at' => null,
+            'production_done_at' => null,
             'link_at' => null,
             'qc_at' => null,
             'published_url' => null,

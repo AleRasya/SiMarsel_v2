@@ -21,18 +21,24 @@ class ContentWorkflowResource extends JsonResource
             'id' => $this->id,
             'title' => $this->title,
             'archived' => (bool) $this->archived,
-            'editor_account_id' => $this->editor_account_id,
-            'editor_label' => $this->editor?->fullname ?? 'Belum ada Editor',
-            'editor' => $this->editor !== null ? [
-                'id' => $this->editor->id,
-                'fullname' => $this->editor->fullname,
-                'username' => $this->editor->username,
-                'is_active' => (bool) $this->editor->is_active,
-                'division_id' => $this->editor->division_id,
-                'division' => $this->editor->division !== null ? [
-                    'id' => $this->editor->division->id,
-                    'code_division' => $this->editor->division->code_division,
-                    'name' => $this->editor->division->name,
+            'pic_division_id' => $this->pic_division_id,
+            'pic_division' => $this->picDivision !== null ? [
+                'id' => $this->picDivision->id,
+                'code_division' => $this->picDivision->code_division,
+                'name' => $this->picDivision->name,
+            ] : null,
+            'pic_account_id' => $this->pic_account_id,
+            'pic_label' => $this->pic?->fullname ?? 'Belum ada PIC Produksi',
+            'pic' => $this->pic !== null ? [
+                'id' => $this->pic->id,
+                'fullname' => $this->pic->fullname,
+                'username' => $this->pic->username,
+                'is_active' => (bool) $this->pic->is_active,
+                'division_id' => $this->pic->division_id,
+                'division' => $this->pic->division !== null ? [
+                    'id' => $this->pic->division->id,
+                    'code_division' => $this->pic->division->code_division,
+                    'name' => $this->pic->division->name,
                 ] : null,
             ] : null,
             'talent_name' => $this->talent_name,
@@ -49,8 +55,18 @@ class ContentWorkflowResource extends JsonResource
             'link' => $this->link,
             'link_at' => $this->link_at?->toIso8601String(),
             'upload_date' => $this->upload_date?->toDateString(),
+            'production_start_date' => $this->production_start_date?->toDateString(),
+            'script_due_date' => $this->scriptDueDate(),
+            'script_late' => $this->isScriptLate(),
             'creative_status' => $this->creative_status,
-            'creative_done_at' => $this->creative_done_at?->toIso8601String(),
+            'production_done_at' => $this->production_done_at?->toIso8601String(),
+            'published_date' => $this->published_date?->toDateString(),
+            'published_by' => $this->publisher !== null ? [
+                'id' => $this->publisher->id,
+                'fullname' => $this->publisher->fullname,
+                'username' => $this->publisher->username,
+                'is_active' => (bool) $this->publisher->is_active,
+            ] : null,
             'status_label' => 'Status Produksi',
             'creative_status_option' => $this->creativeStatusOption !== null ? [
                 'id' => $this->creativeStatusOption->id,
@@ -81,6 +97,17 @@ class ContentWorkflowResource extends JsonResource
                 : [],
             'creative_status_history' => $this->relationLoaded('creativeStatusEvents')
                 ? $this->getRelation('creativeStatusEvents')->map(fn (ContentEvent $event) => [
+                    'id' => $event->id,
+                    'field' => $event->field,
+                    'from_value' => $event->from_value,
+                    'to_value' => $event->to_value,
+                    'user_id' => $event->user_id,
+                    'actor_fullname' => $event->actor?->fullname,
+                    'at' => $event->at?->toIso8601String(),
+                ])->values()->all()
+                : [],
+            'published_date_history' => $this->relationLoaded('publishedDateEvents')
+                ? $this->getRelation('publishedDateEvents')->map(fn (ContentEvent $event) => [
                     'id' => $event->id,
                     'field' => $event->field,
                     'from_value' => $event->from_value,

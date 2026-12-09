@@ -93,7 +93,7 @@ class CreativeDeskDashboardFilterTest extends TestCase
                     'statuses',
                     'status_label',
                     'divisions',
-                    'editors',
+                    'pics',
                     'defaults' => ['mode', 'timezone', 'month', 'date_from', 'date_to', 'start_at', 'end_at'],
                 ],
             ]);
@@ -104,7 +104,7 @@ class CreativeDeskDashboardFilterTest extends TestCase
             ->assertJsonPath('data.status_label', 'Status Produksi');
     }
 
-    public function test_master_filters_isolate_apps_from_platforms_and_handle_empty_divisions_and_editors(): void
+    public function test_master_filters_isolate_apps_from_platforms_and_handle_empty_divisions_and_pics(): void
     {
         Platform::factory()->create(['slug' => 'markaz-only', 'name' => 'Markaz Platform']);
 
@@ -137,7 +137,7 @@ class CreativeDeskDashboardFilterTest extends TestCase
         $inactiveWithHistory = Account::create([
             'role_id' => $employeeRoleId,
             'division_id' => null,
-            'fullname' => 'Raka Eks Editor',
+            'fullname' => 'Raka Eks PIC',
             'username' => 'raka.eks',
             'password' => 'Secret123!',
             'is_active' => false,
@@ -154,7 +154,7 @@ class CreativeDeskDashboardFilterTest extends TestCase
 
         $this->insertContent([
             'title' => 'Konten historis',
-            'editor_account_id' => $inactiveWithHistory->id,
+            'pic_account_id' => $inactiveWithHistory->id,
         ]);
 
         $data = $this->actingAs($this->admin)
@@ -185,16 +185,16 @@ class CreativeDeskDashboardFilterTest extends TestCase
 
         $this->assertSame([], $data['divisions']);
 
-        $editorsById = collect($data['editors'])->keyBy('id');
-        $this->assertTrue($editorsById->has($this->admin->id));
-        $this->assertTrue($editorsById->has($this->employee->id));
-        $this->assertTrue($editorsById->has($inactiveWithHistory->id));
-        $this->assertFalse($editorsById->has($inactiveWithoutHistory->id));
+        $picsById = collect($data['pics'])->keyBy('id');
+        $this->assertTrue($picsById->has($this->admin->id));
+        $this->assertTrue($picsById->has($this->employee->id));
+        $this->assertTrue($picsById->has($inactiveWithHistory->id));
+        $this->assertFalse($picsById->has($inactiveWithoutHistory->id));
 
-        $this->assertFalse($editorsById[$inactiveWithHistory->id]['is_active']);
-        $this->assertNull($editorsById[$inactiveWithHistory->id]['division_id']);
-        $this->assertNull($editorsById[$inactiveWithHistory->id]['division']);
-        $this->assertArrayNotHasKey('password', $editorsById[$inactiveWithHistory->id]);
+        $this->assertFalse($picsById[$inactiveWithHistory->id]['is_active']);
+        $this->assertNull($picsById[$inactiveWithHistory->id]['division_id']);
+        $this->assertNull($picsById[$inactiveWithHistory->id]['division']);
+        $this->assertArrayNotHasKey('password', $picsById[$inactiveWithHistory->id]);
 
         $this->assertSame([
             'mode' => 'current_month',
@@ -207,17 +207,17 @@ class CreativeDeskDashboardFilterTest extends TestCase
         ], $data['defaults']);
     }
 
-    public function test_master_filters_return_divisions_and_editor_division_relations_when_present(): void
+    public function test_master_filters_return_divisions_and_pic_division_relations_when_present(): void
     {
         $creative = Division::create(['code_division' => 'CRT', 'name' => 'Creative']);
         $marketing = Division::create(['code_division' => 'MKT', 'name' => 'Marketing']);
 
         $employeeRoleId = Role::where('code_role', Role::EMPLOYEE)->value('id');
-        $editor = Account::create([
+        $pic = Account::create([
             'role_id' => $employeeRoleId,
             'division_id' => $creative->id,
-            'fullname' => 'Dimas Editor',
-            'username' => 'dimas.editor',
+            'fullname' => 'Dimas Creative',
+            'username' => 'dimas.creative',
             'password' => 'Secret123!',
             'is_active' => true,
         ]);
@@ -232,13 +232,13 @@ class CreativeDeskDashboardFilterTest extends TestCase
             ['id' => $marketing->id, 'code_division' => 'MKT', 'name' => 'Marketing'],
         ], $data['divisions']);
 
-        $editorRow = collect($data['editors'])->firstWhere('id', $editor->id);
-        $this->assertSame($creative->id, $editorRow['division_id']);
+        $picRow = collect($data['pics'])->firstWhere('id', $pic->id);
+        $this->assertSame($creative->id, $picRow['division_id']);
         $this->assertSame([
             'id' => $creative->id,
             'code_division' => 'CRT',
             'name' => 'Creative',
-        ], $editorRow['division']);
+        ], $picRow['division']);
     }
 
     public function test_shared_filter_request_rejects_invalid_periods_and_unknown_master_values(): void
@@ -314,13 +314,13 @@ class CreativeDeskDashboardFilterTest extends TestCase
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['division_ids.0' => 'Divisi harus berupa angka.']);
 
-        $this->getJson(self::TEST_FILTER_ROUTE.'?editor_ids[]=999999')
+        $this->getJson(self::TEST_FILTER_ROUTE.'?pic_ids[]=999999')
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['editor_ids.0' => 'Editor tidak ditemukan.']);
+            ->assertJsonValidationErrors(['pic_ids.0' => 'PIC Produksi tidak ditemukan.']);
 
-        $this->getJson(self::TEST_FILTER_ROUTE.'?editor_ids[]=abc')
+        $this->getJson(self::TEST_FILTER_ROUTE.'?pic_ids[]=abc')
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['editor_ids.0' => 'Editor harus berupa angka.']);
+            ->assertJsonValidationErrors(['pic_ids.0' => 'PIC Produksi harus berupa angka.']);
 
         // Duplicate values and non-array shapes.
         $this->getJson(self::TEST_FILTER_ROUTE.'?apps[]=app:1&apps[]=app:1')
@@ -337,22 +337,22 @@ class CreativeDeskDashboardFilterTest extends TestCase
         $contentBefore = $this->insertContent([
             'title' => 'Sebelum periode',
             'created_date' => '2026-10-31',
-            'creative_done_at' => '2026-10-31 23:59:59',
+            'production_done_at' => '2026-10-31 23:59:59',
         ]);
         $contentStart = $this->insertContent([
             'title' => 'Tepi awal WIB',
             'created_date' => '2026-11-01',
-            'creative_done_at' => '2026-11-01 00:00:00',
+            'production_done_at' => '2026-11-01 00:00:00',
         ]);
         $contentEnd = $this->insertContent([
             'title' => 'Tepi akhir WIB',
             'created_date' => '2026-11-30',
-            'creative_done_at' => '2026-11-30 23:59:59',
+            'production_done_at' => '2026-11-30 23:59:59',
         ]);
         $contentAfter = $this->insertContent([
             'title' => 'Sesudah periode',
             'created_date' => '2026-12-01',
-            'creative_done_at' => '2026-12-01 00:00:00',
+            'production_done_at' => '2026-12-01 00:00:00',
         ]);
 
         DB::table('events')->insert([
@@ -406,7 +406,7 @@ class CreativeDeskDashboardFilterTest extends TestCase
         $repository = app(CreativeDeskDashboardRepository::class);
         $filter = CreativeDeskDashboardFilter::month('2026-11');
 
-        $doneIds = $repository->contentsQuery($filter, dateColumn: 'creative_done_at')
+        $doneIds = $repository->contentsQuery($filter, dateColumn: 'production_done_at')
             ->orderBy('id')
             ->pluck('id')
             ->all();
@@ -476,7 +476,7 @@ class CreativeDeskDashboardFilterTest extends TestCase
             'is_active' => true,
         ]);
 
-        $noDivisionEditor = Account::create([
+        $noDivisionPic = Account::create([
             'role_id' => $employeeRoleId,
             'division_id' => null,
             'fullname' => 'Tanpa Divisi',
@@ -531,7 +531,7 @@ class CreativeDeskDashboardFilterTest extends TestCase
                 'updated_at' => now(),
             ],
             [
-                'user_id' => $noDivisionEditor->id,
+                'user_id' => $noDivisionPic->id,
                 'kpi_type' => 'creative',
                 'app' => 'app:1',
                 'type' => 'Video',
@@ -548,7 +548,8 @@ class CreativeDeskDashboardFilterTest extends TestCase
             'app' => 'app:1',
             'type' => 'Video',
             'creative_status' => 'creative:1',
-            'editor_account_id' => $activeCreative->id,
+            'pic_account_id' => $activeCreative->id,
+            'pic_division_id' => $creative->id,
         ]);
 
         $contentInactive = $this->insertContent([
@@ -556,7 +557,8 @@ class CreativeDeskDashboardFilterTest extends TestCase
             'app' => 'app:1',
             'type' => 'Video',
             'creative_status' => 'creative:2',
-            'editor_account_id' => $inactiveCreative->id,
+            'pic_account_id' => $inactiveCreative->id,
+            'pic_division_id' => $creative->id,
         ]);
 
         $contentNoDivision = $this->insertContent([
@@ -564,15 +566,15 @@ class CreativeDeskDashboardFilterTest extends TestCase
             'app' => 'app:1',
             'type' => 'Video',
             'creative_status' => 'creative:1',
-            'editor_account_id' => $noDivisionEditor->id,
+            'pic_account_id' => $noDivisionPic->id,
         ]);
 
         $contentUnassigned = $this->insertContent([
-            'title' => 'Konten tanpa editor',
+            'title' => 'Konten tanpa pic',
             'app' => 'app:1',
             'type' => 'Video',
             'creative_status' => 'creative:1',
-            'editor_account_id' => null,
+            'pic_account_id' => null,
         ]);
 
         // Multiple events on the same content to verify content queries never duplicate rows.
@@ -619,7 +621,7 @@ class CreativeDeskDashboardFilterTest extends TestCase
             $repository->contentsQuery($allFilter)->orderBy('id')->pluck('id')->all(),
         );
 
-        // Division filter CRT: retains active AND inactive CRT accounts, excludes NULL division and unassigned editor.
+        // Division filter CRT: retains active AND inactive CRT accounts, excludes NULL division and unassigned PIC.
         // calendar_plans stays unaffected (still 1 row, amount=5) because it has no division dimension.
         $crtFilter = CreativeDeskDashboardFilter::month('2026-11', divisionIds: [$creative->id]);
         $this->assertSame(
@@ -638,9 +640,9 @@ class CreativeDeskDashboardFilterTest extends TestCase
         $this->assertSame(4, $repository->kpisQuery($statusFilter)->count());
         $this->assertSame(1, $repository->calendarPlansQuery($statusFilter)->count());
 
-        // Editor filter for inactive account works via HTTP too (NOTE-03).
+        // PIC filter for inactive account works via HTTP too (NOTE-03).
         $inactiveResponse = $this->actingAs($this->admin)
-            ->getJson(self::TEST_FILTER_ROUTE.'?month=2026-11&editor_ids[]='.$inactiveCreative->id)
+            ->getJson(self::TEST_FILTER_ROUTE.'?month=2026-11&pic_ids[]='.$inactiveCreative->id)
             ->assertOk()
             ->json('data');
 
@@ -649,6 +651,53 @@ class CreativeDeskDashboardFilterTest extends TestCase
         $this->assertSame(1, $inactiveResponse['counts']['kpis']);
         $this->assertSame(1, $inactiveResponse['counts']['calendar_plans']);
         $this->assertSame(0, $inactiveResponse['counts']['events']);
+    }
+
+    public function test_dashboard_filters_by_pic_ids_and_ignores_legacy_editor_ids_param(): void
+    {
+        $employeeRoleId = Role::where('code_role', Role::EMPLOYEE)->value('id');
+
+        $picA = Account::create([
+            'role_id' => $employeeRoleId,
+            'division_id' => null,
+            'fullname' => 'PIC Alpha',
+            'username' => 'pic.alpha',
+            'password' => 'Secret123!',
+            'is_active' => true,
+        ]);
+
+        $picB = Account::create([
+            'role_id' => $employeeRoleId,
+            'division_id' => null,
+            'fullname' => 'PIC Beta',
+            'username' => 'pic.beta',
+            'password' => 'Secret123!',
+            'is_active' => true,
+        ]);
+
+        $contentA = $this->insertContent(['title' => 'Konten A', 'pic_account_id' => $picA->id]);
+        $contentB = $this->insertContent(['title' => 'Konten B', 'pic_account_id' => $picB->id]);
+
+        $filteredByPic = $this->actingAs($this->admin)
+            ->getJson(self::TEST_FILTER_ROUTE.'?month=2026-11&pic_ids[]='.$picA->id)
+            ->assertOk()
+            ->json('data');
+
+        $this->assertSame([$contentA], $filteredByPic['items']);
+        $this->assertSame(1, $filteredByPic['counts']['contents']);
+        $this->assertSame([$picA->id], $filteredByPic['filter']['pic_ids']);
+        $this->assertArrayNotHasKey('editor_ids', $filteredByPic['filter']);
+
+        // Legacy editor_ids[] query parameter is ignored (returns 200 unfiltered; never narrows items).
+        $legacyParamResponse = $this->actingAs($this->admin)
+            ->getJson(self::TEST_FILTER_ROUTE.'?month=2026-11&editor_ids[]='.$picA->id)
+            ->assertOk()
+            ->json('data');
+
+        $this->assertSame([$contentA, $contentB], $legacyParamResponse['items']);
+        $this->assertSame(2, $legacyParamResponse['counts']['contents']);
+        $this->assertSame([], $legacyParamResponse['filter']['pic_ids']);
+        $this->assertArrayNotHasKey('editor_ids', $legacyParamResponse['filter']);
     }
 
     public function test_archived_option_id_remains_valid_for_historical_filter_requests(): void
@@ -714,7 +763,7 @@ class CreativeDeskDashboardFilterTest extends TestCase
             'qc_status' => 'qc:1',
             'priority' => 'priority:1',
             'marketing_user_id' => $this->admin->id,
-            'editor_account_id' => $this->employee->id,
+            'pic_account_id' => $this->employee->id,
             'archived' => false,
             'revision' => 1,
             'created_at' => now(),

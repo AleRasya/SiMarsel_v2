@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\Division;
 use Carbon\CarbonImmutable;
 
 /**
@@ -51,7 +52,7 @@ final class CreativeDeskDashboardFilter
      * @param  list<string>  $types  contents.type values; empty means all types.
      * @param  list<string>  $statuses  options.id values with key=creative; empty means all statuses.
      * @param  list<int>  $divisionIds  divisions.id values; empty means all divisions.
-     * @param  list<int>  $editorIds  accounts.id values; empty means all editors.
+     * @param  list<int>  $picIds  accounts.id values; empty means all PIC Produksi accounts.
      */
     private function __construct(
         public readonly string $mode,
@@ -62,7 +63,7 @@ final class CreativeDeskDashboardFilter
         public readonly array $types,
         public readonly array $statuses,
         public readonly array $divisionIds,
-        public readonly array $editorIds,
+        public readonly array $picIds,
     ) {}
 
     /**
@@ -72,14 +73,14 @@ final class CreativeDeskDashboardFilter
      * @param  list<string>  $types
      * @param  list<string>  $statuses
      * @param  list<int>  $divisionIds
-     * @param  list<int>  $editorIds
+     * @param  list<int>  $picIds
      */
     public static function currentMonth(
         array $apps = [],
         array $types = [],
         array $statuses = [],
         array $divisionIds = [],
-        array $editorIds = [],
+        array $picIds = [],
         ?CarbonImmutable $now = null,
     ): self {
         $today = ($now ?? CarbonImmutable::now(self::TIMEZONE))->setTimezone(self::TIMEZONE);
@@ -95,7 +96,7 @@ final class CreativeDeskDashboardFilter
             self::normalizeStrings($types),
             self::normalizeStrings($statuses),
             self::normalizeInts($divisionIds),
-            self::normalizeInts($editorIds),
+            self::normalizeInts($picIds),
         );
     }
 
@@ -106,7 +107,7 @@ final class CreativeDeskDashboardFilter
      * @param  list<string>  $types
      * @param  list<string>  $statuses
      * @param  list<int>  $divisionIds
-     * @param  list<int>  $editorIds
+     * @param  list<int>  $picIds
      */
     public static function month(
         string $month,
@@ -114,7 +115,7 @@ final class CreativeDeskDashboardFilter
         array $types = [],
         array $statuses = [],
         array $divisionIds = [],
-        array $editorIds = [],
+        array $picIds = [],
     ): self {
         $startAt = CarbonImmutable::createFromFormat('!Y-m', $month, self::TIMEZONE)
             ->startOfMonth()
@@ -130,7 +131,7 @@ final class CreativeDeskDashboardFilter
             self::normalizeStrings($types),
             self::normalizeStrings($statuses),
             self::normalizeInts($divisionIds),
-            self::normalizeInts($editorIds),
+            self::normalizeInts($picIds),
         );
     }
 
@@ -141,7 +142,7 @@ final class CreativeDeskDashboardFilter
      * @param  list<string>  $types
      * @param  list<string>  $statuses
      * @param  list<int>  $divisionIds
-     * @param  list<int>  $editorIds
+     * @param  list<int>  $picIds
      */
     public static function dateRange(
         CarbonImmutable $from,
@@ -150,7 +151,7 @@ final class CreativeDeskDashboardFilter
         array $types = [],
         array $statuses = [],
         array $divisionIds = [],
-        array $editorIds = [],
+        array $picIds = [],
     ): self {
         $startAt = $from->setTimezone(self::TIMEZONE)->startOfDay();
         $endAt = $to->setTimezone(self::TIMEZONE)->setTime(23, 59, 59);
@@ -164,7 +165,7 @@ final class CreativeDeskDashboardFilter
             self::normalizeStrings($types),
             self::normalizeStrings($statuses),
             self::normalizeInts($divisionIds),
-            self::normalizeInts($editorIds),
+            self::normalizeInts($picIds),
         );
     }
 
@@ -227,20 +228,18 @@ final class CreativeDeskDashboardFilter
             'types' => $this->types,
             'statuses' => $this->statuses,
             'division_ids' => $this->divisionIds,
-            'editor_ids' => $this->editorIds,
+            'pic_ids' => $this->picIds,
         ];
     }
 
-    public static function isMarketingDivision(?string $codeDivision, ?string $name): bool
+    public static function isMarketingDivision(?string $codeDivision): bool
     {
-        return strtoupper((string) $codeDivision) === 'MKT'
-            || strcasecmp((string) $name, 'Marketing') === 0;
+        return strtoupper(trim((string) $codeDivision)) === Division::CODE_MARKETING;
     }
 
-    public static function isCreativeDivision(?string $codeDivision, ?string $name): bool
+    public static function isCreativeDivision(?string $codeDivision): bool
     {
-        return strtoupper((string) $codeDivision) === 'CRT'
-            || strcasecmp((string) $name, 'Creative') === 0;
+        return strtoupper(trim((string) $codeDivision)) === Division::CODE_CREATIVE;
     }
 
     /**

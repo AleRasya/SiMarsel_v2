@@ -46,7 +46,7 @@ Setiap endpoint Dashboard menerima objek filter yang diserialisasi oleh `toQuery
 | `types` | `types[]` | `'Video' \| 'Carousel' \| 'Singlepost'` | Duplikat dibuang |
 | `statuses` | `statuses[]` | `string[]` (`options.id`, mis. `creative:1`) | Duplikat dibuang |
 | `divisionIds` | `division_ids[]` | `number[]` (`divisions.id`) | Duplikat dibuang |
-| `editorIds` | `editor_ids[]` | `number[]` (`accounts.id`) | Duplikat dibuang |
+| `picIds` | `pic_ids[]` | `number[]` (`accounts.id`) | Duplikat dibuang |
 
 Aturan serialisasi:
 - Nilai `null`, `undefined`, string kosong `''`, atau array kosong tidak dikirim (berarti `"Semua"`).
@@ -64,10 +64,10 @@ Aturan serialisasi:
     statuses: [{ value: 'creative:1', label: 'Belum diedit' }],
     statusLabel: 'Status Produksi',
     divisions: [{ value: 1, label: 'Creative' }],
-    editors: [
+    pics: [
         {
             value: 5,
-            label: 'Nama Editor',
+            label: 'Nama PIC Produksi',
             isActive: true,
             divisionId: 1, // atau null
             division: 'Creative', // atau null
@@ -84,3 +84,10 @@ Aturan serialisasi:
     }, // atau null
 }
 ```
+
+## 4. Perubahan kontrak (SAV-55 review)
+
+Penyelarasan kontrak client `filter-contract.js`:
+- Field JS `editorIds` -> `picIds`
+- Query string `editor_ids[]` -> `pic_ids[]`
+- Opsi hasil `mapFilterOptions()` key `editors` -> `pics` (dipetakan dari `data.pics`)

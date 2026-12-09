@@ -20,7 +20,7 @@ class CreativeDeskDashboardDeadlineTest extends TestCase
 
     private Account $admin;
 
-    private Account $editor;
+    private Account $picUser;
 
     protected function setUp(): void
     {
@@ -34,11 +34,11 @@ class CreativeDeskDashboardDeadlineTest extends TestCase
         $this->admin = Account::where('username', 'admin')->firstOrFail();
 
         $employeeRoleId = Role::where('code_role', Role::EMPLOYEE)->value('id');
-        $this->editor = Account::create([
+        $this->picUser = Account::create([
             'role_id' => $employeeRoleId,
             'division_id' => null,
-            'fullname' => 'Dimas Editor',
-            'username' => 'dimas.editor',
+            'fullname' => 'Dimas Creative',
+            'username' => 'dimas.creative',
             'password' => 'Secret123!',
             'is_active' => true,
         ]);
@@ -60,16 +60,16 @@ class CreativeDeskDashboardDeadlineTest extends TestCase
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['date_to']);
 
-        $this->getJson(self::ENDPOINT.'?apps[]=unknown:1&types[]=Reels&statuses[]=script:1&division_ids[]=999&editor_ids[]=999')
+        $this->getJson(self::ENDPOINT.'?apps[]=unknown:1&types[]=Reels&statuses[]=script:1&division_ids[]=999&pic_ids[]=999')
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['apps.0', 'types.0', 'statuses.0', 'division_ids.0', 'editor_ids.0']);
+            ->assertJsonValidationErrors(['apps.0', 'types.0', 'statuses.0', 'division_ids.0', 'pic_ids.0']);
     }
 
     public function test_empty_data_returns_200_with_three_zero_categories_in_order(): void
     {
         $this->travelTo(CarbonImmutable::create(2026, 12, 1, 9, 0, 0, 'Asia/Jakarta'));
 
-        $this->actingAs($this->editor)
+        $this->actingAs($this->picUser)
             ->getJson(self::ENDPOINT)
             ->assertOk()
             ->assertJsonPath('data.today', '2026-12-01')
@@ -176,10 +176,10 @@ class CreativeDeskDashboardDeadlineTest extends TestCase
     {
         $this->travelTo(CarbonImmutable::create(2026, 12, 10, 10, 0, 0, 'Asia/Jakarta'));
 
-        $this->insertContent(['title' => 'Overdue tayang', 'upload_date' => '2026-12-05', 'published_date' => '2026-12-06']);
-        $this->insertContent(['title' => 'Due today tayang', 'upload_date' => '2026-12-10', 'published_date' => '2026-12-10']);
-        $this->insertContent(['title' => 'Upcoming tayang', 'upload_date' => '2026-12-12', 'published_date' => '2026-12-09']);
-        $this->insertContent(['title' => 'Overdue belum tayang', 'upload_date' => '2026-12-08', 'published_date' => null]);
+        $this->insertContent(['title' => 'Overdue tayang', 'upload_date' => '2026-12-05', 'creative_status' => 'creative:7', 'published_date' => '2026-12-06']);
+        $this->insertContent(['title' => 'Due today tayang', 'upload_date' => '2026-12-10', 'creative_status' => 'creative:7', 'published_date' => '2026-12-10']);
+        $this->insertContent(['title' => 'Upcoming tayang', 'upload_date' => '2026-12-12', 'creative_status' => 'creative:7', 'published_date' => '2026-12-09']);
+        $this->insertContent(['title' => 'Overdue belum tayang', 'upload_date' => '2026-12-08', 'creative_status' => 'creative:6', 'published_date' => null]);
 
         $counts = array_column(
             $this->actingAs($this->admin)->getJson(self::ENDPOINT)->assertOk()->json('data.categories'),
@@ -190,6 +190,69 @@ class CreativeDeskDashboardDeadlineTest extends TestCase
         $this->assertSame(['upcoming' => 0, 'due_today' => 0, 'overdue' => 1], $counts);
     }
 
+    public function test_deadline_categories_follow_posted_status_semantic_regardless_of_published_date(): void
+    {
+        $this->travelTo(CarbonImmutable::create(2026, 12, 10, 10, 0, 0, 'Asia/Jakarta'));
+
+        // (a) Ready (creative:6) with yesterday deadline -> Overdue.
+        $this->insertContent([
+            'title' => 'Ready overdue',
+            'upload_date' => '2026-12-09',
+            'creative_status' => 'creative:6',
+            'published_date' => null,
+        ]);
+
+        // (b) Posted (creative:7) with yesterday deadline -> NOT Overdue.
+        $this->insertContent([
+            'title' => 'Posted deadline kemarin',
+            'upload_date' => '2026-12-09',
+            'creative_status' => 'creative:7',
+            'published_date' => '2026-12-09',
+        ]);
+
+        // (c) Posted -> Revision (published_date remains stored) with yesterday deadline -> back in Overdue.
+        $revertedId = $this->insertContent([
+            'title' => 'Posted lalu Revision',
+            'upload_date' => '2026-12-09',
+            'creative_status' => 'creative:7',
+            'published_date' => '2026-12-09',
+        ]);
+        $this->actingAs($this->admin)
+            ->patchJson("/api/creative-desk/contents/{$revertedId}/creative-status", ['creative_status' => 'creative:5'])
+            ->assertOk()
+            ->assertJsonPath('data.published_date', '2026-12-09');
+
+        // (d) Non-Posted with stored published_date and today deadline -> Due Today.
+        $this->insertContent([
+            'title' => 'Non-Posted ada published_date',
+            'upload_date' => '2026-12-10',
+            'creative_status' => 'creative:4',
+            'published_date' => '2026-12-08',
+        ]);
+
+        // (e) Posted with tomorrow deadline -> NOT Upcoming.
+        $this->insertContent([
+            'title' => 'Posted deadline besok',
+            'upload_date' => '2026-12-11',
+            'creative_status' => 'creative:7',
+            'published_date' => '2026-12-10',
+        ]);
+
+        // (f) Archived non-Posted with yesterday deadline -> excluded.
+        $this->insertContent([
+            'title' => 'Arsip overdue',
+            'upload_date' => '2026-12-09',
+            'creative_status' => 'creative:5',
+            'archived' => true,
+        ]);
+
+        $this->assertCategoryCounts(['upcoming' => 0, 'due_today' => 1, 'overdue' => 2]);
+
+        // (j) Posted detection uses options.semantic='Posted', not options.label.
+        DB::table('options')->where('id', 'creative:7')->update(['label' => 'Sudah Live Custom']);
+        $this->assertCategoryCounts(['upcoming' => 0, 'due_today' => 1, 'overdue' => 2]);
+    }
+
     public function test_trend_and_urgent_contents_past_deadline_and_unpublished_stay_overdue(): void
     {
         $this->travelTo(CarbonImmutable::create(2026, 12, 10, 10, 0, 0, 'Asia/Jakarta'));
@@ -197,7 +260,7 @@ class CreativeDeskDashboardDeadlineTest extends TestCase
         $this->insertContent(['title' => 'Reguler lewat', 'upload_date' => '2026-12-08', 'priority' => 'priority:1']);
         $this->insertContent(['title' => 'Trend lewat', 'upload_date' => '2026-12-08', 'priority' => 'priority:2']);
         $this->insertContent(['title' => 'Urgent lewat', 'upload_date' => '2026-12-09', 'priority' => 'priority:3']);
-        $this->insertContent(['title' => 'Urgent sudah tayang', 'upload_date' => '2026-12-07', 'priority' => 'priority:3', 'published_date' => '2026-12-08']);
+        $this->insertContent(['title' => 'Urgent sudah tayang', 'upload_date' => '2026-12-07', 'priority' => 'priority:3', 'creative_status' => 'creative:7', 'published_date' => '2026-12-08']);
 
         $counts = array_column(
             $this->actingAs($this->admin)->getJson(self::ENDPOINT)->assertOk()->json('data.categories'),
@@ -233,7 +296,7 @@ class CreativeDeskDashboardDeadlineTest extends TestCase
         $this->insertContent(['title' => 'Tunggakan Okt', 'upload_date' => '2026-10-15']);
         $this->insertContent(['title' => 'Tunggakan Nov awal', 'upload_date' => '2026-11-01']);
         $this->insertContent(['title' => 'Tunggakan Nov akhir', 'upload_date' => '2026-11-30']);
-        $this->insertContent(['title' => 'Nov sudah tayang', 'upload_date' => '2026-11-20', 'published_date' => '2026-11-21']);
+        $this->insertContent(['title' => 'Nov sudah tayang', 'upload_date' => '2026-11-20', 'creative_status' => 'creative:7', 'published_date' => '2026-11-21']);
         $this->insertContent(['title' => 'Nov diarsipkan', 'upload_date' => '2026-11-25', 'archived' => true]);
         $this->insertContent(['title' => 'Nov tanpa deadline', 'created_date' => '2026-11-10', 'upload_date' => null]);
         $this->insertContent(['title' => 'Due today Des 1', 'upload_date' => '2026-12-01']);
@@ -432,7 +495,7 @@ class CreativeDeskDashboardDeadlineTest extends TestCase
             ]);
     }
 
-    public function test_shared_filters_narrow_deadline_counts_and_retains_inactive_editors_and_excludes_archived(): void
+    public function test_shared_filters_narrow_deadline_counts_and_retains_inactive_pics_and_excludes_archived(): void
     {
         $this->travelTo(CarbonImmutable::create(2026, 12, 10, 10, 0, 0, 'Asia/Jakarta'));
 
@@ -473,7 +536,8 @@ class CreativeDeskDashboardDeadlineTest extends TestCase
             'app' => 'app:1',
             'type' => 'Video',
             'creative_status' => 'creative:1',
-            'editor_account_id' => $activeCreative->id,
+            'pic_account_id' => $activeCreative->id,
+            'pic_division_id' => $creative->id,
             'upload_date' => '2026-12-10',
         ]);
 
@@ -482,7 +546,8 @@ class CreativeDeskDashboardDeadlineTest extends TestCase
             'app' => 'app:1',
             'type' => 'Video',
             'creative_status' => 'creative:2',
-            'editor_account_id' => $inactiveCreative->id,
+            'pic_account_id' => $inactiveCreative->id,
+            'pic_division_id' => $creative->id,
             'upload_date' => '2026-12-08',
         ]);
 
@@ -491,7 +556,8 @@ class CreativeDeskDashboardDeadlineTest extends TestCase
             'app' => 'app:2',
             'type' => 'Carousel',
             'creative_status' => 'creative:1',
-            'editor_account_id' => $marketingAccount->id,
+            'pic_account_id' => $marketingAccount->id,
+            'pic_division_id' => $marketing->id,
             'upload_date' => '2026-12-12',
         ]);
 
@@ -500,7 +566,8 @@ class CreativeDeskDashboardDeadlineTest extends TestCase
             'app' => 'app:1',
             'type' => 'Video',
             'creative_status' => 'creative:2',
-            'editor_account_id' => $inactiveCreative->id,
+            'pic_account_id' => $inactiveCreative->id,
+            'pic_division_id' => $creative->id,
             'upload_date' => '2026-11-25',
         ]);
 
@@ -509,7 +576,8 @@ class CreativeDeskDashboardDeadlineTest extends TestCase
             'app' => 'app:2',
             'type' => 'Carousel',
             'creative_status' => 'creative:1',
-            'editor_account_id' => $marketingAccount->id,
+            'pic_account_id' => $marketingAccount->id,
+            'pic_division_id' => $marketing->id,
             'upload_date' => '2026-11-28',
         ]);
 
@@ -518,7 +586,8 @@ class CreativeDeskDashboardDeadlineTest extends TestCase
             'app' => 'app:1',
             'type' => 'Video',
             'creative_status' => 'creative:1',
-            'editor_account_id' => $activeCreative->id,
+            'pic_account_id' => $activeCreative->id,
+            'pic_division_id' => $creative->id,
             'upload_date' => '2026-11-29',
             'archived' => true,
         ]);
@@ -563,7 +632,7 @@ class CreativeDeskDashboardDeadlineTest extends TestCase
         );
         $this->assertCategoryCounts(
             ['upcoming' => 0, 'due_today' => 0, 'overdue' => 2],
-            '?month=2026-12&editor_ids[]='.$inactiveCreative->id,
+            '?month=2026-12&pic_ids[]='.$inactiveCreative->id,
         );
     }
 
@@ -574,38 +643,38 @@ class CreativeDeskDashboardDeadlineTest extends TestCase
         $creative = Division::create(['code_division' => 'CRT', 'name' => 'Creative']);
         $employeeRoleId = Role::where('code_role', Role::EMPLOYEE)->value('id');
 
-        $editorOne = Account::create([
+        $picOne = Account::create([
             'role_id' => $employeeRoleId,
             'division_id' => $creative->id,
-            'fullname' => 'Editor Satu',
-            'username' => 'editor.satu',
+            'fullname' => 'PIC Satu',
+            'username' => 'pic.satu',
             'password' => 'Secret123!',
             'is_active' => true,
         ]);
 
-        $editorTwo = Account::create([
+        $picTwo = Account::create([
             'role_id' => $employeeRoleId,
             'division_id' => $creative->id,
-            'fullname' => 'Editor Dua',
-            'username' => 'editor.dua',
+            'fullname' => 'PIC Dua',
+            'username' => 'pic.dua',
             'password' => 'Secret123!',
             'is_active' => false,
         ]);
 
         $rows = [
-            ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:1', 'editor_account_id' => $editorOne->id, 'upload_date' => '2026-11-20', 'published_date' => null, 'archived' => false, 'priority' => 'priority:1'],
-            ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:1', 'editor_account_id' => $editorOne->id, 'upload_date' => '2026-11-18', 'published_date' => '2026-11-19', 'archived' => false, 'priority' => 'priority:1'],
-            ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:1', 'editor_account_id' => $editorOne->id, 'upload_date' => '2026-11-19', 'published_date' => null, 'archived' => true, 'priority' => 'priority:1'],
-            ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:1', 'editor_account_id' => $editorOne->id, 'upload_date' => '2026-12-10', 'published_date' => null, 'archived' => false, 'priority' => 'priority:3'],
-            ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:1', 'editor_account_id' => $editorTwo->id, 'upload_date' => '2026-12-14', 'published_date' => null, 'archived' => false, 'priority' => 'priority:2'],
-            ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:1', 'editor_account_id' => $editorOne->id, 'upload_date' => '2026-12-15', 'published_date' => null, 'archived' => false, 'priority' => 'priority:1'],
-            ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:1', 'editor_account_id' => $editorOne->id, 'upload_date' => '2026-12-16', 'published_date' => null, 'archived' => false, 'priority' => 'priority:1'],
-            ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:1', 'editor_account_id' => $editorTwo->id, 'upload_date' => '2026-12-18', 'published_date' => null, 'archived' => false, 'priority' => 'priority:1'],
-            ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:1', 'editor_account_id' => $editorOne->id, 'upload_date' => '2026-12-19', 'published_date' => null, 'archived' => false, 'priority' => 'priority:1'],
-            ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:1', 'editor_account_id' => $editorOne->id, 'upload_date' => '2026-12-12', 'published_date' => '2026-12-12', 'archived' => false, 'priority' => 'priority:1'],
-            ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:1', 'editor_account_id' => $editorOne->id, 'upload_date' => null, 'published_date' => null, 'archived' => false, 'priority' => 'priority:1'],
-            ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:1', 'editor_account_id' => $editorOne->id, 'upload_date' => '2026-12-14', 'published_date' => null, 'archived' => true, 'priority' => 'priority:1'],
-            ['app' => 'app:2', 'type' => 'Carousel', 'creative_status' => 'creative:2', 'editor_account_id' => $editorOne->id, 'upload_date' => '2026-12-15', 'published_date' => null, 'archived' => false, 'priority' => 'priority:1'],
+            ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:1', 'pic_account_id' => $picOne->id, 'pic_division_id' => $creative->id, 'upload_date' => '2026-11-20', 'published_date' => null, 'archived' => false, 'priority' => 'priority:1'],
+            ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:7', 'pic_account_id' => $picOne->id, 'pic_division_id' => $creative->id, 'upload_date' => '2026-11-18', 'published_date' => '2026-11-19', 'archived' => false, 'priority' => 'priority:1'],
+            ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:1', 'pic_account_id' => $picOne->id, 'pic_division_id' => $creative->id, 'upload_date' => '2026-11-19', 'published_date' => null, 'archived' => true, 'priority' => 'priority:1'],
+            ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:1', 'pic_account_id' => $picOne->id, 'pic_division_id' => $creative->id, 'upload_date' => '2026-12-10', 'published_date' => null, 'archived' => false, 'priority' => 'priority:3'],
+            ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:1', 'pic_account_id' => $picTwo->id, 'pic_division_id' => $creative->id, 'upload_date' => '2026-12-14', 'published_date' => null, 'archived' => false, 'priority' => 'priority:2'],
+            ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:1', 'pic_account_id' => $picOne->id, 'pic_division_id' => $creative->id, 'upload_date' => '2026-12-15', 'published_date' => null, 'archived' => false, 'priority' => 'priority:1'],
+            ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:1', 'pic_account_id' => $picOne->id, 'pic_division_id' => $creative->id, 'upload_date' => '2026-12-16', 'published_date' => null, 'archived' => false, 'priority' => 'priority:1'],
+            ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:1', 'pic_account_id' => $picTwo->id, 'pic_division_id' => $creative->id, 'upload_date' => '2026-12-18', 'published_date' => null, 'archived' => false, 'priority' => 'priority:1'],
+            ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:1', 'pic_account_id' => $picOne->id, 'pic_division_id' => $creative->id, 'upload_date' => '2026-12-19', 'published_date' => null, 'archived' => false, 'priority' => 'priority:1'],
+            ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:7', 'pic_account_id' => $picOne->id, 'pic_division_id' => $creative->id, 'upload_date' => '2026-12-12', 'published_date' => '2026-12-12', 'archived' => false, 'priority' => 'priority:1'],
+            ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:1', 'pic_account_id' => $picOne->id, 'pic_division_id' => $creative->id, 'upload_date' => null, 'published_date' => null, 'archived' => false, 'priority' => 'priority:1'],
+            ['app' => 'app:1', 'type' => 'Video', 'creative_status' => 'creative:1', 'pic_account_id' => $picOne->id, 'pic_division_id' => $creative->id, 'upload_date' => '2026-12-14', 'published_date' => null, 'archived' => true, 'priority' => 'priority:1'],
+            ['app' => 'app:2', 'type' => 'Carousel', 'creative_status' => 'creative:2', 'pic_account_id' => $picOne->id, 'pic_division_id' => $creative->id, 'upload_date' => '2026-12-15', 'published_date' => null, 'archived' => false, 'priority' => 'priority:1'],
         ];
 
         foreach ($rows as $index => $row) {
@@ -626,17 +695,14 @@ class CreativeDeskDashboardDeadlineTest extends TestCase
                 COALESCE(SUM(CASE WHEN c.upload_date >= '2026-12-01' AND c.upload_date < '2027-01-01' AND c.upload_date = '2026-12-15' THEN 1 ELSE 0 END), 0) AS due_today,
                 COALESCE(SUM(CASE WHEN c.upload_date < '2026-12-15' THEN 1 ELSE 0 END), 0) AS overdue
             FROM contents c
+            LEFT JOIN options oc ON oc.id = c.creative_status AND oc.key = 'creative'
             WHERE c.archived = 0
               AND c.upload_date IS NOT NULL
-              AND c.published_date IS NULL
+              AND (oc.semantic IS NULL OR oc.semantic <> 'Posted')
               AND c.app = 'app:1'
               AND c.type = 'Video'
               AND c.creative_status = 'creative:1'
-              AND EXISTS (
-                  SELECT 1 FROM accounts a
-                  WHERE a.id = c.editor_account_id
-                    AND a.division_id = ?
-              )",
+              AND c.pic_division_id = ?",
             [$creative->id],
         );
 
@@ -648,6 +714,44 @@ class CreativeDeskDashboardDeadlineTest extends TestCase
 
         $this->assertSame(['upcoming' => 2, 'due_today' => 1, 'overdue' => 3], $expected);
         $this->assertSame($expected, $apiCounts);
+    }
+
+    public function test_division_filter_uses_content_pic_division_even_if_pic_account_moves_divisions(): void
+    {
+        // (j) Content assigned to Creative division keeps its division attribution even when the PIC account moves to Marketing.
+        $this->travelTo(CarbonImmutable::create(2026, 12, 10, 10, 0, 0, 'Asia/Jakarta'));
+
+        $creative = Division::create(['code_division' => 'CRT', 'name' => 'Creative']);
+        $marketing = Division::create(['code_division' => 'MKT', 'name' => 'Marketing']);
+
+        $employeeRoleId = Role::where('code_role', Role::EMPLOYEE)->value('id');
+        $movingAccount = Account::create([
+            'role_id' => $employeeRoleId,
+            'division_id' => $creative->id,
+            'fullname' => 'Raka Pindah',
+            'username' => 'raka.pindah',
+            'password' => 'Secret123!',
+            'is_active' => true,
+        ]);
+
+        $this->insertContent([
+            'title' => 'Konten Tetap Creative',
+            'pic_division_id' => $creative->id,
+            'pic_account_id' => $movingAccount->id,
+            'upload_date' => '2026-12-10',
+        ]);
+
+        // Move the account from Creative to Marketing after assignment.
+        $movingAccount->update(['division_id' => $marketing->id]);
+
+        $this->assertCategoryCounts(
+            ['upcoming' => 0, 'due_today' => 1, 'overdue' => 0],
+            '?month=2026-12&division_ids[]='.$creative->id,
+        );
+        $this->assertCategoryCounts(
+            ['upcoming' => 0, 'due_today' => 0, 'overdue' => 0],
+            '?month=2026-12&division_ids[]='.$marketing->id,
+        );
     }
 
     /**
@@ -683,7 +787,7 @@ class CreativeDeskDashboardDeadlineTest extends TestCase
             'qc_status' => 'qc:1',
             'priority' => 'priority:1',
             'marketing_user_id' => $this->admin->id,
-            'editor_account_id' => $this->editor->id,
+            'pic_account_id' => $this->picUser->id,
             'published_date' => null,
             'archived' => false,
             'revision' => 1,

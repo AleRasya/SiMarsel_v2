@@ -15,6 +15,7 @@ class CreativeDeskDashboardKpiResource extends JsonResource
         return [
             'filter' => $this->resource['filter'],
             'calendar' => $this->resource['calendar'],
+            'divisions' => $this->resource['divisions'],
             'individual' => $this->resource['individual'],
         ];
     }

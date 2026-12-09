@@ -10,13 +10,13 @@ return new class extends Migration
      */
     private const NEW_OPTIONS = [
         'creative' => [
-            ['id' => 'creative:1', 'label' => 'Skrip', 'semantic' => 'Skrip', 'sort' => 0],
-            ['id' => 'creative:2', 'label' => 'Syuting', 'semantic' => 'Syuting', 'sort' => 1],
+            ['id' => 'creative:1', 'label' => 'Script', 'semantic' => 'Script', 'sort' => 0],
+            ['id' => 'creative:2', 'label' => 'Shooting', 'semantic' => 'Shooting', 'sort' => 1],
             ['id' => 'creative:3', 'label' => 'Editing', 'semantic' => 'Editing', 'sort' => 2],
             ['id' => 'creative:4', 'label' => 'QC', 'semantic' => 'QC', 'sort' => 3],
-            ['id' => 'creative:5', 'label' => 'Revisi', 'semantic' => 'Revisi', 'sort' => 4],
-            ['id' => 'creative:6', 'label' => 'Upload', 'semantic' => 'Upload', 'sort' => 5],
-            ['id' => 'creative:7', 'label' => 'Tayang', 'semantic' => 'Tayang', 'sort' => 6],
+            ['id' => 'creative:5', 'label' => 'Revision', 'semantic' => 'Revision', 'sort' => 4],
+            ['id' => 'creative:6', 'label' => 'Ready', 'semantic' => 'Ready', 'sort' => 5],
+            ['id' => 'creative:7', 'label' => 'Posted', 'semantic' => 'Posted', 'sort' => 6],
         ],
         'talent' => [
             ['id' => 'talent:1', 'label' => 'Menunggu', 'semantic' => 'Menunggu', 'sort' => 0],

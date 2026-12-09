@@ -60,10 +60,10 @@ class CreateKontenSchemaTest extends TestCase
         $expected = [
             'options' => ['id', 'key', 'label', 'semantic', 'sort', 'archived', 'category', 'created_at', 'updated_at'],
             'contents' => [
-                'id', 'title', 'app', 'type', 'type_no', 'created_date', 'upload_date',
+                'id', 'title', 'app', 'type', 'type_no', 'created_date', 'upload_date', 'production_start_date',
                 'script_status', 'talent_status', 'talent_name', 'creative_status', 'qc_status', 'priority',
-                'link', 'notes', 'sheet', 'marketing_user_id', 'editor_account_id',
-                'script_ready_at', 'talent_done_at', 'creative_done_at', 'link_at', 'qc_at',
+                'link', 'notes', 'sheet', 'marketing_user_id', 'pic_account_id', 'pic_division_id',
+                'script_ready_at', 'talent_done_at', 'production_done_at', 'link_at', 'qc_at',
                 'published_url', 'published_date', 'published_by', 'archived', 'revision', 'created_at', 'updated_at',
             ],
             'events' => ['id', 'content_id', 'user_id', 'field', 'from_value', 'to_value', 'at'],
@@ -81,6 +81,29 @@ class CreateKontenSchemaTest extends TestCase
                 $this->assertContains($column, $actual, "Missing column {$table}.{$column}");
             }
         }
+
+        $this->assertFalse(Schema::hasColumn('contents', 'creative_done_at'));
+    }
+
+    public function test_production_done_at_rename_migration_preserves_existing_timestamp_and_rolls_back_cleanly(): void
+    {
+        $migration = require database_path('migrations/2026_12_07_100000_rename_creative_done_at_to_production_done_at_on_contents_table.php');
+
+        $migration->down();
+        $this->assertTrue(Schema::hasColumn('contents', 'creative_done_at'));
+        $this->assertFalse(Schema::hasColumn('contents', 'production_done_at'));
+
+        $contentId = $this->insertContent([
+            'creative_done_at' => '2026-12-03 14:15:00',
+        ]);
+
+        $migration->up();
+        $this->assertTrue(Schema::hasColumn('contents', 'production_done_at'));
+        $this->assertFalse(Schema::hasColumn('contents', 'creative_done_at'));
+        $this->assertSame(
+            '2026-12-03 14:15:00',
+            DB::table('contents')->where('id', $contentId)->value('production_done_at'),
+        );
     }
 
     public function test_option_seeder_populates_all_seven_keys_and_is_idempotent(): void
@@ -172,7 +195,7 @@ class CreateKontenSchemaTest extends TestCase
     {
         $contentId = $this->insertContent([
             'marketing_user_id' => $this->marketingAccount->id,
-            'editor_account_id' => $this->creativeAccount->id,
+            'pic_account_id' => $this->creativeAccount->id,
         ]);
 
         $footageId = DB::table('footage')->insertGetId([
@@ -188,7 +211,7 @@ class CreateKontenSchemaTest extends TestCase
         // Deleting an account referenced by contents must be blocked (ON DELETE RESTRICT).
         try {
             DB::table('accounts')->where('id', $this->creativeAccount->id)->delete();
-            $this->fail('Deleting referenced editor account must fail');
+            $this->fail('Deleting referenced PIC account must fail');
         } catch (QueryException) {
             $this->assertDatabaseHas('accounts', ['id' => $this->creativeAccount->id]);
         }
@@ -248,15 +271,15 @@ class CreateKontenSchemaTest extends TestCase
         );
     }
 
-    public function test_deactivating_an_account_preserves_historical_content_editor_reference(): void
+    public function test_deactivating_an_account_preserves_historical_content_pic_reference(): void
     {
-        $contentId = $this->insertContent(['editor_account_id' => $this->creativeAccount->id]);
+        $contentId = $this->insertContent(['pic_account_id' => $this->creativeAccount->id]);
 
         $this->creativeAccount->update(['is_active' => false]);
 
         $this->assertDatabaseHas('contents', [
             'id' => $contentId,
-            'editor_account_id' => $this->creativeAccount->id,
+            'pic_account_id' => $this->creativeAccount->id,
         ]);
         $this->assertFalse($this->creativeAccount->fresh()->is_active);
     }
@@ -279,7 +302,7 @@ class CreateKontenSchemaTest extends TestCase
             'qc_status' => 'qc:1',
             'priority' => 'priority:1',
             'marketing_user_id' => $this->marketingAccount->id,
-            'editor_account_id' => $this->creativeAccount->id,
+            'pic_account_id' => $this->creativeAccount->id,
             'archived' => false,
             'revision' => 1,
         ], $overrides));

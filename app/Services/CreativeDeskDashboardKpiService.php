@@ -19,8 +19,80 @@ class CreativeDeskDashboardKpiService
         return [
             'filter' => $filter->toArray(),
             'calendar' => $this->calendarMetrics($filter),
+            'divisions' => $this->divisionMetrics($filter),
             'individual' => $this->individualMetrics($filter),
         ];
+    }
+
+    /**
+     * Summarize allocated target (calendar_plan_divisions) and Posted realization per Creative/Marketing division from contents.pic_division_id.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function divisionMetrics(CreativeDeskDashboardFilter $filter): array
+    {
+        $eligibleDivisions = $this->repository->divisions()
+            ->filter(function (object $division): bool {
+                $code = $division->code_division !== null ? (string) $division->code_division : null;
+
+                return CreativeDeskDashboardFilter::isMarketingDivision($code)
+                    || CreativeDeskDashboardFilter::isCreativeDivision($code);
+            })
+            ->when($filter->divisionIds !== [], fn ($collection) => $collection->filter(
+                fn (object $division): bool => in_array((int) $division->id, $filter->divisionIds, true),
+            ))
+            ->values();
+
+        if ($eligibleDivisions->isEmpty()) {
+            return [];
+        }
+
+        $eligibleIds = $eligibleDivisions->pluck('id')->map(fn ($id): int => (int) $id)->all();
+
+        $targetsByDivision = $this->repository
+            ->calendarPlanDivisionsQuery($filter)
+            ->whereIn('calendar_plan_divisions.division_id', $eligibleIds)
+            ->select('calendar_plan_divisions.division_id')
+            ->selectRaw('COUNT(calendar_plan_divisions.amount) as row_count, SUM(calendar_plan_divisions.amount) as total_amount')
+            ->groupBy('calendar_plan_divisions.division_id')
+            ->get()
+            ->keyBy('division_id');
+
+        $postedIds = $this->repository->postedStatusOptionIds();
+        $realizationsByDivision = [];
+
+        if ($postedIds !== []) {
+            $realizationsByDivision = $this->repository
+                ->contentsForKpiQuery($filter, dateColumn: 'upload_date')
+                ->whereIn('contents.creative_status', $postedIds)
+                ->whereIn('contents.pic_division_id', $eligibleIds)
+                ->select('contents.pic_division_id as division_id')
+                ->selectRaw('COUNT(DISTINCT contents.id) as total')
+                ->groupBy('contents.pic_division_id')
+                ->pluck('total', 'division_id')
+                ->map(fn ($count): int => (int) $count)
+                ->all();
+        }
+
+        $items = [];
+        foreach ($eligibleDivisions as $division) {
+            $divisionId = (int) $division->id;
+            $targetRow = $targetsByDivision->get($divisionId);
+            $hasTarget = $targetRow !== null && (int) $targetRow->row_count > 0;
+            $target = $hasTarget ? (int) $targetRow->total_amount : null;
+            $realization = $postedIds === [] ? null : ($realizationsByDivision[$divisionId] ?? 0);
+
+            $items[] = [
+                'division' => [
+                    'id' => $divisionId,
+                    'code_division' => (string) $division->code_division,
+                    'name' => (string) $division->name,
+                ],
+                ...$this->calculateMetrics($target, $realization),
+            ];
+        }
+
+        return $items;
     }
 
     /**
@@ -37,13 +109,13 @@ class CreativeDeskDashboardKpiService
             ? (int) $planAggregate->total_amount
             : null;
 
-        $readyScriptIds = $this->repository->readyScriptOptionIds();
-        // Missing Ready master option means realization cannot be computed (null), distinct from 0 matching contents.
-        $realization = $readyScriptIds === []
+        $postedIds = $this->repository->postedStatusOptionIds();
+        // Missing Posted master option means realization cannot be computed (null), distinct from 0 matching contents.
+        $realization = $postedIds === []
             ? null
             : (int) $this->repository
-                ->contentsForKpiQuery($filter, dateColumn: 'created_date')
-                ->whereIn('contents.script_status', $readyScriptIds)
+                ->contentsForKpiQuery($filter, dateColumn: 'upload_date')
+                ->whereIn('contents.creative_status', $postedIds)
                 ->selectRaw('COUNT(DISTINCT contents.id) as total')
                 ->value('total');
 
@@ -74,23 +146,42 @@ class CreativeDeskDashboardKpiService
             ];
         }
 
-        $marketingRealizations = $this->repository
-            ->contentsForKpiQuery($filter, dateColumn: 'script_ready_at', staffColumn: 'marketing_user_id')
-            ->select('contents.marketing_user_id as account_id')
-            ->selectRaw('COUNT(DISTINCT contents.id) as total')
-            ->groupBy('contents.marketing_user_id')
-            ->pluck('total', 'account_id')
-            ->map(fn ($count) => (int) $count)
-            ->all();
+        $kpiTypeByDivisionId = [];
+        foreach ($this->repository->divisions() as $division) {
+            $code = $division->code_division !== null ? (string) $division->code_division : null;
 
-        $creativeRealizations = $this->repository
-            ->contentsForKpiQuery($filter, dateColumn: 'creative_done_at', staffColumn: 'editor_account_id')
-            ->select('contents.editor_account_id as account_id')
-            ->selectRaw('COUNT(DISTINCT contents.id) as total')
-            ->groupBy('contents.editor_account_id')
-            ->pluck('total', 'account_id')
-            ->map(fn ($count) => (int) $count)
-            ->all();
+            if (CreativeDeskDashboardFilter::isMarketingDivision($code)) {
+                $kpiTypeByDivisionId[(int) $division->id] = CreativeDeskDashboardFilter::KPI_TYPE_MARKETING;
+            } elseif (CreativeDeskDashboardFilter::isCreativeDivision($code)) {
+                $kpiTypeByDivisionId[(int) $division->id] = CreativeDeskDashboardFilter::KPI_TYPE_CREATIVE;
+            }
+        }
+
+        $postedIds = $this->repository->postedStatusOptionIds();
+        $marketingRealizations = [];
+        $creativeRealizations = [];
+
+        if ($postedIds !== [] && $kpiTypeByDivisionId !== []) {
+            $realizationRows = $this->repository
+                ->contentsForKpiQuery($filter, dateColumn: 'upload_date', staffColumn: 'pic_account_id')
+                ->whereIn('contents.creative_status', $postedIds)
+                ->select(['contents.pic_account_id as account_id', 'contents.pic_division_id as division_id'])
+                ->selectRaw('COUNT(DISTINCT contents.id) as total')
+                ->groupBy('contents.pic_account_id', 'contents.pic_division_id')
+                ->get();
+
+            foreach ($realizationRows as $row) {
+                $accountId = (int) $row->account_id;
+                $divisionId = (int) $row->division_id;
+                $kpiType = $kpiTypeByDivisionId[$divisionId] ?? null;
+
+                if ($kpiType === CreativeDeskDashboardFilter::KPI_TYPE_MARKETING) {
+                    $marketingRealizations[$accountId] = ($marketingRealizations[$accountId] ?? 0) + (int) $row->total;
+                } elseif ($kpiType === CreativeDeskDashboardFilter::KPI_TYPE_CREATIVE) {
+                    $creativeRealizations[$accountId] = ($creativeRealizations[$accountId] ?? 0) + (int) $row->total;
+                }
+            }
+        }
 
         $candidateIds = array_values(array_unique(array_map('intval', array_merge(
             array_keys($targetsByAccount),
