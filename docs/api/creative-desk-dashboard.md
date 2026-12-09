@@ -658,20 +658,11 @@ Mengelompokkan dan menghitung konten aktif di antrean produksi ke dalam lima tah
 
 ### Penyesuaian workflow produksi (#198)
 
-Saat master Status Produksi baru tersedia, antrean membaca `options.semantic` dari
-`contents.creative_status`: Script/Skrip → `script`, Shooting/Syuting/Editing →
-`editing`, QC → `qc`, Revision/Revisi → `revision`, Ready/Upload → `upload`.
-Lima key kelompok tetap kompatibel dengan panel #207; label baru adalah Script,
-Editing, QC, Revision, dan Ready. `criteria.creative_semantic` mencantumkan nilai
-semantic yang termasuk kelompok. ID opsi tidak di-hardcode.
+Antrean membaca `options.semantic` dari `contents.creative_status` dengan pemetaan: `Script` -> `script`, `Shooting` dan `Editing` -> `editing`, `QC` -> `qc`, `Revision` -> `revision`, serta `Ready` -> `upload`. Lima key kelompok tetap kompatibel dengan panel #207, dengan label `Script`, `Editing`, `QC`, `Revision`, dan `Ready`. `criteria.creative_semantic` hanya berisi nilai semantic baru per kelompok, dan ID opsi tidak di-hardcode.
 
-Posted/Tayang tidak masuk `total`, `mapped_total`, maupun `unmapped_count`.
-Status produksi aktif kembali masuk antrean meskipun `published_date` masih
-tersimpan (misalnya Posted → Revision). Arsip dan filter periode tetap berlaku.
-Semantic tidak dikenal tidak dipaksakan ke kelompok lain. Sebelum master baru
-tersedia, kombinasi legacy dan pengecualian publikasi lama tetap didukung seperti
-kontrak di bawah. Perubahan ini tidak memigrasikan master atau menulis status;
-penerapan master dan workflow baru tetap mengikuti #198.
+`Posted` tidak masuk `total`, `mapped_total`, maupun `unmapped_count` (dideteksi melalui status pada `CreativeDeskDashboardRepository::applyNotPostedStatus()`, bukan `published_date`). Konten yang kembali dari `Posted` (misalnya ke `Revision`) masuk antrean lagi walaupun `published_date` masih tersimpan. Pengecualian arsip dan filter periode tetap berlaku, dan semantic tidak dikenal dihitung sebagai `unmapped`.
+
+Status lama (`Skrip`, `Syuting`, `Revisi`, `Upload`, `Tayang`) tidak lagi didukung karena migrasi `2026_12_03_100000` mengganti master `creative:1..7` menjadi `Script`..`Posted` dengan ID yang sama.
 
 ### Aturan Pengelompokan dan Cakupan Antrean
 
