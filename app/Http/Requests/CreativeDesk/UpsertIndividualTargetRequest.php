@@ -47,7 +47,6 @@ class UpsertIndividualTargetRequest extends FormRequest
             ],
             'type' => ['bail', 'required', 'string', Rule::in(CreativeDeskDashboardFilter::CONTENT_TYPES)],
             'work_date' => ['bail', 'required', 'string', 'regex:/^\d{4}-\d{2}-\d{2}$/', 'date_format:Y-m-d'],
-            'upload_date' => ['bail', 'required', 'string', 'regex:/^\d{4}-\d{2}-\d{2}$/', 'date_format:Y-m-d'],
             'amount' => ['bail', 'required', 'integer', 'min:0'],
         ];
     }
@@ -68,12 +67,9 @@ class UpsertIndividualTargetRequest extends FormRequest
             'app.exists' => 'Apps target tidak ditemukan.',
             'type.required' => 'Tipe konten target wajib dipilih.',
             'type.in' => 'Tipe konten target tidak valid.',
-            'work_date.required' => 'Tanggal kerja (work_date) wajib diisi.',
-            'work_date.regex' => 'Tanggal kerja harus berformat YYYY-MM-DD yang valid.',
-            'work_date.date_format' => 'Tanggal kerja harus berformat YYYY-MM-DD yang valid.',
-            'upload_date.required' => 'Tanggal upload (upload_date) wajib diisi.',
-            'upload_date.regex' => 'Tanggal upload harus berformat YYYY-MM-DD yang valid.',
-            'upload_date.date_format' => 'Tanggal upload harus berformat YYYY-MM-DD yang valid.',
+            'work_date.required' => 'Tanggal slot target (work_date) wajib diisi.',
+            'work_date.regex' => 'Tanggal slot target harus berformat YYYY-MM-DD yang valid.',
+            'work_date.date_format' => 'Tanggal slot target harus berformat YYYY-MM-DD yang valid.',
             'amount.required' => 'Jumlah target individu wajib diisi.',
             'amount.integer' => 'Jumlah target individu harus berupa bilangan bulat.',
             'amount.min' => 'Jumlah target individu tidak boleh negatif.',

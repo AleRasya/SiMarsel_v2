@@ -115,8 +115,8 @@ Modul Create Konten dibangun dari awal (greenfield) dengan pusat data langsung d
 - `kpi_type` `varchar(20)` NOT NULL (`marketing` | `creative`), disimpan saat target dibuat agar perhitungan realisasi historis tidak berubah saat staff berpindah divisi
 - `app` `varchar(64)` NOT NULL (relasi logis ke `options(id)` `key='app'`, tanpa FK)
 - `type` `varchar(20)` NOT NULL
-- `work_date` `date` NOT NULL
-- `upload_date` `date` NOT NULL
+- `work_date` `date` NOT NULL (tanggal slot target, satu-satunya acuan periode target individu)
+- `upload_date` `date` NOT NULL (diisi sama dengan `work_date` oleh `PUT /api/creative-desk/targets/individual`; bukan acuan periode terpisah)
 - `amount` `int unsigned` NOT NULL
 - `created_at`, `updated_at` `timestamp` NULL
 - Unique: `(user_id, kpi_type, app, type, work_date)` (`kpis_user_kpi_type_app_type_work_date_unique`)

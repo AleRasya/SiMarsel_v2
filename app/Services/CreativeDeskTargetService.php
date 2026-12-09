@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Account;
 use App\Models\CalendarPlanDivision;
+use App\Models\Division;
 use App\Support\CreativeDeskDashboardFilter;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
@@ -88,6 +89,13 @@ class CreativeDeskTargetService
                 ? ["Total pembagian divisi ({$divisionTotal}) tidak sama dengan target bersama ({$amount})."]
                 : [];
 
+            // Only slots that already have individual targets are compared, so setting the shared target first stays quiet.
+            foreach (CreativeDeskDashboardFilter::KPI_TYPES as $kpiType) {
+                if ($this->individualTargetTotal($kpiType, $app, $type, $date) !== null) {
+                    array_push($warnings, ...$this->individualAllocationWarnings($kpiType, $app, $type, $date));
+                }
+            }
+
             return [
                 'data' => [
                     'app' => $app,
@@ -123,7 +131,6 @@ class CreativeDeskTargetService
         $app = (string) $validated['app'];
         $type = (string) $validated['type'];
         $workDate = (string) $validated['work_date'];
-        $uploadDate = (string) $validated['upload_date'];
         $amount = (int) $validated['amount'];
 
         $targetAccount = Account::query()->with('division')->findOrFail($accountId);
@@ -150,7 +157,7 @@ class CreativeDeskTargetService
             throw new AuthorizationException('Supervisor Creative hanya dapat mengatur target individu untuk staff divisi Creative dengan kpi_type creative.');
         }
 
-        return DB::transaction(function () use ($accountId, $kpiType, $app, $type, $workDate, $uploadDate, $amount): array {
+        return DB::transaction(function () use ($accountId, $kpiType, $app, $type, $workDate, $amount): array {
             $now = now();
 
             $existing = DB::table('kpis')
@@ -166,7 +173,7 @@ class CreativeDeskTargetService
                 DB::table('kpis')
                     ->where('id', $existing->id)
                     ->update([
-                        'upload_date' => $uploadDate,
+                        'upload_date' => $workDate,
                         'amount' => $amount,
                         'updated_at' => $now,
                     ]);
@@ -179,7 +186,8 @@ class CreativeDeskTargetService
                     'app' => $app,
                     'type' => $type,
                     'work_date' => $workDate,
-                    'upload_date' => $uploadDate,
+                    // kpis.upload_date is NOT NULL; it mirrors the target slot so work_date stays the only period reference.
+                    'upload_date' => $workDate,
                     'amount' => $amount,
                     'created_at' => $now,
                     'updated_at' => $now,
@@ -194,10 +202,57 @@ class CreativeDeskTargetService
                     'app' => $app,
                     'type' => $type,
                     'work_date' => $workDate,
-                    'upload_date' => $uploadDate,
                     'amount' => $amount,
                 ],
+                'warnings' => $this->individualAllocationWarnings($kpiType, $app, $type, $workDate),
             ];
         });
+    }
+
+    /**
+     * Sum of individual targets for one KPI type on a target slot, or null when none exist.
+     */
+    private function individualTargetTotal(string $kpiType, string $app, string $type, string $date): ?int
+    {
+        $query = DB::table('kpis')
+            ->where('kpi_type', $kpiType)
+            ->where('app', $app)
+            ->where('type', $type)
+            ->where('work_date', $date);
+
+        return $query->exists() ? (int) $query->sum('amount') : null;
+    }
+
+    /**
+     * Warn (never block) when individual targets of a division do not match its allocation on the same slot.
+     *
+     * @return list<string>
+     */
+    private function individualAllocationWarnings(string $kpiType, string $app, string $type, string $date): array
+    {
+        $divisionCode = $kpiType === CreativeDeskDashboardFilter::KPI_TYPE_CREATIVE
+            ? Division::CODE_CREATIVE
+            : Division::CODE_MARKETING;
+        $divisionLabel = $kpiType === CreativeDeskDashboardFilter::KPI_TYPE_CREATIVE ? 'Creative' : 'Marketing';
+
+        $allocationRows = CalendarPlanDivision::query()
+            ->join('divisions', 'divisions.id', '=', 'calendar_plan_divisions.division_id')
+            ->where('calendar_plan_divisions.app', $app)
+            ->where('calendar_plan_divisions.type', $type)
+            ->where('calendar_plan_divisions.date', $date)
+            ->get(['divisions.code_division', 'calendar_plan_divisions.amount'])
+            ->filter(fn ($row): bool => strtoupper(trim((string) $row->code_division)) === $divisionCode);
+
+        $individualTotal = (int) $this->individualTargetTotal($kpiType, $app, $type, $date);
+
+        if ($allocationRows->isEmpty()) {
+            return ["Alokasi divisi {$divisionLabel} untuk slot target ini belum diatur, sehingga total target individu ({$individualTotal}) belum dapat dibandingkan."];
+        }
+
+        $allocation = (int) $allocationRows->sum('amount');
+
+        return $individualTotal !== $allocation
+            ? ["Total target individu {$divisionLabel} ({$individualTotal}) tidak sama dengan alokasi divisi {$divisionLabel} ({$allocation})."]
+            : [];
     }
 }

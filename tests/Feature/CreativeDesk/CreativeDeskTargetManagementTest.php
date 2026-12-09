@@ -13,6 +13,7 @@ use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
 class CreativeDeskTargetManagementTest extends TestCase
@@ -327,38 +328,20 @@ class CreativeDeskTargetManagementTest extends TestCase
 
     public function test_creative_supervisor_upserts_individual_target_for_creative_staff_without_duplicating_rows(): void
     {
-        // (f) Creative Supervisor sets individual target for Creative staff (kpi_type=creative) and updates in place on resubmit.
-        $first = $this->actingAs($this->creativeSupervisor)
-            ->putJson(self::INDIVIDUAL_ENDPOINT, [
-                'account_id' => $this->creativeStaff->id,
-                'kpi_type' => 'creative',
-                'app' => 'app:1',
-                'type' => 'Video',
-                'work_date' => '2026-12-10',
-                'upload_date' => '2026-12-15',
-                'amount' => 12,
-            ]);
-
-        $first->assertOk()
+        // (f) Creative Supervisor sets an individual target and updates it in place; kpis.upload_date mirrors the slot date.
+        $this->actingAs($this->creativeSupervisor)
+            ->putJson(self::INDIVIDUAL_ENDPOINT, $this->individualPayload($this->creativeStaff, 'creative', 12))
+            ->assertOk()
             ->assertJsonPath('data.account_id', $this->creativeStaff->id)
             ->assertJsonPath('data.kpi_type', 'creative')
+            ->assertJsonPath('data.work_date', '2026-12-10')
             ->assertJsonPath('data.amount', 12)
-            ->assertJsonPath('data.upload_date', '2026-12-15');
+            ->assertJsonMissingPath('data.upload_date');
 
-        $second = $this->actingAs($this->creativeSupervisor)
-            ->putJson(self::INDIVIDUAL_ENDPOINT, [
-                'account_id' => $this->creativeStaff->id,
-                'kpi_type' => 'creative',
-                'app' => 'app:1',
-                'type' => 'Video',
-                'work_date' => '2026-12-10',
-                'upload_date' => '2026-12-18',
-                'amount' => 15,
-            ]);
-
-        $second->assertOk()
-            ->assertJsonPath('data.amount', 15)
-            ->assertJsonPath('data.upload_date', '2026-12-18');
+        $this->actingAs($this->creativeSupervisor)
+            ->putJson(self::INDIVIDUAL_ENDPOINT, $this->individualPayload($this->creativeStaff, 'creative', 15))
+            ->assertOk()
+            ->assertJsonPath('data.amount', 15);
 
         $this->assertSame(1, DB::table('kpis')->count());
         $this->assertDatabaseHas('kpis', [
@@ -367,7 +350,7 @@ class CreativeDeskTargetManagementTest extends TestCase
             'app' => 'app:1',
             'type' => 'Video',
             'work_date' => '2026-12-10',
-            'upload_date' => '2026-12-18',
+            'upload_date' => '2026-12-10',
             'amount' => 15,
         ]);
     }
@@ -383,7 +366,6 @@ class CreativeDeskTargetManagementTest extends TestCase
                 'app' => 'app:1',
                 'type' => 'Video',
                 'work_date' => '2026-12-10',
-                'upload_date' => '2026-12-15',
                 'amount' => 10,
             ])
             ->assertForbidden();
@@ -396,7 +378,6 @@ class CreativeDeskTargetManagementTest extends TestCase
                 'app' => 'app:1',
                 'type' => 'Video',
                 'work_date' => '2026-12-10',
-                'upload_date' => '2026-12-15',
                 'amount' => 10,
             ])
             ->assertForbidden();
@@ -409,7 +390,6 @@ class CreativeDeskTargetManagementTest extends TestCase
                 'app' => 'app:1',
                 'type' => 'Video',
                 'work_date' => '2026-12-10',
-                'upload_date' => '2026-12-15',
                 'amount' => 10,
             ])
             ->assertForbidden();
@@ -423,29 +403,172 @@ class CreativeDeskTargetManagementTest extends TestCase
                     'app' => 'app:1',
                     'type' => 'Video',
                     'work_date' => '2026-12-10',
-                    'upload_date' => '2026-12-15',
                     'amount' => 10,
                 ])
                 ->assertForbidden();
         }
     }
 
-    public function test_individual_target_requires_upload_date(): void
+    public function test_individual_target_ignores_client_upload_date_and_uses_slot_date(): void
     {
-        // (h) Missing upload_date is rejected 422 (never auto-filled).
+        // (h) work_date is the only target period: a client upload_date is ignored and kpis.upload_date mirrors work_date.
         $this->actingAs($this->marketingSupervisor)
             ->putJson(self::INDIVIDUAL_ENDPOINT, [
-                'account_id' => $this->marketingStaff->id,
-                'kpi_type' => 'marketing',
-                'app' => 'app:1',
-                'type' => 'Video',
-                'work_date' => '2026-12-10',
-                'amount' => 10,
+                ...$this->individualPayload($this->marketingStaff, 'marketing', 10),
+                'upload_date' => '2027-01-31',
             ])
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors(['upload_date']);
+            ->assertOk();
 
-        $this->assertSame(0, DB::table('kpis')->count());
+        $this->assertDatabaseHas('kpis', [
+            'user_id' => $this->marketingStaff->id,
+            'work_date' => '2026-12-10',
+            'upload_date' => '2026-12-10',
+        ]);
+
+        $this->actingAs($this->marketingSupervisor)
+            ->putJson(self::INDIVIDUAL_ENDPOINT, collect($this->individualPayload($this->marketingStaff, 'marketing', 10))->except('work_date')->all())
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['work_date']);
+    }
+
+    public function test_individual_target_warns_without_blocking_when_total_differs_from_division_allocation(): void
+    {
+        // Review #2 point 5: individual total vs division allocation on the same app/type/slot -> warning, still saved.
+        $this->putShared(10, [[$this->creativeDivision->id, 6], [$this->marketingDivision->id, 4]])->assertOk();
+
+        $this->actingAs($this->creativeSupervisor)
+            ->putJson(self::INDIVIDUAL_ENDPOINT, $this->individualPayload($this->creativeStaff, 'creative', 4))
+            ->assertOk()
+            ->assertJsonPath('warnings', ['Total target individu Creative (4) tidak sama dengan alokasi divisi Creative (6).']);
+
+        $this->assertDatabaseHas('kpis', ['user_id' => $this->creativeStaff->id, 'amount' => 4]);
+
+        // A second Creative staff fills the allocation exactly -> no warning.
+        $this->actingAs($this->creativeSupervisor)
+            ->putJson(self::INDIVIDUAL_ENDPOINT, $this->individualPayload($this->secondCreativeStaff(), 'creative', 2))
+            ->assertOk()
+            ->assertJsonPath('warnings', []);
+    }
+
+    public function test_updating_individual_target_does_not_count_old_and_new_values_together(): void
+    {
+        $this->putShared(10, [[$this->creativeDivision->id, 6], [$this->marketingDivision->id, 4]])->assertOk();
+
+        $this->actingAs($this->creativeSupervisor)
+            ->putJson(self::INDIVIDUAL_ENDPOINT, $this->individualPayload($this->creativeStaff, 'creative', 5))
+            ->assertOk()
+            ->assertJsonPath('warnings', ['Total target individu Creative (5) tidak sama dengan alokasi divisi Creative (6).']);
+
+        // Updating 5 -> 6 compares 6 (not 11) with the allocation.
+        $this->actingAs($this->creativeSupervisor)
+            ->putJson(self::INDIVIDUAL_ENDPOINT, $this->individualPayload($this->creativeStaff, 'creative', 6))
+            ->assertOk()
+            ->assertJsonPath('warnings', []);
+    }
+
+    public function test_individual_target_warns_when_division_allocation_is_not_set(): void
+    {
+        $this->actingAs($this->marketingSupervisor)
+            ->putJson(self::INDIVIDUAL_ENDPOINT, $this->individualPayload($this->marketingStaff, 'marketing', 3))
+            ->assertOk()
+            ->assertJsonPath('warnings', ['Alokasi divisi Marketing untuk slot target ini belum diatur, sehingga total target individu (3) belum dapat dibandingkan.']);
+    }
+
+    public function test_shared_target_warns_when_existing_individual_targets_differ_from_new_allocation(): void
+    {
+        // Individual targets first, then the allocation changes: the shared endpoint reports the mismatch without blocking.
+        $this->actingAs($this->creativeSupervisor)
+            ->putJson(self::INDIVIDUAL_ENDPOINT, $this->individualPayload($this->creativeStaff, 'creative', 6))
+            ->assertOk();
+
+        $this->putShared(10, [[$this->creativeDivision->id, 6], [$this->marketingDivision->id, 4]])
+            ->assertOk()
+            ->assertJsonPath('warnings', []);
+
+        $this->putShared(10, [[$this->creativeDivision->id, 7], [$this->marketingDivision->id, 3]])
+            ->assertOk()
+            ->assertJsonPath('warnings', ['Total target individu Creative (6) tidak sama dengan alokasi divisi Creative (7).']);
+
+        $this->assertDatabaseHas('calendar_plan_divisions', ['division_id' => $this->creativeDivision->id, 'amount' => 7]);
+    }
+
+    public function test_target_and_realization_share_the_deadline_month_period(): void
+    {
+        // Review #2 point 4: a November target is compared with content whose deadline is November, even if Posted in December.
+        $this->actingAs($this->marketingSupervisor)->putJson(self::SHARED_ENDPOINT, [
+            'app' => 'app:1',
+            'type' => 'Video',
+            'date' => '2026-11-30',
+            'amount' => 1,
+            'divisions' => [['division_id' => $this->creativeDivision->id, 'amount' => 1]],
+        ])->assertOk();
+
+        $this->actingAs($this->creativeSupervisor)->putJson(self::INDIVIDUAL_ENDPOINT, [
+            ...$this->individualPayload($this->creativeStaff, 'creative', 1),
+            'work_date' => '2026-11-30',
+        ])->assertOk()->assertJsonPath('warnings', []);
+
+        Content::factory()->create([
+            'app' => 'app:1',
+            'type' => 'Video',
+            'upload_date' => '2026-11-30',
+            'published_date' => '2026-12-04',
+            'creative_status' => 'creative:7',
+            'pic_account_id' => $this->creativeStaff->id,
+            'pic_division_id' => $this->creativeDivision->id,
+        ]);
+
+        $november = $this->actingAs($this->creativeStaff)->getJson(self::KPI_ENDPOINT.'?month=2026-11')->assertOk()->json('data');
+        $this->assertSame([1, 1], [$november['calendar']['target'], $november['calendar']['realization']]);
+        $creative = collect($november['divisions'])->firstWhere('division.code_division', 'CRT');
+        $this->assertSame([1, 1], [$creative['target'], $creative['realization']]);
+        $staff = collect($november['individual'])->firstWhere('account_id', $this->creativeStaff->id);
+        $this->assertSame([1, 1], [$staff['target'], $staff['realization']]);
+
+        $december = $this->actingAs($this->creativeStaff)->getJson(self::KPI_ENDPOINT.'?month=2026-12')->assertOk()->json('data');
+        $this->assertSame(0, $december['calendar']['realization']);
+        $this->assertNull(collect($december['individual'])->firstWhere('account_id', $this->creativeStaff->id));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function individualPayload(Account $staff, string $kpiType, int $amount): array
+    {
+        return [
+            'account_id' => $staff->id,
+            'kpi_type' => $kpiType,
+            'app' => 'app:1',
+            'type' => 'Video',
+            'work_date' => '2026-12-10',
+            'amount' => $amount,
+        ];
+    }
+
+    /**
+     * @param  list<array{0: int, 1: int}>  $divisions
+     */
+    private function putShared(int $amount, array $divisions): TestResponse
+    {
+        return $this->actingAs($this->marketingSupervisor)->putJson(self::SHARED_ENDPOINT, [
+            'app' => 'app:1',
+            'type' => 'Video',
+            'date' => '2026-12-10',
+            'amount' => $amount,
+            'divisions' => array_map(fn (array $row): array => ['division_id' => $row[0], 'amount' => $row[1]], $divisions),
+        ]);
+    }
+
+    private function secondCreativeStaff(): Account
+    {
+        return Account::create([
+            'role_id' => $this->creativeStaff->role_id,
+            'division_id' => $this->creativeDivision->id,
+            'fullname' => 'Second Creative Staff',
+            'username' => 'second.crt',
+            'password' => 'Secret123!',
+            'is_active' => true,
+        ]);
     }
 
     public function test_kpi_dashboard_divisions_summarizes_division_targets_and_posted_realizations_including_overachievement(): void

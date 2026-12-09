@@ -50,6 +50,7 @@ Menyimpan target bersama per slot `(app, type, date)` ke `calendar_plans` sekali
 
 - Apabila total jumlah `divisions[].amount` tidak sama dengan `amount`, data **tetap disimpan** dan response mengembalikan status `200 OK` disertai array `warnings`, misalnya:
   `"Total pembagian divisi (90) tidak sama dengan target bersama (100)."`
+- Jika slot tersebut sudah memiliki target individu (`kpis` dengan `work_date` = `date`, `app`, dan `type` yang sama), total target individu per jenis KPI dibandingkan dengan alokasi divisinya setelah penyimpanan. Selisih menghasilkan peringatan (tetap `200 OK`), misalnya `"Total target individu Creative (6) tidak sama dengan alokasi divisi Creative (7)."`. Slot tanpa target individu tidak menghasilkan peringatan ini.
 - Pengiriman ulang slot `(app, type, date)` yang sama memperbarui `calendar_plans.amount` (tanpa menyentuh `color`) dan mengganti seluruh baris `calendar_plan_divisions` pada slot tersebut.
 
 ### Contoh Response `200 OK`
@@ -106,7 +107,6 @@ Menyimpan atau memperbarui target KPI individu staff pada tabel `kpis` menggunak
     "app": "app:1",
     "type": "Video",
     "work_date": "2026-12-10",
-    "upload_date": "2026-12-15",
     "amount": 15
 }
 ```
@@ -115,8 +115,8 @@ Menyimpan atau memperbarui target KPI individu staff pada tabel `kpis` menggunak
 - `kpi_type`: wajib, string, salah satu dari `marketing` atau `creative`.
 - `app`: wajib, string, harus ada di `options(key = 'app')`.
 - `type`: wajib, string, salah satu dari `Video`, `Carousel`, `Singlepost`.
-- `work_date`: wajib, string, format `YYYY-MM-DD`.
-- `upload_date`: **wajib dikirim**, string, format `YYYY-MM-DD` (kolom `kpis.upload_date` bersifat `NOT NULL` di skema database dan tidak diisi otomatis oleh backend).
+- `work_date`: wajib, string, format `YYYY-MM-DD`. Artinya **tanggal slot target** (grain yang sama dengan `calendar_plans.date` dan `calendar_plan_divisions.date`), bukan tanggal pekerjaan aktual. Target dibandingkan dengan realisasi konten berdasarkan bulan deadline (`contents.upload_date`).
+- `upload_date` tidak diterima dari klien (diabaikan bila dikirim). Kolom `kpis.upload_date` bersifat `NOT NULL`, sehingga backend mengisinya sama dengan `work_date` agar hanya ada satu acuan periode target.
 - `amount`: wajib, integer `>= 0`.
 
 ### Contoh Response `200 OK`
@@ -130,8 +130,20 @@ Menyimpan atau memperbarui target KPI individu staff pada tabel `kpis` menggunak
         "app": "app:1",
         "type": "Video",
         "work_date": "2026-12-10",
-        "upload_date": "2026-12-15",
         "amount": 15
-    }
+    },
+    "warnings": [
+        "Total target individu Creative (15) tidak sama dengan alokasi divisi Creative (20)."
+    ]
 }
+```
+
+### Peringatan Non-Blocking
+
+Setelah penyimpanan (nilai lama yang diperbarui tidak ikut dihitung), total `kpis.amount` untuk `kpi_type`, `app`, `type`, dan `work_date` yang sama dibandingkan dengan `calendar_plan_divisions.amount` divisi terkait (`creative` -> `CRT`, `marketing` -> `MKT`) pada slot yang sama:
+
+- Total berbeda: `"Total target individu <Divisi> (<total>) tidak sama dengan alokasi divisi <Divisi> (<alokasi>)."`
+- Alokasi divisi belum diatur: `"Alokasi divisi <Divisi> untuk slot target ini belum diatur, sehingga total target individu (<total>) belum dapat dibandingkan."`
+
+Data tetap disimpan (`200 OK`). Target tidak diubah otomatis, dan realisasi di atas target tetap diperbolehkan.
 ```
