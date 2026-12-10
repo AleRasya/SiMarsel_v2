@@ -829,6 +829,39 @@ class WorksheetContentTest extends TestCase
         $this->assertSame($numbers->count(), $numbers->unique()->count());
     }
 
+    public function test_store_retries_a_colliding_auto_number_and_never_returns_a_server_error(): void
+    {
+        $this->actingAs($this->user);
+        $payload = ['title' => 'Balapan', 'app' => 'app:1', 'type' => 'Video', ...$this->picPayload()];
+        $collisions = 0;
+        $busy = false;
+
+        // Simulates a concurrent Create taking the same (type, type_no) between the MAX() read and the insert.
+        Content::creating(function (Content $content) use (&$collisions, &$busy) {
+            if ($collisions > 0 && ! $busy) {
+                $busy = true;
+                $collisions--;
+                Content::factory()->create(['type' => $content->type, 'type_no' => $content->type_no]);
+                $busy = false;
+            }
+        });
+
+        $collisions = 1;
+        $this->postJson(self::ENDPOINT, $payload)->assertCreated()->assertJsonPath('data.type_no', 1);
+
+        // Every attempt collides: the auto-number is given up with a validation error, not a 500.
+        $collisions = 10;
+        $this->postJson(self::ENDPOINT, $payload)
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['type_no']);
+
+        // A client-chosen number is never retried.
+        $collisions = 1;
+        $this->postJson(self::ENDPOINT, [...$payload, 'type_no' => 90])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['type_no']);
+    }
+
     public function test_index_accepts_dashboard_deadline_and_queue_group_links_that_match_dashboard_counts(): void
     {
         // Today is 2026-12-07 (frozen in setUp).

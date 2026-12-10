@@ -2,7 +2,7 @@
 
 Kontrak backend untuk operasi Read daftar konten, Read detail konten, Create konten, dan Update konten pada Worksheet Create Konten (`SAV-11` / `SAV-51`).
 
-Seluruh endpoint berada di bawah grup `creative-desk` dan middleware `auth` existing SiMarsel (**wajib login**). Create mengikuti kewenangan Status Produksi dari `ContentPolicy` (lihat aturan 4). Aturan sesi dan CSRF mengikuti [authentication.md](authentication.md).
+Seluruh endpoint berada di bawah grup `creative-desk` dan middleware `auth` existing SiMarsel (**wajib login**). Semua akun yang login boleh membuat dan mengubah konten; tidak ada pembatasan divisi pada Create (lihat aturan 4). Aturan sesi dan CSRF mengikuti [authentication.md](authentication.md).
 
 ## 1. Hasil Audit Existing & Sumber Aturan Validasi (Technical Note 1)
 
@@ -16,7 +16,7 @@ Audit sebelum implementasi pada backend dan UI Worksheet FE di upstream:
 ## 2. Keputusan Desain
 
 1. **Kolom periode filter daftar (`GET /contents`):** tanpa `deadline` atau `queue_group`, memakai `contents.created_date` dengan batas half-open `[dateFrom, nextDay)` (memanfaatkan index `contents_created_date_index`, konsisten dengan `CreativeDeskDashboardRepository::applyDatePeriod()`).
-2. **Pagination:** mengikuti konvensi `TaskListRequest` (`page` minimal 1, `per_page` 1..100, default 15) dengan `LengthAwarePaginator` Laravel (`data`, `links`, `meta`) ditambah `meta.filter`, `meta.date_basis` (`created_date`, atau `upload_date` untuk tautan Dashboard), `meta.deadline`, dan `meta.queue_group`.
+2. **Pagination:** mengikuti konvensi `TaskListRequest` (`page` minimal 1, `per_page` 1..100, default 15) dengan `LengthAwarePaginator` Laravel (`data`, `links`, `meta`) ditambah `meta.filter`, `meta.date_basis` (`created_date`, atau `upload_date` untuk tautan Dashboard), `meta.deadline`, dan `meta.queue_group`. Catatan: `meta.filter` selalu memuat periode filter bersama; untuk tautan `deadline` tanpa `date_from`/`date_to` isinya bulan berjalan, padahal yang berlaku hanya rentang kategori (periode efektif tidak dilaporkan terpisah).
    - **Tautan Dashboard (`SAV-33`):** `deadline` (`upcoming`, `due_today`, `overdue`) memfilter `contents.upload_date` pada rentang kategori `CreativeDeskDashboardDeadlineService::categoryRange()` yang dipersempit `date_from`/`date_to` bila dikirim, hanya konten belum `Posted` (`CreativeDeskDashboardRepository::applyNotPostedStatus()`); `deadline=overdue` boleh hanya dengan `date_to`. `queue_group` (`script`, `editing`, `qc`, `revision`, `upload`) memakai pengelompokan Antrean produksi (`CreativeDeskDashboardProductionQueueService::GROUP_SEMANTICS`) dengan periode `upload_date` dan fallback `created_date`. Keduanya tidak boleh dikirim bersamaan (`422`). Filter dimensi global tetap berlaku. `editor_metric` belum didukung (menunggu kontrak `SAV-29`).
 3. **Field milik endpoint workflow lain:** ditolak dengan `422` disertai pesan yang menunjuk endpoint yang benar agar aturan bisnis `SAV-12`, `SAV-13`, dan `SAV-55` tidak terlewati atau terduplikasi:
    - Create (`POST /contents`): menolak `published_date`, `talent_name`, `link`, `link_at`. Create justru **menerima** `pic_division_id` + `pic_account_id` (wajib) dan `upload_date` (opsional), lihat poin 4.
@@ -164,5 +164,6 @@ Response: `200 OK` dengan `WorksheetContentDetailResource` terbaru; field di lua
 - `production_start_date` pada Create/Update beserta `script_due_date`/`script_late`, serta siklus `script_ready_at` (terisi sekali, dikosongkan saat keluar dari `Ready`).
 - Create menolak status awal `Ready`/`Posted` (`422`) dan semua akun login (termasuk divisi `OPS`) boleh membuat konten.
 - Status awal otomatis (Status Produksi = Skrip, Eksekusi = Menunggu hanya untuk `Video`, `script_status` dan `qc_status` opsi pertama), PIC wajib dengan validasi sama seperti `PATCH /pic` plus event penugasan, deadline awal opsional dengan event `upload_date`, dan `type_no` otomatis per tipe.
+- Nomor otomatis yang bentrok pada Create bersamaan diulang sampai 3 kali lalu `422` pada `type_no` (bukan error server); nomor pilihan klien yang bentrok langsung `422`.
 - Daftar menerima tautan Dashboard `deadline` (`upcoming`, `due_today`, `overdue` termasuk hanya `date_to`) dan `queue_group`, hasilnya sama dengan angka indikator Dashboard dan menolak kombinasi keduanya (`422`).
 - Detail memuat `published_date_history`: koreksi tanggal publikasi 5 → 9 Desember menampilkan tanggal lama, tanggal baru, pelaku, dan waktu perubahan (terbaru dulu), `[]` bila belum ada koreksi, dan riwayat tetap utuh setelah Edit Konten.
