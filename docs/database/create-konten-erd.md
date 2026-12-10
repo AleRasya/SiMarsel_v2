@@ -219,9 +219,9 @@ Migrasi `2026_12_07_110000_rename_editor_account_id_to_pic_account_id_on_content
 
 Migrasi `2026_12_07_120000_add_pic_division_id_to_contents_table.php` menambahkan kolom nullable `contents.pic_division_id` (FK `divisions.id` `RESTRICT`, index `(pic_division_id, archived)` bernama `contents_pic_division_archived_index`) dan relasi `Content::picDivision()` tanpa melakukan backfill atas baris konten lama (tetap `NULL`).
 
-Migrasi `2026_12_09_100000_rename_creative_status_to_production_status_on_contents_table.php` mengganti `contents.creative_status` -> `contents.production_status` (termasuk index `contents_production_status_archived_index`) dan memperbarui `events.field` dari `'creative_status'` -> `'production_status'`. Id opsi (`creative:1..7`) dan `options.key = 'creative'` tidak berubah.
+Migrasi `2026_12_10_110000_rename_creative_status_to_production_status_on_contents_table.php` mengganti `contents.creative_status` -> `contents.production_status` (termasuk index `contents_production_status_archived_index`) dan memperbarui `events.field` dari `'creative_status'` -> `'production_status'`. Id opsi (`creative:1..7`) dan `options.key = 'creative'` tidak berubah.
 
-Migrasi `2026_12_09_110000_make_pic_columns_required_on_contents_table.php` menjadikan `contents.pic_account_id` dan `contents.pic_division_id` `NOT NULL` (arahan atasan). Migrasi menolak berjalan (`RuntimeException`) bila masih ada konten tanpa PIC, alih-alih mengisi PIC secara asumsi; isi PIC lewat `PATCH /pic` lalu jalankan ulang.
+Migrasi `2026_12_10_120000_make_pic_columns_required_on_contents_table.php` menjadikan `contents.pic_account_id` dan `contents.pic_division_id` `NOT NULL` (arahan atasan). Migrasi menolak berjalan (`RuntimeException`) bila masih ada konten tanpa PIC, alih-alih mengisi PIC secara asumsi; isi PIC lewat `PATCH /pic` lalu jalankan ulang.
 
 Migrasi `2026_12_07_130000_add_production_start_date_to_contents_table.php` menambahkan kolom nullable `contents.production_start_date` (`date`) untuk tanggal rencana mulai produksi tanpa melakukan backfill atas baris konten lama (tetap `NULL`).
 

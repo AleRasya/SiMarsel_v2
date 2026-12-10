@@ -834,6 +834,7 @@ Kontribusi PIC Produksi per akun dan divisi kredit (`SAV-8` / `SAV-29`). Dua met
 - **Keterbatasan divisi penugasan:** `events` tidak menyimpan divisi saat assignment, jadi `assigned_count` memakai `contents.pic_division_id` saat laporan dibuka. Jika konten kemudian dipindah ke PIC divisi lain, penugasan lama ikut tampil di divisi konten yang baru.
 - **Filter:** `month` / `date_from` + `date_to`, `apps[]`, `types[]`, `division_ids[]` (ke `contents.pic_division_id`), dan `pic_ids[]`. Untuk `assigned_count`, `pic_ids[]` mencocokkan akun pada event (`events.to_value`), bukan PIC saat ini. `statuses[]` divalidasi tetapi tidak dipakai, sama seperti KPI. Konten arsip tetap dihitung karena pekerjaannya sudah terjadi.
 - **Akun nonaktif** tetap tampil dengan `is_active: false`.
+- **Drilldown ke Worksheet (`SAV-33`):** klik metrik membawa `pic_ids[]` = `items[].account_id`, `division_ids[]` = `items[].division.id`, dan `pic_metric` = `assigned` atau `completed` (pengganti `editor_metric`). `pic_metric=assigned` memakai definisi event (konten yang pernah ditugaskan ke PIC itu dalam periode), sedangkan `pic_ids[]` tanpa `pic_metric` tetap berarti PIC saat ini. Filter `division_ids[]` di Worksheet memakai `contents.pic_division_id`. Detail: [docs/creative-desk-worksheet-deeplink.md](../creative-desk-worksheet-deeplink.md).
 - **Nol vs kosong:** `is_empty: true` dengan `items: []` berarti tidak ada penugasan maupun konten selesai dalam cakupan filter. Item dengan `0` berarti PIC punya salah satu metrik, tetapi metrik lainnya nol.
 
 ### `data_limitations`

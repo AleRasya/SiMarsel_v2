@@ -139,7 +139,7 @@ class CreateKontenSchemaTest extends TestCase
 
     public function test_pic_required_migration_refuses_null_pic_rows_and_rolls_back_cleanly(): void
     {
-        $migration = require database_path('migrations/2026_12_09_110000_make_pic_columns_required_on_contents_table.php');
+        $migration = require database_path('migrations/2026_12_10_120000_make_pic_columns_required_on_contents_table.php');
 
         $this->assertThrows(fn () => $this->insertContent(['pic_account_id' => null]), QueryException::class);
         $this->assertThrows(fn () => $this->insertContent(['pic_division_id' => null]), QueryException::class);
