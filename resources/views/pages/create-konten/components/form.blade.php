@@ -450,8 +450,8 @@
                         </div>
                     </div>
 
-                    {{-- Tile 4: Talent (Model / On-Camera, Video only) --}}
-                    <div x-show="form.type === 'Video'" class="relative rounded-xl border border-tile-line bg-tile p-3" @click.outside="if (openMenu === 'form-edit-talent') openMenu = null">
+                    {{-- Tile 4: Talent (Model / On-Camera) dan Status Talent, semua tipe konten --}}
+                    <div class="relative rounded-xl border border-tile-line bg-tile p-3" @click.outside="if (openMenu === 'form-edit-talent') openMenu = null">
                         <div class="flex items-center justify-between gap-2">
                             <p class="text-[11px] text-tile-label">Talent (Model / On-Camera)</p>
                             <button
@@ -484,6 +484,7 @@
                             role="listbox"
                             aria-label="Daftar Talent dan Status Talent Edit"
                         >
+                            <div>
                             <p class="px-2 pt-1 pb-1 text-[10px] font-semibold uppercase tracking-wider text-tile-label">Model / Talent</p>
                             <div class="space-y-0.5">
                                 <button
@@ -511,9 +512,21 @@
                                     </button>
                                 </template>
                             </div>
+                            </div>
                             <div class="mt-1.5 border-t border-tile-line pt-1.5">
                                 <p class="px-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-tile-label">Status Talent</p>
                                 <div class="space-y-0.5">
+                                    <button
+                                        type="button"
+                                        role="option"
+                                        :aria-selected="!form.talent_status"
+                                        @click="selectFormField('talent_status', null)"
+                                        class="grid w-full grid-cols-[16px_minmax(0,1fr)] items-center gap-2 rounded-[7px] px-2 py-[6px] text-left transition-colors"
+                                        :class="!form.talent_status ? 'bg-tile font-medium' : (darkMode ? 'text-[#E8EDF2] hover:bg-[#1B232C]' : 'text-[#17212B] hover:bg-[#F5F7FA]')"
+                                    >
+                                        <span class="flex size-4 items-center justify-center"><x-icon name="check" x-show="!form.talent_status" class="size-3.5" aria-hidden="true" /></span>
+                                        <span class="truncate text-[13px]">Belum ditetapkan</span>
+                                    </button>
                                     <template x-for="ts in options.talentStatuses" :key="ts.id">
                                         <button
                                             type="button"
@@ -530,13 +543,6 @@
                                 </div>
                             </div>
                         </div>
-                    </div>
-
-                    {{-- Tile 4 (Non-Video): Tidak perlu --}}
-                    <div x-show="form.type !== 'Video'" class="rounded-xl border border-tile-line bg-tile p-3">
-                        <p class="text-[11px] text-tile-label">Talent</p>
-                        <p class="mt-1 text-sm font-medium">Tidak perlu</p>
-                        <p class="mt-0.5 text-xs text-tile-sub">Khusus konten Video</p>
                     </div>
 
                     {{-- Tile 5: Prioritas (Read-only matching Detail Konten) --}}
@@ -935,15 +941,13 @@
             </section>
 
             {{-- VIDEO ONLY SECTION --}}
-            <div x-show="form.type === 'Video'" class="space-y-5">
-                {{-- Talent & Konsep (Create Mode only; Edit Mode moves Talent to top Production Controls and Concept into Naskah section) --}}
-                <section
-                    x-show="form.mode === 'create'"
-                    class="rounded-2xl border p-5"
-                    :class="darkMode ? 'border-tile-line bg-[#141B23]' : 'border-tile-line bg-white'"
-                >
-                    <h2 class="mb-4 text-sm font-semibold">Talent &amp; konsep Video</h2>
-                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            {{-- Talent dan Status Talent (semua tipe konten; Create Mode, Status Talent default kosong) --}}
+            <section
+                x-show="form.mode === 'create'"
+                class="rounded-2xl border p-5"
+                :class="darkMode ? 'border-tile-line bg-[#141B23]' : 'border-tile-line bg-white'"
+            >
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         {{-- Talent (Versi A Popover) --}}
                         <div class="relative" @click.outside="if (openMenu === 'form-talent') openMenu = null">
                             <label class="mb-1.5 block text-xs font-medium" :class="darkMode ? 'text-[#CBD5E1]' : 'text-[#334155]'">
@@ -1033,7 +1037,7 @@
                                     openMenu === 'form-talent-status' ? 'border-[#3D5A80]' : ''
                                 ]"
                             >
-                                <span x-text="optionLabel('talentStatuses', form.talent_status)"></span>
+                                <span x-text="optionLabel('talentStatuses', form.talent_status, 'Belum ditetapkan')"></span>
                                 <x-icon name="chevron-down" class="size-4 text-tile-sub transition-transform duration-150" ::class="openMenu === 'form-talent-status' ? 'rotate-180' : ''" />
                             </button>
 
@@ -1052,6 +1056,21 @@
                                 aria-label="Daftar Status Talent"
                             >
                                 <div class="max-h-[210px] space-y-0.5 overflow-y-auto">
+                                    <button
+                                        type="button"
+                                        role="option"
+                                        :aria-selected="!form.talent_status"
+                                        @click="selectFormField('talent_status', null)"
+                                        class="grid w-full grid-cols-[16px_minmax(0,1fr)] items-center gap-2 rounded-[7px] px-2 py-[7px] text-left transition-colors"
+                                        :class="!form.talent_status
+                                            ? 'bg-tile font-medium'
+                                            : (darkMode ? 'text-[#E8EDF2] hover:bg-[#1B232C]' : 'text-[#17212B] hover:bg-[#F5F7FA]')"
+                                    >
+                                        <span class="flex size-4 items-center justify-center">
+                                            <x-icon name="check" x-show="!form.talent_status" class="size-3.5" aria-hidden="true" />
+                                        </span>
+                                        <span class="truncate text-[13px]">Belum ditetapkan</span>
+                                    </button>
                                     <template x-for="ts in options.talentStatuses" :key="ts.id">
                                         <button
                                             type="button"
@@ -1072,7 +1091,18 @@
                                 </div>
                             </div>
                         </div>
+                </div>
+            </section>
 
+            <div x-show="form.type === 'Video'" class="space-y-5">
+                {{-- Talent & Konsep (Create Mode only; Edit Mode moves Talent to top Production Controls and Concept into Naskah section) --}}
+                <section
+                    x-show="form.mode === 'create'"
+                    class="rounded-2xl border p-5"
+                    :class="darkMode ? 'border-tile-line bg-[#141B23]' : 'border-tile-line bg-white'"
+                >
+                    <h2 class="mb-4 text-sm font-semibold">Talent &amp; konsep Video</h2>
+                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <div class="sm:col-span-2">
                             <label class="mb-1.5 block text-xs font-medium" :class="darkMode ? 'text-[#CBD5E1]' : 'text-[#334155]'">
                                 Info awal / konsep singkat
@@ -1271,7 +1301,7 @@
                         <div>
                             <h2 class="text-sm font-semibold">Daftar Slide Carousel</h2>
                             <p class="mt-0.5 text-xs" :class="darkMode ? 'text-[#94A3B8]' : 'text-[#64748B]'">
-                                Tanpa kolom Talent atau Status Talent. Susun teks dan arahan visual per slide.
+                                Susun teks dan arahan visual per slide.
                             </p>
                         </div>
                         <button
@@ -1506,13 +1536,13 @@
                     <dt :class="darkMode ? 'text-[#94A3B8]' : 'text-[#64748B]'">Deadline</dt>
                     <dd class="text-right font-medium" x-text="readableDate(form.upload_date)"></dd>
                 </div>
-                <div x-show="form.type === 'Video'" class="flex items-center justify-between gap-2">
+                <div class="flex items-center justify-between gap-2">
                     <dt :class="darkMode ? 'text-[#94A3B8]' : 'text-[#64748B]'">Talent</dt>
                     <dd class="font-medium" x-text="optionLabel('talentNames', form.talent_name, 'Belum dipilih')"></dd>
                 </div>
-                <div x-show="form.type === 'Video'" class="flex items-center justify-between gap-2">
+                <div class="flex items-center justify-between gap-2">
                     <dt :class="darkMode ? 'text-[#94A3B8]' : 'text-[#64748B]'">Status Talent</dt>
-                    <dd class="font-medium" x-text="optionLabel('talentStatuses', form.talent_status)"></dd>
+                    <dd class="font-medium" x-text="optionLabel('talentStatuses', form.talent_status, 'Belum ditetapkan')"></dd>
                 </div>
             </dl>
 

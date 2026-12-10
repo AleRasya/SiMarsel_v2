@@ -82,17 +82,19 @@ test('buildContentPayload enforces type separation across Video, Carousel, and S
     const carouselForm = createEmptyForm('Carousel');
     carouselForm.title = 'Carousel Edukasi';
     carouselForm.talent_name = 'talentName:1';
+    carouselForm.talent_status = 'talent:3';
     carouselForm.carousel.theme = 'Tips Produk';
     carouselForm.carousel.caption_instagram = 'IG carousel cap';
 
     const carouselPayload = buildContentPayload(carouselForm);
-    assert.equal(carouselPayload.talent_name, null);
-    assert.equal(carouselPayload.talent_status, null);
+    assert.equal(carouselPayload.talent_name, 'talentName:1');
+    assert.equal(carouselPayload.talent_status, 'talent:3');
     assert.equal(carouselPayload.sheet.theme, 'Tips Produk');
     assert.equal(carouselPayload.sheet.caption_tiktok, undefined);
 
     const singleForm = createEmptyForm('Singlepost');
     singleForm.title = 'Singlepost Promo';
+    assert.equal(buildContentPayload(singleForm).talent_status, null);
     singleForm.singlepost.visual_hook = 'Hemat 40%';
     singleForm.singlepost.body_cta = 'Daftar sekarang';
 
@@ -179,7 +181,7 @@ test('applyResultLink updates only link fields without mutating other content pr
     assert.equal(cleared.link_at, null);
 });
 
-test('applyCreativeStatus only accepts existing statuses and applyTalentUpdate restricts to Video', () => {
+test('applyCreativeStatus only accepts existing statuses and applyTalentUpdate applies Talent and Status Talent to every type', () => {
     const video = structuredClone(INITIAL_CONTENTS.find((c) => c.type === 'Video'));
     const carousel = structuredClone(INITIAL_CONTENTS.find((c) => c.type === 'Carousel'));
 
@@ -201,12 +203,14 @@ test('applyCreativeStatus only accepts existing statuses and applyTalentUpdate r
     assert.equal(onlyTalentChanged.talent_name, 'talentName:1');
     assert.equal(onlyTalentChanged.talent_status, null);
 
-    const untouchedCarousel = applyTalentUpdate(carousel, 'talentName:1', 'talent:1');
-    assert.equal(untouchedCarousel.talent_name, null);
-    assert.equal(untouchedCarousel.talent_status, null);
+    const carouselWithStatus = applyTalentUpdate(carousel, 'talentName:1', 'talent:1');
+    assert.equal(carouselWithStatus.talent_name, 'talentName:1');
+    assert.equal(carouselWithStatus.talent_status, 'talent:1');
+    assert.equal(applyTalentUpdate(carouselWithStatus, null, null).talent_status, null);
+    assert.equal(applyTalentUpdate(carouselWithStatus, null, null).talent_name, null);
 });
 
-test('status lists match final labels and new content defaults to Script and Menunggu', () => {
+test('status lists match final labels and new content defaults to Script and an empty Status Talent', () => {
     assert.deepEqual(
         INITIAL_OPTIONS.creativeStatuses.map((s) => s.label),
         ['Script', 'Execution', 'Editing', 'QC', 'Revision', 'Ready', 'Posted'],
@@ -217,7 +221,8 @@ test('status lists match final labels and new content defaults to Script and Men
     );
 
     const newVideo = createEmptyForm('Video');
-    assert.equal(newVideo.talent_status, 'talent:1');
+    assert.equal(newVideo.talent_status, null);
+    assert.equal(createEmptyForm('Carousel').talent_status, null);
     assert.equal(INITIAL_OPTIONS.creativeStatuses[0].id, 'creative:1');
     assert.equal(INITIAL_OPTIONS.creativeStatuses[0].label, 'Script');
     assert.equal(INITIAL_OPTIONS.talentStatuses[0].label, 'Menunggu');

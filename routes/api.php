@@ -8,6 +8,7 @@ use App\Http\Controllers\CreativeDesk\CreativeDeskDashboardFilterController;
 use App\Http\Controllers\CreativeDesk\CreativeDeskDashboardKpiController;
 use App\Http\Controllers\CreativeDesk\CreativeDeskDashboardProductionQueueController;
 use App\Http\Controllers\CreativeDesk\CreativeDeskTargetController;
+use App\Http\Controllers\CreativeDesk\WorksheetContentController;
 use App\Http\Controllers\Division\DivisionController;
 use App\Http\Controllers\Markaz\MarkazIntegrationController;
 use App\Http\Controllers\Performance\DashboardReportController;
@@ -163,6 +164,16 @@ Route::middleware('auth')->group(function () {
     });
 
     Route::prefix('creative-desk')->name('api.creative-desk.')->group(function () {
+        Route::get('/contents', [WorksheetContentController::class, 'index'])
+            ->name('contents.index');
+        Route::post('/contents', [WorksheetContentController::class, 'store'])
+            ->name('contents.store');
+        Route::get('/contents/{content}', [WorksheetContentController::class, 'show'])
+            ->whereNumber('content')
+            ->name('contents.show');
+        Route::match(['put', 'patch'], '/contents/{content}', [WorksheetContentController::class, 'update'])
+            ->whereNumber('content')
+            ->name('contents.update');
         Route::get('/pic-candidates', [ContentWorkflowController::class, 'picCandidates'])
             ->name('pic-candidates');
         Route::get('/contents/{content}/workflow', [ContentWorkflowController::class, 'show'])

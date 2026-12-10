@@ -709,7 +709,7 @@
                                     </template>
                                 </td>
 
-                                <td class="px-3 py-3 whitespace-nowrap" :class="item.type !== 'Video' ? (darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]') : ''" x-text="item.type === 'Video' ? optionLabel('talentStatuses', item.talent_status) : 'Tidak perlu'"></td>
+                                <td class="px-3 py-3 whitespace-nowrap" x-text="optionLabel('talentStatuses', item.talent_status, 'Belum ditetapkan')"></td>
 
                                 <td class="px-3 py-3 whitespace-nowrap">
                                     <p
@@ -726,7 +726,7 @@
                                     ></p>
                                 </td>
 
-                                <td class="px-3 py-3 whitespace-nowrap" :class="item.type !== 'Video' ? (darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]') : ''" x-text="item.type === 'Video' ? optionLabel('talentNames', item.talent_name) : 'Tidak perlu'"></td>
+                                <td class="px-3 py-3 whitespace-nowrap" x-text="optionLabel('talentNames', item.talent_name)"></td>
 
                                 <td class="px-3 py-3 whitespace-nowrap" @click.stop>
                                     <template x-if="item.link">
@@ -959,7 +959,7 @@
                                 Nonaktif
                             </span>
                         </div>
-                        <p x-text="`Talent: ${item.type === 'Video' ? optionLabel('talentNames', item.talent_name) : 'Tidak perlu'} · Deadline: ${item.upload_date ?? 'Belum ditetapkan'}`"></p>
+                        <p x-text="`Talent: ${optionLabel('talentNames', item.talent_name)} · Deadline: ${item.upload_date ?? 'Belum ditetapkan'}`"></p>
                     </div>
 
                     <div class="flex items-center justify-between border-t pt-2.5 text-xs" :class="darkMode ? 'border-tile-line' : 'border-tile-line'" @click.stop>

@@ -103,20 +103,28 @@ class ContentWorkflowService
                 ])->save();
 
                 if ($previousPicId !== $picAccountId) {
-                    ContentEvent::create([
-                        'content_id' => $locked->id,
-                        'user_id' => $actor->id,
-                        'field' => 'pic_account_id',
-                        'from_value' => $previousPicId === null ? null : (string) $previousPicId,
-                        'to_value' => $picAccountId === null ? null : (string) $picAccountId,
-                        'reason' => null,
-                        'at' => now(),
-                    ]);
+                    $this->recordPicAssignment($locked, $previousPicId, $picAccountId, $actor);
                 }
             }
 
             return $this->loadWorkflowRelations($locked->fresh());
         });
+    }
+
+    /**
+     * Log a PIC change in events; the PIC contribution counts assignments from these rows.
+     */
+    public function recordPicAssignment(Content $content, ?int $fromPicId, ?int $toPicId, Account $actor): void
+    {
+        ContentEvent::create([
+            'content_id' => $content->id,
+            'user_id' => $actor->id,
+            'field' => 'pic_account_id',
+            'from_value' => $fromPicId === null ? null : (string) $fromPicId,
+            'to_value' => $toPicId === null ? null : (string) $toPicId,
+            'reason' => null,
+            'at' => now(),
+        ]);
     }
 
     /**
@@ -327,12 +335,6 @@ class ContentWorkflowService
         return DB::transaction(function () use ($content, $talentStatusOptionId): Content {
             $locked = Content::query()->lockForUpdate()->findOrFail($content->id);
             $this->assertNotArchived($locked);
-
-            if ($locked->type !== 'Video') {
-                throw ValidationException::withMessages([
-                    'talent_status' => ['Status Talent hanya berlaku untuk konten bertipe Video.'],
-                ]);
-            }
 
             if ($locked->talent_status !== $talentStatusOptionId) {
                 $locked->forceFill([

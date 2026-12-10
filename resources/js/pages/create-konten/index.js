@@ -638,7 +638,7 @@ export function createKonten() {
         },
 
         async updateTalent(talentName, talentStatus) {
-            if (!this.selectedContent || this.selectedContent.type !== 'Video' || this.selectedContent.archived || this.workflowState === 'saving') {
+            if (!this.selectedContent || this.selectedContent.archived || this.workflowState === 'saving') {
                 return;
             }
             const normalizedTalent = talentName ? String(talentName).trim() : null;
@@ -915,13 +915,6 @@ export function createKonten() {
                 return;
             }
             this.form.type = type;
-            if (type === 'Video') {
-                this.form.talent_name = this.form.talent_name ?? 'talentName:1';
-                this.form.talent_status = this.form.talent_status ?? 'talent:1';
-            } else {
-                this.form.talent_name = null;
-                this.form.talent_status = null;
-            }
             this.formDirty = true;
         },
 
@@ -1143,13 +1136,12 @@ export function createKonten() {
                 let workflowData = null;
 
                 if (this.isBackendContent(previous)) {
-                    const isVideo = this.form.type === 'Video';
                     const nextPicId = this.form.editor_account_id ?? null;
                     const picChanged = nextPicId !== null && nextPicId !== (previous.editor_account_id ?? null);
-                    const nextTalent = isVideo ? (this.form.talent_name || null) : null;
-                    const talentChanged = isVideo && nextTalent !== (previous.talent_name || null);
-                    const nextTalentStatus = isVideo ? (this.form.talent_status || null) : null;
-                    const talentStatusChanged = isVideo && nextTalentStatus !== (previous.talent_status || null);
+                    const nextTalent = this.form.talent_name || null;
+                    const talentChanged = nextTalent !== (previous.talent_name || null);
+                    const nextTalentStatus = this.form.talent_status || null;
+                    const talentStatusChanged = nextTalentStatus !== (previous.talent_status || null);
                     const nextLink = String(this.form.link ?? '').trim();
                     const linkChanged = Boolean(nextLink && nextLink !== String(previous.link ?? '').trim());
                     const nextStatus = this.form.creative_status;

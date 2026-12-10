@@ -332,8 +332,8 @@
                             </div>
                         </div>
 
-                        {{-- Tile 4: Talent (Model / On-Camera, Video only) --}}
-                        <div x-show="selectedContent.type === 'Video'" class="relative rounded-xl border border-tile-line bg-tile p-3" @click.outside="if (openMenu === 'detail-talent') openMenu = null">
+                        {{-- Tile 4: Talent (Model / On-Camera) dan Status Talent, semua tipe konten --}}
+                        <div class="relative rounded-xl border border-tile-line bg-tile p-3" @click.outside="if (openMenu === 'detail-talent') openMenu = null">
                             <div class="flex items-center justify-between gap-2">
                                 <p class="text-[11px] text-tile-label">Talent (Model / On-Camera)</p>
                                 <button
@@ -352,7 +352,7 @@
                                 </button>
                             </div>
                             <p class="mt-1 text-sm font-medium" x-text="optionLabel('talentNames', selectedContent.talent_name, 'Belum dipilih')"></p>
-                            <p class="mt-0.5 text-xs text-tile-sub" x-text="'Status Talent: ' + optionLabel('talentStatuses', selectedContent.talent_status)"></p>
+                            <p class="mt-0.5 text-xs text-tile-sub" x-text="'Status Talent: ' + optionLabel('talentStatuses', selectedContent.talent_status, 'Belum ditetapkan')"></p>
 
                             {{-- Talent Popover (Versi A) --}}
                             <div
@@ -369,6 +369,7 @@
                                 role="listbox"
                                 aria-label="Pilih Talent dan Status Talent"
                             >
+                                <div>
                                 <p class="px-2 pt-1 pb-1 text-[10px] font-semibold uppercase tracking-wider text-tile-label">Model / On-Camera</p>
                                 <div class="space-y-0.5">
                                     <button
@@ -404,10 +405,26 @@
                                         </button>
                                     </template>
                                 </div>
+                                </div>
 
                                 <div class="mt-1 border-t border-tile-line pt-1">
                                     <p class="px-2 pt-1 pb-1 text-[10px] font-semibold uppercase tracking-wider text-tile-label">Status Talent</p>
                                     <div class="space-y-0.5">
+                                        <button
+                                            type="button"
+                                            role="option"
+                                            :aria-selected="!selectedContent.talent_status"
+                                            @click="updateTalent(selectedContent.talent_name, null)"
+                                            class="grid w-full grid-cols-[16px_minmax(0,1fr)] items-center gap-2 rounded-[7px] px-2 py-[7px] text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#3D5A80]"
+                                            :class="!selectedContent.talent_status
+                                                ? 'bg-tile font-medium'
+                                                : (darkMode ? 'text-[#E8EDF2] hover:bg-[#1B232C]' : 'text-[#17212B] hover:bg-[#F5F7FA]')"
+                                        >
+                                            <span class="flex size-4 items-center justify-center">
+                                                <x-icon name="check" x-show="!selectedContent.talent_status" class="size-3.5" aria-hidden="true" />
+                                            </span>
+                                            <span class="truncate text-[13px]">Belum ditetapkan</span>
+                                        </button>
                                         <template x-for="ts in options.talentStatuses" :key="ts.id">
                                             <button
                                                 type="button"
