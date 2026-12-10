@@ -6,7 +6,7 @@ export function defaultFilters() {
         search: '',
         app: 'all',
         period: '2026-11',
-        creativeStatus: 'all',
+        productionStatus: 'all',
         editorId: 'all',
         divisionId: 'all',
         deadline: 'all',
@@ -29,8 +29,8 @@ export function createEmptyForm(type = 'Video') {
         original_upload_date: null,
         deadline_reason: '',
         editor_account_id: null,
-        creative_status: 'creative:1',
-        original_creative_status: null,
+        production_status: 'creative:1',
+        original_production_status: null,
         published_date: '',
         original_published_date: '',
         link: '',
@@ -109,8 +109,8 @@ export function contentToForm(content) {
     form.original_upload_date = content.upload_date ?? null;
     form.deadline_reason = '';
     form.editor_account_id = content.editor_account_id ?? null;
-    form.creative_status = content.creative_status ?? 'creative:1';
-    form.original_creative_status = form.creative_status;
+    form.production_status = content.production_status ?? 'creative:1';
+    form.original_production_status = form.production_status;
     form.published_date = content.published_date ?? '';
     form.original_published_date = form.published_date;
     form.link = content.link ?? '';
@@ -171,8 +171,8 @@ export function validateContentForm(form) {
         // Validate on entering Posted, or when the date of an already-Posted content was changed.
         const publishedDateChanged = (form.published_date || '') !== (form.original_published_date || '');
         if (
-            form.creative_status === POSTED_STATUS_ID
-            && (form.original_creative_status !== POSTED_STATUS_ID || publishedDateChanged)
+            form.production_status === POSTED_STATUS_ID
+            && (form.original_production_status !== POSTED_STATUS_ID || publishedDateChanged)
         ) {
             const publishedError = validatePublishedDate(form.published_date);
             if (publishedError) {
@@ -333,7 +333,7 @@ export function filterContents(contents, filters, editors) {
         if (filters.app !== 'all' && item.app !== filters.app) {
             return false;
         }
-        if (filters.creativeStatus !== 'all' && item.creative_status !== filters.creativeStatus) {
+        if (filters.productionStatus !== 'all' && item.production_status !== filters.productionStatus) {
             return false;
         }
         if (filters.editorId !== 'all' && String(item.editor_account_id ?? '') !== String(filters.editorId)) {
@@ -365,7 +365,7 @@ export function hasActiveFilters(filters) {
         filters.type !== defaults.type ||
         String(filters.search ?? '').trim() !== '' ||
         filters.app !== defaults.app ||
-        filters.creativeStatus !== defaults.creativeStatus ||
+        filters.productionStatus !== defaults.productionStatus ||
         filters.editorId !== defaults.editorId ||
         filters.divisionId !== defaults.divisionId ||
         filters.deadline !== defaults.deadline
@@ -433,7 +433,7 @@ export function applyResultLink(content, link, timestamp = null) {
     };
 }
 
-export function applyCreativeStatus(content, statusId, statuses = []) {
+export function applyProductionStatus(content, statusId, statuses = []) {
     if (!content) {
         return content;
     }
@@ -441,7 +441,7 @@ export function applyCreativeStatus(content, statusId, statuses = []) {
     if (!valid) {
         return content;
     }
-    return { ...content, creative_status: statusId };
+    return { ...content, production_status: statusId };
 }
 
 export function applyTalentUpdate(content, talentName, talentStatus) {
@@ -483,13 +483,13 @@ export function getTodayWibDate(now = new Date()) {
 }
 
 // semantic only drives the colors, so the Posted id is looked up by its label instead of being hardcoded.
-export const POSTED_STATUS_ID = INITIAL_OPTIONS.creativeStatuses.find((st) => st.label === 'Posted')?.id;
+export const POSTED_STATUS_ID = INITIAL_OPTIONS.productionStatuses.find((st) => st.label === 'Posted')?.id;
 
 export function isContentPosted(content) {
     if (!content) {
         return false;
     }
-    return content.creative_status === POSTED_STATUS_ID;
+    return content.production_status === POSTED_STATUS_ID;
 }
 
 export function validatePublishedDate(value, today = getTodayWibDate()) {
@@ -623,7 +623,7 @@ export function isInitialDeadlineEvent(ev) {
 export function applyContentEdit(
     existing,
     form,
-    options = { creativeStatuses: [] },
+    options = { productionStatuses: [] },
     editorCandidates = [],
     actor = { name: 'Pengguna Contoh', active: true },
     timestamp = 'Baru saja',
@@ -662,7 +662,7 @@ export function applyContentEdit(
     if (form.editor_account_id !== existing.editor_account_id) {
         updated = applyEditorAssignment(updated, form.editor_account_id, editorCandidates);
     }
-    updated = applyCreativeStatus(updated, form.creative_status, options.creativeStatuses ?? []);
+    updated = applyProductionStatus(updated, form.production_status, options.productionStatuses ?? []);
     updated = applyTalentUpdate(updated, form.talent_name, form.talent_status);
 
     const nextLink = String(form.link ?? '').trim();

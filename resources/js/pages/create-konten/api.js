@@ -55,17 +55,17 @@ export function mergeWorkflowDeadlineState(existingContent, workflowData, refere
         : [];
 
     const nextUploadDate = workflowData.upload_date ?? null;
-    const nextCreativeStatus = workflowData.creative_status ?? existingContent.creative_status;
+    const nextProductionStatus = workflowData.production_status ?? existingContent.production_status;
     const isPosted = isContentPosted({
         ...existingContent,
-        creative_status: nextCreativeStatus,
+        production_status: nextProductionStatus,
     });
     const deadlineMeta = computeDeadlineMeta(nextUploadDate, referenceDate, { isPosted });
 
     return {
         ...existingContent,
         archived: typeof workflowData.archived === 'boolean' ? workflowData.archived : existingContent.archived,
-        creative_status: nextCreativeStatus,
+        production_status: nextProductionStatus,
         upload_date: nextUploadDate,
         deadline_state: deadlineMeta.deadline_state,
         deadline_note: deadlineMeta.deadline_note,
@@ -132,7 +132,7 @@ function toNullableNumber(value) {
 export function mergeWorkflowState(
     existingContent,
     workflowData,
-    { editors = [], creativeStatuses = [] } = {},
+    { editors = [], productionStatuses = [] } = {},
     referenceDate = getTodayWibDate(),
 ) {
     const mergedDeadline = mergeWorkflowDeadlineState(existingContent, workflowData, referenceDate);
@@ -149,13 +149,13 @@ export function mergeWorkflowState(
         if (value === null || value === undefined || value === '') {
             return null;
         }
-        return creativeStatuses.find((st) => st.id === value)?.label ?? String(value);
+        return productionStatuses.find((st) => st.id === value)?.label ?? String(value);
     };
 
     // Each backend history array replaces the local events of its field; fields it omits keep their local events.
     const historySources = [
         ['assignment_history', 'pic_account_id', 'assign', (v) => resolveEditorHistoryValue(v, editorLookup)],
-        ['creative_status_history', 'creative_status', 'status', statusLabel],
+        ['production_status_history', 'production_status', 'status', statusLabel],
         ['published_date_history', 'published_date', 'published', (v) => v ?? null],
     ];
     const baseEvents = Array.isArray(mergedDeadline.events) ? mergedDeadline.events : [];
@@ -220,12 +220,12 @@ export async function updateContentEditor(contentId, { accountId, divisionId }) 
     return response?.data ?? null;
 }
 
-export async function updateContentCreativeStatus(contentId, { status, publishedDate = null }) {
+export async function updateContentProductionStatus(contentId, { status, publishedDate = null }) {
     // published_date is only allowed (and then required) when the target is Posted.
     const body = status === POSTED_STATUS_ID
-        ? { creative_status: status, published_date: publishedDate }
-        : { creative_status: status };
-    const response = await http(`${BASE}/${encodeURIComponent(contentId)}/creative-status`, {
+        ? { production_status: status, published_date: publishedDate }
+        : { production_status: status };
+    const response = await http(`${BASE}/${encodeURIComponent(contentId)}/production-status`, {
         method: 'PATCH',
         body,
     });
@@ -306,7 +306,7 @@ export function describeCreateKontenError(error, fallback = 'Terjadi kesalahan s
         if (picError) {
             fields.editor_account_id = picError;
         }
-        for (const key of ['talent_name', 'talent_status', 'link', 'creative_status', 'published_date']) {
+        for (const key of ['talent_name', 'talent_status', 'link', 'production_status', 'published_date']) {
             if (rawFields[key]) {
                 fields[key] = rawFields[key];
             }
@@ -317,7 +317,7 @@ export function describeCreateKontenError(error, fallback = 'Terjadi kesalahan s
             rawFields.talent_name ||
             rawFields.talent_status ||
             rawFields.link ||
-            rawFields.creative_status ||
+            rawFields.production_status ||
             rawFields.published_date ||
             errorMessage(error, 'Data yang dikirim tidak valid.');
         return { kind: 'validation', message, fields };

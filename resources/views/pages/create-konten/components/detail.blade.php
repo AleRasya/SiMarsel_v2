@@ -51,13 +51,13 @@
                             <template x-for="dot in 7" :key="dot">
                                 <span
                                     class="h-1.5 w-1.5 rounded-full"
-                                    :class="dot <= creativeStatusObj(selectedContent.creative_status).stage
-                                        ? (creativeStatusObj(selectedContent.creative_status).semantic === 'danger' ? 'bg-[#DC2626]' : 'bg-[#3D5A80]')
+                                    :class="dot <= productionStatusObj(selectedContent.production_status).stage
+                                        ? (productionStatusObj(selectedContent.production_status).semantic === 'danger' ? 'bg-[#DC2626]' : 'bg-[#3D5A80]')
                                         : (darkMode ? 'bg-[#334155]' : 'bg-[#CBD5E1]')"
                                 ></span>
                             </template>
                         </span>
-                        <span x-text="creativeStatusObj(selectedContent.creative_status).label"></span>
+                        <span x-text="productionStatusObj(selectedContent.production_status).label"></span>
                     </span>
                 </div>
             </div>
@@ -88,7 +88,7 @@
             <div class="space-y-5">
                 {{-- Info Publikasi (when published) --}}
                 <section
-                    x-show="selectedContent.published_url || selectedContent.creative_status === 'creative:7'"
+                    x-show="selectedContent.published_url || selectedContent.production_status === 'creative:7'"
                     class="rounded-2xl border p-5"
                     :class="darkMode ? 'border-[#14532D] bg-[#0F241A]' : 'border-[#BBF7D0] bg-[#F0FDF4]'"
                 >
@@ -264,7 +264,7 @@
                             <p class="mt-0.5 text-xs" :class="selectedContent.deadline_state === 'overdue' ? 'text-[#DC2626]' : 'text-tile-sub'" x-text="selectedContent.deadline_note"></p>
                         </div>
 
-                        {{-- Tile 3: Status Produksi (contents.creative_status) --}}
+                        {{-- Tile 3: Status Produksi (contents.production_status) --}}
                         <div class="relative rounded-xl border border-tile-line bg-tile p-3" @click.outside="if (openMenu === 'detail-status') openMenu = null">
                             <div class="flex items-center justify-between gap-2">
                                 <p class="text-[11px] text-tile-label">Status Produksi</p>
@@ -283,7 +283,7 @@
                                     <svg class="size-3 transition-transform duration-150" :class="openMenu === 'detail-status' ? 'rotate-180' : ''" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
                                 </button>
                             </div>
-                            <p class="mt-1 text-sm font-medium" x-text="creativeStatusObj(selectedContent.creative_status).label"></p>
+                            <p class="mt-1 text-sm font-medium" x-text="productionStatusObj(selectedContent.production_status).label"></p>
 
                             {{-- Status Produksi Popover (Versi A) --}}
                             <div
@@ -301,19 +301,19 @@
                                 aria-label="Pilih Status Produksi"
                             >
                                 <div class="space-y-0.5">
-                                    <template x-for="st in options.creativeStatuses" :key="st.id">
+                                    <template x-for="st in options.productionStatuses" :key="st.id">
                                         <button
                                             type="button"
                                             role="option"
-                                            :aria-selected="selectedContent.creative_status === st.id"
-                                            @click="updateCreativeStatus(st.id)"
+                                            :aria-selected="selectedContent.production_status === st.id"
+                                            @click="updateProductionStatus(st.id)"
                                             class="grid w-full grid-cols-[16px_minmax(0,1fr)_auto] items-center gap-2 rounded-[7px] px-2 py-[7px] text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#3D5A80]"
-                                            :class="selectedContent.creative_status === st.id
+                                            :class="selectedContent.production_status === st.id
                                                 ? 'bg-tile font-medium'
                                                 : (darkMode ? 'text-[#E8EDF2] hover:bg-[#1B232C]' : 'text-[#17212B] hover:bg-[#F5F7FA]')"
                                         >
                                             <span class="flex size-4 items-center justify-center">
-                                                <x-icon name="check" x-show="selectedContent.creative_status === st.id" class="size-3.5" aria-hidden="true" />
+                                                <x-icon name="check" x-show="selectedContent.production_status === st.id" class="size-3.5" aria-hidden="true" />
                                             </span>
                                             <span class="truncate text-[13px]" x-text="st.label"></span>
                                             <span class="inline-flex items-center gap-0.5" aria-hidden="true">

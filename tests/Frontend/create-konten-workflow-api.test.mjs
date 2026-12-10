@@ -18,7 +18,7 @@ const {
     describeCreateKontenError,
     fetchEditorCandidates,
     mergeWorkflowState,
-    updateContentCreativeStatus,
+    updateContentProductionStatus,
     updateContentEditor,
     updateContentResultLink,
     updateContentTalent,
@@ -83,7 +83,7 @@ const json = (status, body) => ({ ok: status < 400, status, json: async () => bo
 // Fake backend: keeps one content record and answers like ContentWorkflowResource.
 function createFakeBackend() {
     const state = {
-        record: { id: 1, pic_account_id: null, pic_division_id: null, pic: null, talent_name: 'talentName:1', talent_status: 'talent:1', creative_status: 'creative:4', published_date: null, published_by: null },
+        record: { id: 1, pic_account_id: null, pic_division_id: null, pic: null, talent_name: 'talentName:1', talent_status: 'talent:1', production_status: 'creative:4', published_date: null, published_by: null },
         candidateMode: 'success',
         failWith: null,
         reqs: [],
@@ -110,8 +110,8 @@ function createFakeBackend() {
         } else if (url.endsWith('/result-link')) {
             r.link = body.link;
             r.link_at = '2026-12-08T09:00:00+07:00';
-        } else if (url.endsWith('/creative-status')) {
-            r.creative_status = body.creative_status;
+        } else if (url.endsWith('/production-status')) {
+            r.production_status = body.production_status;
             if (body.published_date) {
                 r.published_date = body.published_date;
                 r.published_by = { id: 1, fullname: 'Rina Marketing' };
@@ -119,7 +119,7 @@ function createFakeBackend() {
         } else if (!url.endsWith('/workflow')) {
             return json(200, { data: null });
         }
-        return json(200, { data: { ...r, assignment_history: [], creative_status_history: [] } });
+        return json(200, { data: { ...r, assignment_history: [], production_status_history: [] } });
     };
     return { state, fetchImpl };
 }
@@ -167,12 +167,12 @@ test('PATCH helpers send the SAV-55 endpoints and payloads', async () => {
     assert.equal(calls[3].url, '/api/creative-desk/contents/7/result-link');
     assert.deepEqual(JSON.parse(calls[3].options.body), { link: 'https://drive.google.com/file/d/ok/view' });
 
-    await updateContentCreativeStatus(7, { status: 'creative:3', publishedDate: '2026-12-01' });
-    assert.equal(calls[4].url, '/api/creative-desk/contents/7/creative-status');
-    assert.deepEqual(JSON.parse(calls[4].options.body), { creative_status: 'creative:3' }, 'non-Posted must not send published_date');
+    await updateContentProductionStatus(7, { status: 'creative:3', publishedDate: '2026-12-01' });
+    assert.equal(calls[4].url, '/api/creative-desk/contents/7/production-status');
+    assert.deepEqual(JSON.parse(calls[4].options.body), { production_status: 'creative:3' }, 'non-Posted must not send published_date');
 
-    await updateContentCreativeStatus(7, { status: 'creative:7', publishedDate: '2026-12-01' });
-    assert.deepEqual(JSON.parse(calls[5].options.body), { creative_status: 'creative:7', published_date: '2026-12-01' });
+    await updateContentProductionStatus(7, { status: 'creative:7', publishedDate: '2026-12-01' });
+    assert.deepEqual(JSON.parse(calls[5].options.body), { production_status: 'creative:7', published_date: '2026-12-01' });
 
     await updateContentTalentStatus(7, 'talent:2');
     assert.equal(calls[6].url, '/api/creative-desk/contents/7/talent-status');
@@ -190,7 +190,7 @@ test('mergeWorkflowState maps pic, talent status, published info, and backend hi
         talent_status: 'talent:1',
         link: null,
         link_at: null,
-        creative_status: 'creative:1',
+        production_status: 'creative:1',
         upload_date: '2026-12-10',
         archived: false,
         events: [
@@ -208,15 +208,15 @@ test('mergeWorkflowState maps pic, talent status, published info, and backend hi
             talent_status: 'talent:3',
             link: 'https://drive.google.com/file/d/hasil/view',
             link_at: '2026-12-08T02:30:00Z',
-            creative_status: 'creative:7',
+            production_status: 'creative:7',
             published_date: '2026-12-07',
             published_by: { id: 3, fullname: 'Rina Marketing' },
             upload_date: '2026-12-10',
             assignment_history: [
                 { id: 11, field: 'pic_account_id', from_value: '101', to_value: '99', user_id: 1, actor_fullname: 'Rina Coordinator', at: '2026-12-08T02:15:00Z' },
             ],
-            creative_status_history: [
-                { id: 12, field: 'creative_status', from_value: 'creative:4', to_value: 'creative:7', user_id: 3, actor_fullname: 'Rina Marketing', at: '2026-12-08T03:00:00Z' },
+            production_status_history: [
+                { id: 12, field: 'production_status', from_value: 'creative:4', to_value: 'creative:7', user_id: 3, actor_fullname: 'Rina Marketing', at: '2026-12-08T03:00:00Z' },
             ],
             published_date_history: [],
             deadline_history: [
@@ -225,7 +225,7 @@ test('mergeWorkflowState maps pic, talent status, published info, and backend hi
         },
         {
             editors: [{ id: 101, fullname: 'Editor 01' }],
-            creativeStatuses: [{ id: 'creative:4', label: 'QC' }, { id: 'creative:7', label: 'Posted' }],
+            productionStatuses: [{ id: 'creative:4', label: 'QC' }, { id: 'creative:7', label: 'Posted' }],
         },
         '2026-12-08',
     );
@@ -235,11 +235,11 @@ test('mergeWorkflowState maps pic, talent status, published info, and backend hi
     assert.equal(merged.talent_name, 'talentName:2');
     assert.equal(merged.talent_status, 'talent:3');
     assert.equal(merged.link_at, '2026-12-08 09:30 WIB');
-    assert.equal(merged.creative_status, 'creative:7');
+    assert.equal(merged.production_status, 'creative:7');
     assert.equal(merged.published_date, '2026-12-07');
     assert.equal(merged.published_by_name, 'Rina Marketing');
     assert.equal(merged.deadline_state, 'done');
-    assert.deepEqual(merged.events.map((ev) => ev.field), ['upload_date', 'pic_account_id', 'creative_status']);
+    assert.deepEqual(merged.events.map((ev) => ev.field), ['upload_date', 'pic_account_id', 'production_status']);
     assert.equal(merged.events[1].from_value, 'Editor 01');
     assert.equal(merged.events[1].to_value, 'Budi Former');
     assert.equal(merged.events[2].from_value, 'QC');
@@ -267,12 +267,12 @@ test('validatePublishedDate and edit-form validation require a past-or-today dat
     assert.match(validatePublishedDate('2999-01-01', today), /melebihi/);
     assert.equal(validatePublishedDate(today, today), null);
 
-    const form = contentToForm({ id: 1, type: 'Singlepost', app: 'app:1', title: 'Judul', priority: 'priority:1', creative_status: 'creative:4', sheet: {} });
-    form.creative_status = 'creative:7';
+    const form = contentToForm({ id: 1, type: 'Singlepost', app: 'app:1', title: 'Judul', priority: 'priority:1', production_status: 'creative:4', sheet: {} });
+    form.production_status = 'creative:7';
     form.published_date = '';
     assert.ok(validateContentForm(form).published_date);
 
-    const posted = contentToForm({ id: 2, type: 'Singlepost', app: 'app:1', title: 'Judul', priority: 'priority:1', creative_status: 'creative:7', published_date: '2026-12-01', sheet: {} });
+    const posted = contentToForm({ id: 2, type: 'Singlepost', app: 'app:1', title: 'Judul', priority: 'priority:1', production_status: 'creative:7', published_date: '2026-12-01', sheet: {} });
     assert.equal(validateContentForm(posted).published_date, undefined, 'untouched stored date is not re-validated');
 
     posted.published_date = '2999-01-01';
@@ -351,15 +351,15 @@ test('createKonten: Status Produksi uses the API, stamps today on Posted from Wo
     vmState.contents[0].is_fixture = false;
     const today = getTodayWibDate();
 
-    await vmState.updateContentCreativeStatus(1, 'creative:3');
-    assert.deepEqual(state.reqs.at(-1).body, { creative_status: 'creative:3' });
-    assert.equal(vmState.contents[0].creative_status, 'creative:3');
+    await vmState.updateContentProductionStatus(1, 'creative:3');
+    assert.deepEqual(state.reqs.at(-1).body, { production_status: 'creative:3' });
+    assert.equal(vmState.contents[0].production_status, 'creative:3');
     assert.equal(vmState.postedInfo.open, false);
 
     // Posted from Worksheet needs no date input: today (WIB) is sent and an info popup opens.
-    await vmState.updateContentCreativeStatus(1, 'creative:7');
-    assert.deepEqual(state.reqs.at(-1).body, { creative_status: 'creative:7', published_date: today });
-    assert.equal(vmState.contents[0].creative_status, 'creative:7');
+    await vmState.updateContentProductionStatus(1, 'creative:7');
+    assert.deepEqual(state.reqs.at(-1).body, { production_status: 'creative:7', published_date: today });
+    assert.equal(vmState.contents[0].production_status, 'creative:7');
     assert.equal(vmState.contents[0].published_date, today);
     assert.equal(vmState.postedInfo.open, true);
     assert.equal(vmState.postedInfo.date, today);
@@ -373,15 +373,15 @@ test('createKonten: Status Produksi uses the API, stamps today on Posted from Wo
 
     // Selecting the current status again sends nothing and shows no popup.
     const before = state.reqs.length;
-    await vmState.updateContentCreativeStatus(1, 'creative:7');
+    await vmState.updateContentProductionStatus(1, 'creative:7');
     assert.equal(state.reqs.length, before);
     assert.equal(vmState.postedInfo.open, false);
 
     state.failWith = { status: 403, body: { message: 'Konten berstatus Ready atau Posted hanya dapat diubah oleh Marketing.' } };
-    await vmState.updateContentCreativeStatus(1, 'creative:3');
+    await vmState.updateContentProductionStatus(1, 'creative:3');
     assert.equal(vmState.workflowState, 'error');
     assert.match(vmState.workflowError, /hanya dapat diubah oleh Marketing/);
-    assert.equal(vmState.contents[0].creative_status, 'creative:7', 'rejected change leaves state as server had it');
+    assert.equal(vmState.contents[0].production_status, 'creative:7', 'rejected change leaves state as server had it');
 });
 
 test('createKonten edit form: leaving Posted is saved before the PIC change; entering Posted after it', async () => {
@@ -393,20 +393,20 @@ test('createKonten edit form: leaving Posted is saved before the PIC change; ent
     const order = () => state.reqs.filter((r) => r.method === 'PATCH').map((r) => r.url.split('/').pop());
 
     // Posted -> Revision with a new PIC.
-    vmState.contents[0].creative_status = 'creative:7';
-    state.record.creative_status = 'creative:7';
+    vmState.contents[0].production_status = 'creative:7';
+    state.record.production_status = 'creative:7';
     vmState.openEdit(vmState.contents[0]);
-    vmState.selectFormField('creative_status', 'creative:5');
+    vmState.selectFormField('production_status', 'creative:5');
     vmState.selectFormField('editor_account_id', 201);
     state.reqs.length = 0;
     await vmState.submitForm();
     assert.equal(vmState.formSubmitError, '');
-    assert.deepEqual(order(), ['creative-status', 'pic']);
+    assert.deepEqual(order(), ['production-status', 'pic']);
 
     // Revision -> Posted with a PIC change: PIC first, then Posted with its date.
     vmState.openEdit(vmState.contents[0]);
     vmState.selectFormField('editor_account_id', 15);
-    vmState.selectFormField('creative_status', 'creative:7');
+    vmState.selectFormField('production_status', 'creative:7');
     assert.equal(vmState.formNeedsPublishedDate, true);
     vmState.openPublishedDatePicker();
     assert.equal(vmState.openMenu, 'form-published-date');
@@ -418,9 +418,9 @@ test('createKonten edit form: leaving Posted is saved before the PIC change; ent
     state.reqs.length = 0;
     await vmState.submitForm();
     assert.equal(vmState.formSubmitError, '');
-    assert.deepEqual(order(), ['pic', 'creative-status']);
+    assert.deepEqual(order(), ['pic', 'production-status']);
     assert.equal(state.reqs.at(-1).body.published_date, '2026-12-02');
-    assert.equal(vmState.contents[0].creative_status, 'creative:7');
+    assert.equal(vmState.contents[0].production_status, 'creative:7');
 });
 
 test('createKonten edit form: an already Posted content keeps an editable tanggal tayang', async () => {
@@ -428,9 +428,9 @@ test('createKonten edit form: an already Posted content keeps an editable tangga
     const { createKonten } = await loadCreateKontenModule(fetchImpl);
     const vmState = createKonten();
     vmState.contents[0].is_fixture = false;
-    vmState.contents[0].creative_status = 'creative:7';
+    vmState.contents[0].production_status = 'creative:7';
     vmState.contents[0].published_date = '2026-12-01';
-    state.record.creative_status = 'creative:7';
+    state.record.production_status = 'creative:7';
     state.record.published_date = '2026-12-01';
 
     vmState.openEdit(vmState.contents[0]);
@@ -449,19 +449,19 @@ test('createKonten edit form: an already Posted content keeps an editable tangga
     await vmState.submitForm();
     const patches = state.reqs.filter((r) => r.method === 'PATCH');
     assert.equal(patches.length, 1);
-    assert.ok(patches[0].url.endsWith('/creative-status'));
-    assert.deepEqual(patches[0].body, { creative_status: 'creative:7', published_date: '2026-12-05' });
+    assert.ok(patches[0].url.endsWith('/production-status'));
+    assert.deepEqual(patches[0].body, { production_status: 'creative:7', published_date: '2026-12-05' });
     assert.equal(vmState.contents[0].published_date, '2026-12-05');
 
     // Leaving Posted and coming back restores the stored date instead of overwriting it with today.
     vmState.openEdit(vmState.contents[0]);
-    vmState.selectFormField('creative_status', 'creative:5');
-    vmState.selectFormField('creative_status', 'creative:7');
+    vmState.selectFormField('production_status', 'creative:5');
+    vmState.selectFormField('production_status', 'creative:7');
     assert.equal(vmState.form.published_date, '2026-12-05');
 
     // Fixture content: Worksheet change to Posted stamps today locally and still shows the popup.
     const fixture = createKonten();
-    await fixture.updateContentCreativeStatus(5, 'creative:7');
+    await fixture.updateContentProductionStatus(5, 'creative:7');
     assert.equal(fixture.contents.find((c) => c.id === 5).published_date, getTodayWibDate());
     assert.equal(fixture.postedInfo.open, true);
 });

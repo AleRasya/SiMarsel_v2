@@ -273,29 +273,29 @@
                     </div>
 
                     {{-- Tile 3: Status Produksi --}}
-                    <div class="relative rounded-xl border border-tile-line bg-tile p-3" @click.outside="if (openMenu === 'form-creative-status') openMenu = null">
+                    <div class="relative rounded-xl border border-tile-line bg-tile p-3" @click.outside="if (openMenu === 'form-production-status') openMenu = null">
                         <div class="flex items-center justify-between gap-2">
                             <p class="text-[11px] text-tile-label">Status Produksi</p>
                             <button
                                 type="button"
-                                @click="toggleMenu('form-creative-status')"
-                                :aria-expanded="openMenu === 'form-creative-status'"
+                                @click="toggleMenu('form-production-status')"
+                                :aria-expanded="openMenu === 'form-production-status'"
                                 aria-haspopup="listbox"
                                 aria-label="Pilih Status Produksi pada Edit Konten"
                                 class="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold transition-colors"
                                 :class="darkMode ? 'text-[#8FB0D6] hover:bg-white/10' : 'text-[#3D5A80] hover:bg-black/5'"
                             >
                                 <span>Ubah</span>
-                                <svg class="size-3 transition-transform duration-150" :class="openMenu === 'form-creative-status' ? 'rotate-180' : ''" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                                <svg class="size-3 transition-transform duration-150" :class="openMenu === 'form-production-status' ? 'rotate-180' : ''" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
                             </button>
                         </div>
-                        <p class="mt-1 text-sm font-medium" x-text="creativeStatusObj(form.creative_status).label"></p>
+                        <p class="mt-1 text-sm font-medium" x-text="productionStatusObj(form.production_status).label"></p>
                         <div class="mt-1.5 flex items-center gap-1" aria-hidden="true">
                             <template x-for="dot in 7" :key="'fst-' + dot">
                                 <span
                                     class="size-1.5 rounded-full"
-                                    :class="dot <= creativeStatusObj(form.creative_status).stage
-                                        ? (creativeStatusObj(form.creative_status).semantic === 'danger' ? 'bg-[#DC2626]' : 'bg-[#3D5A80]')
+                                    :class="dot <= productionStatusObj(form.production_status).stage
+                                        ? (productionStatusObj(form.production_status).semantic === 'danger' ? 'bg-[#DC2626]' : 'bg-[#3D5A80]')
                                         : (darkMode ? 'bg-[#334155]' : 'bg-[#CBD5E1]')"
                                 ></span>
                             </template>
@@ -405,7 +405,7 @@
                         </div>
 
                         <div
-                            x-show="openMenu === 'form-creative-status'"
+                            x-show="openMenu === 'form-production-status'"
                             x-cloak
                             x-transition:enter="transition ease-[cubic-bezier(0.16,1,0.3,1)] duration-150 origin-top-left"
                             x-transition:enter-start="opacity-0 scale-[0.96] -translate-y-1"
@@ -419,19 +419,19 @@
                             aria-label="Daftar Status Produksi"
                         >
                             <div class="space-y-0.5">
-                                <template x-for="st in options.creativeStatuses" :key="st.id">
+                                <template x-for="st in options.productionStatuses" :key="st.id">
                                     <button
                                         type="button"
                                         role="option"
-                                        :aria-selected="form.creative_status === st.id"
-                                        @click="selectFormField('creative_status', st.id)"
+                                        :aria-selected="form.production_status === st.id"
+                                        @click="selectFormField('production_status', st.id)"
                                         class="grid w-full grid-cols-[16px_minmax(0,1fr)_auto] items-center gap-2 rounded-[7px] px-2 py-[7px] text-left transition-colors"
-                                        :class="form.creative_status === st.id
+                                        :class="form.production_status === st.id
                                             ? 'bg-tile font-medium'
                                             : (darkMode ? 'text-[#E8EDF2] hover:bg-[#1B232C]' : 'text-[#17212B] hover:bg-[#F5F7FA]')"
                                     >
                                         <span class="flex size-4 items-center justify-center">
-                                            <x-icon name="check" x-show="form.creative_status === st.id" class="size-3.5" aria-hidden="true" />
+                                            <x-icon name="check" x-show="form.production_status === st.id" class="size-3.5" aria-hidden="true" />
                                         </span>
                                         <span class="truncate text-[13px]" x-text="st.label"></span>
                                         <span class="inline-flex items-center gap-0.5" aria-hidden="true">
