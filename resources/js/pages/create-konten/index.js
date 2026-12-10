@@ -502,7 +502,7 @@ export function createKonten() {
         },
 
         updateTalent(talentName, talentStatus) {
-            if (!this.selectedContent || this.selectedContent.type !== 'Video') {
+            if (!this.selectedContent) {
                 return;
             }
             this.updateSelectedContent(
@@ -702,13 +702,6 @@ export function createKonten() {
                 return;
             }
             this.form.type = type;
-            if (type === 'Video') {
-                this.form.talent_name = this.form.talent_name ?? 'talentName:1';
-                this.form.talent_status = this.form.talent_status ?? 'talent:1';
-            } else {
-                this.form.talent_name = null;
-                this.form.talent_status = null;
-            }
             this.formDirty = true;
         },
 

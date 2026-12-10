@@ -30,7 +30,7 @@ Audit sebelum implementasi pada `routes/api.php`, `app/Http/Controllers/Creative
    - `PATCH /creative-status` menentukan kewenangan perubahan berdasarkan role dan divisi (`code_division` `'MKT'`/`'CRT'` via `CreativeDeskDashboardFilter`, tanpa fallback nama tampilan) melalui `App\Policies\ContentPolicy::changeCreativeStatus()` (dipanggil di dalam `DB::transaction()` setelah `lockForUpdate()` dan `assertNotArchived`), mencatat riwayat di `events` (`field = 'creative_status'`, `reason = null`, no-op jika nilai sama), serta mengelola `contents.production_done_at` sebagai penanda waktu produksi selesai (bukan acuan KPI: diisi `now()` saat masuk `Ready` (`creative:6`) atau `Posted` (`creative:7`) hanya jika sebelumnya `null` dan direset ke `null` saat kembali ke `Script..Revision`).
    - Kredit KPI individu dan divisi dibaca langsung dari `contents.pic_account_id` dan `contents.pic_division_id` milik konten yang statusnya saat ini `Posted` (`options.semantic = 'Posted'`). Selama berstatus `Posted`, `pic_account_id` dan `pic_division_id` dikunci lewat `ContentWorkflowService::assertPicChangeAllowed()` (mengembalikan `422` bila diubah via `PATCH /pic` maupun jalur Edit Konten seperti `#203`; pengiriman ulang nilai yang sama tetap diizinkan sebagai no-op `200`). Kembali ke `Revision` mencabut kredit dan membuka kembali kunci perubahan PIC. Evaluasi tahap menggunakan `options.semantic`, bukan `label`.
    - Saat mengubah status ke `Posted` (`creative:7`), `published_date` wajib dikirim (`YYYY-MM-DD`, boleh tanggal lampau atau hari ini `Asia/Jakarta`, menolak tanggal masa depan dan non-`Posted` yang menyertakan `published_date`). Backend menyimpan `published_date` + `published_by` serta mencatat koreksi ke `events` (`field = 'published_date'`) dalam satu transaksi yang sama, dan mempertahankan `published_date` + `published_by` saat status mundur dari `Posted`.
-   - `PATCH /talent-status` hanya berlaku untuk konten `type = 'Video'` (non-Video ditolak `422`), menerima opsi aktif `key = 'talent'` atau JSON eksplisit `{"talent_status": null}` (field hilang/kosong/spasi ditolak `422`), dan tidak menyentuh `contents.talent_name`.
+   - `PATCH /talent-status` berlaku untuk semua tipe konten (`Video`, `Carousel`, `Singlepost`; nilai awal `null`), menerima opsi aktif `key = 'talent'` atau JSON eksplisit `{"talent_status": null}` (field hilang/kosong/spasi ditolak `422`), dan tidak menyentuh `contents.talent_name`.
    - Production Queue Dashboard (`SAV-26`) mengelompokkan `Script -> script`, `Execution` + `Editing -> editing`, `QC -> qc`, `Revision -> revision`, `Ready -> upload`, serta mengecualikan `Posted` dari antrean produksi.
 7. **Deadline & History (`SAV-13` / `SAV-43`):**
    - Sumber deadline adalah `contents.upload_date` (`YYYY-MM-DD`). Nilai lama selalu dibaca dari baris terkunci (`lockForUpdate()`) di dalam `DB::transaction()`.
@@ -62,7 +62,7 @@ Audit sebelum implementasi pada `routes/api.php`, `app/Http/Controllers/Creative
 | `PATCH` | `/api/creative-desk/contents/{content}/result-link` | `api.creative-desk.contents.result-link.update` | Isi atau ubah satu Link Hasil (`contents.link`, `contents.link_at`) tanpa mengubah field lain |
 | `PATCH` | `/api/creative-desk/contents/{content}/deadline` | `api.creative-desk.contents.deadline.update` | Isi atau ubah deadline (`contents.upload_date`) + wajib alasan saat ubah + catat event `upload_date` |
 | `PATCH` | `/api/creative-desk/contents/{content}/creative-status` | `api.creative-desk.contents.creative-status.update` | Ubah Status Produksi (`options.key = 'creative'`) + kelola `production_done_at` + catat event `creative_status` |
-| `PATCH` | `/api/creative-desk/contents/{content}/talent-status` | `api.creative-desk.contents.talent-status.update` | Ubah atau kosongkan Status Talent (`options.key = 'talent'`, khusus `type = 'Video'`) |
+| `PATCH` | `/api/creative-desk/contents/{content}/talent-status` | `api.creative-desk.contents.talent-status.update` | Ubah atau kosongkan Status Talent (`options.key = 'talent'`, semua tipe konten) |
 
 ## 4. Kontrak Request & Response
 
@@ -261,7 +261,7 @@ Mengembalikan status workflow konten saat ini, termasuk PIC Produksi historis ya
 ### 4.8 `PATCH /api/creative-desk/contents/{content}/talent-status`
 
 - Request body: `{"talent_status": "talent:2"}` atau `{"talent_status": null}`
-- Validasi (`UpdateContentTalentStatusRequest` + `ContentWorkflowService`): `present`, `nullable`, `string`, `max:64`; pengosongan hanya diterima via JSON eksplisit `{"talent_status": null}` (field tidak ada, `""`, atau `"   "` ditolak `422`). Jika non-null wajib opsi aktif `key = 'talent'`. Ditolak `422` jika `contents.type !== 'Video'` atau `archived = true`.
+- Validasi (`UpdateContentTalentStatusRequest` + `ContentWorkflowService`): `present`, `nullable`, `string`, `max:64`; pengosongan hanya diterima via JSON eksplisit `{"talent_status": null}` (field tidak ada, `""`, atau `"   "` ditolak `422`). Jika non-null wajib opsi aktif `key = 'talent'`. Ditolak `422` jika `archived = true`.
 - Efek: hanya mengubah `contents.talent_status`, tidak menyentuh `contents.talent_name` maupun `creative_status`.
 - Response `200 OK`: format sama dengan `ContentWorkflowResource` (termasuk `talent_status` dan `talent_status_option`).
 
