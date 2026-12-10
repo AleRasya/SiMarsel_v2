@@ -114,10 +114,10 @@ class ContentPicAssignmentTest extends TestCase
             ->assertExactJson(['data' => []]);
     }
 
-    public function test_assign_and_reassign_pic_records_event_history_without_changing_creative_status(): void
+    public function test_assign_and_reassign_pic_records_event_history_without_changing_production_status(): void
     {
         $content = Content::factory()->create([
-            'creative_status' => 'creative:1',
+            'production_status' => 'creative:1',
             'pic_division_id' => null,
             'pic_account_id' => null,
         ]);
@@ -136,7 +136,7 @@ class ContentPicAssignmentTest extends TestCase
             ->assertJsonPath('data.pic_account_id', $this->creativePic->id)
             ->assertJsonPath('data.pic.fullname', 'Dimas Creative')
             ->assertJsonPath('data.pic.division.name', 'Creative')
-            ->assertJsonPath('data.creative_status', 'creative:1')
+            ->assertJsonPath('data.production_status', 'creative:1')
             ->assertJsonPath('data.status_label', 'Status Produksi')
             ->assertJsonCount(1, 'data.assignment_history')
             ->assertJsonPath('data.assignment_history.0.field', 'pic_account_id')
@@ -166,7 +166,7 @@ class ContentPicAssignmentTest extends TestCase
             ->assertJsonPath('data.pic_account_id', $this->marketingPic->id)
             ->assertJsonPath('data.pic.fullname', 'Nadia Marketing')
             ->assertJsonPath('data.pic.division.name', 'Marketing')
-            ->assertJsonPath('data.creative_status', 'creative:1')
+            ->assertJsonPath('data.production_status', 'creative:1')
             ->assertJsonCount(2, 'data.assignment_history')
             ->assertJsonPath('data.assignment_history.0.from_value', (string) $this->creativePic->id)
             ->assertJsonPath('data.assignment_history.0.to_value', (string) $this->marketingPic->id)
@@ -228,7 +228,7 @@ class ContentPicAssignmentTest extends TestCase
         $content = Content::factory()->create([
             'pic_division_id' => $this->creativeDivision->id,
             'pic_account_id' => $this->creativePic->id,
-            'creative_status' => 'creative:1',
+            'production_status' => 'creative:1',
             'archived' => false,
         ]);
 
@@ -246,7 +246,7 @@ class ContentPicAssignmentTest extends TestCase
             ->assertJsonPath('data.pic_account_id', null)
             ->assertJsonPath('data.pic', null)
             ->assertJsonPath('data.pic_label', 'Belum ada PIC Produksi')
-            ->assertJsonPath('data.creative_status', 'creative:1')
+            ->assertJsonPath('data.production_status', 'creative:1')
             ->assertJsonCount(1, 'data.assignment_history')
             ->assertJsonPath('data.assignment_history.0.from_value', (string) $this->creativePic->id)
             ->assertJsonPath('data.assignment_history.0.to_value', null)
@@ -292,7 +292,7 @@ class ContentPicAssignmentTest extends TestCase
             'talent_name' => 'talentName:1',
             'link' => $initialLink,
             'link_at' => $initialLinkAt,
-            'creative_status' => 'creative:1',
+            'production_status' => 'creative:1',
         ]);
 
         // Reading archived content workflow remains allowed.
@@ -328,7 +328,7 @@ class ContentPicAssignmentTest extends TestCase
         $this->assertSame('talentName:1', $fresh->talent_name);
         $this->assertSame($initialLink, $fresh->link);
         $this->assertSame($initialLinkAt->toDateTimeString(), $fresh->link_at->toDateTimeString());
-        $this->assertSame('creative:1', $fresh->creative_status);
+        $this->assertSame('creative:1', $fresh->production_status);
         $this->assertSame(0, ContentEvent::query()->where('content_id', $content->id)->count());
     }
 
@@ -386,11 +386,11 @@ class ContentPicAssignmentTest extends TestCase
 
         $content = Content::factory()->create([
             'pic_account_id' => $this->creativePic->id,
-            'creative_status' => 'creative:1',
+            'production_status' => 'creative:1',
             'talent_name' => null,
         ]);
 
-        // Valid talent option succeeds without touching pic or creative_status.
+        // Valid talent option succeeds without touching pic or production_status.
         $this->actingAs($this->actor)
             ->patchJson("/api/creative-desk/contents/{$content->id}/talent", [
                 'talent_name' => 'talentName:1',
@@ -399,7 +399,7 @@ class ContentPicAssignmentTest extends TestCase
             ->assertJsonPath('data.talent_name', 'talentName:1')
             ->assertJsonPath('data.talent.label', 'Talent 1')
             ->assertJsonPath('data.pic_account_id', $this->creativePic->id)
-            ->assertJsonPath('data.creative_status', 'creative:1');
+            ->assertJsonPath('data.production_status', 'creative:1');
 
         // Clearing talent to null is allowed.
         $this->actingAs($this->actor)
@@ -431,7 +431,7 @@ class ContentPicAssignmentTest extends TestCase
             'type' => 'Video',
             'upload_date' => '2026-12-10',
             'talent_name' => 'talentName:1',
-            'creative_status' => 'creative:1',
+            'production_status' => 'creative:1',
             'pic_account_id' => $this->creativePic->id,
             'notes' => 'Catatan awal',
             'sheet' => $initialSheet,
@@ -446,7 +446,7 @@ class ContentPicAssignmentTest extends TestCase
 
         $response->assertOk()
             ->assertJsonPath('data.link', 'https://drive.google.com/file/d/result-v1/view')
-            ->assertJsonPath('data.creative_status', 'creative:1')
+            ->assertJsonPath('data.production_status', 'creative:1')
             ->assertJsonPath('data.pic_account_id', $this->creativePic->id);
 
         $this->assertNotNull($response->json('data.link_at'));
@@ -457,7 +457,7 @@ class ContentPicAssignmentTest extends TestCase
         $this->assertSame('Video', $fresh->type);
         $this->assertSame('2026-12-10', $fresh->upload_date->toDateString());
         $this->assertSame('talentName:1', $fresh->talent_name);
-        $this->assertSame('creative:1', $fresh->creative_status);
+        $this->assertSame('creative:1', $fresh->production_status);
         $this->assertSame($this->creativePic->id, $fresh->pic_account_id);
         $this->assertSame('Catatan awal', $fresh->notes);
         $this->assertSame($initialSheet, $fresh->sheet);
@@ -559,7 +559,7 @@ class ContentPicAssignmentTest extends TestCase
             'upload_date' => null,
             'talent_status' => null,
             'talent_name' => null,
-            'creative_status' => 'creative:1',
+            'production_status' => 'creative:1',
             'priority' => 'priority:1',
             'editor_account_id' => $this->creativePic->id,
             'archived' => false,
@@ -780,7 +780,7 @@ class ContentPicAssignmentTest extends TestCase
             'upload_date' => null,
             'talent_status' => null,
             'talent_name' => null,
-            'creative_status' => 'creative:1',
+            'production_status' => 'creative:1',
             'priority' => 'priority:1',
             'pic_account_id' => $this->creativePic->id,
             'archived' => false,

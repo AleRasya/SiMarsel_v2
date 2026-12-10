@@ -64,7 +64,7 @@ class CreateKontenPageTest extends TestCase
                 ->assertSee('Talent (Model / On-Camera)')
                 ->assertSee('Kelola Link Hasil')
                 ->assertSee('URL Link Hasil')
-                ->assertSee('updateContentCreativeStatus(', false)
+                ->assertSee('updateContentProductionStatus(', false)
                 ->assertSee('ck-deadline-dialog-title', false)
                 ->assertSee('ck-edit-deadline-input', false)
                 ->assertSee('ck-edit-deadline-reason', false)

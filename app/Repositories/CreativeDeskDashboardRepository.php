@@ -60,7 +60,7 @@ class CreativeDeskDashboardRepository
     }
 
     /**
-     * Active Status Produksi options from options(key=creative) for contents.creative_status.
+     * Active Status Produksi options from options(key=creative) for contents.production_status.
      *
      * @return Collection<int, object>
      */
@@ -307,7 +307,7 @@ class CreativeDeskDashboardRepository
         $postedIds = $this->postedStatusOptionIds();
 
         if ($postedIds !== []) {
-            $query->whereNotIn('contents.creative_status', $postedIds);
+            $query->whereNotIn('contents.production_status', $postedIds);
         }
 
         return $query;
@@ -343,7 +343,7 @@ class CreativeDeskDashboardRepository
     }
 
     /**
-     * Filtered base query for KPI realization on contents without creative_status distortion.
+     * Filtered base query for KPI realization on contents without production_status distortion.
      * Includes archived Posted contents, requires non-null $dateColumn in period, and when $staffColumn
      * is given, applies pic_ids and division_ids to contents.pic_account_id and contents.pic_division_id.
      */
@@ -398,7 +398,7 @@ class CreativeDeskDashboardRepository
         return $query
             ->when($filter->apps !== [], fn (Builder $q) => $q->whereIn('contents.app', $filter->apps))
             ->when($filter->types !== [], fn (Builder $q) => $q->whereIn('contents.type', $filter->types))
-            ->when($filter->statuses !== [], fn (Builder $q) => $q->whereIn('contents.creative_status', $filter->statuses))
+            ->when($filter->statuses !== [], fn (Builder $q) => $q->whereIn('contents.production_status', $filter->statuses))
             ->when($filter->picIds !== [], fn (Builder $q) => $q->whereIn('contents.pic_account_id', $filter->picIds))
             ->when($filter->divisionIds !== [], fn (Builder $q) => $q->whereIn('contents.pic_division_id', $filter->divisionIds));
     }

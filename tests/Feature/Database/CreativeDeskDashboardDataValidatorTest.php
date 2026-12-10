@@ -289,7 +289,7 @@ class CreativeDeskDashboardDataValidatorTest extends TestCase
                 $table->date('upload_date')->nullable();
                 $table->string('talent_status', 64)->nullable();
                 $table->string('talent_name', 64)->nullable();
-                $table->string('creative_status', 64);
+                $table->string('production_status', 64);
                 $table->string('priority', 64)->default('priority:1');
                 $table->unsignedBigInteger('marketing_user_id')->nullable();
                 $table->unsignedBigInteger('pic_account_id')->nullable();
@@ -338,7 +338,7 @@ class CreativeDeskDashboardDataValidatorTest extends TestCase
                     'type_no' => 7,
                     'created_date' => '2026-11-30',
                     'upload_date' => '2026-12-01',
-                    'creative_status' => 'creative:1',
+                    'production_status' => 'creative:1',
                     'priority' => 'priority:1',
                     'pic_account_id' => 99999,
                 ],
@@ -349,7 +349,7 @@ class CreativeDeskDashboardDataValidatorTest extends TestCase
                     'type_no' => 7,
                     'created_date' => '2026-11-30',
                     'upload_date' => '2026-12-01',
-                    'creative_status' => 'creative:1',
+                    'production_status' => 'creative:1',
                     'priority' => 'priority:1',
                     'pic_account_id' => $accountId,
                 ],
@@ -384,7 +384,7 @@ class CreativeDeskDashboardDataValidatorTest extends TestCase
             $db->table('events')->insert([
                 'content_id' => 99999,
                 'user_id' => $accountId,
-                'field' => 'creative_status',
+                'field' => 'production_status',
                 'from_value' => 'creative:1',
                 'to_value' => 'creative:2',
                 'at' => '2026-11-30 10:15:00',
@@ -772,7 +772,7 @@ class CreativeDeskDashboardDataValidatorTest extends TestCase
             'upload_date' => '2026-12-02',
             'talent_status' => 'talent:1',
             'talent_name' => 'talentName:1',
-            'creative_status' => 'creative:1',
+            'production_status' => 'creative:1',
             'priority' => 'priority:1',
             'marketing_user_id' => $this->marketingAccount->id,
             'pic_account_id' => $this->creativeAccount->id,

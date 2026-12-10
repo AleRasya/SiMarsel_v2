@@ -29,7 +29,7 @@ class ContentFactory extends Factory
             'production_start_date' => null,
             'talent_status' => null,
             'talent_name' => null,
-            'creative_status' => fn () => Option::firstOrCreate(
+            'production_status' => fn () => Option::firstOrCreate(
                 ['id' => 'creative:1'],
                 ['key' => 'creative', 'label' => 'Script', 'semantic' => 'Script', 'sort' => 0, 'archived' => false],
             )->id,

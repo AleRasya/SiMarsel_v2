@@ -547,7 +547,7 @@ class CreativeDeskDashboardFilterTest extends TestCase
             'title' => 'Konten aktif creative',
             'app' => 'app:1',
             'type' => 'Video',
-            'creative_status' => 'creative:1',
+            'production_status' => 'creative:1',
             'pic_account_id' => $activeCreative->id,
             'pic_division_id' => $creative->id,
         ]);
@@ -556,7 +556,7 @@ class CreativeDeskDashboardFilterTest extends TestCase
             'title' => 'Konten nonaktif creative',
             'app' => 'app:1',
             'type' => 'Video',
-            'creative_status' => 'creative:2',
+            'production_status' => 'creative:2',
             'pic_account_id' => $inactiveCreative->id,
             'pic_division_id' => $creative->id,
         ]);
@@ -565,7 +565,7 @@ class CreativeDeskDashboardFilterTest extends TestCase
             'title' => 'Konten tanpa divisi',
             'app' => 'app:1',
             'type' => 'Video',
-            'creative_status' => 'creative:1',
+            'production_status' => 'creative:1',
             'pic_account_id' => $noDivisionPic->id,
         ]);
 
@@ -573,7 +573,7 @@ class CreativeDeskDashboardFilterTest extends TestCase
             'title' => 'Konten tanpa pic',
             'app' => 'app:1',
             'type' => 'Video',
-            'creative_status' => 'creative:1',
+            'production_status' => 'creative:1',
             'pic_account_id' => null,
         ]);
 
@@ -582,7 +582,7 @@ class CreativeDeskDashboardFilterTest extends TestCase
             [
                 'content_id' => $contentActive,
                 'user_id' => $marketingOne->id,
-                'field' => 'creative_status',
+                'field' => 'production_status',
                 'from_value' => 'creative:1',
                 'to_value' => 'creative:2',
                 'reason' => null,
@@ -758,7 +758,7 @@ class CreativeDeskDashboardFilterTest extends TestCase
             'upload_date' => '2026-11-20',
             'talent_status' => 'talent:1',
             'talent_name' => 'talentName:1',
-            'creative_status' => 'creative:1',
+            'production_status' => 'creative:1',
             'priority' => 'priority:1',
             'marketing_user_id' => $this->admin->id,
             'pic_account_id' => $this->employee->id,

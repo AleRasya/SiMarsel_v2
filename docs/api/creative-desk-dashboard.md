@@ -21,7 +21,7 @@ Kontrak ini menjadi dasar bersama bagi endpoint fitur Dashboard berikutnya (`SAV
 |---|---|---|---|
 | Apps | `options` (`key = 'app'`) | `options.id` (contoh: `app:1`) | Terpisah dari tabel `platforms` SiMarsel. |
 | Tipe Konten | Domain `contents.type` | `Video`, `Carousel`, `Singlepost` | Peka huruf besar/kecil. |
-| Status Produksi | `options` (`key = 'creative'`) | `options.id` (contoh: `creative:1`) | Memetakan `contents.creative_status`. Label UI: `Status Produksi`. |
+| Status Produksi | `options` (`key = 'creative'`) | `options.id` (contoh: `creative:1`) | Memetakan `contents.production_status`. Label UI: `Status Produksi`. |
 | Divisi | `divisions` | `divisions.id` (integer) | Bisa kosong (`[]`) jika master divisi belum diisi. |
 | PIC Produksi | `accounts` | `accounts.id` (integer) | Langsung merujuk ke `accounts.id`. Akun nonaktif berhistori `contents.pic_account_id` tetap disertakan. |
 
@@ -33,7 +33,7 @@ Mengembalikan seluruh opsi master untuk filter global Dashboard beserta periode 
 
 - `apps`: diambil dari `options` dengan `key = 'app'` dan `archived = false`, diurutkan berdasarkan `sort`, lalu `id`. Tidak membaca tabel `platforms`.
 - `types`: daftar tetap `["Video", "Carousel", "Singlepost"]`.
-- `statuses`: diambil dari `options` dengan `key = 'creative'` dan `archived = false`, diurutkan berdasarkan `sort`, lalu `id`. Field `status_label` berisi `"Status Produksi"` sebagai label UI untuk `contents.creative_status`. Kolom workflow lain (`script`, `talent`, `qc`, `priority`) tidak masuk kontrak filter ini.
+- `statuses`: diambil dari `options` dengan `key = 'creative'` dan `archived = false`, diurutkan berdasarkan `sort`, lalu `id`. Field `status_label` berisi `"Status Produksi"` sebagai label UI untuk `contents.production_status`. Kolom workflow lain (`script`, `talent`, `qc`, `priority`) tidak masuk kontrak filter ini.
 - `divisions`: diambil dari `divisions` urut `id`. Jika tabel kosong, respons tetap **200 OK** dengan `"divisions": []`.
 - `pics`: diambil dari `accounts` (`accounts.is_active = true` atau akun nonaktif yang pernah tercatat di `contents.pic_account_id`), diurutkan berdasarkan `fullname`, lalu `id`. Tidak memfilter berdasarkan role. Field `division_id` dan `division` bernilai `null` jika akun tidak terikat divisi.
 - `defaults`: periode default bulan berjalan (tanggal 1 pukul `00:00:00` hingga hari terakhir bulan berjalan pukul `23:59:59`, `Asia/Jakarta`).
@@ -173,13 +173,13 @@ Menyediakan agregasi KPI Summary dan Target Achievement dengan memproses target 
 
 | Bagian | Target | Grain | Tanggal Periode Target | Realisasi | Tanggal Acuan Realisasi |
 |---|---|---|---|---|---|
-| `calendar` | `SUM(calendar_plans.amount)` | `(app, type, date)` | `calendar_plans.date` | Konten unik (`COUNT(DISTINCT contents.id)`) dengan `creative_status` merujuk opsi `options(key = 'creative', semantic = 'Posted')` (termasuk konten arsip; maksimal 1 kredit per konten) | `contents.upload_date` (bulan deadline) |
+| `calendar` | `SUM(calendar_plans.amount)` | `(app, type, date)` | `calendar_plans.date` | Konten unik (`COUNT(DISTINCT contents.id)`) dengan `production_status` merujuk opsi `options(key = 'creative', semantic = 'Posted')` (termasuk konten arsip; maksimal 1 kredit per konten) | `contents.upload_date` (bulan deadline) |
 | `divisions` | `SUM(calendar_plan_divisions.amount)` per divisi (`Creative`/`Marketing`) | `(app, type, date, division_id)` | `calendar_plan_divisions.date` | Konten `Posted` unik (`COUNT(DISTINCT contents.id)`) dengan `contents.pic_division_id = division_id` (termasuk konten arsip) | `contents.upload_date` (bulan deadline) |
 | `individual` (`kpi_type = 'marketing'`) | `SUM(kpis.amount)` per `(kpis.user_id, kpis.kpi_type)` | `(user_id, kpi_type, app, type, work_date)` | `kpis.work_date` | Konten `Posted` unik dengan `contents.pic_account_id = staff` dan `contents.pic_division_id` termasuk divisi Marketing (`code_division = 'MKT'`) | `contents.upload_date` (bulan deadline) |
 | `individual` (`kpi_type = 'creative'`) | `SUM(kpis.amount)` per `(kpis.user_id, kpis.kpi_type)` | `(user_id, kpi_type, app, type, work_date)` | `kpis.work_date` | Konten `Posted` unik dengan `contents.pic_account_id = staff` dan `contents.pic_division_id` termasuk divisi Creative (`code_division = 'CRT'`) | `contents.upload_date` (bulan deadline) |
 
 - **Aturan kredit KPI dari PIC konten & penguncian saat `Posted` (`SAV-55` review):**
-  - Kredit KPI hanya diberikan saat Status Produksi (`contents.creative_status`) saat ini berada pada status `Posted` (`options.semantic = 'Posted'`). Status `Ready` belum memberikan kredit KPI.
+  - Kredit KPI hanya diberikan saat Status Produksi (`contents.production_status`) saat ini berada pada status `Posted` (`options.semantic = 'Posted'`). Status `Ready` belum memberikan kredit KPI.
   - Periode realisasi dihitung berdasarkan bulan deadline (`contents.upload_date`). Konten `Posted` tanpa `upload_date` (`upload_date IS NULL`) tidak masuk ke periode mana pun. Jika `upload_date` dipindahkan ke bulan lain lewat `PATCH /deadline`, realisasi otomatis berpindah ke bulan deadline terbaru.
   - Sumber kredit berasal langsung dari `contents.pic_account_id` dan `contents.pic_division_id` milik konten yang statusnya saat ini `Posted` (maksimal satu kredit per konten). Target bersama (`calendar`) menghitung konten `Posted` unik secara langsung (`COUNT(DISTINCT contents.id)`), tanpa menjumlahkan ulang kredit individu, dan tetap menghitung konten `Posted` yang tidak memiliki PIC (`pic_account_id = NULL`) pada bagian `calendar`.
   - Konten yang sudah `Posted` tetap dihitung pada realisasi KPI meskipun kemudian diarsipkan (`contents.archived = true`).
@@ -467,7 +467,7 @@ Mengklasifikasikan dan menghitung konten aktif berdasarkan deadline (`contents.u
 
 - **Field sumber deadline:** `contents.upload_date` (nilai terbaru yang tersimpan di database; perubahan deadline dan histori menjadi tanggung jawab `SAV-13`).
 - **Definisi `today` dan timezone:** tanggal hari ini menurut `Asia/Jakarta` (WIB). Pergantian hari terjadi pada pukul `00:00:00+07:00`.
-- **Kondisi selesai (D1):** konten dianggap selesai dan keluar dari antrean deadline jika `contents.creative_status` merujuk opsi `Posted` (`options.key = 'creative'`, `options.semantic = 'Posted'`). Kolom `contents.published_date` tidak dipakai untuk menentukan status selesai; konten non-`Posted` (misalnya `Posted -> Revision`) yang masih menyimpan `published_date` tetap dihitung pada kategori deadline sesuai `upload_date`-nya.
+- **Kondisi selesai (D1):** konten dianggap selesai dan keluar dari antrean deadline jika `contents.production_status` merujuk opsi `Posted` (`options.key = 'creative'`, `options.semantic = 'Posted'`). Kolom `contents.published_date` tidak dipakai untuk menentukan status selesai; konten non-`Posted` (misalnya `Posted -> Revision`) yang masih menyimpan `published_date` tetap dihitung pada kategori deadline sesuai `upload_date`-nya.
 - **Batas kategori dan batas Upcoming (D2):** tiga kategori saling eksklusif sehingga satu konten dihitung paling banyak satu kali:
 
 | `key` | `label` | Kondisi `contents.upload_date` |
@@ -654,11 +654,11 @@ Saat tidak ada konten yang memenuhi filter, endpoint tetap mengembalikan **200 O
 
 ## `GET /api/creative-desk/dashboard/production-queue`
 
-Mengelompokkan dan menghitung konten aktif di antrean produksi ke dalam lima tahapan workflow (`Script`, `Editing`, `QC`, `Revision`, dan `Ready`) berdasarkan `creative_status` yang dibaca melalui `options.semantic` (status `Posted` dikecualikan dari antrean). Endpoint ini bersifat read-only dan tidak mengubah data workflow konten.
+Mengelompokkan dan menghitung konten aktif di antrean produksi ke dalam lima tahapan workflow (`Script`, `Editing`, `QC`, `Revision`, dan `Ready`) berdasarkan `production_status` yang dibaca melalui `options.semantic` (status `Posted` dikecualikan dari antrean). Endpoint ini bersifat read-only dan tidak mengubah data workflow konten.
 
 ### Penyesuaian workflow produksi (#198)
 
-Antrean membaca `options.semantic` dari `contents.creative_status` dengan pemetaan: `Script` -> `script`, `Execution` dan `Editing` -> `editing`, `QC` -> `qc`, `Revision` -> `revision`, serta `Ready` -> `upload`. Lima key kelompok tetap kompatibel dengan panel #207, dengan label `Script`, `Editing`, `QC`, `Revision`, dan `Ready`. `criteria.creative_semantic` hanya berisi nilai semantic baru per kelompok, dan ID opsi tidak di-hardcode.
+Antrean membaca `options.semantic` dari `contents.production_status` dengan pemetaan: `Script` -> `script`, `Execution` dan `Editing` -> `editing`, `QC` -> `qc`, `Revision` -> `revision`, serta `Ready` -> `upload`. Lima key kelompok tetap kompatibel dengan panel #207, dengan label `Script`, `Editing`, `QC`, `Revision`, dan `Ready`. `criteria.creative_semantic` hanya berisi nilai semantic baru per kelompok, dan ID opsi tidak di-hardcode.
 
 `Posted` tidak masuk `total`, `mapped_total`, maupun `unmapped_count` (dideteksi melalui status pada `CreativeDeskDashboardRepository::applyNotPostedStatus()`, bukan `published_date`). Konten yang kembali dari `Posted` (misalnya ke `Revision`) masuk antrean lagi walaupun `published_date` masih tersimpan. Pengecualian arsip dan filter periode tetap berlaku, dan semantic tidak dikenal dihitung sebagai `unmapped`.
 
@@ -669,7 +669,7 @@ Status lama (`Skrip`, `Syuting`, `Revisi`, `Upload`, `Tayang`) tidak lagi diduku
 - **Tanggal acuan periode (`date_basis: "upload_date"`, `date_basis_fallback: "created_date"`):** periode difilter berdasarkan `contents.upload_date` di dalam rentang periode (dasar periode yang sama dengan `Upcoming` dan `Due Today` pada endpoint `deadlines`). Apabila `contents.upload_date IS NULL`, periode memakai `contents.created_date` di dalam rentang periode agar konten tanpa deadline tetap muncul di kelompok `Script`. Contoh untuk filter `month=2026-12`:
   - konten yang dibuat `2026-11-25` dengan deadline `2026-12-03` masuk antrean `month=2026-12`;
   - konten tanpa deadline (`upload_date = NULL`) yang dibuat `2026-12-02` juga masuk antrean `month=2026-12`.
-- **Publikasi dan kondisi keluar antrean:** hanya status `Posted` (`contents.creative_status` merujuk `options.key = 'creative'`, `options.semantic = 'Posted'`) yang mengeluarkan konten dari antrean produksi. Kolom `published_date`, `published_url`, dan `published_by` tidak dipakai untuk mengeluarkan konten non-`Posted` dari antrean. Konten arsip (`contents.archived = true`) juga dikecualikan.
+- **Publikasi dan kondisi keluar antrean:** hanya status `Posted` (`contents.production_status` merujuk `options.key = 'creative'`, `options.semantic = 'Posted'`) yang mengeluarkan konten dari antrean produksi. Kolom `published_date`, `published_url`, dan `published_by` tidak dipakai untuk mengeluarkan konten non-`Posted` dari antrean. Konten arsip (`contents.archived = true`) juga dikecualikan.
 - **Konten tanpa PIC Produksi dan akun nonaktif:** konten dengan `pic_account_id = NULL` tetap masuk total antrean selama filter `pic_ids[]`/`division_ids[]` kosong; konten milik akun nonaktif (`accounts.is_active = false`) tetap dihitung.
 - **Lima kelompok saling eksklusif** (setiap konten unik dihitung maksimal satu kali menggunakan `COUNT(DISTINCT contents.id)` tanpa join ke `events`):
 
@@ -831,7 +831,7 @@ Seluruh endpoint fitur Dashboard CreativeDesk (`SAV-20`, `SAV-23`, `SAV-26`, `SA
 | `date_to` | `YYYY-MM-DD` | Wajib jika `date_from` diisi | Tanggal akhir rentang inklusif (`23:59:59` WIB), tidak boleh sebelum `date_from`. |
 | `apps[]` | array string (`options.id`, `key=app`) | Tidak | Multi-value, contoh `apps[]=app:1&apps[]=app:8`. Kosongkan untuk semua Apps. |
 | `types[]` | array string | Tidak | Multi-value dari `Video`, `Carousel`, `Singlepost`. Kosongkan untuk semua tipe. |
-| `statuses[]` | array string (`options.id`, `key=creative`) | Tidak | Multi-value Status Produksi (`contents.creative_status`). Kosongkan untuk semua status. |
+| `statuses[]` | array string (`options.id`, `key=creative`) | Tidak | Multi-value Status Produksi (`contents.production_status`). Kosongkan untuk semua status. |
 | `division_ids[]` | array integer (`divisions.id`) | Tidak | Multi-value ID divisi. Kosongkan untuk semua divisi. |
 | `pic_ids[]` | array integer (`accounts.id`) | Tidak | Multi-value ID PIC Produksi. Kosongkan untuk semua PIC Produksi. |
 
@@ -857,7 +857,7 @@ Filter yang tidak dimiliki suatu sumber data tidak diterapkan pada sumber terseb
 
 | Sumber Data | Periode | `apps[]` | `types[]` | `statuses[]` | `pic_ids[]` | `division_ids[]` |
 |---|---|---|---|---|---|---|
-| `contents` | Ya (kolom tanggal dipilih pemanggil, default `created_date`; default `archived = false`) | `contents.app` | `contents.type` | `contents.creative_status` | `contents.pic_account_id` | `contents.pic_division_id` |
+| `contents` | Ya (kolom tanggal dipilih pemanggil, default `created_date`; default `archived = false`) | `contents.app` | `contents.type` | `contents.production_status` | `contents.pic_account_id` | `contents.pic_division_id` |
 | `kpis` | Ya (default `work_date`, mendukung `upload_date`) | `kpis.app` | `kpis.type` | Tidak berlaku | `kpis.user_id` | `whereExists` via `accounts` (`accounts.id = kpis.user_id`) |
 | `calendar_plans` | Ya (`calendar_plans.date`) | `calendar_plans.app` | `calendar_plans.type` | Tidak berlaku | Tidak berlaku | Tidak berlaku |
 | `events` | Ya (`events.at`) | `whereExists` via `contents` | `whereExists` via `contents` | `whereExists` via `contents` | `whereExists` via `contents` (`contents.pic_account_id`) | `whereExists` via `contents` (`contents.pic_division_id`) |

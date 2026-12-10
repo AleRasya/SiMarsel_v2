@@ -5,7 +5,7 @@ import {
     fetchEditorCandidates,
     mergeWorkflowState,
     normalizeEditorAccount,
-    updateContentCreativeStatus,
+    updateContentProductionStatus,
     updateContentDeadline,
     updateContentEditor,
     updateContentResultLink,
@@ -16,7 +16,7 @@ import { INITIAL_CONTENTS, INITIAL_OPTIONS } from './fixtures';
 import {
     POSTED_STATUS_ID,
     applyContentEdit,
-    applyCreativeStatus,
+    applyProductionStatus,
     applyTalentUpdate,
     buildContentPayload,
     computeCompletion,
@@ -189,7 +189,7 @@ export function createKonten() {
             if (String(this.filters.search ?? '').trim() !== '') count += 1;
             if (this.filters.app !== 'all') count += 1;
             if (this.periodPreset !== 'this_month') count += 1;
-            if (this.filters.creativeStatus !== 'all') count += 1;
+            if (this.filters.productionStatus !== 'all') count += 1;
             if (this.filters.editorId !== 'all') count += 1;
             if (this.filters.divisionId !== 'all') count += 1;
             if (this.filters.deadline !== 'all') count += 1;
@@ -201,7 +201,7 @@ export function createKonten() {
         },
 
         get statusFilterLabel() {
-            return this.filters.creativeStatus === 'all' ? 'Semua' : this.creativeStatusObj(this.filters.creativeStatus).label;
+            return this.filters.productionStatus === 'all' ? 'Semua' : this.productionStatusObj(this.filters.productionStatus).label;
         },
 
         get editorFilterLabel() {
@@ -254,9 +254,9 @@ export function createKonten() {
                 if (byType[item.type] !== undefined) {
                     byType[item.type] += 1;
                 }
-                if (item.creative_status === 'creative:7') {
+                if (item.production_status === 'creative:7') {
                     published += 1;
-                } else if (item.creative_status === 'creative:5') {
+                } else if (item.production_status === 'creative:5') {
                     revision += 1;
                 } else {
                     inProgress += 1;
@@ -403,7 +403,7 @@ export function createKonten() {
             }
             return mergeWorkflowState(content, workflowData, {
                 editors: this.options.editors,
-                creativeStatuses: this.options.creativeStatuses,
+                productionStatuses: this.options.productionStatuses,
             });
         },
 
@@ -569,19 +569,19 @@ export function createKonten() {
             );
         },
 
-        async updateContentCreativeStatus(contentId, statusId) {
+        async updateContentProductionStatus(contentId, statusId) {
             const content = this.contents.find((item) => item.id === contentId);
             this.closeMenus();
             if (!content || content.archived || this.workflowState === 'saving') {
                 return;
             }
-            const statusObj = this.options.creativeStatuses.find((st) => st.id === statusId);
+            const statusObj = this.options.productionStatuses.find((st) => st.id === statusId);
             if (!statusObj) {
                 this.workflowState = 'error';
                 this.workflowError = 'Nilai Status Produksi tidak valid.';
                 return;
             }
-            if (statusId === content.creative_status) {
+            if (statusId === content.production_status) {
                 return;
             }
             // Worksheet/Detail have no date picker: entering Posted stamps today's WIB date, editable later in Edit Konten.
@@ -589,7 +589,7 @@ export function createKonten() {
             const today = getTodayWibDate();
             if (!this.isBackendContent(content)) {
                 const idx = this.contents.indexOf(content);
-                const updated = applyCreativeStatus(content, statusId, this.options.creativeStatuses);
+                const updated = applyProductionStatus(content, statusId, this.options.productionStatuses);
                 this.contents[idx] = isPosted ? { ...updated, published_date: today } : updated;
                 if (isPosted) {
                     this.openPostedInfo(contentId, today);
@@ -600,7 +600,7 @@ export function createKonten() {
             }
             const result = await this.runWorkflowMutation(
                 contentId,
-                () => updateContentCreativeStatus(contentId, { status: statusId, publishedDate: today }),
+                () => updateContentProductionStatus(contentId, { status: statusId, publishedDate: today }),
                 {
                     // The Posted notice dialog replaces the toast.
                     title: isPosted ? null : 'Status Produksi diperbarui',
@@ -613,9 +613,9 @@ export function createKonten() {
             }
         },
 
-        updateCreativeStatus(statusId) {
+        updateProductionStatus(statusId) {
             if (this.selectedId !== null) {
-                return this.updateContentCreativeStatus(this.selectedId, statusId);
+                return this.updateContentProductionStatus(this.selectedId, statusId);
             }
         },
 
@@ -888,7 +888,7 @@ export function createKonten() {
                 upload_date: 'Perubahan Deadline',
                 pic_account_id: 'Penugasan PIC Produksi',
                 link: 'Link Hasil',
-                creative_status: 'Status Produksi',
+                production_status: 'Status Produksi',
                 published_date: 'Tanggal Tayang',
             };
             return labels[ev.field] ?? ev.field;
@@ -923,9 +923,9 @@ export function createKonten() {
             this.form[field] = value;
             this.markDirty();
             delete this.formErrors[field];
-            if (field === 'creative_status' && value === POSTED_STATUS_ID && previousValue !== POSTED_STATUS_ID) {
+            if (field === 'production_status' && value === POSTED_STATUS_ID && previousValue !== POSTED_STATUS_ID) {
                 // Entering Posted stamps today (WIB); going back to a stored Posted restores its saved date.
-                this.form.published_date = this.form.original_creative_status === POSTED_STATUS_ID
+                this.form.published_date = this.form.original_production_status === POSTED_STATUS_ID
                     ? (this.form.original_published_date || getTodayWibDate())
                     : getTodayWibDate();
                 delete this.formErrors.published_date;
@@ -935,7 +935,7 @@ export function createKonten() {
 
         // The date stays editable for as long as the content is Posted, not only when it first becomes Posted.
         get formNeedsPublishedDate() {
-            return this.form.mode === 'edit' && this.form.creative_status === POSTED_STATUS_ID;
+            return this.form.mode === 'edit' && this.form.production_status === POSTED_STATUS_ID;
         },
 
         openDeadlinePicker(menuName = 'form-deadline') {
@@ -1144,18 +1144,18 @@ export function createKonten() {
                     const talentStatusChanged = nextTalentStatus !== (previous.talent_status || null);
                     const nextLink = String(this.form.link ?? '').trim();
                     const linkChanged = Boolean(nextLink && nextLink !== String(previous.link ?? '').trim());
-                    const nextStatus = this.form.creative_status;
-                    const statusChanged = nextStatus !== previous.creative_status;
+                    const nextStatus = this.form.production_status;
+                    const statusChanged = nextStatus !== previous.production_status;
                     // Already Posted: a corrected date is sent as Posted again (backend logs only the published_date event).
                     const publishedDateChanged = nextStatus === POSTED_STATUS_ID
                         && !statusChanged
                         && (this.form.published_date || '') !== (previous.published_date || '');
-                    const statusRequest = () => updateContentCreativeStatus(previous.id, {
+                    const statusRequest = () => updateContentProductionStatus(previous.id, {
                         status: nextStatus,
                         publishedDate: this.form.published_date,
                     });
                     // PIC is locked while Posted: leave Posted before changing PIC, and enter Posted only after it.
-                    const leavesPosted = statusChanged && previous.creative_status === POSTED_STATUS_ID;
+                    const leavesPosted = statusChanged && previous.production_status === POSTED_STATUS_ID;
 
                     // Each request runs only if the previous one succeeded; a failure stops before later writes.
                     try {
@@ -1181,7 +1181,7 @@ export function createKonten() {
                     } catch (error) {
                         const info = describeCreateKontenError(error, 'Gagal menyimpan perubahan kontrol produksi. Silakan coba lagi.');
                         this.saving = false;
-                        const fieldKeys = ['editor_account_id', 'talent_name', 'talent_status', 'link', 'creative_status', 'published_date'];
+                        const fieldKeys = ['editor_account_id', 'talent_name', 'talent_status', 'link', 'production_status', 'published_date'];
                         this.formErrors = {
                             ...this.formErrors,
                             ...Object.fromEntries(fieldKeys.filter((key) => info.fields[key]).map((key) => [key, info.fields[key]])),
@@ -1242,7 +1242,7 @@ export function createKonten() {
                 }
 
                 let nextContent = editResult.content;
-                if (!this.isBackendContent(previous) && nextContent.creative_status === POSTED_STATUS_ID) {
+                if (!this.isBackendContent(previous) && nextContent.production_status === POSTED_STATUS_ID) {
                     nextContent = { ...nextContent, published_date: this.form.published_date };
                 }
                 if (workflowData) {
@@ -1281,7 +1281,7 @@ export function createKonten() {
                     created_date: '2026-11-30',
                     deadline_state: payload.upload_date ? 'upcoming' : 'none',
                     deadline_note: payload.upload_date ? 'Terjadwal' : 'Belum ditetapkan',
-                    creative_status: 'creative:1',
+                    production_status: 'creative:1',
                     editor_account_id: null,
                     link: null,
                     link_at: null,
@@ -1313,8 +1313,8 @@ export function createKonten() {
             return this.options[group]?.find((opt) => opt.id === id)?.label ?? fallback;
         },
 
-        creativeStatusObj(id) {
-            return this.options.creativeStatuses.find((opt) => opt.id === id) ?? { label: '-', stage: 1, semantic: 'neutral' };
+        productionStatusObj(id) {
+            return this.options.productionStatuses.find((opt) => opt.id === id) ?? { label: '-', stage: 1, semantic: 'neutral' };
         },
 
         editorObj(id) {

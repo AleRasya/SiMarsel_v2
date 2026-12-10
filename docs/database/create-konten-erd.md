@@ -58,7 +58,7 @@ Modul Create Konten dibangun dari awal (greenfield) dengan pusat data langsung d
 - `production_start_date` `date` NULL (tanggal rencana mulai produksi, opsional)
 - `talent_status` `varchar(64)` NULL, FK -> `options(id)` `RESTRICT`
 - `talent_name` `varchar(64)` NULL, FK -> `options(id)` `RESTRICT` (model/on-camera, bukan akun)
-- `creative_status` `varchar(64)` NOT NULL, FK -> `options(id)` `RESTRICT` (UI label: Status Produksi)
+- `production_status` `varchar(64)` NOT NULL, FK -> `options(id)` `RESTRICT` (UI label: Status Produksi)
 - `priority` `varchar(64)` NOT NULL default `'priority:1'` (relasi logis ke `options(id)` `key='priority'`, tanpa FK)
 - `link` `text` NULL (satu Link Hasil per konten)
 - `notes` `text` NULL
@@ -72,7 +72,7 @@ Modul Create Konten dibangun dari awal (greenfield) dengan pusat data langsung d
 - `revision` `int unsigned` NOT NULL default `1`
 - `created_at`, `updated_at` `timestamp` NULL
 - Unique: `(type, type_no)` (`contents_type_no_unique`)
-- Index: `upload_date`, `created_date`, `(app, type, archived)`, `(pic_account_id, archived)`, `(pic_division_id, archived)`, `(creative_status, archived)`
+- Index: `upload_date`, `created_date`, `(app, type, archived)`, `(pic_account_id, archived)`, `(pic_division_id, archived)`, `(production_status, archived)`
 
 #### `events`
 - `id` `bigint unsigned` PK auto_increment
@@ -172,9 +172,9 @@ Modul Create Konten dibangun dari awal (greenfield) dengan pusat data langsung d
 |---|---|---|
 | `SAV-10` / `SAV-35` (Integrasi akun & master Apps) | Seluruh FK akun -> `accounts.id` (`bigint unsigned`, `RESTRICT`); master Apps -> `options(key='app')` | Terverifikasi desain; pendekatan greenfield disetujui, siap implementasi migration |
 | `SAV-11` / `SAV-51` (Worksheet & 3 tipe konten) | `contents` (`type`, `type_no`, `sheet`, `options` FK), `CreativeDeskOptionSeeder` | Terverifikasi desain |
-| `SAV-12` / `SAV-39` (PIC Produksi, divisi, Talent, 1 Link Hasil, Status Produksi) | `contents.pic_account_id` -> `accounts.id` (+ `divisions`), `contents.talent_name` -> `options(key='talentName')`, `contents.link`, `contents.creative_status` | Terverifikasi desain |
+| `SAV-12` / `SAV-39` (PIC Produksi, divisi, Talent, 1 Link Hasil, Status Produksi) | `contents.pic_account_id` -> `accounts.id` (+ `divisions`), `contents.talent_name` -> `options(key='talentName')`, `contents.link`, `contents.production_status` | Terverifikasi desain |
 | `SAV-13` / `SAV-42` / `SAV-43` (Deadline reason & History integrity) | `contents.upload_date` nullable, `events.reason` nullable, `events.content_id` `ON DELETE RESTRICT`, `events.user_id` `RESTRICT`, `contents.archived` | Terverifikasi desain |
-| `SAV-14` / `SAV-45` (Filter konsisten Dashboard-Worksheet) | Index `contents(app, type, archived)`, `(pic_account_id, archived)`, `(creative_status, archived)`, `upload_date`, `created_date` | Terverifikasi desain |
+| `SAV-14` / `SAV-45` (Filter konsisten Dashboard-Worksheet) | Index `contents(app, type, archived)`, `(pic_account_id, archived)`, `(production_status, archived)`, `upload_date`, `created_date` | Terverifikasi desain |
 | `SAV-3` / `SAV-15` PR #151 (`GAP-01`..`GAP-07`) | Seluruh 5 tabel Dashboard (`options`, `contents`, `kpis`, `calendar_plans`, `events`), `pic_account_id`, `events.reason`, `RESTRICT` FK, `Asia/Jakarta` datetime | Selaras 100% dengan `CreativeDeskDashboardDataValidator` |
 
 ## 5. Penyelarasan Model Eloquent, Relasi & Query Worksheet (`SAV-10` / `SAV-36`)
@@ -186,13 +186,13 @@ Fondasi model Eloquent untuk modul Create Konten diimplementasikan pada tiga tab
 | Model | Tabel | Konfigurasi Khusus | Relasi (Kolom -> Tujuan) | Scope Dasar |
 |---|---|---|---|---|
 | `App\Models\Option` | `options` | PK string non-incrementing (`id`), cast `sort` (`integer`), `archived` (`boolean`) | - | `forKey(string $key)`, `active()`, `archived(bool $archived = true)` |
-| `App\Models\Content` | `contents` | Cast `created_date`, `upload_date`, `production_start_date`, `published_date` (`date:Y-m-d`); `sheet` (`array`, JSON); `script_ready_at`, `talent_done_at`, `production_done_at`, `link_at` (`datetime`); `archived` (`boolean`); `type_no`, `revision` (`integer`) | `appOption` (`app` -> `Option`), `talentStatusOption` (`talent_status` -> `Option`), `talentNameOption` (`talent_name` -> `Option`), `creativeStatusOption` (`creative_status` -> `Option`), `marketingUser` (`marketing_user_id` -> `Account`), `pic` (`pic_account_id` -> `Account`), `picDivision` (`pic_division_id` -> `Division`), `publisher` (`published_by` -> `Account`), `events` (`hasMany` `ContentEvent`, urutan terbaru `at DESC, id DESC`) | `active()`, `archived(bool $archived = true)`, `withWorksheetRelations()`, `forWorksheet()` |
+| `App\Models\Content` | `contents` | Cast `created_date`, `upload_date`, `production_start_date`, `published_date` (`date:Y-m-d`); `sheet` (`array`, JSON); `script_ready_at`, `talent_done_at`, `production_done_at`, `link_at` (`datetime`); `archived` (`boolean`); `type_no`, `revision` (`integer`) | `appOption` (`app` -> `Option`), `talentStatusOption` (`talent_status` -> `Option`), `talentNameOption` (`talent_name` -> `Option`), `productionStatusOption` (`production_status` -> `Option`), `marketingUser` (`marketing_user_id` -> `Account`), `pic` (`pic_account_id` -> `Account`), `picDivision` (`pic_division_id` -> `Division`), `publisher` (`published_by` -> `Account`), `events` (`hasMany` `ContentEvent`, urutan terbaru `at DESC, id DESC`) | `active()`, `archived(bool $archived = true)`, `withWorksheetRelations()`, `forWorksheet()` |
 | `App\Models\ContentEvent` | `events` | `$table = 'events'`, `$timestamps = false` (tabel hanya punya kolom `at`), cast `at` (`datetime`) | `content` (`content_id` -> `Content`), `actor` (`user_id` -> `Account`) | - |
 
 ### 5.2 Asumsi Terkonfirmasi & Catatan Desain
 
 1. **Penamaan `ContentEvent`:** dipilih untuk menghindari bentrok dengan facade `Illuminate\Support\Facades\Event` dan membedakan dari `App\Models\CalendarEvent` (fitur jadwal terpisah).
-2. **Penamaan relasi `Option` (`*Option`) dan `publisher`:** menghindari konflik nama atribut dan mencegah `toArray()` menimpa nilai kolom FK mentah (`app`, `talent_status`, `talent_name`, `creative_status`, `published_by`).
+2. **Penamaan relasi `Option` (`*Option`) dan `publisher`:** menghindari konflik nama atribut dan mencegah `toArray()` menimpa nilai kolom FK mentah (`app`, `talent_status`, `talent_name`, `production_status`, `published_by`).
 3. **Referensi akun terverifikasi:** hanya kolom yang memiliki FK langsung ke `accounts.id` di migration (`marketing_user_id`, `pic_account_id`, `published_by`, `events.user_id`) yang dipetakan ke `Account`. Kolom `talent_name` dipetakan ke `Option`, bukan `Account`.
 4. **Kolom `priority`:** dipertahankan sebagai string default `'priority:1'` tanpa relasi FK karena di schema `contents.priority` merupakan referensi logis tanpa foreign key.
 5. **Anti-duplikasi Worksheet:** `Content::forWorksheet()` memakai `where('archived', false)` dan Eloquent eager loading (`with(...)` via query `WHERE IN` terpisah) tanpa `JOIN`, sehingga jumlah baris konten tidak pernah terduplikasi meski satu konten memiliki banyak `events`.

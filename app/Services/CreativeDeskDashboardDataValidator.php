@@ -85,7 +85,7 @@ class CreativeDeskDashboardDataValidator
             'upload_date' => true,
             'talent_status' => true,
             'talent_name' => true,
-            'creative_status' => false,
+            'production_status' => false,
             'priority' => false,
             'link' => true,
             'notes' => true,
@@ -146,7 +146,7 @@ class CreativeDeskDashboardDataValidator
             [['created_date'], false],
             [['app', 'type', 'archived'], false],
             [['pic_account_id', 'archived'], false],
-            [['creative_status', 'archived'], false],
+            [['production_status', 'archived'], false],
         ],
         'kpis' => [
             [['user_id', 'kpi_type', 'app', 'type', 'work_date'], true],
@@ -175,7 +175,7 @@ class CreativeDeskDashboardDataValidator
             'app' => ['options', 'id', ['restrict', 'no action']],
             'talent_status' => ['options', 'id', ['restrict', 'no action']],
             'talent_name' => ['options', 'id', ['restrict', 'no action']],
-            'creative_status' => ['options', 'id', ['restrict', 'no action']],
+            'production_status' => ['options', 'id', ['restrict', 'no action']],
             'marketing_user_id' => ['accounts', 'id', ['restrict', 'no action']],
             'pic_account_id' => ['accounts', 'id', ['restrict', 'no action']],
             'published_by' => ['accounts', 'id', ['restrict', 'no action']],
@@ -198,7 +198,7 @@ class CreativeDeskDashboardDataValidator
         'app' => ['key' => 'app', 'nullable' => false],
         'talent_status' => ['key' => 'talent', 'nullable' => true],
         'talent_name' => ['key' => 'talentName', 'nullable' => true],
-        'creative_status' => ['key' => 'creative', 'nullable' => false],
+        'production_status' => ['key' => 'creative', 'nullable' => false],
         'priority' => ['key' => 'priority', 'nullable' => false],
     ];
 

@@ -58,7 +58,7 @@ Hasil pemeriksaan langsung pada `information_schema.REFERENTIAL_CONSTRAINTS` di 
 | `contents` | `app` | `options.id` | `RESTRICT` | Sesuai |
 | `contents` | `talent_status` | `options.id` | `RESTRICT` | Sesuai |
 | `contents` | `talent_name` | `options.id` | `RESTRICT` | Sesuai |
-| `contents` | `creative_status` | `options.id` | `RESTRICT` | Sesuai |
+| `contents` | `production_status` | `options.id` | `RESTRICT` | Sesuai |
 | `contents` | `marketing_user_id` | `accounts.id` | `RESTRICT` | Sesuai |
 | `contents` | `pic_account_id` | `accounts.id` | `RESTRICT` | Sesuai |
 | `contents` | `published_by` | `accounts.id` | `RESTRICT` | Sesuai |
@@ -80,7 +80,7 @@ Selain itu, validator memeriksa kecocokan domain `options.key` pada seluruh 6 ko
 ### 3.3 Index dan Unique Constraint (14 Index Dasar + Index `events_content_field_index`)
 
 - `options`: PK `(id)`, index `(key, archived, sort)`
-- `contents`: unique `(type, type_no)`, index `(upload_date)`, `(created_date)`, `(app, type, archived)`, `(pic_account_id, archived)`, `(creative_status, archived)`
+- `contents`: unique `(type, type_no)`, index `(upload_date)`, `(created_date)`, `(app, type, archived)`, `(pic_account_id, archived)`, `(production_status, archived)`
 - `kpis`: unique `(user_id, app, type, work_date)`, index `(app, type, work_date)`, `(upload_date)`
 - `calendar_plans`: PK `(app, type, date)`, index `(date)`
 - `events`: index `(content_id, at)` (`events_content_at_index`) dan index `(content_id, field)` (`events_content_field_index`, diterapkan lewat PR #171 `SAV-13 / SAV-42` dan diverifikasi wajib ada bersama kolom `events.reason` nullable pada cek `events_reason`).

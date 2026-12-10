@@ -50,7 +50,7 @@ class CreateKontenEventsIntegrityTest extends TestCase
             'upload_date' => null,
             'talent_status' => 'talent:1',
             'talent_name' => 'talentName:1',
-            'creative_status' => 'creative:1',
+            'production_status' => 'creative:1',
             'priority' => 'priority:1',
             'marketing_user_id' => $this->actor->id,
             'archived' => false,
