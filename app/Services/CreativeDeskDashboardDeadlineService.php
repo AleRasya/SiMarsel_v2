@@ -102,6 +102,22 @@ class CreativeDeskDashboardDeadlineService
     }
 
     /**
+     * Inclusive WIB date range of a deadline category; null means open-ended.
+     *
+     * @return array{0: ?string, 1: ?string}
+     */
+    public function categoryRange(string $category): array
+    {
+        $today = CarbonImmutable::now(CreativeDeskDashboardFilter::TIMEZONE)->startOfDay();
+
+        return match ($category) {
+            'upcoming' => [$today->addDay()->toDateString(), $today->addDays(self::UPCOMING_DAYS)->toDateString()],
+            'due_today' => [$today->toDateString(), $today->toDateString()],
+            default => [null, $today->subDay()->toDateString()],
+        };
+    }
+
+    /**
      * Effective inclusive date intersection between the active filter period and a category range.
      *
      * @return array{0: ?CarbonImmutable, 1: ?CarbonImmutable}

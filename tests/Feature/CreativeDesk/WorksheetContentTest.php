@@ -74,6 +74,17 @@ class WorksheetContentTest extends TestCase
         ]);
     }
 
+    /**
+     * @return array<string, int>
+     */
+    private function picPayload(): array
+    {
+        return [
+            'pic_division_id' => $this->creativeDivision->id,
+            'pic_account_id' => $this->picCreative->id,
+        ];
+    }
+
     public function test_guest_receives_401_on_all_worksheet_endpoints(): void
     {
         $content = Content::factory()->create();
@@ -360,6 +371,7 @@ class WorksheetContentTest extends TestCase
             'script_status' => 'script:1',
             'creative_status' => 'creative:1',
             'qc_status' => 'qc:1',
+            ...$this->picPayload(),
             'talent_status' => 'talent:1',
             'priority' => 'priority:2',
             'notes' => 'Catatan video',
@@ -388,6 +400,7 @@ class WorksheetContentTest extends TestCase
             'script_status' => 'script:1',
             'creative_status' => 'creative:1',
             'qc_status' => 'qc:1',
+            ...$this->picPayload(),
             'sheet' => [
                 'theme' => 'Infografis ringkas',
                 'slides' => [
@@ -411,6 +424,7 @@ class WorksheetContentTest extends TestCase
             'script_status' => 'script:1',
             'creative_status' => 'creative:1',
             'qc_status' => 'qc:1',
+            ...$this->picPayload(),
             'sheet' => [
                 'reference' => 'https://example.com/ref',
                 'visual_hook' => 'Jadwal terbaru',
@@ -445,7 +459,7 @@ class WorksheetContentTest extends TestCase
         // Missing required fields.
         $this->postJson(self::ENDPOINT, [])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['title', 'app', 'type', 'script_status', 'creative_status', 'qc_status']);
+            ->assertJsonValidationErrors(['title', 'app', 'type', 'pic_division_id', 'pic_account_id']);
 
         // Unknown type, archived options, duplicate (type, type_no).
         $this->postJson(self::ENDPOINT, [
@@ -493,15 +507,13 @@ class WorksheetContentTest extends TestCase
             'script_status' => 'script:1',
             'creative_status' => 'creative:1',
             'qc_status' => 'qc:1',
-            'pic_account_id' => $this->picCreative->id,
-            'pic_division_id' => $this->creativeDivision->id,
+            ...$this->picPayload(),
             'published_date' => '2026-12-01',
             'talent_name' => 'talentName:1',
             'link' => 'https://drive.google.com/file/d/x',
-            'upload_date' => '2026-12-20',
         ])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['pic_account_id', 'pic_division_id', 'published_date', 'talent_name', 'link', 'upload_date']);
+            ->assertJsonValidationErrors(['published_date', 'talent_name', 'link']);
 
         $this->assertSame(1, Content::count());
     }
@@ -639,6 +651,7 @@ class WorksheetContentTest extends TestCase
             'creative_status' => 'creative:1',
             'qc_status' => 'qc:1',
             'production_start_date' => '2026-12-20',
+            ...$this->picPayload(),
         ])
             ->assertCreated()
             ->assertJsonPath('data.production_start_date', '2026-12-20')
@@ -678,6 +691,7 @@ class WorksheetContentTest extends TestCase
                     'script_status' => 'script:1',
                     'creative_status' => $status,
                     'qc_status' => 'qc:1',
+                    ...$this->picPayload(),
                 ])
                 ->assertUnprocessable()
                 ->assertJsonValidationErrors(['creative_status']);
@@ -686,32 +700,197 @@ class WorksheetContentTest extends TestCase
         $this->assertSame(0, Content::count());
     }
 
-    public function test_store_follows_creative_status_authority_by_division_code(): void
+    public function test_store_allows_any_logged_in_account_and_still_blocks_guests(): void
     {
-        $payload = [
-            'title' => 'Konten Creative',
-            'app' => 'app:1',
-            'type' => 'Carousel',
-            'script_status' => 'script:1',
-            'creative_status' => 'creative:4',
-            'qc_status' => 'qc:1',
-        ];
-
-        // Creative may start a content up to QC.
-        $this->actingAs($this->picCreative)->postJson(self::ENDPOINT, $payload)->assertCreated();
-
-        // Other divisions cannot set Status Produksi, even when their display name says Marketing.
         $ops = Account::create([
             'role_id' => $this->user->role_id,
-            'division_id' => Division::create(['code_division' => 'OPS', 'name' => 'Marketing Ops'])->id,
+            'division_id' => Division::create(['code_division' => 'OPS', 'name' => 'Operasional'])->id,
             'fullname' => 'Ops Staff',
             'username' => 'ops.staff',
             'password' => 'Secret123!',
             'is_active' => true,
         ]);
+        $payload = [
+            'title' => 'Konten Ops',
+            'app' => 'app:1',
+            'type' => 'Carousel',
+            ...$this->picPayload(),
+        ];
 
-        $this->actingAs($ops)->postJson(self::ENDPOINT, [...$payload, 'title' => 'Konten OPS'])->assertForbidden();
+        $this->postJson(self::ENDPOINT, $payload)->assertUnauthorized();
+        $this->actingAs($ops)->postJson(self::ENDPOINT, $payload)->assertCreated();
+        $this->actingAs($this->picCreative)->postJson(self::ENDPOINT, [...$payload, 'title' => 'Konten Creative'])->assertCreated();
+    }
 
-        $this->assertSame(1, Content::count());
+    public function test_store_defaults_initial_statuses_by_master_semantic_and_still_blocks_ready_and_posted(): void
+    {
+        $this->actingAs($this->user);
+        $base = ['title' => 'Default Status', 'app' => 'app:1', ...$this->picPayload()];
+
+        $video = $this->postJson(self::ENDPOINT, [...$base, 'type' => 'Video'])
+            ->assertCreated()
+            ->assertJsonPath('data.creative_status', 'creative:1')
+            ->assertJsonPath('data.talent_status', 'talent:1')
+            ->json('data');
+        $this->assertSame('script:1', $video['script_status']);
+        $this->assertSame('qc:1', $video['qc_status']);
+
+        // Eksekusi only exists for Video.
+        $this->postJson(self::ENDPOINT, [...$base, 'type' => 'Carousel'])
+            ->assertCreated()
+            ->assertJsonPath('data.creative_status', 'creative:1')
+            ->assertJsonPath('data.talent_status', null);
+
+        // Defaults come from the master semantic, not a fixed ID.
+        Option::where('id', 'creative:1')->update(['archived' => true]);
+        Option::where('id', 'creative:2')->update(['semantic' => 'Script']);
+        $this->postJson(self::ENDPOINT, [...$base, 'type' => 'Singlepost'])
+            ->assertCreated()
+            ->assertJsonPath('data.creative_status', 'creative:2');
+
+        $this->postJson(self::ENDPOINT, [...$base, 'type' => 'Video', 'creative_status' => 'creative:7'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['creative_status']);
+
+        $this->postJson(self::ENDPOINT, [...$base, 'type' => 'Carousel', 'talent_status' => 'talent:1'])
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.talent_status.0', 'Eksekusi hanya berlaku untuk konten bertipe Video.');
+    }
+
+    public function test_store_requires_pic_like_pic_endpoint_and_records_assignment_and_first_deadline(): void
+    {
+        $payload = ['title' => 'Konten PIC', 'app' => 'app:1', 'type' => 'Video'];
+        $inactive = Account::create([
+            'role_id' => $this->user->role_id,
+            'division_id' => $this->creativeDivision->id,
+            'fullname' => 'Akun Nonaktif',
+            'username' => 'inactive.crt',
+            'password' => 'Secret123!',
+            'is_active' => false,
+        ]);
+        $other = Division::create(['code_division' => 'OPS', 'name' => 'Operasional']);
+
+        $this->actingAs($this->user);
+
+        $this->postJson(self::ENDPOINT, $payload)
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['pic_division_id', 'pic_account_id']);
+        $this->postJson(self::ENDPOINT, [...$payload, 'pic_division_id' => $this->creativeDivision->id, 'pic_account_id' => $inactive->id])
+            ->assertUnprocessable()->assertJsonValidationErrors(['pic_account_id']);
+        $this->postJson(self::ENDPOINT, [...$payload, 'pic_division_id' => $this->marketingDivision->id, 'pic_account_id' => $this->picCreative->id])
+            ->assertUnprocessable()->assertJsonValidationErrors(['pic_account_id']);
+        $this->postJson(self::ENDPOINT, [...$payload, 'pic_division_id' => $other->id, 'pic_account_id' => $this->picCreative->id])
+            ->assertUnprocessable()->assertJsonValidationErrors(['pic_division_id']);
+        $this->postJson(self::ENDPOINT, [...$payload, ...$this->picPayload(), 'upload_date' => '20-12-2026'])
+            ->assertUnprocessable()->assertJsonValidationErrors(['upload_date']);
+
+        $this->assertSame(0, Content::count());
+        $this->assertSame(0, ContentEvent::count());
+
+        $response = $this->postJson(self::ENDPOINT, [...$payload, ...$this->picPayload(), 'upload_date' => '2026-12-20'])
+            ->assertCreated()
+            ->assertJsonPath('data.pic_account_id', $this->picCreative->id)
+            ->assertJsonPath('data.pic_division_id', $this->creativeDivision->id)
+            ->assertJsonPath('data.pic.fullname', 'Dimas Creative')
+            ->assertJsonPath('data.upload_date', '2026-12-20')
+            ->assertJsonCount(1, 'data.assignment_history')
+            ->assertJsonPath('data.assignment_history.0.from_value', null)
+            ->assertJsonPath('data.assignment_history.0.to_value', (string) $this->picCreative->id)
+            ->assertJsonPath('data.assignment_history.0.user_id', $this->user->id)
+            ->assertJsonCount(1, 'data.deadline_history')
+            ->assertJsonPath('data.deadline_history.0.from_value', null)
+            ->assertJsonPath('data.deadline_history.0.to_value', '2026-12-20')
+            ->assertJsonPath('data.deadline_history.0.reason', null);
+
+        // Without upload_date the content has no deadline event.
+        $this->postJson(self::ENDPOINT, [...$payload, ...$this->picPayload()])
+            ->assertCreated()
+            ->assertJsonPath('data.upload_date', null)
+            ->assertJsonCount(0, 'data.deadline_history');
+        $this->assertSame(1, ContentEvent::where('content_id', $response->json('data.id'))->where('field', 'upload_date')->count());
+    }
+
+    public function test_store_auto_numbers_type_no_per_type_and_rejects_taken_numbers(): void
+    {
+        Content::factory()->create(['type' => 'Video', 'type_no' => 13]);
+        $this->actingAs($this->user);
+        $base = ['title' => 'Nomor Otomatis', 'app' => 'app:1', ...$this->picPayload()];
+
+        $this->postJson(self::ENDPOINT, [...$base, 'type' => 'Video'])->assertCreated()->assertJsonPath('data.type_no', 14);
+        $this->postJson(self::ENDPOINT, [...$base, 'type' => 'Video'])->assertCreated()->assertJsonPath('data.type_no', 15);
+        $this->postJson(self::ENDPOINT, [...$base, 'type' => 'Carousel'])->assertCreated()->assertJsonPath('data.type_no', 1);
+        $this->postJson(self::ENDPOINT, [...$base, 'type' => 'Video', 'type_no' => 40])->assertCreated()->assertJsonPath('data.type_no', 40);
+        $this->postJson(self::ENDPOINT, [...$base, 'type' => 'Video'])->assertCreated()->assertJsonPath('data.type_no', 41);
+        $this->postJson(self::ENDPOINT, [...$base, 'type' => 'Video', 'type_no' => 40])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['type_no']);
+
+        $numbers = Content::where('type', 'Video')->pluck('type_no');
+        $this->assertSame($numbers->count(), $numbers->unique()->count());
+    }
+
+    public function test_index_accepts_dashboard_deadline_and_queue_group_links_that_match_dashboard_counts(): void
+    {
+        // Today is 2026-12-07 (frozen in setUp).
+        $make = fn (string $title, ?string $uploadDate, string $status, array $extra = []) => Content::factory()->create([
+            'title' => $title,
+            'upload_date' => $uploadDate,
+            'creative_status' => $status,
+            'created_date' => '2026-12-01',
+            ...$extra,
+        ]);
+        $make('Telat lama', '2026-11-20', 'creative:3');
+        $make('Telat kemarin', '2026-12-06', 'creative:4');
+        $make('Tayang telat', '2026-12-02', 'creative:7');
+        $make('Arsip telat', '2026-12-03', 'creative:3', ['archived' => true]);
+        $make('Hari ini', '2026-12-07', 'creative:2');
+        $make('Hari ini tayang', '2026-12-07', 'creative:7');
+        $make('Besok', '2026-12-08', 'creative:1');
+        $make('Lusa revisi', '2026-12-09', 'creative:5');
+        $make('Jauh', '2026-12-30', 'creative:1');
+        $make('Tanpa deadline', null, 'creative:3');
+        $make('Siap upload', '2026-12-15', 'creative:6');
+
+        $this->actingAs($this->user);
+        $titles = fn (string $query) => collect($this->getJson(self::ENDPOINT.'?'.$query)->assertOk()->json('data'))->pluck('title')->sort()->values()->all();
+
+        // Overdue is open-ended backwards: date_to alone is valid and Posted/archived/today are excluded.
+        $this->assertSame(['Telat kemarin', 'Telat lama'], $titles('deadline=overdue&date_to=2026-12-06'));
+        $this->assertSame(['Telat kemarin', 'Telat lama'], $titles('deadline=overdue&date_from=2026-11-01&date_to=2026-12-31'));
+        $this->assertSame(['Telat kemarin'], $titles('deadline=overdue&date_from=2026-12-01&date_to=2026-12-06'));
+        $this->assertSame(['Hari ini'], $titles('deadline=due_today&date_from=2026-12-07&date_to=2026-12-07'));
+        $this->assertSame(['Besok', 'Lusa revisi'], $titles('deadline=upcoming&date_from=2026-12-08&date_to=2026-12-10'));
+        $this->assertSame(['Besok', 'Lusa revisi'], $titles('deadline=upcoming'));
+
+        // queue_group follows the Production Queue grouping (upload_date period, created_date fallback, Posted excluded).
+        $this->assertSame(['Besok', 'Jauh'], $titles('queue_group=script&date_from=2026-12-01&date_to=2026-12-31'));
+        $this->assertSame(['Hari ini', 'Tanpa deadline'], $titles('queue_group=editing&date_from=2026-12-01&date_to=2026-12-31'));
+        $this->assertSame(['Telat kemarin'], $titles('queue_group=qc&date_from=2026-12-01&date_to=2026-12-31'));
+        $this->assertSame(['Lusa revisi'], $titles('queue_group=revision&date_from=2026-12-01&date_to=2026-12-31'));
+        $this->assertSame(['Siap upload'], $titles('queue_group=upload&date_from=2026-12-01&date_to=2026-12-31'));
+
+        // Without deadline or queue_group the period stays created_date.
+        $this->assertCount(10, $titles('date_from=2026-12-01&date_to=2026-12-01'));
+        $this->assertSame([], $titles('date_from=2026-12-02&date_to=2026-12-31'));
+
+        $this->getJson(self::ENDPOINT.'?deadline=overdue&queue_group=qc')->assertUnprocessable()->assertJsonValidationErrors(['queue_group']);
+        $this->getJson(self::ENDPOINT.'?deadline=soon')->assertUnprocessable()->assertJsonValidationErrors(['deadline']);
+        $this->getJson(self::ENDPOINT.'?queue_group=ready')->assertUnprocessable()->assertJsonValidationErrors(['queue_group']);
+        $this->getJson(self::ENDPOINT.'?deadline=due_today&date_to=2026-12-07')->assertUnprocessable()->assertJsonValidationErrors(['date_from']);
+
+        // Counts match the Dashboard indicators for the same filter.
+        $dashboard = $this->getJson('/api/creative-desk/dashboard/deadlines?date_from=2026-12-01&date_to=2026-12-31')->assertOk()->json('data.categories');
+        foreach ($dashboard as $category) {
+            $query = 'deadline='.$category['key'].'&date_to='.$category['deadline_to'];
+            if ($category['deadline_from'] !== null) {
+                $query .= '&date_from='.$category['deadline_from'];
+            }
+            $this->assertCount($category['count'], $titles($query), "deadline {$category['key']}");
+        }
+
+        $queue = $this->getJson('/api/creative-desk/dashboard/production-queue?date_from=2026-12-01&date_to=2026-12-31')->assertOk()->json('data.groups');
+        foreach ($queue as $group) {
+            $this->assertCount($group['count'], $titles('queue_group='.$group['key'].'&date_from=2026-12-01&date_to=2026-12-31'), "queue {$group['key']}");
+        }
     }
 }

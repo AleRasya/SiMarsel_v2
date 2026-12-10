@@ -9,6 +9,19 @@ class CreativeDeskDashboardProductionQueueService
 {
     private const EXCLUDED_GROUP = '__excluded__';
 
+    /**
+     * Status Produksi semantics per queue group; shared with the Worksheet queue_group filter.
+     *
+     * @var array<string, list<string>>
+     */
+    public const GROUP_SEMANTICS = [
+        'script' => ['Script'],
+        'editing' => ['Shooting', 'Editing'],
+        'qc' => ['QC'],
+        'revision' => ['Revision'],
+        'upload' => ['Ready'],
+    ];
+
     public function __construct(private CreativeDeskDashboardRepository $repository) {}
 
     /**
@@ -76,7 +89,7 @@ class CreativeDeskDashboardProductionQueueService
                     'label' => 'Script',
                     'count' => $counts['script'],
                     'criteria' => [
-                        'creative_semantic' => ['Script'],
+                        'creative_semantic' => self::GROUP_SEMANTICS['script'],
                     ],
                 ],
                 [
@@ -84,7 +97,7 @@ class CreativeDeskDashboardProductionQueueService
                     'label' => 'Editing',
                     'count' => $counts['editing'],
                     'criteria' => [
-                        'creative_semantic' => ['Shooting', 'Editing'],
+                        'creative_semantic' => self::GROUP_SEMANTICS['editing'],
                     ],
                 ],
                 [
@@ -92,7 +105,7 @@ class CreativeDeskDashboardProductionQueueService
                     'label' => 'QC',
                     'count' => $counts['qc'],
                     'criteria' => [
-                        'creative_semantic' => ['QC'],
+                        'creative_semantic' => self::GROUP_SEMANTICS['qc'],
                     ],
                 ],
                 [
@@ -100,7 +113,7 @@ class CreativeDeskDashboardProductionQueueService
                     'label' => 'Revision',
                     'count' => $counts['revision'],
                     'criteria' => [
-                        'creative_semantic' => ['Revision'],
+                        'creative_semantic' => self::GROUP_SEMANTICS['revision'],
                     ],
                 ],
                 [
@@ -108,7 +121,7 @@ class CreativeDeskDashboardProductionQueueService
                     'label' => 'Ready',
                     'count' => $counts['upload'],
                     'criteria' => [
-                        'creative_semantic' => ['Ready'],
+                        'creative_semantic' => self::GROUP_SEMANTICS['upload'],
                     ],
                 ],
             ],
@@ -120,14 +133,31 @@ class CreativeDeskDashboardProductionQueueService
      */
     private function classify(?string $creativeSemantic): ?string
     {
-        return match ($creativeSemantic) {
-            'Script' => 'script',
-            'Shooting', 'Editing' => 'editing',
-            'QC' => 'qc',
-            'Revision' => 'revision',
-            'Ready' => 'upload',
-            'Posted' => self::EXCLUDED_GROUP,
-            default => null,
-        };
+        if ($creativeSemantic === 'Posted') {
+            return self::EXCLUDED_GROUP;
+        }
+
+        foreach (self::GROUP_SEMANTICS as $group => $semantics) {
+            if (in_array($creativeSemantic, $semantics, true)) {
+                return $group;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Status Produksi option IDs that belong to a queue group, resolved by semantic (no hardcoded IDs).
+     *
+     * @return list<string>
+     */
+    public function statusOptionIdsForGroup(string $group): array
+    {
+        $semantics = $this->repository->workflowOptionSemantics()[CreativeDeskDashboardFilter::OPTION_KEY_STATUS];
+
+        return array_keys(array_filter(
+            $semantics,
+            fn (string $semantic) => in_array($semantic, self::GROUP_SEMANTICS[$group], true),
+        ));
     }
 }

@@ -3,6 +3,9 @@
 namespace App\Http\Requests\CreativeDesk;
 
 use App\Http\Requests\CreativeDesk\Concerns\ValidatesWorksheetSheet;
+use App\Models\Account;
+use App\Models\Division;
+use App\Services\ContentWorkflowService;
 use App\Support\CreativeDeskDashboardFilter;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -37,9 +40,13 @@ class StoreWorksheetContentRequest extends FormRequest
             ],
             'created_date' => ['nullable', 'string', 'regex:/^\d{4}-\d{2}-\d{2}$/', 'date_format:Y-m-d'],
             'production_start_date' => ['nullable', 'string', 'regex:/^\d{4}-\d{2}-\d{2}$/', 'date_format:Y-m-d'],
-            'script_status' => ['required', 'string', 'max:64'],
-            'creative_status' => ['required', 'string', 'max:64'],
-            'qc_status' => ['required', 'string', 'max:64'],
+            // Statuses default in the service (Status Produksi = Skrip, Eksekusi = Menunggu); script/qc are being removed.
+            'script_status' => ['nullable', 'string', 'max:64'],
+            'creative_status' => ['nullable', 'string', 'max:64'],
+            'qc_status' => ['nullable', 'string', 'max:64'],
+            'pic_division_id' => ['required', 'integer', 'min:1'],
+            'pic_account_id' => ['required', 'integer', 'min:1'],
+            'upload_date' => ['nullable', 'string', 'regex:/^\d{4}-\d{2}-\d{2}$/', 'date_format:Y-m-d'],
             'talent_status' => ['nullable', 'string', 'max:64'],
             'priority' => ['nullable', 'string', 'max:64'],
             'notes' => ['nullable', 'string', 'max:10000'],
@@ -49,26 +56,29 @@ class StoreWorksheetContentRequest extends FormRequest
         return $rules;
     }
 
-    public function after(): array
+    public function after(ContentWorkflowService $workflowService): array
     {
         return [
-            function (Validator $validator): void {
+            function (Validator $validator) use ($workflowService): void {
                 $this->rejectDedicatedEndpointFields($validator, [
-                    'pic_account_id',
-                    'pic_division_id',
                     'published_date',
                     'talent_name',
                     'link',
                     'link_at',
-                    'upload_date',
                 ]);
 
                 $type = is_string($this->input('type')) ? $this->input('type') : null;
 
                 $this->validateActiveOption($validator, 'app', 'app', 'Apps');
-                $this->validateActiveOption($validator, 'script_status', 'script', 'Status Skrip');
-                $this->validateActiveOption($validator, 'creative_status', 'creative', 'Status Produksi');
-                $this->validateActiveOption($validator, 'qc_status', 'qc', 'Status QC');
+                foreach ([
+                    ['script_status', 'script', 'Status Skrip'],
+                    ['creative_status', 'creative', 'Status Produksi'],
+                    ['qc_status', 'qc', 'Status QC'],
+                ] as [$field, $key, $label]) {
+                    if ($this->filled($field)) {
+                        $this->validateActiveOption($validator, $field, $key, $label);
+                    }
+                }
 
                 if ($this->filled('priority')) {
                     $this->validateActiveOption($validator, 'priority', 'priority', 'Prioritas');
@@ -77,12 +87,13 @@ class StoreWorksheetContentRequest extends FormRequest
                 if ($type !== null && $type !== 'Video' && $this->input('talent_status') !== null) {
                     $validator->errors()->add(
                         'talent_status',
-                        'Status Take hanya berlaku untuk konten bertipe Video.',
+                        'Eksekusi hanya berlaku untuk konten bertipe Video.',
                     );
                 } elseif ($type === 'Video' && $this->input('talent_status') !== null) {
-                    $this->validateActiveOption($validator, 'talent_status', 'talent', 'Status Take');
+                    $this->validateActiveOption($validator, 'talent_status', 'talent', 'Eksekusi');
                 }
 
+                $this->validatePic($validator, $workflowService);
                 $this->validateSheetKeysForType($validator, $type);
             },
         ];
@@ -105,10 +116,50 @@ class StoreWorksheetContentRequest extends FormRequest
             'created_date.date_format' => 'Tanggal buat harus berformat YYYY-MM-DD.',
             'production_start_date.regex' => 'Tanggal rencana mulai produksi harus berformat YYYY-MM-DD.',
             'production_start_date.date_format' => 'Tanggal rencana mulai produksi harus berformat YYYY-MM-DD.',
-            'script_status.required' => 'Status Skrip wajib diisi.',
-            'creative_status.required' => 'Status Produksi wajib diisi.',
-            'qc_status.required' => 'Status QC wajib diisi.',
+            'pic_division_id.required' => 'Divisi PIC wajib dipilih.',
+            'pic_division_id.integer' => 'ID divisi PIC tidak valid.',
+            'pic_division_id.min' => 'ID divisi PIC tidak valid.',
+            'pic_account_id.required' => 'PIC Produksi wajib dipilih.',
+            'pic_account_id.integer' => 'ID PIC Produksi tidak valid.',
+            'pic_account_id.min' => 'ID PIC Produksi tidak valid.',
+            'upload_date.regex' => 'Deadline harus berformat YYYY-MM-DD.',
+            'upload_date.date_format' => 'Deadline harus berformat YYYY-MM-DD.',
             'sheet.array' => 'Struktur sheet harus berupa objek JSON yang valid.',
         ];
+    }
+
+    /**
+     * Same eligibility as PATCH /pic: Marketing or Creative division, active account, account in the chosen division.
+     */
+    private function validatePic(Validator $validator, ContentWorkflowService $workflowService): void
+    {
+        $errors = $validator->errors();
+        $division = null;
+
+        if (! $errors->has('pic_division_id')) {
+            $division = Division::query()->find((int) $this->input('pic_division_id'));
+
+            if ($division === null) {
+                $errors->add('pic_division_id', 'Divisi PIC tidak ditemukan.');
+            } elseif (! $workflowService->isEligiblePicDivision($division)) {
+                $errors->add('pic_division_id', 'Divisi PIC harus berasal dari divisi Marketing atau Creative.');
+            }
+        }
+
+        if ($errors->has('pic_account_id')) {
+            return;
+        }
+
+        $account = Account::query()->with('division')->find((int) $this->input('pic_account_id'));
+
+        if ($account === null) {
+            $errors->add('pic_account_id', 'Akun PIC Produksi tidak ditemukan.');
+        } elseif (! $account->is_active) {
+            $errors->add('pic_account_id', 'Akun PIC Produksi tidak aktif dan tidak dapat ditugaskan.');
+        } elseif (! $workflowService->isEligiblePicAccount($account)) {
+            $errors->add('pic_account_id', 'Akun PIC Produksi harus berasal dari divisi Marketing atau Creative.');
+        } elseif ($division !== null && ! $errors->has('pic_division_id') && $account->division_id !== $division->id) {
+            $errors->add('pic_account_id', 'PIC Produksi harus berasal dari divisi yang dipilih.');
+        }
     }
 }

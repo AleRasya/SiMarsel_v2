@@ -5,12 +5,12 @@ namespace App\Services;
 use App\Models\Account;
 use App\Models\Content;
 use App\Models\Option;
-use App\Policies\ContentPolicy;
+use App\Repositories\CreativeDeskDashboardRepository;
 use App\Support\CreativeDeskDashboardFilter;
 use Carbon\CarbonImmutable;
-use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -39,28 +39,46 @@ class WorksheetContentService
      */
     private const STATUS_ENDPOINT_ONLY_SEMANTICS = ['Ready', 'Posted'];
 
+    private const TYPE_NO_ATTEMPTS = 3;
+
     public function __construct(
         private ContentWorkflowService $workflowService,
-        private ContentPolicy $contentPolicy,
+        private CreativeDeskDashboardRepository $dashboardRepository,
+        private CreativeDeskDashboardDeadlineService $deadlineService,
+        private CreativeDeskDashboardProductionQueueService $queueService,
     ) {}
 
     /**
      * Paginated list of active (non-archived) Worksheet contents using the shared SAV-16 filter contract.
-     * Period filtering defaults to contents.created_date with half-open [dateFrom, nextDay) bounds.
+     * Period defaults to contents.created_date. A Dashboard deadline link filters contents.upload_date of non-Posted
+     * contents and a queue_group link follows the Production Queue grouping, so Worksheet matches the indicator counts.
      *
+     * @param  array{0: ?string, 1: ?string}  $deadlinePeriod
      * @return LengthAwarePaginator<int, Content>
      */
-    public function list(CreativeDeskDashboardFilter $filter, int $perPage): LengthAwarePaginator
-    {
+    public function list(
+        CreativeDeskDashboardFilter $filter,
+        int $perPage,
+        ?string $deadline = null,
+        ?string $queueGroup = null,
+        array $deadlinePeriod = [null, null],
+    ): LengthAwarePaginator {
         $query = Content::query()
             ->forWorksheet()
             ->with(['pic.division', 'picDivision']);
 
-        $query->where('contents.created_date', '>=', $filter->dateFrom());
+        if ($deadline !== null) {
+            $this->applyDeadlineLink($query, $deadline, $deadlinePeriod);
+        } elseif ($queueGroup !== null) {
+            $query->whereIn('contents.creative_status', $this->queueService->statusOptionIdsForGroup($queueGroup));
+            $this->dashboardRepository->applyUploadDatePeriodWithCreatedFallback($query->getQuery(), $filter);
+        } else {
+            $query->where('contents.created_date', '>=', $filter->dateFrom());
 
-        $nextDay = $filter->nextDayDateString();
-        if ($nextDay !== null) {
-            $query->where('contents.created_date', '<', $nextDay);
+            $nextDay = $filter->nextDayDateString();
+            if ($nextDay !== null) {
+                $query->where('contents.created_date', '<', $nextDay);
+            }
         }
 
         $query
@@ -74,6 +92,25 @@ class WorksheetContentService
             ->orderByDesc('contents.created_date')
             ->orderByDesc('contents.id')
             ->paginate($perPage);
+    }
+
+    /**
+     * Category range from the Dashboard deadline service, narrowed by an explicit period, over non-Posted contents.
+     *
+     * @param  Builder<Content>  $query
+     * @param  array{0: ?string, 1: ?string}  $period
+     */
+    private function applyDeadlineLink(Builder $query, string $deadline, array $period): void
+    {
+        [$categoryFrom, $categoryTo] = $this->deadlineService->categoryRange($deadline);
+        $from = collect([$categoryFrom, $period[0]])->filter()->max();
+        $to = collect([$categoryTo, $period[1]])->filter()->min();
+
+        $query->whereNotNull('contents.upload_date')
+            ->when($from !== null, fn (Builder $q) => $q->where('contents.upload_date', '>=', $from))
+            ->when($to !== null, fn (Builder $q) => $q->where('contents.upload_date', '<=', $to));
+
+        $this->dashboardRepository->applyNotPostedStatus($query->getQuery());
     }
 
     /**
@@ -98,42 +135,100 @@ class WorksheetContentService
     }
 
     /**
-     * Create a new Worksheet content using only validated payload fields without hardcoded status IDs.
+     * Create a new Worksheet content. Missing initial statuses default by master semantic, the PIC and the optional
+     * first deadline are stored in the same transaction, and a missing type_no takes the next number of its type.
      *
      * @param  array<string, mixed>  $data
      */
     public function create(array $data, Account $actor): Content
     {
-        $this->assertInitialCreativeStatusAllowed((string) $data['creative_status'], $actor);
+        $autoNumber = ! isset($data['type_no']);
 
-        return DB::transaction(function () use ($data): Content {
-            $type = (string) $data['type'];
+        for ($attempt = 1; ; $attempt++) {
+            try {
+                return DB::transaction(fn (): Content => $this->insertContent($data, $actor));
+            } catch (UniqueConstraintViolationException) {
+                // Concurrent Create took the same (type, type_no); retry only when the number was auto-assigned.
+                if ($autoNumber && $attempt < self::TYPE_NO_ATTEMPTS) {
+                    continue;
+                }
 
-            $attributes = [
-                'title' => trim((string) $data['title']),
-                'app' => (string) $data['app'],
-                'type' => $type,
-                'type_no' => $data['type_no'] ?? null,
-                'created_date' => $data['created_date']
-                    ?? CarbonImmutable::now(CreativeDeskDashboardFilter::TIMEZONE)->toDateString(),
-                'production_start_date' => $data['production_start_date'] ?? null,
-                'script_status' => (string) $data['script_status'],
-                'creative_status' => (string) $data['creative_status'],
-                'qc_status' => (string) $data['qc_status'],
-                'talent_status' => $type === 'Video' ? ($data['talent_status'] ?? null) : null,
-                'priority' => $data['priority'] ?? 'priority:1',
-                'notes' => array_key_exists('notes', $data) ? $data['notes'] : null,
-                'sheet' => array_key_exists('sheet', $data) ? $data['sheet'] : null,
-                'archived' => false,
-                'revision' => 1,
-            ];
+                throw ValidationException::withMessages([
+                    'type_no' => ['Nomor konten sudah digunakan pada tipe yang sama.'],
+                ]);
+            }
+        }
+    }
 
-            $content = new Content($attributes);
-            $this->workflowService->syncScriptReadyAt($content, $attributes['script_status']);
-            $content->save();
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function insertContent(array $data, Account $actor): Content
+    {
+        $type = (string) $data['type'];
 
-            return $this->show($content->fresh());
-        });
+        $creativeStatus = $this->initialOptionId('creative', 'creative_status', $data['creative_status'] ?? null, 'Script');
+        $this->assertInitialCreativeStatusAllowed($creativeStatus);
+
+        $attributes = [
+            'title' => trim((string) $data['title']),
+            'app' => (string) $data['app'],
+            'type' => $type,
+            'type_no' => $data['type_no'] ?? ((int) Content::query()->where('type', $type)->max('type_no') + 1),
+            'created_date' => $data['created_date']
+                ?? CarbonImmutable::now(CreativeDeskDashboardFilter::TIMEZONE)->toDateString(),
+            'production_start_date' => $data['production_start_date'] ?? null,
+            // script_status and qc_status are scheduled for removal; keep them NOT NULL-safe with the first master value.
+            'script_status' => $this->initialOptionId('script', 'script_status', $data['script_status'] ?? null),
+            'creative_status' => $creativeStatus,
+            'qc_status' => $this->initialOptionId('qc', 'qc_status', $data['qc_status'] ?? null),
+            'pic_account_id' => (int) $data['pic_account_id'],
+            'pic_division_id' => (int) $data['pic_division_id'],
+            'talent_status' => $type === 'Video'
+                ? $this->initialOptionId('talent', 'talent_status', $data['talent_status'] ?? null, 'Menunggu')
+                : null,
+            'priority' => $data['priority'] ?? 'priority:1',
+            'notes' => array_key_exists('notes', $data) ? $data['notes'] : null,
+            'sheet' => array_key_exists('sheet', $data) ? $data['sheet'] : null,
+            'archived' => false,
+            'revision' => 1,
+        ];
+
+        $content = new Content($attributes);
+        $this->workflowService->syncScriptReadyAt($content, $attributes['script_status']);
+        $content->save();
+
+        $this->workflowService->recordPicAssignment($content, null, $content->pic_account_id, $actor);
+
+        if (isset($data['upload_date'])) {
+            $this->workflowService->updateDeadline($content, (string) $data['upload_date'], null, $actor);
+        }
+
+        return $this->show($content->fresh());
+    }
+
+    /**
+     * The client value when sent, otherwise the first active master option (optionally of a semantic) of the key.
+     */
+    private function initialOptionId(string $key, string $field, ?string $given, ?string $semantic = null): string
+    {
+        if ($given !== null && $given !== '') {
+            return $given;
+        }
+
+        $id = Option::query()
+            ->forKey($key)
+            ->active()
+            ->when($semantic !== null, fn (Builder $q) => $q->where('semantic', $semantic))
+            ->value('id');
+
+        if ($id === null) {
+            throw ValidationException::withMessages([
+                $field => ['Status awal belum tersedia di master. Hubungi admin.'],
+            ]);
+        }
+
+        return (string) $id;
     }
 
     /**
@@ -171,9 +266,9 @@ class WorksheetContentService
     }
 
     /**
-     * A new content may start at any Status Produksi the actor is allowed to assign, except Ready/Posted.
+     * A new content may start at any Status Produksi except Ready/Posted, which belong to the status endpoint.
      */
-    private function assertInitialCreativeStatusAllowed(string $creativeStatus, Account $actor): void
+    private function assertInitialCreativeStatusAllowed(string $creativeStatus): void
     {
         $semantic = Option::query()
             ->where('key', 'creative')
@@ -184,12 +279,6 @@ class WorksheetContentService
             throw ValidationException::withMessages([
                 'creative_status' => ['Konten baru tidak dapat langsung berstatus Ready atau Posted; ubah lewat PATCH /api/creative-desk/contents/{content}/creative-status.'],
             ]);
-        }
-
-        $authorization = $this->contentPolicy->changeCreativeStatus($actor, null, $semantic !== null ? (string) $semantic : null);
-
-        if ($authorization->denied()) {
-            throw new AuthorizationException($authorization->message());
         }
     }
 }

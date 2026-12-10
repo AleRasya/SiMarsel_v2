@@ -20,12 +20,16 @@ class WorksheetContentController extends Controller
     public function index(WorksheetContentIndexRequest $request): AnonymousResourceCollection
     {
         $filter = $request->filter();
-        $paginator = $this->worksheetService->list($filter, $request->perPage());
+        $deadline = $request->deadline();
+        $queueGroup = $request->queueGroup();
+        $paginator = $this->worksheetService->list($filter, $request->perPage(), $deadline, $queueGroup, $request->deadlinePeriod());
 
         return WorksheetContentResource::collection($paginator)->additional([
             'meta' => [
                 'filter' => $filter->toArray(),
-                'date_basis' => 'created_date',
+                'date_basis' => $deadline !== null || $queueGroup !== null ? 'upload_date' : 'created_date',
+                'deadline' => $deadline,
+                'queue_group' => $queueGroup,
             ],
         ]);
     }
