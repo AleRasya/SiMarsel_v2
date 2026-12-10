@@ -25,8 +25,6 @@ class WorksheetContentService
         'type_no',
         'created_date',
         'production_start_date',
-        'script_status',
-        'qc_status',
         'priority',
         'notes',
         'sheet',
@@ -120,11 +118,9 @@ class WorksheetContentService
     {
         $content->load([
             'appOption',
-            'scriptStatusOption',
             'talentStatusOption',
             'talentNameOption',
             'creativeStatusOption',
-            'qcStatusOption',
             'marketingUser',
             'pic.division',
             'picDivision',
@@ -168,7 +164,7 @@ class WorksheetContentService
         $type = (string) $data['type'];
 
         $creativeStatus = $this->initialOptionId('creative', 'creative_status', $data['creative_status'] ?? null, 'Script');
-        $this->assertInitialCreativeStatusAllowed($creativeStatus);
+        $creativeSemantic = $this->assertInitialCreativeStatusAllowed($creativeStatus);
 
         $attributes = [
             'title' => trim((string) $data['title']),
@@ -178,10 +174,7 @@ class WorksheetContentService
             'created_date' => $data['created_date']
                 ?? CarbonImmutable::now(CreativeDeskDashboardFilter::TIMEZONE)->toDateString(),
             'production_start_date' => $data['production_start_date'] ?? null,
-            // script_status and qc_status are scheduled for removal; keep them NOT NULL-safe with the first master value.
-            'script_status' => $this->initialOptionId('script', 'script_status', $data['script_status'] ?? null),
             'creative_status' => $creativeStatus,
-            'qc_status' => $this->initialOptionId('qc', 'qc_status', $data['qc_status'] ?? null),
             'pic_account_id' => (int) $data['pic_account_id'],
             'pic_division_id' => (int) $data['pic_division_id'],
             'talent_status' => $type === 'Video'
@@ -195,7 +188,7 @@ class WorksheetContentService
         ];
 
         $content = new Content($attributes);
-        $this->workflowService->syncScriptReadyAt($content, $attributes['script_status']);
+        $this->workflowService->syncScriptReadyAt($content, $creativeSemantic);
         $content->save();
 
         $this->workflowService->recordPicAssignment($content, null, $content->pic_account_id, $actor);
@@ -253,10 +246,6 @@ class WorksheetContentService
                 $updates['title'] = trim((string) $updates['title']);
             }
 
-            if (array_key_exists('script_status', $updates) && $updates['script_status'] !== $locked->script_status) {
-                $this->workflowService->syncScriptReadyAt($locked, (string) $updates['script_status']);
-            }
-
             if ($updates !== []) {
                 $locked->forceFill($updates)->save();
             }
@@ -268,7 +257,7 @@ class WorksheetContentService
     /**
      * A new content may start at any Status Produksi except Ready/Posted, which belong to the status endpoint.
      */
-    private function assertInitialCreativeStatusAllowed(string $creativeStatus): void
+    private function assertInitialCreativeStatusAllowed(string $creativeStatus): ?string
     {
         $semantic = Option::query()
             ->where('key', 'creative')
@@ -280,5 +269,7 @@ class WorksheetContentService
                 'creative_status' => ['Konten baru tidak dapat langsung berstatus Ready atau Posted; ubah lewat PATCH /api/creative-desk/contents/{content}/creative-status.'],
             ]);
         }
+
+        return $semantic === null ? null : (string) $semantic;
     }
 }

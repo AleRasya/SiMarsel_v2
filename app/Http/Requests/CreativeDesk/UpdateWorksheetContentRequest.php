@@ -46,8 +46,6 @@ class UpdateWorksheetContentRequest extends FormRequest
             ],
             'created_date' => ['sometimes', 'required', 'string', 'regex:/^\d{4}-\d{2}-\d{2}$/', 'date_format:Y-m-d'],
             'production_start_date' => ['sometimes', 'nullable', 'string', 'regex:/^\d{4}-\d{2}-\d{2}$/', 'date_format:Y-m-d'],
-            'script_status' => ['sometimes', 'required', 'string', 'max:64'],
-            'qc_status' => ['sometimes', 'required', 'string', 'max:64'],
             'priority' => ['sometimes', 'required', 'string', 'max:64'],
             'notes' => ['sometimes', 'nullable', 'string', 'max:10000'],
             ...$sheetRules,
@@ -76,14 +74,6 @@ class UpdateWorksheetContentRequest extends FormRequest
 
                 if ($this->exists('app')) {
                     $this->validateActiveOption($validator, 'app', 'app', 'Apps');
-                }
-
-                if ($this->exists('script_status')) {
-                    $this->validateActiveOption($validator, 'script_status', 'script', 'Status Skrip');
-                }
-
-                if ($this->exists('qc_status')) {
-                    $this->validateActiveOption($validator, 'qc_status', 'qc', 'Status QC');
                 }
 
                 if ($this->exists('priority')) {
@@ -116,8 +106,6 @@ class UpdateWorksheetContentRequest extends FormRequest
             'created_date.date_format' => 'Tanggal buat harus berformat YYYY-MM-DD.',
             'production_start_date.regex' => 'Tanggal rencana mulai produksi harus berformat YYYY-MM-DD.',
             'production_start_date.date_format' => 'Tanggal rencana mulai produksi harus berformat YYYY-MM-DD.',
-            'script_status.required' => 'Status Skrip wajib diisi.',
-            'qc_status.required' => 'Status QC wajib diisi.',
             'priority.required' => 'Prioritas wajib diisi.',
             'sheet.array' => 'Struktur sheet harus berupa objek JSON yang valid.',
         ];

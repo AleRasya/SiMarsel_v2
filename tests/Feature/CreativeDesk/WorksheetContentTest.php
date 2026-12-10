@@ -368,9 +368,7 @@ class WorksheetContentTest extends TestCase
             'app' => 'app:1',
             'type' => 'Video',
             'type_no' => 1,
-            'script_status' => 'script:1',
             'creative_status' => 'creative:1',
-            'qc_status' => 'qc:1',
             ...$this->picPayload(),
             'talent_status' => 'talent:1',
             'priority' => 'priority:2',
@@ -397,9 +395,7 @@ class WorksheetContentTest extends TestCase
             'app' => 'app:2',
             'type' => 'Carousel',
             'type_no' => 1,
-            'script_status' => 'script:1',
             'creative_status' => 'creative:1',
-            'qc_status' => 'qc:1',
             ...$this->picPayload(),
             'sheet' => [
                 'theme' => 'Infografis ringkas',
@@ -421,9 +417,7 @@ class WorksheetContentTest extends TestCase
             'app' => 'app:1',
             'type' => 'Singlepost',
             'type_no' => 1,
-            'script_status' => 'script:1',
             'creative_status' => 'creative:1',
-            'qc_status' => 'qc:1',
             ...$this->picPayload(),
             'sheet' => [
                 'reference' => 'https://example.com/ref',
@@ -466,21 +460,17 @@ class WorksheetContentTest extends TestCase
             'title' => 'Konten Gagal',
             'app' => 'app:archived',
             'type' => 'Reels',
-            'script_status' => 'script:999',
             'creative_status' => 'creative:archived',
-            'qc_status' => 'qc:999',
         ])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['app', 'type', 'script_status', 'creative_status', 'qc_status']);
+            ->assertJsonValidationErrors(['app', 'type', 'creative_status']);
 
         $this->postJson(self::ENDPOINT, [
             'title' => 'Nomor Bentrok',
             'app' => 'app:1',
             'type' => 'Video',
             'type_no' => 7,
-            'script_status' => 'script:1',
             'creative_status' => 'creative:1',
-            'qc_status' => 'qc:1',
         ])
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['type_no']);
@@ -490,9 +480,7 @@ class WorksheetContentTest extends TestCase
             'title' => 'Carousel Salah Field',
             'app' => 'app:1',
             'type' => 'Carousel',
-            'script_status' => 'script:1',
             'creative_status' => 'creative:1',
-            'qc_status' => 'qc:1',
             'talent_status' => 'talent:1',
             'sheet' => ['caption_tiktok' => 'Tidak boleh di Carousel'],
         ])
@@ -504,9 +492,7 @@ class WorksheetContentTest extends TestCase
             'title' => 'Konten Field Workflow',
             'app' => 'app:1',
             'type' => 'Video',
-            'script_status' => 'script:1',
             'creative_status' => 'creative:1',
-            'qc_status' => 'qc:1',
             ...$this->picPayload(),
             'published_date' => '2026-12-01',
             'talent_name' => 'talentName:1',
@@ -642,38 +628,28 @@ class WorksheetContentTest extends TestCase
     public function test_production_start_date_and_script_ready_at_follow_create_and_update(): void
     {
         $this->actingAs($this->user);
+        $base = ['title' => 'Konten H-3', 'app' => 'app:1', 'type' => 'Video', ...$this->picPayload()];
 
-        $id = $this->postJson(self::ENDPOINT, [
-            'title' => 'Konten H-3',
-            'app' => 'app:1',
-            'type' => 'Video',
-            'script_status' => 'script:1',
-            'creative_status' => 'creative:1',
-            'qc_status' => 'qc:1',
-            'production_start_date' => '2026-12-20',
-            ...$this->picPayload(),
-        ])
+        $id = $this->postJson(self::ENDPOINT, [...$base, 'production_start_date' => '2026-12-20'])
             ->assertCreated()
             ->assertJsonPath('data.production_start_date', '2026-12-20')
             ->assertJsonPath('data.script_due_date', '2026-12-17')
             ->assertJsonPath('data.script_late', false)
             ->json('data.id');
 
+        // Starting in the Script stage: not ready yet.
         $this->assertNull(Content::find($id)->script_ready_at);
 
-        $this->patchJson(self::ENDPOINT."/{$id}", ['script_status' => 'script:2', 'production_start_date' => '2026-12-22'])
+        $this->patchJson(self::ENDPOINT."/{$id}", ['production_start_date' => '2026-12-22'])
             ->assertOk()
             ->assertJsonPath('data.production_start_date', '2026-12-22');
-        $readyAt = Content::find($id)->script_ready_at;
-        $this->assertNotNull($readyAt);
-
-        // Resending the same Ready status keeps the first timestamp; leaving Ready clears it.
-        $this->travel(1)->hours();
-        $this->patchJson(self::ENDPOINT."/{$id}", ['script_status' => 'script:2'])->assertOk();
-        $this->assertTrue($readyAt->equalTo(Content::find($id)->script_ready_at));
-
-        $this->patchJson(self::ENDPOINT."/{$id}", ['script_status' => 'script:1'])->assertOk();
         $this->assertNull(Content::find($id)->script_ready_at);
+
+        // Created already past the Script stage (Execution): script_ready_at is stamped at creation (SAV-55 rule).
+        $past = $this->postJson(self::ENDPOINT, [...$base, 'creative_status' => 'creative:2'])
+            ->assertCreated()
+            ->json('data.id');
+        $this->assertNotNull(Content::find($past)->script_ready_at);
 
         $this->patchJson(self::ENDPOINT."/{$id}", ['production_start_date' => '20-12-2026'])
             ->assertUnprocessable()
@@ -688,9 +664,7 @@ class WorksheetContentTest extends TestCase
                     'title' => 'Langsung '.$status,
                     'app' => 'app:1',
                     'type' => 'Carousel',
-                    'script_status' => 'script:1',
                     'creative_status' => $status,
-                    'qc_status' => 'qc:1',
                     ...$this->picPayload(),
                 ])
                 ->assertUnprocessable()
@@ -732,8 +706,8 @@ class WorksheetContentTest extends TestCase
             ->assertJsonPath('data.creative_status', 'creative:1')
             ->assertJsonPath('data.talent_status', 'talent:1')
             ->json('data');
-        $this->assertSame('script:1', $video['script_status']);
-        $this->assertSame('qc:1', $video['qc_status']);
+        $this->assertArrayNotHasKey('script_status', $video);
+        $this->assertArrayNotHasKey('qc_status', $video);
 
         // Eksekusi only exists for Video.
         $this->postJson(self::ENDPOINT, [...$base, 'type' => 'Carousel'])
