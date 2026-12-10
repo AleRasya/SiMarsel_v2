@@ -208,13 +208,13 @@ export async function fetchContentWorkflow(contentId) {
     return response?.data ?? null;
 }
 
-export async function updateContentEditor(contentId, { accountId = null, divisionId = null } = {}) {
-    // Backend requires both keys on every request; an unassigned PIC sends explicit nulls.
+export async function updateContentEditor(contentId, { accountId, divisionId }) {
+    // PIC Produksi is mandatory: both ids are always sent and null is never a valid value (backend returns 422).
     const response = await http(`${BASE}/${encodeURIComponent(contentId)}/pic`, {
         method: 'PATCH',
         body: {
-            pic_division_id: toNullableNumber(divisionId),
-            pic_account_id: toNullableNumber(accountId),
+            pic_division_id: Number(divisionId),
+            pic_account_id: Number(accountId),
         },
     });
     return response?.data ?? null;

@@ -1,4 +1,4 @@
-import { CONTENT_TYPES } from './fixtures.js';
+import { CONTENT_TYPES, INITIAL_OPTIONS } from './fixtures.js';
 
 export function defaultFilters() {
     return {
@@ -493,7 +493,8 @@ export function getTodayWibDate(now = new Date()) {
     return `${byType.year}-${byType.month}-${byType.day}`;
 }
 
-export const POSTED_STATUS_ID = 'creative:7';
+// Posted is the only Status Produksi option with the 'success' semantic; its id is read from the options, not hardcoded.
+export const POSTED_STATUS_ID = INITIAL_OPTIONS.creativeStatuses.find((st) => st.semantic === 'success')?.id;
 
 export function isContentPosted(content) {
     if (!content) {

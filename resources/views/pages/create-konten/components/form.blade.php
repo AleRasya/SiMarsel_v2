@@ -169,19 +169,6 @@
                                     </button>
                                 </template>
                             </div>
-                            <div x-show="form.editor_account_id !== null" class="mt-1 border-t border-tile-line pt-1">
-                                <button
-                                    type="button"
-                                    role="option"
-                                    aria-selected="false"
-                                    @click="selectFormField('editor_account_id', null)"
-                                    class="grid w-full grid-cols-[16px_minmax(0,1fr)] items-center gap-2 rounded-[7px] px-2 py-[7px] text-left text-[13px] font-medium text-[#DC2626] transition-colors"
-                                    :class="darkMode ? 'hover:bg-[#1B232C]' : 'hover:bg-[#F5F7FA]'"
-                                >
-                                    <x-icon name="user-minus" class="size-4" aria-hidden="true" />
-                                    <span>Kosongkan penugasan</span>
-                                </button>
-                            </div>
                         </div>
                     </div>
 

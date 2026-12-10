@@ -77,6 +77,7 @@ async function loadCreateKontenModule(fetchImpl) {
 }
 
 const SARI = { id: 201, fullname: 'Sari Creative', username: 'sari', is_active: true, division_id: 1, division: { id: 1, name: 'Creative' } };
+const NADIA = { id: 15, fullname: 'Nadia Marketing', username: 'nadia.mkt', is_active: true, division_id: 2, division: { id: 2, name: 'Marketing' } };
 const json = (status, body) => ({ ok: status < 400, status, json: async () => body });
 
 // Fake backend: keeps one content record and answers like ContentWorkflowResource.
@@ -92,7 +93,7 @@ function createFakeBackend() {
         state.reqs.push({ url, method: options.method ?? 'GET', body });
         if (url === '/api/creative-desk/pic-candidates') {
             if (state.candidateMode === 'error') return json(500, { message: 'Server error' });
-            return json(200, { data: state.candidateMode === 'empty' ? [] : [SARI] });
+            return json(200, { data: state.candidateMode === 'empty' ? [] : [SARI, NADIA] });
         }
         if (options.method === 'PATCH' && state.failWith) {
             return json(state.failWith.status, state.failWith.body);
@@ -101,7 +102,7 @@ function createFakeBackend() {
         if (url.endsWith('/pic')) {
             r.pic_account_id = body.pic_account_id;
             r.pic_division_id = body.pic_division_id;
-            r.pic = body.pic_account_id ? SARI : null;
+            r.pic = [SARI, NADIA].find((c) => c.id === body.pic_account_id) ?? null;
         } else if (url.endsWith('/talent')) {
             r.talent_name = body.talent_name;
         } else if (url.endsWith('/talent-status')) {
@@ -155,8 +156,8 @@ test('PATCH helpers send the SAV-55 endpoints and payloads', async () => {
     assert.equal(calls[0].options.method, 'PATCH');
     assert.deepEqual(JSON.parse(calls[0].options.body), { pic_division_id: 2, pic_account_id: 12 });
 
-    await updateContentEditor(7, { accountId: null });
-    assert.equal(calls[1].options.body, '{"pic_division_id":null,"pic_account_id":null}');
+    await updateContentEditor(7, { accountId: 13, divisionId: 1 });
+    assert.equal(calls[1].options.body, '{"pic_division_id":1,"pic_account_id":13}');
 
     await updateContentTalent(7, 'talentName:2');
     assert.equal(calls[2].url, '/api/creative-desk/contents/7/talent');
@@ -297,7 +298,7 @@ test('createKonten: fixture guards, candidate states, and backend PIC/talent/lin
     assert.equal(state.reqs.length, 0);
 
     await vmState.loadEditorCandidates();
-    assert.equal(vmState.editorCandidates.length, 1);
+    assert.equal(vmState.editorCandidates.length, 2);
     state.candidateMode = 'empty';
     await vmState.loadEditorCandidates();
     assert.equal(vmState.editorCandidates.length, 0);
@@ -317,9 +318,14 @@ test('createKonten: fixture guards, candidate states, and backend PIC/talent/lin
     assert.equal(vmState.selectedContent.editor_account_id, 201);
     assert.equal(vmState.editorObj(201).division_name, 'Creative');
 
+    // PIC Produksi is mandatory: clearing is rejected in the FE and sends no request.
+    const reqCount = state.reqs.length;
     await vmState.assignEditor(null);
-    assert.deepEqual(state.reqs.at(-1).body, { pic_division_id: null, pic_account_id: null });
-    assert.equal(vmState.selectedContent.editor_account_id, null);
+    assert.equal(state.reqs.length, reqCount);
+    assert.equal(vmState.workflowError, 'PIC Produksi wajib dipilih.');
+    assert.equal(vmState.selectedContent.editor_account_id, 201);
+    vmState.workflowState = 'idle';
+    vmState.workflowError = '';
 
     await vmState.updateTalent('talentName:2', vmState.selectedContent.talent_status);
     assert.equal(vmState.selectedContent.talent_name, 'talentName:2');
@@ -399,7 +405,7 @@ test('createKonten edit form: leaving Posted is saved before the PIC change; ent
 
     // Revision -> Posted with a PIC change: PIC first, then Posted with its date.
     vmState.openEdit(vmState.contents[0]);
-    vmState.selectFormField('editor_account_id', null);
+    vmState.selectFormField('editor_account_id', 15);
     vmState.selectFormField('creative_status', 'creative:7');
     assert.equal(vmState.formNeedsPublishedDate, true);
     vmState.openPublishedDatePicker();
