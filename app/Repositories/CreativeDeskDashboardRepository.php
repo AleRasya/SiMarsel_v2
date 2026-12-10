@@ -27,7 +27,6 @@ class CreativeDeskDashboardRepository
         'talent_done_at',
         'production_done_at',
         'link_at',
-        'qc_at',
         'created_at',
         'updated_at',
     ];
@@ -261,7 +260,7 @@ class CreativeDeskDashboardRepository
     }
 
     /**
-     * Workflow option semantics keyed by [options.key][options.id] for script, creative, and qc.
+     * Workflow option semantics keyed by [options.key][options.id] for creative.
      *
      * @return array<string, array<string, string>>
      */
@@ -269,16 +268,12 @@ class CreativeDeskDashboardRepository
     {
         $rows = DB::table('options')
             ->whereIn('key', [
-                CreativeDeskDashboardFilter::OPTION_KEY_SCRIPT,
                 CreativeDeskDashboardFilter::OPTION_KEY_STATUS,
-                CreativeDeskDashboardFilter::OPTION_KEY_QC,
             ])
             ->get(['id', 'key', 'semantic']);
 
         $map = [
-            CreativeDeskDashboardFilter::OPTION_KEY_SCRIPT => [],
             CreativeDeskDashboardFilter::OPTION_KEY_STATUS => [],
-            CreativeDeskDashboardFilter::OPTION_KEY_QC => [],
         ];
 
         foreach ($rows as $row) {

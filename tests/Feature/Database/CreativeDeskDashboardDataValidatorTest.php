@@ -206,7 +206,7 @@ class CreativeDeskDashboardDataValidatorTest extends TestCase
     {
         $this->insertContent([
             'type' => 'Story',
-            'app' => 'script:1',
+            'app' => 'talent:1',
             'priority' => 'priority:999',
         ]);
 
@@ -220,7 +220,7 @@ class CreativeDeskDashboardDataValidatorTest extends TestCase
         DB::table('kpis')->insert([
             'user_id' => $this->creativeAccount->id,
             'kpi_type' => 'unknown',
-            'app' => 'script:1',
+            'app' => 'talent:1',
             'type' => 'Carousel',
             'work_date' => '2026-11-30',
             'upload_date' => '2026-12-01',
@@ -287,11 +287,9 @@ class CreativeDeskDashboardDataValidatorTest extends TestCase
                 $table->unsignedInteger('type_no')->nullable();
                 $table->date('created_date');
                 $table->date('upload_date')->nullable();
-                $table->string('script_status', 64);
                 $table->string('talent_status', 64)->nullable();
                 $table->string('talent_name', 64)->nullable();
                 $table->string('creative_status', 64);
-                $table->string('qc_status', 64);
                 $table->string('priority', 64)->default('priority:1');
                 $table->unsignedBigInteger('marketing_user_id')->nullable();
                 $table->unsignedBigInteger('pic_account_id')->nullable();
@@ -340,9 +338,7 @@ class CreativeDeskDashboardDataValidatorTest extends TestCase
                     'type_no' => 7,
                     'created_date' => '2026-11-30',
                     'upload_date' => '2026-12-01',
-                    'script_status' => 'script:1',
                     'creative_status' => 'creative:1',
-                    'qc_status' => 'qc:1',
                     'priority' => 'priority:1',
                     'pic_account_id' => 99999,
                 ],
@@ -353,9 +349,7 @@ class CreativeDeskDashboardDataValidatorTest extends TestCase
                     'type_no' => 7,
                     'created_date' => '2026-11-30',
                     'upload_date' => '2026-12-01',
-                    'script_status' => 'script:1',
                     'creative_status' => 'creative:1',
-                    'qc_status' => 'qc:1',
                     'priority' => 'priority:1',
                     'pic_account_id' => $accountId,
                 ],
@@ -776,11 +770,9 @@ class CreativeDeskDashboardDataValidatorTest extends TestCase
             'type' => 'Video',
             'created_date' => '2026-11-30',
             'upload_date' => '2026-12-02',
-            'script_status' => 'script:1',
             'talent_status' => 'talent:1',
             'talent_name' => 'talentName:1',
             'creative_status' => 'creative:1',
-            'qc_status' => 'qc:1',
             'priority' => 'priority:1',
             'marketing_user_id' => $this->marketingAccount->id,
             'pic_account_id' => $this->creativeAccount->id,

@@ -287,7 +287,6 @@
                                 </button>
                             </div>
                             <p class="mt-1 text-sm font-medium" x-text="creativeStatusObj(selectedContent.creative_status).label"></p>
-                            <p class="mt-0.5 text-xs text-tile-sub" x-text="'Skrip: ' + optionLabel('scriptStatuses', selectedContent.script_status)"></p>
 
                             {{-- Status Produksi Popover (Versi A) --}}
                             <div
@@ -356,7 +355,7 @@
                                 </button>
                             </div>
                             <p class="mt-1 text-sm font-medium" x-text="optionLabel('talentNames', selectedContent.talent_name, 'Belum dipilih')"></p>
-                            <p class="mt-0.5 text-xs text-tile-sub" x-text="'Status Take: ' + optionLabel('talentStatuses', selectedContent.talent_status)"></p>
+                            <p class="mt-0.5 text-xs text-tile-sub" x-text="'Status Talent: ' + optionLabel('talentStatuses', selectedContent.talent_status)"></p>
 
                             {{-- Talent Popover (Versi A) --}}
                             <div
@@ -371,7 +370,7 @@
                                 class="absolute left-0 z-40 mt-2 w-full rounded-[10px] border border-tile-line p-[6px] shadow-[0_12px_32px_rgba(23,33,43,0.16)]"
                                 :class="darkMode ? 'bg-[#141B23]' : 'bg-white'"
                                 role="listbox"
-                                aria-label="Pilih Talent dan Status Take"
+                                aria-label="Pilih Talent dan Status Talent"
                             >
                                 <p class="px-2 pt-1 pb-1 text-[10px] font-semibold uppercase tracking-wider text-tile-label">Model / On-Camera</p>
                                 <div class="space-y-0.5">
@@ -395,7 +394,7 @@
                                 </div>
 
                                 <div class="mt-1 border-t border-tile-line pt-1">
-                                    <p class="px-2 pt-1 pb-1 text-[10px] font-semibold uppercase tracking-wider text-tile-label">Status Take</p>
+                                    <p class="px-2 pt-1 pb-1 text-[10px] font-semibold uppercase tracking-wider text-tile-label">Status Talent</p>
                                     <div class="space-y-0.5">
                                         <template x-for="ts in options.talentStatuses" :key="ts.id">
                                             <button
@@ -419,11 +418,10 @@
                             </div>
                         </div>
 
-                        {{-- Tile 5: Status QC --}}
+                        {{-- Tile 5: Prioritas --}}
                         <div class="rounded-xl border border-tile-line bg-tile p-3">
-                            <p class="text-[11px] text-tile-label">Status QC</p>
-                            <p class="mt-1 text-sm font-medium" x-text="optionLabel('qcStatuses', selectedContent.qc_status)"></p>
-                            <p class="mt-0.5 text-xs text-tile-sub" x-text="'Prioritas: ' + optionLabel('priorities', selectedContent.priority)"></p>
+                            <p class="text-[11px] text-tile-label">Prioritas</p>
+                            <p class="mt-1 text-sm font-medium" x-text="optionLabel('priorities', selectedContent.priority)"></p>
                         </div>
 
                         {{-- Tile 6: Link Hasil (Exactly 1 URL field per content) --}}

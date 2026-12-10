@@ -508,7 +508,7 @@ export function createKonten() {
             this.updateSelectedContent(
                 (item) => applyTalentUpdate(item, talentName, talentStatus),
                 'Info Talent diperbarui',
-                'Informasi Talent dan Status Take disimpan.',
+                'Informasi Talent dan Status Talent disimpan.',
             );
         },
 
@@ -978,8 +978,6 @@ export function createKonten() {
                     deadline_state: payload.upload_date ? 'upcoming' : 'none',
                     deadline_note: payload.upload_date ? 'Terjadwal' : 'Belum ditetapkan',
                     creative_status: 'creative:1',
-                    script_status: 'script:1',
-                    qc_status: 'qc:1',
                     editor_account_id: null,
                     link: null,
                     link_at: null,

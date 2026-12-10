@@ -21,11 +21,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'created_date',
     'upload_date',
     'production_start_date',
-    'script_status',
     'talent_status',
     'talent_name',
     'creative_status',
-    'qc_status',
     'priority',
     'link',
     'notes',
@@ -37,7 +35,6 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'talent_done_at',
     'production_done_at',
     'link_at',
-    'qc_at',
     'published_url',
     'published_date',
     'published_by',
@@ -82,7 +79,6 @@ class Content extends Model
             'talent_done_at' => 'datetime',
             'production_done_at' => 'datetime',
             'link_at' => 'datetime',
-            'qc_at' => 'datetime',
             'published_date' => 'date:Y-m-d',
             'archived' => 'boolean',
             'revision' => 'integer',
@@ -93,11 +89,6 @@ class Content extends Model
     public function appOption(): BelongsTo
     {
         return $this->belongsTo(Option::class, 'app', 'id');
-    }
-
-    public function scriptStatusOption(): BelongsTo
-    {
-        return $this->belongsTo(Option::class, 'script_status', 'id');
     }
 
     public function talentStatusOption(): BelongsTo
@@ -113,11 +104,6 @@ class Content extends Model
     public function creativeStatusOption(): BelongsTo
     {
         return $this->belongsTo(Option::class, 'creative_status', 'id');
-    }
-
-    public function qcStatusOption(): BelongsTo
-    {
-        return $this->belongsTo(Option::class, 'qc_status', 'id');
     }
 
     public function marketingUser(): BelongsTo
@@ -160,11 +146,9 @@ class Content extends Model
     {
         $query->with([
             'appOption',
-            'scriptStatusOption',
             'talentStatusOption',
             'talentNameOption',
             'creativeStatusOption',
-            'qcStatusOption',
             'marketingUser',
             'pic',
             'picDivision',

@@ -361,7 +361,7 @@
                             </button>
                         </div>
                         <p class="mt-1 text-sm font-medium" x-text="optionLabel('talentNames', form.talent_name, 'Belum dipilih')"></p>
-                        <p class="mt-0.5 text-xs text-tile-sub" x-text="'Status Take: ' + optionLabel('talentStatuses', form.talent_status, 'Belum ditetapkan')"></p>
+                        <p class="mt-0.5 text-xs text-tile-sub" x-text="'Status Talent: ' + optionLabel('talentStatuses', form.talent_status, 'Belum ditetapkan')"></p>
 
                         <div
                             x-show="openMenu === 'form-edit-talent'"
@@ -375,7 +375,7 @@
                             class="absolute left-0 z-40 mt-2 w-60 rounded-[10px] border border-tile-line p-[6px] shadow-[0_12px_32px_rgba(23,33,43,0.16)] max-sm:w-full"
                             :class="darkMode ? 'bg-[#141B23]' : 'bg-white'"
                             role="listbox"
-                            aria-label="Daftar Talent dan Status Take Edit"
+                            aria-label="Daftar Talent dan Status Talent Edit"
                         >
                             <p class="px-2 pt-1 pb-1 text-[10px] font-semibold uppercase tracking-wider text-tile-label">Model / Talent</p>
                             <div class="space-y-0.5">
@@ -405,7 +405,7 @@
                                 </template>
                             </div>
                             <div class="mt-1.5 border-t border-tile-line pt-1.5">
-                                <p class="px-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-tile-label">Status Take</p>
+                                <p class="px-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-tile-label">Status Talent</p>
                                 <div class="space-y-0.5">
                                     <template x-for="ts in options.talentStatuses" :key="ts.id">
                                         <button
@@ -432,11 +432,10 @@
                         <p class="mt-0.5 text-xs text-tile-sub">Khusus konten Video</p>
                     </div>
 
-                    {{-- Tile 5: Status QC (Read-only matching Detail Konten) --}}
+                    {{-- Tile 5: Prioritas (Read-only matching Detail Konten) --}}
                     <div class="rounded-xl border border-tile-line bg-tile p-3">
-                        <p class="text-[11px] text-tile-label">Status QC</p>
-                        <p class="mt-1 text-sm font-medium" x-text="optionLabel('qcStatuses', selectedContent?.qc_status, 'Belum')"></p>
-                        <p class="mt-0.5 text-xs text-tile-sub" x-text="'Prioritas: ' + optionLabel('priorities', form.priority)"></p>
+                        <p class="text-[11px] text-tile-label">Prioritas</p>
+                        <p class="mt-1 text-sm font-medium" x-text="optionLabel('priorities', form.priority)"></p>
                     </div>
 
                     {{-- Tile 6: Link Hasil (1 kolom per konten) --}}
@@ -910,17 +909,17 @@
                             </div>
                         </div>
 
-                        {{-- Status Take (Versi A Popover) --}}
+                        {{-- Status Talent (Versi A Popover) --}}
                         <div class="relative" @click.outside="if (openMenu === 'form-talent-status') openMenu = null">
                             <label class="mb-1.5 block text-xs font-medium" :class="darkMode ? 'text-[#CBD5E1]' : 'text-[#334155]'">
-                                Status Take
+                                Status Talent
                             </label>
                             <button
                                 type="button"
                                 @click="toggleMenu('form-talent-status')"
                                 :aria-expanded="openMenu === 'form-talent-status'"
                                 aria-haspopup="listbox"
-                                aria-label="Pilih Status Take"
+                                aria-label="Pilih Status Talent"
                                 class="flex h-10 w-full items-center justify-between gap-2 rounded-lg border px-3 text-left text-sm transition-colors focus:border-[#3D5A80] focus:outline-none"
                                 :class="[
                                     darkMode ? 'border-field-line bg-field text-[#E8EDF2]' : 'border-field-line bg-field text-[#17212B]',
@@ -943,7 +942,7 @@
                                 class="absolute left-0 z-40 mt-1.5 w-full rounded-[10px] border border-tile-line p-[6px] shadow-[0_12px_32px_rgba(23,33,43,0.16)]"
                                 :class="darkMode ? 'bg-[#141B23]' : 'bg-white'"
                                 role="listbox"
-                                aria-label="Daftar Status Take"
+                                aria-label="Daftar Status Talent"
                             >
                                 <div class="max-h-[210px] space-y-0.5 overflow-y-auto">
                                     <template x-for="ts in options.talentStatuses" :key="ts.id">
@@ -1165,7 +1164,7 @@
                         <div>
                             <h2 class="text-sm font-semibold">Daftar Slide Carousel</h2>
                             <p class="mt-0.5 text-xs" :class="darkMode ? 'text-[#94A3B8]' : 'text-[#64748B]'">
-                                Tanpa kolom Talent atau Status Take. Susun teks dan arahan visual per slide.
+                                Tanpa kolom Talent atau Status Talent. Susun teks dan arahan visual per slide.
                             </p>
                         </div>
                         <button
@@ -1405,7 +1404,7 @@
                     <dd class="font-medium" x-text="optionLabel('talentNames', form.talent_name, 'Belum dipilih')"></dd>
                 </div>
                 <div x-show="form.type === 'Video'" class="flex items-center justify-between gap-2">
-                    <dt :class="darkMode ? 'text-[#94A3B8]' : 'text-[#64748B]'">Status take</dt>
+                    <dt :class="darkMode ? 'text-[#94A3B8]' : 'text-[#64748B]'">Status Talent</dt>
                     <dd class="font-medium" x-text="optionLabel('talentStatuses', form.talent_status)"></dd>
                 </div>
             </dl>

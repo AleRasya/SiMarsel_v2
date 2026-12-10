@@ -31,10 +31,6 @@ class CreativeDeskOptionSeeder extends Seeder
                 ['Talent 1', ''],
                 ['Talent 2', ''],
             ],
-            'script' => [
-                ['Draft', 'Draft'],
-                ['Skrip ready', 'Ready'],
-            ],
             'talent' => [
                 ['Menunggu', 'Menunggu'],
                 ['Dijadwalkan', 'Dijadwalkan'],
@@ -44,17 +40,12 @@ class CreativeDeskOptionSeeder extends Seeder
             ],
             'creative' => [
                 ['Script', 'Script'],
-                ['Shooting', 'Shooting'],
+                ['Execution', 'Execution'],
                 ['Editing', 'Editing'],
                 ['QC', 'QC'],
                 ['Revision', 'Revision'],
                 ['Ready', 'Ready'],
                 ['Posted', 'Posted'],
-            ],
-            'qc' => [
-                ['Belum QC', ''],
-                ['Done', 'Done'],
-                ['Revisi', 'Revisi'],
             ],
             'priority' => [
                 ['Reguler', 'Reguler'],

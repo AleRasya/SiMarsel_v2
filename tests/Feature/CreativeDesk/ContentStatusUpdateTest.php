@@ -229,6 +229,30 @@ class ContentStatusUpdateTest extends TestCase
             ->assertNotFound();
     }
 
+    public function test_leaving_script_stage_sets_script_ready_at_once_and_returning_clears_it(): void
+    {
+        $content = Content::factory()->create([
+            'creative_status' => 'creative:1',
+            'pic_account_id' => $this->creativePic->id,
+            'script_ready_at' => null,
+        ]);
+        $url = "/api/creative-desk/contents/{$content->id}/creative-status";
+
+        $this->travelTo(CarbonImmutable::create(2026, 12, 8, 9, 0, 0, 'Asia/Jakarta'));
+        $this->actingAs($this->creativePic)->patchJson($url, ['creative_status' => 'creative:2'])->assertOk();
+        $first = $content->fresh()->script_ready_at;
+        $this->assertNotNull($first);
+
+        // Moving between later stages keeps the first timestamp.
+        $this->travelTo(CarbonImmutable::create(2026, 12, 9, 9, 0, 0, 'Asia/Jakarta'));
+        $this->actingAs($this->creativePic)->patchJson($url, ['creative_status' => 'creative:3'])->assertOk();
+        $this->assertTrue($first->equalTo($content->fresh()->script_ready_at));
+
+        // Returning to Script clears it.
+        $this->actingAs($this->creativePic)->patchJson($url, ['creative_status' => 'creative:1'])->assertOk();
+        $this->assertNull($content->fresh()->script_ready_at);
+    }
+
     public function test_creative_status_allows_free_transitions_logs_history_and_skips_noop(): void
     {
         $content = Content::factory()->create([
@@ -610,11 +634,11 @@ class ContentStatusUpdateTest extends TestCase
         // Non-Video rejected with 422 (both option ID and explicit null).
         $this->patchJson("/api/creative-desk/contents/{$carousel->id}/talent-status", ['talent_status' => 'talent:1'])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['talent_status' => 'Status Take hanya berlaku untuk konten bertipe Video.']);
+            ->assertJsonValidationErrors(['talent_status' => 'Status Talent hanya berlaku untuk konten bertipe Video.']);
 
         $this->patchJson("/api/creative-desk/contents/{$singlepost->id}/talent-status", ['talent_status' => null])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['talent_status' => 'Status Take hanya berlaku untuk konten bertipe Video.']);
+            ->assertJsonValidationErrors(['talent_status' => 'Status Talent hanya berlaku untuk konten bertipe Video.']);
 
         // Missing field, blank, whitespace rejected with 422.
         $this->patchJson("/api/creative-desk/contents/{$video->id}/talent-status", [])

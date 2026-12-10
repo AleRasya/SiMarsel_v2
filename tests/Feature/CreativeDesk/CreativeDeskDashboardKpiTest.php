@@ -128,7 +128,7 @@ class CreativeDeskDashboardKpiTest extends TestCase
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['date_to']);
 
-        $this->getJson(self::ENDPOINT.'?apps[]=unknown:1&types[]=Reels&statuses[]=script:1&division_ids[]=999&pic_ids[]=999')
+        $this->getJson(self::ENDPOINT.'?apps[]=unknown:1&types[]=Reels&statuses[]=talent:1&division_ids[]=999&pic_ids[]=999')
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['apps.0', 'types.0', 'statuses.0', 'division_ids.0', 'pic_ids.0']);
     }
@@ -161,7 +161,6 @@ class CreativeDeskDashboardKpiTest extends TestCase
             'type' => 'Video',
             'created_date' => '2026-12-10',
             'upload_date' => '2026-12-10',
-            'script_status' => 'script:2',
             'creative_status' => 'creative:6',
         ]);
 
@@ -947,11 +946,9 @@ class CreativeDeskDashboardKpiTest extends TestCase
             'type_no' => null,
             'created_date' => '2026-12-10',
             'upload_date' => '2026-12-15',
-            'script_status' => 'script:2',
             'talent_status' => 'talent:1',
             'talent_name' => 'talentName:1',
             'creative_status' => 'creative:1',
-            'qc_status' => 'qc:1',
             'priority' => 'priority:1',
             'marketing_user_id' => $this->mktOne->id,
             'pic_account_id' => $this->crtOne->id,

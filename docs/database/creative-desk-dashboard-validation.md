@@ -56,11 +56,9 @@ Hasil pemeriksaan langsung pada `information_schema.REFERENTIAL_CONSTRAINTS` di 
 |---|---|---|---|---|
 | `accounts` | `division_id` | `divisions.id` | `SET NULL` | Sesuai |
 | `contents` | `app` | `options.id` | `RESTRICT` | Sesuai |
-| `contents` | `script_status` | `options.id` | `RESTRICT` | Sesuai |
 | `contents` | `talent_status` | `options.id` | `RESTRICT` | Sesuai |
 | `contents` | `talent_name` | `options.id` | `RESTRICT` | Sesuai |
 | `contents` | `creative_status` | `options.id` | `RESTRICT` | Sesuai |
-| `contents` | `qc_status` | `options.id` | `RESTRICT` | Sesuai |
 | `contents` | `marketing_user_id` | `accounts.id` | `RESTRICT` | Sesuai |
 | `contents` | `pic_account_id` | `accounts.id` | `RESTRICT` | Sesuai |
 | `contents` | `published_by` | `accounts.id` | `RESTRICT` | Sesuai |
