@@ -13,7 +13,7 @@ class ContentPolicy
      *
      * @var list<string>
      */
-    public const CREATIVE_ALLOWED_TARGET_SEMANTICS = ['Script', 'Eksekusi', 'Editing', 'QC'];
+    public const CREATIVE_ALLOWED_TARGET_SEMANTICS = ['Script', 'Execution', 'Editing', 'QC'];
 
     /**
      * Status Produksi semantics locked to Admin, Manager, or Marketing division.

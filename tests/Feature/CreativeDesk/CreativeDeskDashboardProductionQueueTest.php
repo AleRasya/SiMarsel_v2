@@ -106,7 +106,7 @@ class CreativeDeskDashboardProductionQueueTest extends TestCase
             ->assertJsonPath('data.unmapped_count', 0)
             ->assertJsonPath('data.groups', [
                 ['key' => 'script', 'label' => 'Script', 'count' => 0, 'criteria' => ['creative_semantic' => ['Script']]],
-                ['key' => 'editing', 'label' => 'Editing', 'count' => 0, 'criteria' => ['creative_semantic' => ['Eksekusi', 'Editing']]],
+                ['key' => 'editing', 'label' => 'Editing', 'count' => 0, 'criteria' => ['creative_semantic' => ['Execution', 'Editing']]],
                 ['key' => 'qc', 'label' => 'QC', 'count' => 0, 'criteria' => ['creative_semantic' => ['QC']]],
                 ['key' => 'revision', 'label' => 'Revision', 'count' => 0, 'criteria' => ['creative_semantic' => ['Revision']]],
                 ['key' => 'upload', 'label' => 'Ready', 'count' => 0, 'criteria' => ['creative_semantic' => ['Ready']]],
@@ -531,7 +531,7 @@ class CreativeDeskDashboardProductionQueueTest extends TestCase
             "SELECT
                 COUNT(DISTINCT c.id) AS total,
                 COALESCE(SUM(CASE WHEN oc.semantic = 'Script' THEN 1 ELSE 0 END), 0) AS script_cnt,
-                COALESCE(SUM(CASE WHEN oc.semantic IN ('Eksekusi', 'Editing') THEN 1 ELSE 0 END), 0) AS editing_cnt,
+                COALESCE(SUM(CASE WHEN oc.semantic IN ('Execution', 'Editing') THEN 1 ELSE 0 END), 0) AS editing_cnt,
                 COALESCE(SUM(CASE WHEN oc.semantic = 'QC' THEN 1 ELSE 0 END), 0) AS qc_cnt,
                 COALESCE(SUM(CASE WHEN oc.semantic = 'Revision' THEN 1 ELSE 0 END), 0) AS revision_cnt,
                 COALESCE(SUM(CASE WHEN oc.semantic = 'Ready' THEN 1 ELSE 0 END), 0) AS upload_cnt
@@ -632,7 +632,7 @@ class CreativeDeskDashboardProductionQueueTest extends TestCase
 
     public function test_new_production_statuses_drive_queue_without_legacy_tuple_or_id_assumptions(): void
     {
-        foreach (['Script', 'Eksekusi', 'Editing', 'QC', 'Revision', 'Ready', 'Posted', 'Unknown'] as $semantic) {
+        foreach (['Script', 'Execution', 'Editing', 'QC', 'Revision', 'Ready', 'Posted', 'Unknown'] as $semantic) {
             $id = 'creative:test_'.strtolower($semantic);
             DB::table('options')->insert([
                 'id' => $id, 'key' => 'creative', 'label' => $semantic,

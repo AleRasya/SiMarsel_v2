@@ -13,7 +13,7 @@ export const INITIAL_OPTIONS = {
     ],
     creativeStatuses: [
         { id: 'creative:1', label: 'Script', stage: 1, semantic: 'neutral' },
-        { id: 'creative:2', label: 'Eksekusi', stage: 2, semantic: 'info' },
+        { id: 'creative:2', label: 'Execution', stage: 2, semantic: 'info' },
         { id: 'creative:3', label: 'Editing', stage: 3, semantic: 'info' },
         { id: 'creative:4', label: 'QC', stage: 4, semantic: 'info' },
         { id: 'creative:5', label: 'Revision', stage: 5, semantic: 'danger' },

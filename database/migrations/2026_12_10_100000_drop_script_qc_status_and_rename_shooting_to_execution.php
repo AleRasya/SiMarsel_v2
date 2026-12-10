@@ -38,7 +38,7 @@ return new class extends Migration
             DB::table('options')
                 ->where('key', 'creative')
                 ->where('semantic', 'Shooting')
-                ->update(['label' => 'Eksekusi', 'semantic' => 'Eksekusi', 'category' => 'Eksekusi']);
+                ->update(['label' => 'Execution', 'semantic' => 'Execution', 'category' => 'Execution']);
         }
     }
 
@@ -47,7 +47,7 @@ return new class extends Migration
         if (Schema::hasTable('options')) {
             DB::table('options')
                 ->where('key', 'creative')
-                ->where('semantic', 'Eksekusi')
+                ->where('semantic', 'Execution')
                 ->update(['label' => 'Shooting', 'semantic' => 'Shooting', 'category' => 'Shooting']);
 
             $now = now();

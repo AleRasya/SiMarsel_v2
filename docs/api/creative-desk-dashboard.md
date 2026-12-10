@@ -658,7 +658,7 @@ Mengelompokkan dan menghitung konten aktif di antrean produksi ke dalam lima tah
 
 ### Penyesuaian workflow produksi (#198)
 
-Antrean membaca `options.semantic` dari `contents.creative_status` dengan pemetaan: `Script` -> `script`, `Eksekusi` dan `Editing` -> `editing`, `QC` -> `qc`, `Revision` -> `revision`, serta `Ready` -> `upload`. Lima key kelompok tetap kompatibel dengan panel #207, dengan label `Script`, `Editing`, `QC`, `Revision`, dan `Ready`. `criteria.creative_semantic` hanya berisi nilai semantic baru per kelompok, dan ID opsi tidak di-hardcode.
+Antrean membaca `options.semantic` dari `contents.creative_status` dengan pemetaan: `Script` -> `script`, `Execution` dan `Editing` -> `editing`, `QC` -> `qc`, `Revision` -> `revision`, serta `Ready` -> `upload`. Lima key kelompok tetap kompatibel dengan panel #207, dengan label `Script`, `Editing`, `QC`, `Revision`, dan `Ready`. `criteria.creative_semantic` hanya berisi nilai semantic baru per kelompok, dan ID opsi tidak di-hardcode.
 
 `Posted` tidak masuk `total`, `mapped_total`, maupun `unmapped_count` (dideteksi melalui status pada `CreativeDeskDashboardRepository::applyNotPostedStatus()`, bukan `published_date`). Konten yang kembali dari `Posted` (misalnya ke `Revision`) masuk antrean lagi walaupun `published_date` masih tersimpan. Pengecualian arsip dan filter periode tetap berlaku, dan semantic tidak dikenal dihitung sebagai `unmapped`.
 
@@ -676,7 +676,7 @@ Status lama (`Skrip`, `Syuting`, `Revisi`, `Upload`, `Tayang`) tidak lagi diduku
 | `key` | `label` | `options.semantic` (`creative`) |
 |---|---|---|
 | `script` | `Script` | `Script` |
-| `editing` | `Editing` | `Eksekusi`, `Editing` |
+| `editing` | `Editing` | `Execution`, `Editing` |
 | `qc` | `QC` | `QC` |
 | `revision` | `Revision` | `Revision` |
 | `upload` | `Ready` | `Ready` |
@@ -700,7 +700,7 @@ Nilai default seeder (`CreativeDeskOptionSeeder`) untuk key status workflow pada
 | `talent` | `Selesai` | `Selesai` | Pengambilan gambar talent sudah selesai |
 | `talent` | `Tidak Diperlukan` | `Tidak Diperlukan` | Konten tidak memerlukan pengambilan gambar talent |
 | `creative` | `Script` | `Script` | Konten berada pada tahap skrip |
-| `creative` | `Eksekusi` | `Eksekusi` | Konten berada pada tahap pengambilan gambar |
+| `creative` | `Execution` | `Execution` | Konten berada pada tahap pengambilan gambar |
 | `creative` | `Editing` | `Editing` | Konten berada pada tahap editing |
 | `creative` | `QC` | `QC` | Konten berada pada tahap pemeriksaan QC |
 | `creative` | `Revision` | `Revision` | Konten memerlukan perbaikan revisi |
@@ -709,7 +709,7 @@ Nilai default seeder (`CreativeDeskOptionSeeder`) untuk key status workflow pada
 
 - Pengelompokan antrean memakai `options.semantic` untuk `key = 'creative'`, bukan label atau ID opsi.
 - Aturan perpindahan status ditetapkan oleh Create Konten (`SAV-12` / `SAV-55`). Endpoint ini hanya membaca status yang tersimpan.
-- `talent_status` tidak dibaca oleh endpoint ini. Konten Video yang berstatus `Eksekusi` atau `Editing` tetap masuk kelompok `Editing` (`key = 'editing'`).
+- `talent_status` tidak dibaca oleh endpoint ini. Konten Video yang berstatus `Execution` atau `Editing` tetap masuk kelompok `Editing` (`key = 'editing'`).
 
 ### Contoh Request
 
@@ -753,7 +753,7 @@ Accept: application/json
                 "key": "editing",
                 "label": "Editing",
                 "count": 4,
-                "criteria": { "creative_semantic": ["Eksekusi", "Editing"] }
+                "criteria": { "creative_semantic": ["Execution", "Editing"] }
             },
             {
                 "key": "qc",
@@ -804,7 +804,7 @@ Accept: application/json
         "unmapped_count": 0,
         "groups": [
             { "key": "script", "label": "Script", "count": 0, "criteria": { "creative_semantic": ["Script"] } },
-            { "key": "editing", "label": "Editing", "count": 0, "criteria": { "creative_semantic": ["Eksekusi", "Editing"] } },
+            { "key": "editing", "label": "Editing", "count": 0, "criteria": { "creative_semantic": ["Execution", "Editing"] } },
             { "key": "qc", "label": "QC", "count": 0, "criteria": { "creative_semantic": ["QC"] } },
             { "key": "revision", "label": "Revision", "count": 0, "criteria": { "creative_semantic": ["Revision"] } },
             { "key": "upload", "label": "Ready", "count": 0, "criteria": { "creative_semantic": ["Ready"] } }

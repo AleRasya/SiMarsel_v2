@@ -218,7 +218,7 @@ class ContentScriptLatenessTest extends TestCase
         $this->travelTo(CarbonImmutable::create(2026, 12, 5, 10, 0, 0, 'Asia/Jakarta'));
 
         // Leaving Script fills script_ready_at on the model only; caller handles save().
-        $service->syncScriptReadyAt($content, 'Eksekusi');
+        $service->syncScriptReadyAt($content, 'Execution');
         $this->assertSame(
             '2026-12-05 10:00:00',
             $content->script_ready_at?->copy()->setTimezone('Asia/Jakarta')->format('Y-m-d H:i:s'),
@@ -250,7 +250,7 @@ class ContentScriptLatenessTest extends TestCase
 
     public function test_drop_script_qc_migration_backfills_script_ready_at_from_first_status_change(): void
     {
-        $migration = require database_path('migrations/2026_12_10_100000_drop_script_qc_status_and_rename_shooting_to_eksekusi.php');
+        $migration = require database_path('migrations/2026_12_10_100000_drop_script_qc_status_and_rename_shooting_to_execution.php');
         $actor = $this->actor;
 
         $moved = Content::factory()->create(['creative_status' => 'creative:3', 'script_ready_at' => null]);

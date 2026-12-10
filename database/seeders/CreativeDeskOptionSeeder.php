@@ -40,7 +40,7 @@ class CreativeDeskOptionSeeder extends Seeder
             ],
             'creative' => [
                 ['Script', 'Script'],
-                ['Eksekusi', 'Eksekusi'],
+                ['Execution', 'Execution'],
                 ['Editing', 'Editing'],
                 ['QC', 'QC'],
                 ['Revision', 'Revision'],
