@@ -16,7 +16,7 @@ class CreativeDeskDashboardProductionQueueService
      */
     public const GROUP_SEMANTICS = [
         'script' => ['Script'],
-        'editing' => ['Shooting', 'Editing'],
+        'editing' => ['Execution', 'Editing'],
         'qc' => ['QC'],
         'revision' => ['Revision'],
         'upload' => ['Ready'],

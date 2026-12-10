@@ -23,6 +23,11 @@ class ContentWorkflowService
      */
     private const PRODUCTION_DONE_SEMANTICS = ['Ready', 'Posted'];
 
+    /**
+     * Status Produksi semantic of the first stage; leaving it marks the script as ready.
+     */
+    private const SCRIPT_STAGE_SEMANTIC = 'Script';
+
     public function __construct(private readonly ContentPolicy $contentPolicy = new ContentPolicy) {}
 
     /**
@@ -282,6 +287,8 @@ class ContentWorkflowService
 
                     // Preserve first completion timestamp across Ready -> Posted; clear when returning to Script..Revision.
                     $updates['creative_status'] = $creativeStatusOptionId;
+                    $this->syncScriptReadyAt($locked, $semantic);
+                    $updates['script_ready_at'] = $locked->script_ready_at;
                     $updates['production_done_at'] = $isDoneStage
                         ? ($locked->production_done_at ?? $now)
                         : null;
@@ -331,7 +338,7 @@ class ContentWorkflowService
 
             if ($locked->type !== 'Video') {
                 throw ValidationException::withMessages([
-                    'talent_status' => ['Status Take hanya berlaku untuk konten bertipe Video.'],
+                    'talent_status' => ['Status Talent hanya berlaku untuk konten bertipe Video.'],
                 ]);
             }
 
@@ -346,20 +353,19 @@ class ContentWorkflowService
     }
 
     /**
-     * Sync script_ready_at on an already-locked Content model based on options(key='script', semantic='Ready').
+     * Sync script_ready_at on an already-locked Content model from the Status Produksi semantic.
+     * The script counts as ready once the content leaves the Script stage; the first timestamp is kept
+     * while it stays out of Script and cleared when it returns to Script.
      * Caller owns the DB transaction, lockForUpdate(), and save().
      */
-    public function syncScriptReadyAt(Content $locked, string $newScriptStatus): void
+    public function syncScriptReadyAt(Content $locked, ?string $creativeSemantic): void
     {
-        $semantic = Option::query()
-            ->where('key', CreativeDeskDashboardFilter::OPTION_KEY_SCRIPT)
-            ->where('id', $newScriptStatus)
-            ->value('semantic');
-
-        $isReady = (string) $semantic === CreativeDeskDashboardFilter::SCRIPT_READY_SEMANTIC;
+        $leftScript = $creativeSemantic !== null
+            && $creativeSemantic !== ''
+            && $creativeSemantic !== self::SCRIPT_STAGE_SEMANTIC;
 
         $locked->forceFill([
-            'script_ready_at' => $isReady
+            'script_ready_at' => $leftScript
                 ? ($locked->script_ready_at ?? now())
                 : null,
         ]);

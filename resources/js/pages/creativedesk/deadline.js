@@ -2,6 +2,7 @@
 // Counts, labels and effective ranges come from SAV-23 (GET /api/creative-desk/dashboard/deadlines);
 // nothing is counted or reclassified in the frontend.
 import { describeError, fetchDashboard } from './api';
+import { buildDeadlineDeepLink } from './worksheet-deeplink';
 
 export const FILTER_EVENT = 'creativedesk-filter-change';
 export const FILTER_ERROR_EVENT = 'creativedesk-filter-error';
@@ -14,14 +15,14 @@ export const isEmpty = (data) => !data?.categories?.length;
 
 export const allZero = (categories) => categories.length > 0 && categories.every((category) => category.count === 0);
 
-// Drilldown context for SAV-9/SAV-32: supports bounded ranges (Upcoming, Due Today) and open-ended Overdue
-// (deadline_from: null, deadline_to: yesterday per SAV-56); returns null when neither bound is present.
-export function contextOf(category) {
-    if (!category.deadline_from && !category.deadline_to) {
+// Worksheet drilldown URL (SAV-32) built from the SAV-33 contract; null when the category has no contents
+// or no usable deadline range, so the card is not a link.
+export function linkOf(category, filter = {}) {
+    if (!(category.count > 0)) {
         return null;
     }
 
-    return { deadline: category.key, date_from: category.deadline_from ?? null, date_to: category.deadline_to ?? null };
+    return buildDeadlineDeepLink(category, filter)?.url ?? null;
 }
 
 // Map SAV-23 `data` without altering dates, labels or counts; reject malformed payloads explicitly.
@@ -72,7 +73,9 @@ export function createDeadlinePanel({
         errorMessage: '',
         labelOf,
         allZero,
-        contextOf,
+        linkTo(category) {
+            return linkOf(category, this.activeFilter ?? {});
+        },
 
         init() {
             if (!target) return;
