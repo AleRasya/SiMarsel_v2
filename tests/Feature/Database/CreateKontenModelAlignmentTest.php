@@ -104,11 +104,9 @@ class CreateKontenModelAlignmentTest extends TestCase
             'created_date' => '2026-12-01',
             'upload_date' => '2026-12-05',
             'production_start_date' => '2026-12-04',
-            'script_status' => 'script:2',
             'talent_status' => 'talent:2',
             'talent_name' => 'talentName:1',
             'creative_status' => 'creative:2',
-            'qc_status' => 'qc:2',
             'marketing_user_id' => $this->marketingAccount->id,
             'pic_account_id' => $this->picAccount->id,
             'pic_division_id' => $this->picAccount->division_id,
@@ -117,7 +115,6 @@ class CreateKontenModelAlignmentTest extends TestCase
             'talent_done_at' => '2026-12-02 10:30:00',
             'production_done_at' => '2026-12-03 14:15:00',
             'link_at' => '2026-12-03 14:20:00',
-            'qc_at' => '2026-12-04 16:00:00',
             'published_date' => '2026-12-05',
             'archived' => false,
             'revision' => 2,
@@ -145,11 +142,9 @@ class CreateKontenModelAlignmentTest extends TestCase
 
         $loaded = Content::with([
             'appOption',
-            'scriptStatusOption',
             'talentStatusOption',
             'talentNameOption',
             'creativeStatusOption',
-            'qcStatusOption',
             'marketingUser',
             'pic',
             'picDivision',
@@ -158,11 +153,9 @@ class CreateKontenModelAlignmentTest extends TestCase
         ])->findOrFail($content->id);
 
         $this->assertSame('JadiASN', $loaded->appOption->label);
-        $this->assertSame('Skrip ready', $loaded->scriptStatusOption->label);
         $this->assertSame('Dijadwalkan', $loaded->talentStatusOption->label);
         $this->assertSame('Talent 1', $loaded->talentNameOption->label);
-        $this->assertSame('Shooting', $loaded->creativeStatusOption->label);
-        $this->assertSame('Done', $loaded->qcStatusOption->label);
+        $this->assertSame('Eksekusi', $loaded->creativeStatusOption->label);
 
         $this->assertSame($this->marketingAccount->id, $loaded->marketingUser->id);
         $this->assertSame($this->picAccount->id, $loaded->pic->id);
@@ -181,7 +174,6 @@ class CreateKontenModelAlignmentTest extends TestCase
         $this->assertInstanceOf(CarbonInterface::class, $loaded->talent_done_at);
         $this->assertInstanceOf(CarbonInterface::class, $loaded->production_done_at);
         $this->assertInstanceOf(CarbonInterface::class, $loaded->link_at);
-        $this->assertInstanceOf(CarbonInterface::class, $loaded->qc_at);
         $this->assertFalse($loaded->archived);
         $this->assertSame(2, $loaded->revision);
 
@@ -190,8 +182,6 @@ class CreateKontenModelAlignmentTest extends TestCase
         $this->assertSame('2026-12-04', $serialized['production_start_date']);
         $this->assertSame('app:1', $serialized['app']);
         $this->assertSame('JadiASN', $serialized['app_option']['label']);
-        $this->assertSame('script:2', $serialized['script_status']);
-        $this->assertSame('Skrip ready', $serialized['script_status_option']['label']);
     }
 
     public function test_content_and_event_handle_nullable_relations_and_empty_history(): void
@@ -223,9 +213,9 @@ class CreateKontenModelAlignmentTest extends TestCase
         $eventWithoutActor = ContentEvent::factory()->create([
             'content_id' => $content->id,
             'user_id' => null,
-            'field' => 'script_status',
-            'from_value' => 'script:1',
-            'to_value' => 'script:2',
+            'field' => 'creative_status',
+            'from_value' => 'creative:1',
+            'to_value' => 'creative:2',
             'reason' => null,
             'at' => '2026-12-01 12:00:00',
         ]);
@@ -257,11 +247,9 @@ class CreateKontenModelAlignmentTest extends TestCase
     {
         return [
             'nonexistent app option' => [['app' => 'app:does-not-exist']],
-            'nonexistent script_status option' => [['script_status' => 'script:999']],
             'nonexistent talent_status option' => [['talent_status' => 'talent:999']],
             'nonexistent talent_name option' => [['talent_name' => 'talentName:999']],
             'nonexistent creative_status option' => [['creative_status' => 'creative:999']],
-            'nonexistent qc_status option' => [['qc_status' => 'qc:999']],
             'nonexistent marketing_user_id account' => [['marketing_user_id' => 999999]],
             'nonexistent pic_account_id account' => [['pic_account_id' => 999999]],
             'nonexistent published_by account' => [['published_by' => 999999]],

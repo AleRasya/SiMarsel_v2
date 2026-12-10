@@ -166,7 +166,7 @@ class CreativeDeskDashboardFilterTest extends TestCase
         $this->assertCount(10, $appIds);
         $this->assertContains('app:1', $appIds);
         $this->assertNotContains('app:99', $appIds);
-        $this->assertNotContains('script:1', $appIds);
+        $this->assertNotContains('talent:1', $appIds);
         $this->assertNotContains('markaz-only', $appIds);
 
         $this->assertSame(['Video', 'Carousel', 'Singlepost'], $data['types']);
@@ -286,7 +286,7 @@ class CreativeDeskDashboardFilterTest extends TestCase
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['apps.0' => 'Apps tidak ditemukan.']);
 
-        $this->getJson(self::TEST_FILTER_ROUTE.'?apps[]=script:1')
+        $this->getJson(self::TEST_FILTER_ROUTE.'?apps[]=talent:1')
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['apps.0' => 'Apps tidak ditemukan.']);
 
@@ -298,7 +298,7 @@ class CreativeDeskDashboardFilterTest extends TestCase
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['types.0' => 'Tipe konten tidak valid.']);
 
-        $this->getJson(self::TEST_FILTER_ROUTE.'?statuses[]=script:1')
+        $this->getJson(self::TEST_FILTER_ROUTE.'?statuses[]=talent:1')
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['statuses.0' => 'Status Produksi tidak ditemukan.']);
 
@@ -756,11 +756,9 @@ class CreativeDeskDashboardFilterTest extends TestCase
             'type_no' => null,
             'created_date' => '2026-11-15',
             'upload_date' => '2026-11-20',
-            'script_status' => 'script:1',
             'talent_status' => 'talent:1',
             'talent_name' => 'talentName:1',
             'creative_status' => 'creative:1',
-            'qc_status' => 'qc:1',
             'priority' => 'priority:1',
             'marketing_user_id' => $this->admin->id,
             'pic_account_id' => $this->employee->id,

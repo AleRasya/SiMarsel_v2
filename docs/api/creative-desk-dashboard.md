@@ -658,7 +658,7 @@ Mengelompokkan dan menghitung konten aktif di antrean produksi ke dalam lima tah
 
 ### Penyesuaian workflow produksi (#198)
 
-Antrean membaca `options.semantic` dari `contents.creative_status` dengan pemetaan: `Script` -> `script`, `Shooting` dan `Editing` -> `editing`, `QC` -> `qc`, `Revision` -> `revision`, serta `Ready` -> `upload`. Lima key kelompok tetap kompatibel dengan panel #207, dengan label `Script`, `Editing`, `QC`, `Revision`, dan `Ready`. `criteria.creative_semantic` hanya berisi nilai semantic baru per kelompok, dan ID opsi tidak di-hardcode.
+Antrean membaca `options.semantic` dari `contents.creative_status` dengan pemetaan: `Script` -> `script`, `Eksekusi` dan `Editing` -> `editing`, `QC` -> `qc`, `Revision` -> `revision`, serta `Ready` -> `upload`. Lima key kelompok tetap kompatibel dengan panel #207, dengan label `Script`, `Editing`, `QC`, `Revision`, dan `Ready`. `criteria.creative_semantic` hanya berisi nilai semantic baru per kelompok, dan ID opsi tidak di-hardcode.
 
 `Posted` tidak masuk `total`, `mapped_total`, maupun `unmapped_count` (dideteksi melalui status pada `CreativeDeskDashboardRepository::applyNotPostedStatus()`, bukan `published_date`). Konten yang kembali dari `Posted` (misalnya ke `Revision`) masuk antrean lagi walaupun `published_date` masih tersimpan. Pengecualian arsip dan filter periode tetap berlaku, dan semantic tidak dikenal dihitung sebagai `unmapped`.
 
@@ -676,7 +676,7 @@ Status lama (`Skrip`, `Syuting`, `Revisi`, `Upload`, `Tayang`) tidak lagi diduku
 | `key` | `label` | `options.semantic` (`creative`) |
 |---|---|---|
 | `script` | `Script` | `Script` |
-| `editing` | `Editing` | `Shooting`, `Editing` |
+| `editing` | `Editing` | `Eksekusi`, `Editing` |
 | `qc` | `QC` | `QC` |
 | `revision` | `Revision` | `Revision` |
 | `upload` | `Ready` | `Ready` |
@@ -694,27 +694,22 @@ Nilai default seeder (`CreativeDeskOptionSeeder`) untuk key status workflow pada
 
 | Key | Label Default Seeder | `semantic` | Arti Singkat |
 |---|---|---|---|
-| `script` | `Draft` | `Draft` | Naskah konten masih disusun / belum siap diproduksi |
-| `script` | `Skrip ready` | `Ready` | Naskah konten sudah siap masuk tahap produksi |
 | `talent` | `Menunggu` | `Menunggu` | Pengambilan gambar talent belum dijadwalkan |
 | `talent` | `Dijadwalkan` | `Dijadwalkan` | Jadwal pengambilan gambar talent sudah ditetapkan |
 | `talent` | `Berjalan` | `Berjalan` | Pengambilan gambar talent sedang berlangsung |
 | `talent` | `Selesai` | `Selesai` | Pengambilan gambar talent sudah selesai |
 | `talent` | `Tidak Diperlukan` | `Tidak Diperlukan` | Konten tidak memerlukan pengambilan gambar talent |
 | `creative` | `Script` | `Script` | Konten berada pada tahap skrip |
-| `creative` | `Shooting` | `Shooting` | Konten berada pada tahap pengambilan gambar |
+| `creative` | `Eksekusi` | `Eksekusi` | Konten berada pada tahap pengambilan gambar |
 | `creative` | `Editing` | `Editing` | Konten berada pada tahap editing |
 | `creative` | `QC` | `QC` | Konten berada pada tahap pemeriksaan QC |
 | `creative` | `Revision` | `Revision` | Konten memerlukan perbaikan revisi |
 | `creative` | `Ready` | `Ready` | Konten selesai diproduksi dan siap dipublikasikan |
 | `creative` | `Posted` | `Posted` | Konten sudah dipublikasikan (dikecualikan dari antrean produksi) |
-| `qc` | `Belum QC` | `""` | Konten belum melalui pemeriksaan QC |
-| `qc` | `Done` | `Done` | Konten lolos pemeriksaan QC |
-| `qc` | `Revisi` | `Revisi` | Konten memerlukan revisi dari hasil QC |
 
 - Pengelompokan antrean memakai `options.semantic` untuk `key = 'creative'`, bukan label atau ID opsi.
 - Aturan perpindahan status ditetapkan oleh Create Konten (`SAV-12` / `SAV-55`). Endpoint ini hanya membaca status yang tersimpan.
-- `talent_status` tidak dibaca oleh endpoint ini. Konten Video yang berstatus `Shooting` atau `Editing` tetap masuk kelompok `Editing` (`key = 'editing'`).
+- `talent_status` tidak dibaca oleh endpoint ini. Konten Video yang berstatus `Eksekusi` atau `Editing` tetap masuk kelompok `Editing` (`key = 'editing'`).
 
 ### Contoh Request
 
@@ -758,7 +753,7 @@ Accept: application/json
                 "key": "editing",
                 "label": "Editing",
                 "count": 4,
-                "criteria": { "creative_semantic": ["Shooting", "Editing"] }
+                "criteria": { "creative_semantic": ["Eksekusi", "Editing"] }
             },
             {
                 "key": "qc",
@@ -809,7 +804,7 @@ Accept: application/json
         "unmapped_count": 0,
         "groups": [
             { "key": "script", "label": "Script", "count": 0, "criteria": { "creative_semantic": ["Script"] } },
-            { "key": "editing", "label": "Editing", "count": 0, "criteria": { "creative_semantic": ["Shooting", "Editing"] } },
+            { "key": "editing", "label": "Editing", "count": 0, "criteria": { "creative_semantic": ["Eksekusi", "Editing"] } },
             { "key": "qc", "label": "QC", "count": 0, "criteria": { "creative_semantic": ["QC"] } },
             { "key": "revision", "label": "Revision", "count": 0, "criteria": { "creative_semantic": ["Revision"] } },
             { "key": "upload", "label": "Ready", "count": 0, "criteria": { "creative_semantic": ["Ready"] } }
@@ -995,7 +990,7 @@ $calendarPlans = $this->repository->calendarPlansQuery($filter);
 $events = $this->repository->eventsQuery($filter);
 ```
 
-- Pilih `dateColumn` pada `contentsQuery` sesuai definisi fitur (`created_date`, `upload_date`, `published_date`, `script_ready_at`, `talent_done_at`, `production_done_at`, `link_at`, `qc_at`, atau `null` jika logika tanggal diterapkan khusus oleh fitur).
+- Pilih `dateColumn` pada `contentsQuery` sesuai definisi fitur (`created_date`, `upload_date`, `published_date`, `script_ready_at`, `talent_done_at`, `production_done_at`, `link_at`, atau `null` jika logika tanggal diterapkan khusus oleh fitur).
 - Pilih `dateColumn` pada `kpisQuery` (`work_date`, `upload_date`, atau `null`).
 - Agregasikan `kpisQuery($filter)` dan `calendarPlansQuery($filter)` secara terpisah; jangan menggabungkan keduanya dalam satu `JOIN`.
 

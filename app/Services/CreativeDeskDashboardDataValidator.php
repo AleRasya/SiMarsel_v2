@@ -45,7 +45,7 @@ class CreativeDeskDashboardDataValidator
     /**
      * @var array<int, string>
      */
-    private const REQUIRED_OPTION_KEYS = ['app', 'script', 'talent', 'talentName', 'creative', 'qc', 'priority'];
+    private const REQUIRED_OPTION_KEYS = ['app', 'talent', 'talentName', 'creative', 'priority'];
 
     /**
      * Required columns and nullability per table from docs/database/simarsel-erd.dbml.
@@ -83,11 +83,9 @@ class CreativeDeskDashboardDataValidator
             'type_no' => true,
             'created_date' => false,
             'upload_date' => true,
-            'script_status' => false,
             'talent_status' => true,
             'talent_name' => true,
             'creative_status' => false,
-            'qc_status' => false,
             'priority' => false,
             'link' => true,
             'notes' => true,
@@ -98,7 +96,6 @@ class CreativeDeskDashboardDataValidator
             'talent_done_at' => true,
             'production_done_at' => true,
             'link_at' => true,
-            'qc_at' => true,
             'published_url' => true,
             'published_date' => true,
             'published_by' => true,
@@ -176,11 +173,9 @@ class CreativeDeskDashboardDataValidator
         ],
         'contents' => [
             'app' => ['options', 'id', ['restrict', 'no action']],
-            'script_status' => ['options', 'id', ['restrict', 'no action']],
             'talent_status' => ['options', 'id', ['restrict', 'no action']],
             'talent_name' => ['options', 'id', ['restrict', 'no action']],
             'creative_status' => ['options', 'id', ['restrict', 'no action']],
-            'qc_status' => ['options', 'id', ['restrict', 'no action']],
             'marketing_user_id' => ['accounts', 'id', ['restrict', 'no action']],
             'pic_account_id' => ['accounts', 'id', ['restrict', 'no action']],
             'published_by' => ['accounts', 'id', ['restrict', 'no action']],
@@ -201,11 +196,9 @@ class CreativeDeskDashboardDataValidator
      */
     private const CONTENT_OPTION_DOMAINS = [
         'app' => ['key' => 'app', 'nullable' => false],
-        'script_status' => ['key' => 'script', 'nullable' => false],
         'talent_status' => ['key' => 'talent', 'nullable' => true],
         'talent_name' => ['key' => 'talentName', 'nullable' => true],
         'creative_status' => ['key' => 'creative', 'nullable' => false],
-        'qc_status' => ['key' => 'qc', 'nullable' => false],
         'priority' => ['key' => 'priority', 'nullable' => false],
     ];
 

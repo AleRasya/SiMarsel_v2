@@ -84,7 +84,7 @@ class CreativeDeskDashboardProductionQueueService
                     'label' => 'Editing',
                     'count' => $counts['editing'],
                     'criteria' => [
-                        'creative_semantic' => ['Shooting', 'Editing'],
+                        'creative_semantic' => ['Eksekusi', 'Editing'],
                     ],
                 ],
                 [
@@ -122,7 +122,7 @@ class CreativeDeskDashboardProductionQueueService
     {
         return match ($creativeSemantic) {
             'Script' => 'script',
-            'Shooting', 'Editing' => 'editing',
+            'Eksekusi', 'Editing' => 'editing',
             'QC' => 'qc',
             'Revision' => 'revision',
             'Ready' => 'upload',

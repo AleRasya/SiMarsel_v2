@@ -4,8 +4,8 @@ namespace Tests\Feature\CreativeDesk;
 
 use App\Models\Account;
 use App\Models\Content;
+use App\Models\ContentEvent;
 use App\Models\Division;
-use App\Models\Option;
 use App\Models\Role;
 use App\Services\ContentWorkflowService;
 use Carbon\CarbonImmutable;
@@ -81,7 +81,6 @@ class ContentScriptLatenessTest extends TestCase
         // (b) Start 2026-12-10, script Ready on 2026-12-07 10:00 WIB -> due 2026-12-07, script_late false.
         $content = Content::factory()->create([
             'production_start_date' => '2026-12-10',
-            'script_status' => 'script:2',
             'script_ready_at' => CarbonImmutable::create(2026, 12, 7, 10, 0, 0, 'Asia/Jakarta'),
             'priority' => 'priority:1',
         ]);
@@ -99,7 +98,6 @@ class ContentScriptLatenessTest extends TestCase
         // (c) Start 2026-12-10, script Ready on 2026-12-08 WIB -> script_late true.
         $content = Content::factory()->create([
             'production_start_date' => '2026-12-10',
-            'script_status' => 'script:2',
             'script_ready_at' => CarbonImmutable::create(2026, 12, 8, 9, 0, 0, 'Asia/Jakarta'),
             'priority' => 'priority:1',
         ]);
@@ -117,7 +115,6 @@ class ContentScriptLatenessTest extends TestCase
         // (d) Start 2026-12-10, script not Ready: 2026-12-07 23:59 WIB false -> 2026-12-08 00:01 WIB true.
         $content = Content::factory()->create([
             'production_start_date' => '2026-12-10',
-            'script_status' => 'script:1',
             'script_ready_at' => null,
             'priority' => 'priority:1',
         ]);
@@ -185,14 +182,12 @@ class ContentScriptLatenessTest extends TestCase
         // (g) Trend (priority:2) and Urgent (priority:3) never mark script_late true even when past H-3.
         $trendLateReady = Content::factory()->create([
             'production_start_date' => '2026-12-10',
-            'script_status' => 'script:2',
             'script_ready_at' => CarbonImmutable::create(2026, 12, 8, 10, 0, 0, 'Asia/Jakarta'),
             'priority' => 'priority:2',
         ]);
 
         $urgentUnready = Content::factory()->create([
             'production_start_date' => '2026-12-10',
-            'script_status' => 'script:1',
             'script_ready_at' => null,
             'priority' => 'priority:3',
         ]);
@@ -212,66 +207,79 @@ class ContentScriptLatenessTest extends TestCase
             ->assertJsonPath('data.script_late', false);
     }
 
-    public function test_sync_script_ready_at_tracks_ready_semantic_without_saving_or_depending_on_label(): void
+    public function test_sync_script_ready_at_follows_leaving_the_script_stage_without_saving(): void
     {
-        // (h) syncScriptReadyAt: fill on Ready, preserve while Ready, clear on exit, resolve by semantic only.
+        // (h) syncScriptReadyAt: fill when Status Produksi leaves Script, preserve while out of Script, clear on return.
         $service = app(ContentWorkflowService::class);
         $content = Content::factory()->create([
-            'script_status' => 'script:1',
             'script_ready_at' => null,
         ]);
 
-        // Rename options.label on both defaults to prove label is ignored.
-        Option::query()->where('id', 'script:1')->update(['label' => 'Ready Palsu']);
-        Option::query()->where('id', 'script:2')->update(['label' => 'Label Custom Bukan Ready']);
+        $this->travelTo(CarbonImmutable::create(2026, 12, 5, 10, 0, 0, 'Asia/Jakarta'));
 
-        $firstReadyTime = CarbonImmutable::create(2026, 12, 5, 10, 0, 0, 'Asia/Jakarta');
-        $this->travelTo($firstReadyTime);
-
-        // Entering Ready fills script_ready_at on the model only; caller handles save().
-        $service->syncScriptReadyAt($content, 'script:2');
+        // Leaving Script fills script_ready_at on the model only; caller handles save().
+        $service->syncScriptReadyAt($content, 'Eksekusi');
         $this->assertSame(
             '2026-12-05 10:00:00',
             $content->script_ready_at?->copy()->setTimezone('Asia/Jakarta')->format('Y-m-d H:i:s'),
         );
         $this->assertNull(DB::table('contents')->where('id', $content->id)->value('script_ready_at'));
 
-        $content->forceFill(['script_status' => 'script:2'])->save();
+        $content->save();
 
-        // Staying Ready preserves the original timestamp even at a later date.
+        // Moving between later stages preserves the original timestamp even at a later date.
         $this->travelTo(CarbonImmutable::create(2026, 12, 6, 14, 30, 0, 'Asia/Jakarta'));
-        $service->syncScriptReadyAt($content, 'script:2');
+        $service->syncScriptReadyAt($content, 'Editing');
         $this->assertSame(
             '2026-12-05 10:00:00',
             $content->script_ready_at?->copy()->setTimezone('Asia/Jakarta')->format('Y-m-d H:i:s'),
         );
 
-        // Leaving Ready clears script_ready_at back to null (without auto-saving).
-        $service->syncScriptReadyAt($content, 'script:1');
+        // Returning to Script clears script_ready_at on the model (without auto-saving).
+        $service->syncScriptReadyAt($content, 'Script');
         $this->assertNull($content->script_ready_at);
         $this->assertNotNull(DB::table('contents')->where('id', $content->id)->value('script_ready_at'));
 
-        $content->forceFill(['script_status' => 'script:1'])->save();
-        $this->assertNull(DB::table('contents')->where('id', $content->id)->value('script_ready_at'));
+        // An unknown or empty semantic never marks the script as ready.
+        $fresh = Content::factory()->create(['script_ready_at' => null]);
+        $service->syncScriptReadyAt($fresh, null);
+        $this->assertNull($fresh->script_ready_at);
+        $service->syncScriptReadyAt($fresh, '');
+        $this->assertNull($fresh->script_ready_at);
+    }
 
-        // A custom script option with semantic = 'Ready' and an unrelated label still fills script_ready_at.
-        Option::create([
-            'id' => 'script:9',
-            'key' => 'script',
-            'label' => 'Tahap Final Lain',
-            'semantic' => 'Ready',
-            'sort' => 9,
-            'archived' => false,
-            'category' => 'Custom',
+    public function test_drop_script_qc_migration_backfills_script_ready_at_from_first_status_change(): void
+    {
+        $migration = require database_path('migrations/2026_12_10_100000_drop_script_qc_status_and_rename_shooting_to_eksekusi.php');
+        $actor = $this->actor;
+
+        $moved = Content::factory()->create(['creative_status' => 'creative:3', 'script_ready_at' => null]);
+        ContentEvent::create([
+            'content_id' => $moved->id,
+            'user_id' => $actor->id,
+            'field' => 'creative_status',
+            'from_value' => 'creative:1',
+            'to_value' => 'creative:2',
+            'reason' => null,
+            'at' => '2026-12-02 09:00:00',
         ]);
+        ContentEvent::create([
+            'content_id' => $moved->id,
+            'user_id' => $actor->id,
+            'field' => 'creative_status',
+            'from_value' => 'creative:2',
+            'to_value' => 'creative:3',
+            'reason' => null,
+            'at' => '2026-12-03 09:00:00',
+        ]);
+        $stillScript = Content::factory()->create(['creative_status' => 'creative:1', 'script_ready_at' => null]);
+        $noHistory = Content::factory()->create(['creative_status' => 'creative:3', 'script_ready_at' => null]);
 
-        $customReadyTime = CarbonImmutable::create(2026, 12, 7, 8, 15, 0, 'Asia/Jakarta');
-        $this->travelTo($customReadyTime);
-        $service->syncScriptReadyAt($content, 'script:9');
-        $this->assertSame(
-            '2026-12-07 08:15:00',
-            $content->script_ready_at?->copy()->setTimezone('Asia/Jakarta')->format('Y-m-d H:i:s'),
-        );
+        $migration->up();
+
+        $this->assertSame('2026-12-02 09:00:00', DB::table('contents')->where('id', $moved->id)->value('script_ready_at'));
+        $this->assertNull(DB::table('contents')->where('id', $stillScript->id)->value('script_ready_at'));
+        $this->assertNull(DB::table('contents')->where('id', $noHistory->id)->value('script_ready_at'));
     }
 
     public function test_production_start_date_migration_keeps_legacy_rows_null_and_rolls_back_cleanly(): void
@@ -287,9 +295,7 @@ class ContentScriptLatenessTest extends TestCase
             'app' => 'app:1',
             'type' => 'Video',
             'created_date' => '2026-12-01',
-            'script_status' => 'script:1',
             'creative_status' => 'creative:1',
-            'qc_status' => 'qc:1',
             'priority' => 'priority:1',
             'archived' => false,
             'revision' => 1,

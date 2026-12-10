@@ -209,7 +209,7 @@ test('applyCreativeStatus only accepts existing statuses and applyTalentUpdate r
 test('status lists match final labels and new content defaults to Script and Menunggu', () => {
     assert.deepEqual(
         INITIAL_OPTIONS.creativeStatuses.map((s) => s.label),
-        ['Script', 'Shooting', 'Editing', 'QC', 'Revision', 'Ready', 'Posted'],
+        ['Script', 'Eksekusi', 'Editing', 'QC', 'Revision', 'Ready', 'Posted'],
     );
     assert.deepEqual(
         INITIAL_OPTIONS.talentStatuses.map((s) => s.label),

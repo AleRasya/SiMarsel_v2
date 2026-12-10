@@ -27,19 +27,11 @@ class ContentFactory extends Factory
             'created_date' => now()->toDateString(),
             'upload_date' => null,
             'production_start_date' => null,
-            'script_status' => fn () => Option::firstOrCreate(
-                ['id' => 'script:1'],
-                ['key' => 'script', 'label' => 'Draft', 'semantic' => 'Draft', 'sort' => 0, 'archived' => false],
-            )->id,
             'talent_status' => null,
             'talent_name' => null,
             'creative_status' => fn () => Option::firstOrCreate(
                 ['id' => 'creative:1'],
                 ['key' => 'creative', 'label' => 'Script', 'semantic' => 'Script', 'sort' => 0, 'archived' => false],
-            )->id,
-            'qc_status' => fn () => Option::firstOrCreate(
-                ['id' => 'qc:1'],
-                ['key' => 'qc', 'label' => 'Belum QC', 'semantic' => '', 'sort' => 0, 'archived' => false],
             )->id,
             'priority' => 'priority:1',
             'link' => null,
@@ -52,7 +44,6 @@ class ContentFactory extends Factory
             'talent_done_at' => null,
             'production_done_at' => null,
             'link_at' => null,
-            'qc_at' => null,
             'published_url' => null,
             'published_date' => null,
             'published_by' => null,
