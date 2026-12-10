@@ -709,7 +709,7 @@ class WorksheetContentTest extends TestCase
         $this->assertArrayNotHasKey('script_status', $video);
         $this->assertArrayNotHasKey('qc_status', $video);
 
-        // Eksekusi only exists for Video.
+        // Status Talent only exists for Video.
         $this->postJson(self::ENDPOINT, [...$base, 'type' => 'Carousel'])
             ->assertCreated()
             ->assertJsonPath('data.creative_status', 'creative:1')
@@ -728,7 +728,7 @@ class WorksheetContentTest extends TestCase
 
         $this->postJson(self::ENDPOINT, [...$base, 'type' => 'Carousel', 'talent_status' => 'talent:1'])
             ->assertUnprocessable()
-            ->assertJsonPath('errors.talent_status.0', 'Eksekusi hanya berlaku untuk konten bertipe Video.');
+            ->assertJsonPath('errors.talent_status.0', 'Status Talent hanya berlaku untuk konten bertipe Video.');
     }
 
     public function test_store_requires_pic_like_pic_endpoint_and_records_assignment_and_first_deadline(): void
