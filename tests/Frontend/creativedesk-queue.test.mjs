@@ -23,7 +23,7 @@ const mod = await loadCreativeDeskModule('queue.js', {
 });
 
 const queue = mod.default;
-const { FILTER_ERROR_EVENT, FILTER_EVENT, RETRY_EVENT, allZero, amount, barWidth, createQueuePanel, isEmpty, mapQueue } = mod;
+const { FILTER_ERROR_EVENT, FILTER_EVENT, RETRY_EVENT, allZero, amount, barWidth, createQueuePanel, isEmpty, linkOf, mapQueue } = mod;
 const decode = (url) => decodeURIComponent(url);
 
 const response = {
@@ -94,6 +94,21 @@ test('groups, labels, and counts follow SAV-26 dynamically without fabricating p
     assert.equal(barWidth({ count: 4, percentage: null }, 4), 100);
     assert.equal(barWidth({ count: 2, percentage: null }, 4), 50);
     assert.equal(barWidth({ count: 2, percentage: 25 }, 4), 25);
+});
+
+test('Worksheet links (SAV-32) carry the SAV-26 group key and active filter, and none for empty groups', () => {
+    const filter = { dateFrom: '2026-12-01', dateTo: '2026-12-31', apps: ['app:1'], types: ['Video'], picIds: [7] };
+
+    assert.equal(
+        decode(linkOf(response.groups[3], filter)),
+        '/creative-desk/create-konten?queue_group=revision&pic_ids[]=7&date_from=2026-12-01&date_to=2026-12-31&apps[]=app:1&types[]=Video',
+    );
+    assert.equal(linkOf({ key: 'qc', label: 'QC', count: 0 }, filter), null);
+    assert.equal(linkOf({ key: 'unknown', label: 'Lain', count: 2 }, filter), null);
+
+    const panel = createQueuePanel({ target: null });
+    panel.activeFilter = { dateFrom: '2026-12-01', dateTo: '2026-12-31' };
+    assert.equal(decode(panel.linkTo(response.groups[0])), '/creative-desk/create-konten?queue_group=script&date_from=2026-12-01&date_to=2026-12-31');
 });
 
 test('zero counts differ from an empty response', () => {
