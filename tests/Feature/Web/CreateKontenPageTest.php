@@ -58,8 +58,8 @@ class CreateKontenPageTest extends TestCase
                 ->assertSee('Tutup tanpa menyimpan?')
                 ->assertSee('Hapus baris?')
                 ->assertSee('Muat Ulang')
-                ->assertSee('Pilih Editor')
-                ->assertSee('Tidak ada kandidat Editor yang tersedia')
+                ->assertSee('Pilih PIC Produksi')
+                ->assertSee('Tidak ada kandidat PIC Produksi yang tersedia')
                 ->assertSee('Ubah Status Produksi')
                 ->assertSee('Talent (Model / On-Camera)')
                 ->assertSee('Kelola Link Hasil')
@@ -69,7 +69,7 @@ class CreateKontenPageTest extends TestCase
                 ->assertSee('ck-edit-deadline-input', false)
                 ->assertSee('ck-edit-deadline-reason', false)
                 ->assertSee('ck-edit-link-input', false)
-                ->assertSee('Pilih Editor pada Edit Konten')
+                ->assertSee('Pilih PIC Produksi pada Edit Konten')
                 ->assertSee('Alasan perubahan deadline')
                 ->assertSee('Deadline pertama kali ditetapkan');
 

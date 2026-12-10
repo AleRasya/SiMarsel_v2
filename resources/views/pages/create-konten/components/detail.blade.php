@@ -152,7 +152,7 @@
                         {{-- Tile 1: Editor Picker & Division (Versi A) --}}
                         <div class="relative rounded-xl border border-tile-line bg-tile p-3" @click.outside="if (openMenu === 'detail-editor') openMenu = null">
                             <div class="flex items-center justify-between gap-2">
-                                <p class="text-[11px] text-tile-label">Editor &amp; Divisi</p>
+                                <p class="text-[11px] text-tile-label">PIC Produksi &amp; Divisi</p>
                                 <button
                                     type="button"
                                     x-show="detailEditable && !selectedContent.archived"
@@ -160,7 +160,7 @@
                                     :disabled="workflowState === 'saving'"
                                     :aria-expanded="openMenu === 'detail-editor'"
                                     aria-haspopup="listbox"
-                                    aria-label="Pilih Editor"
+                                    aria-label="Pilih PIC Produksi"
                                     class="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold transition-colors disabled:opacity-50"
                                     :class="darkMode ? 'text-[#8FB0D6] hover:bg-white/10' : 'text-[#3D5A80] hover:bg-black/5'"
                                 >
@@ -197,18 +197,29 @@
                                 class="absolute left-0 z-40 mt-2 w-full rounded-[10px] border border-tile-line p-[6px] shadow-[0_12px_32px_rgba(23,33,43,0.16)]"
                                 :class="darkMode ? 'bg-[#141B23]' : 'bg-white'"
                                 role="listbox"
-                                aria-label="Daftar kandidat Editor"
+                                aria-label="Daftar kandidat PIC Produksi"
                             >
                                 <div x-show="editorCandidatesLoading" class="px-2 py-2.5 text-xs text-tile-sub">
-                                    Memuat kandidat Editor...
+                                    Memuat kandidat PIC Produksi...
                                 </div>
 
-                                <div x-show="!editorCandidatesLoading && editorCandidates.length === 0" class="px-2 py-2.5 text-xs text-tile-sub">
-                                    <p class="font-semibold" :class="darkMode ? 'text-[#E8EDF2]' : 'text-[#17212B]'">Tidak ada kandidat Editor yang tersedia</p>
+                                <div x-show="!editorCandidatesLoading && editorCandidatesError" class="px-2 py-2.5 text-xs text-[#DC2626]">
+                                    <p x-text="editorCandidatesError"></p>
+                                    <button
+                                        type="button"
+                                        @click="loadEditorCandidates()"
+                                        class="mt-1.5 rounded-md border border-[#FCA5A5] px-2 py-0.5 text-[11px] font-semibold"
+                                    >
+                                        Coba lagi
+                                    </button>
+                                </div>
+
+                                <div x-show="!editorCandidatesLoading && !editorCandidatesError && editorCandidates.length === 0" class="px-2 py-2.5 text-xs text-tile-sub">
+                                    <p class="font-semibold" :class="darkMode ? 'text-[#E8EDF2]' : 'text-[#17212B]'">Tidak ada kandidat PIC Produksi yang tersedia</p>
                                     <p class="mt-0.5 text-[11px]">Daftar kandidat mengikuti akun aktif dari sistem.</p>
                                 </div>
 
-                                <div x-show="!editorCandidatesLoading && editorCandidates.length > 0">
+                                <div x-show="!editorCandidatesLoading && !editorCandidatesError && editorCandidates.length > 0">
                                     <div class="max-h-[210px] space-y-0.5 overflow-y-auto">
                                         <template x-for="cand in editorCandidates" :key="cand.id">
                                             <button
@@ -228,20 +239,6 @@
                                                 <span class="text-right text-xs text-tile-sub" x-text="cand.division_name ?? 'Tanpa Divisi'"></span>
                                             </button>
                                         </template>
-                                    </div>
-
-                                    <div x-show="selectedContent.editor_account_id !== null" class="mt-1 border-t border-tile-line pt-1">
-                                        <button
-                                            type="button"
-                                            role="option"
-                                            aria-selected="false"
-                                            @click="assignEditor(null)"
-                                            class="grid w-full grid-cols-[16px_minmax(0,1fr)] items-center gap-2 rounded-[7px] px-2 py-[7px] text-left text-[13px] font-medium text-[#DC2626] transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#DC2626]"
-                                            :class="darkMode ? 'hover:bg-[#1B232C]' : 'hover:bg-[#F5F7FA]'"
-                                        >
-                                            <x-icon name="user-minus" class="size-4" aria-hidden="true" />
-                                            <span>Kosongkan penugasan</span>
-                                        </button>
                                     </div>
                                 </div>
                             </div>
@@ -375,6 +372,21 @@
                                 <div>
                                 <p class="px-2 pt-1 pb-1 text-[10px] font-semibold uppercase tracking-wider text-tile-label">Model / On-Camera</p>
                                 <div class="space-y-0.5">
+                                    <button
+                                        type="button"
+                                        role="option"
+                                        :aria-selected="!selectedContent.talent_name"
+                                        @click="updateTalent(null, selectedContent.talent_status)"
+                                        class="grid w-full grid-cols-[16px_minmax(0,1fr)] items-center gap-2 rounded-[7px] px-2 py-[7px] text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#3D5A80]"
+                                        :class="!selectedContent.talent_name
+                                            ? 'bg-tile font-medium'
+                                            : (darkMode ? 'text-[#E8EDF2] hover:bg-[#1B232C]' : 'text-[#17212B] hover:bg-[#F5F7FA]')"
+                                    >
+                                        <span class="flex size-4 items-center justify-center">
+                                            <x-icon name="check" x-show="!selectedContent.talent_name" class="size-3.5" aria-hidden="true" />
+                                        </span>
+                                        <span class="truncate text-[13px] text-tile-sub">Belum dipilih</span>
+                                    </button>
                                     <template x-for="tal in options.talentNames" :key="tal.id">
                                         <button
                                             type="button"
@@ -663,7 +675,7 @@
                         <dd class="text-right font-medium" x-text="readableDate(selectedContent.upload_date)"></dd>
                     </div>
                     <div class="flex items-center justify-between gap-2">
-                        <dt :class="darkMode ? 'text-[#94A3B8]' : 'text-[#64748B]'">Editor</dt>
+                        <dt :class="darkMode ? 'text-[#94A3B8]' : 'text-[#64748B]'">PIC Produksi</dt>
                         <dd class="text-right font-medium" x-text="editorObj(selectedContent.editor_account_id)?.fullname ?? 'Belum ditugaskan'"></dd>
                     </div>
                     <div class="flex items-center justify-between gap-2">
@@ -729,13 +741,7 @@
                                 <div class="flex items-center justify-between gap-2">
                                     <span
                                         class="font-semibold"
-                                        x-text="isInitialDeadlineEvent(ev)
-                                            ? 'Penetapan Deadline'
-                                            : ev.field === 'upload_date'
-                                                ? 'Perubahan Deadline'
-                                                : ev.field === 'creative_status'
-                                                    ? 'Status Produksi'
-                                                    : ev.field"
+                                        x-text="historyEventLabel(ev)"
                                     ></span>
                                     <span class="text-[10px]" :class="darkMode ? 'text-[#64748B]' : 'text-[#94A3B8]'" x-text="ev.at"></span>
                                 </div>
@@ -749,7 +755,7 @@
                                     <p class="mt-1" :class="darkMode ? 'text-[#CBD5E1]' : 'text-[#334155]'">
                                         <span class="tabular-nums" x-text="ev.from_value ? ev.from_value : 'Kosong'"></span>
                                         <span class="mx-1 opacity-60">-&gt;</span>
-                                        <span class="font-medium tabular-nums" x-text="ev.to_value"></span>
+                                        <span class="font-medium tabular-nums" x-text="ev.to_value ? ev.to_value : 'Kosong'"></span>
                                     </p>
                                 </template>
                                 <p x-show="ev.reason" class="mt-1.5 rounded-md px-2 py-1 text-[11px]" :class="darkMode ? 'bg-[#141B23] text-[#CBD5E1]' : 'bg-white text-[#475569]'">

@@ -17,6 +17,7 @@ import {
     filterContents,
     formatReadableDate,
     hasActiveFilters,
+    POSTED_STATUS_ID,
     isInitialDeadlineEvent,
     validateContentForm,
     validateDeadlineChange,
@@ -399,4 +400,11 @@ test('worksheet template hides Edit button for archived content on both desktop 
 
     assert.equal(totalEditCalls?.length, 2);
     assert.equal(guardedEditMatches?.length, 2);
+});
+
+test('POSTED_STATUS_ID is the id of the option labelled Posted, regardless of its color semantic', () => {
+    const posted = INITIAL_OPTIONS.creativeStatuses.find((st) => st.label === 'Posted');
+    assert.ok(posted);
+    assert.equal(POSTED_STATUS_ID, posted.id);
+    assert.equal(INITIAL_OPTIONS.creativeStatuses.filter((st) => st.id === POSTED_STATUS_ID).length, 1);
 });
