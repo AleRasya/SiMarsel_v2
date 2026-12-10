@@ -482,8 +482,8 @@ export function getTodayWibDate(now = new Date()) {
     return `${byType.year}-${byType.month}-${byType.day}`;
 }
 
-// Posted is the only Status Produksi option with the 'success' semantic; its id is read from the options, not hardcoded.
-export const POSTED_STATUS_ID = INITIAL_OPTIONS.creativeStatuses.find((st) => st.semantic === 'success')?.id;
+// semantic only drives the colors, so the Posted id is looked up by its label instead of being hardcoded.
+export const POSTED_STATUS_ID = INITIAL_OPTIONS.creativeStatuses.find((st) => st.label === 'Posted')?.id;
 
 export function isContentPosted(content) {
     if (!content) {

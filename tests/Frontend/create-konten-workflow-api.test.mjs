@@ -465,3 +465,40 @@ test('createKonten edit form: an already Posted content keeps an editable tangga
     assert.equal(fixture.contents.find((c) => c.id === 5).published_date, getTodayWibDate());
     assert.equal(fixture.postedInfo.open, true);
 });
+
+for (const type of ['Carousel', 'Singlepost']) {
+    test(`createKonten edit form: ${type} saves and clears Talent and Status Talent through the API`, async () => {
+        const { state, fetchImpl } = createFakeBackend();
+        const { createKonten } = await loadCreateKontenModule(fetchImpl);
+        const vmState = createKonten();
+        const content = vmState.contents.find((item) => item.type === type);
+        content.is_fixture = false;
+        content.talent_name = null;
+        content.talent_status = null;
+        state.record.talent_name = null;
+        state.record.talent_status = null;
+        const patches = () => state.reqs.filter((r) => r.method === 'PATCH');
+
+        vmState.openEdit(content);
+        vmState.selectFormField('talent_name', 'talentName:2');
+        vmState.selectFormField('talent_status', 'talent:3');
+        state.reqs.length = 0;
+        await vmState.submitForm();
+        assert.equal(vmState.formSubmitError, '');
+        assert.deepEqual(patches().map((r) => [r.url.split('/').pop(), r.body]), [
+            ['talent', { talent_name: 'talentName:2' }],
+            ['talent-status', { talent_status: 'talent:3' }],
+        ]);
+
+        vmState.openEdit(vmState.contents.find((item) => item.id === content.id));
+        vmState.selectFormField('talent_name', null);
+        vmState.selectFormField('talent_status', null);
+        state.reqs.length = 0;
+        await vmState.submitForm();
+        assert.equal(vmState.formSubmitError, '');
+        assert.deepEqual(patches().map((r) => [r.url.split('/').pop(), r.body]), [
+            ['talent', { talent_name: null }],
+            ['talent-status', { talent_status: null }],
+        ]);
+    });
+}
