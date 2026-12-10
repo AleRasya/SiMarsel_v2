@@ -336,12 +336,6 @@ class ContentWorkflowService
             $locked = Content::query()->lockForUpdate()->findOrFail($content->id);
             $this->assertNotArchived($locked);
 
-            if ($locked->type !== 'Video') {
-                throw ValidationException::withMessages([
-                    'talent_status' => ['Status Talent hanya berlaku untuk konten bertipe Video.'],
-                ]);
-            }
-
             if ($locked->talent_status !== $talentStatusOptionId) {
                 $locked->forceFill([
                     'talent_status' => $talentStatusOptionId,

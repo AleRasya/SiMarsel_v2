@@ -33,7 +33,7 @@ export function createEmptyForm(type = 'Video') {
         link: '',
         notes: '',
         talent_name: safeType === 'Video' ? 'talentName:1' : null,
-        talent_status: safeType === 'Video' ? 'talent:1' : null,
+        talent_status: null,
         video: {
             concept: '',
             stages: [
@@ -109,10 +109,10 @@ export function contentToForm(content) {
     form.creative_status = content.creative_status ?? 'creative:1';
     form.link = content.link ?? '';
     form.notes = content.notes ?? '';
+    form.talent_status = content.talent_status ?? null;
+    form.talent_name = content.talent_name ?? null;
 
     if (content.type === 'Video') {
-        form.talent_name = content.talent_name ?? null;
-        form.talent_status = content.talent_status ?? null;
         form.video = {
             concept: content.sheet?.concept ?? '',
             stages: (content.sheet?.stages ?? []).map((stage) => ({ ...stage })),
@@ -120,16 +120,12 @@ export function contentToForm(content) {
             caption_instagram: content.sheet?.caption_instagram ?? '',
         };
     } else if (content.type === 'Carousel') {
-        form.talent_name = null;
-        form.talent_status = null;
         form.carousel = {
             theme: content.sheet?.theme ?? '',
             slides: (content.sheet?.slides ?? []).map((slide) => ({ ...slide })),
             caption_instagram: content.sheet?.caption_instagram ?? '',
         };
     } else {
-        form.talent_name = null;
-        form.talent_status = null;
         form.singlepost = {
             reference: content.sheet?.reference ?? '',
             visual_hook: content.sheet?.visual_hook ?? '',
@@ -194,13 +190,13 @@ export function buildContentPayload(form) {
         priority: form.priority,
         upload_date: form.upload_date ? form.upload_date : null,
         notes: String(form.notes ?? '').trim() || null,
+        talent_status: form.talent_status || null,
+        talent_name: form.talent_name || null,
     };
 
     if (form.type === 'Video') {
         return {
             ...base,
-            talent_name: form.talent_name || null,
-            talent_status: form.talent_status || null,
             sheet: {
                 concept: form.video.concept,
                 stages: form.video.stages.map((stage) => ({ ...stage })),
@@ -213,8 +209,6 @@ export function buildContentPayload(form) {
     if (form.type === 'Carousel') {
         return {
             ...base,
-            talent_name: null,
-            talent_status: null,
             sheet: {
                 theme: form.carousel.theme,
                 slides: form.carousel.slides.map((slide) => ({ ...slide })),
@@ -225,8 +219,6 @@ export function buildContentPayload(form) {
 
     return {
         ...base,
-        talent_name: null,
-        talent_status: null,
         sheet: {
             reference: form.singlepost.reference,
             visual_hook: form.singlepost.visual_hook,
@@ -438,9 +430,6 @@ export function applyCreativeStatus(content, statusId, statuses = []) {
 export function applyTalentUpdate(content, talentName, talentStatus) {
     if (!content) {
         return content;
-    }
-    if (content.type !== 'Video') {
-        return { ...content, talent_name: null, talent_status: null };
     }
     return {
         ...content,

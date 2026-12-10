@@ -614,7 +614,7 @@ class ContentStatusUpdateTest extends TestCase
             ->assertJsonPath('data.talent_name', 'talentName:2');
     }
 
-    public function test_talent_status_rejects_non_video_archived_blank_missing_and_invalid_options(): void
+    public function test_talent_status_rejects_archived_blank_missing_and_invalid_options(): void
     {
         Option::factory()->archived()->create([
             'id' => 'talent:archived',
@@ -631,14 +631,20 @@ class ContentStatusUpdateTest extends TestCase
 
         $this->actingAs($this->employee);
 
-        // Non-Video rejected with 422 (both option ID and explicit null).
+        // Status Talent applies to every content type: Carousel and Singlepost can be set and cleared.
         $this->patchJson("/api/creative-desk/contents/{$carousel->id}/talent-status", ['talent_status' => 'talent:1'])
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors(['talent_status' => 'Status Talent hanya berlaku untuk konten bertipe Video.']);
+            ->assertOk()
+            ->assertJsonPath('data.talent_status', 'talent:1');
+        $this->assertSame('talent:1', $carousel->fresh()->talent_status);
 
-        $this->patchJson("/api/creative-desk/contents/{$singlepost->id}/talent-status", ['talent_status' => null])
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors(['talent_status' => 'Status Talent hanya berlaku untuk konten bertipe Video.']);
+        $this->patchJson("/api/creative-desk/contents/{$carousel->id}/talent-status", ['talent_status' => null])
+            ->assertOk()
+            ->assertJsonPath('data.talent_status', null);
+        $this->assertNull($carousel->fresh()->talent_status);
+
+        $this->patchJson("/api/creative-desk/contents/{$singlepost->id}/talent-status", ['talent_status' => 'talent:2'])
+            ->assertOk();
+        $this->assertSame('talent:2', $singlepost->fresh()->talent_status);
 
         // Missing field, blank, whitespace rejected with 422.
         $this->patchJson("/api/creative-desk/contents/{$video->id}/talent-status", [])
