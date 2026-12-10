@@ -1,6 +1,6 @@
 # Kontrak API Create Konten: Workflow, PIC Produksi, Talent, Link Hasil, Deadline & Status
 
-Kontrak backend untuk pengelolaan kandidat PIC Produksi, assignment PIC Produksi, informasi Talent, Link Hasil (`SAV-12` / `SAV-39`), pengisian/perubahan deadline dan History (`SAV-13` / `SAV-43`), serta master status baru dan pembaruan Status Produksi / Status Take (`SAV-12` / `SAV-55`) pada modul Create Konten.
+Kontrak backend untuk pengelolaan kandidat PIC Produksi, assignment PIC Produksi, informasi Talent, Link Hasil (`SAV-12` / `SAV-39`), pengisian/perubahan deadline dan History (`SAV-13` / `SAV-43`), serta master status baru dan pembaruan Status Produksi / Status Talent (`SAV-12` / `SAV-55`) pada modul Create Konten.
 
 Seluruh endpoint berada di bawah middleware `auth` existing SiMarsel (**wajib login**, tanpa penambahan role atau permission baru). Aturan sesi dan CSRF mengikuti [authentication.md](authentication.md).
 
@@ -24,14 +24,14 @@ Audit sebelum implementasi pada `routes/api.php`, `app/Http/Controllers/Creative
 3. **Divisi PIC & lepas PIC Produksi (`pic_division_id` & `pic_account_id`):** `PATCH /pic` mewajibkan kedua key (`pic_division_id` dan `pic_account_id`) selalu dikirim (`present`, boleh `null` via JSON eksplisit). `pic_division_id` harus merujuk divisi Marketing atau Creative (`422` jika divisi lain); jika `pic_account_id` non-null maka `pic_division_id` wajib diisi dan `accounts.division_id` akun harus sama dengan `pic_division_id`. Mengirim `pic_division_id` terisi dengan `pic_account_id: null` diperbolehkan (divisi sudah dipilih, PIC belum ditentukan). Perubahan `pic_division_id` tidak menulis baris `events`; event `field = 'pic_account_id'` hanya dicatat jika `pic_account_id` berubah.
 4. **PIC Produksi historis nonaktif:** `GET /api/creative-desk/pic-candidates` hanya mengembalikan akun aktif divisi Marketing/Creative (dan opsional filter `?division_id=X` untuk menyaring satu divisi Creative/Marketing), sedangkan `GET /api/creative-desk/contents/{content}/workflow` tetap menampilkan nama, `is_active: false`, dan divisi PIC Produksi historis serta `pic_division` yang tercatat pada konten.
 5. **Talent bukan akun:** `contents.talent_name` hanya menerima ID opsi aktif dari `options` dengan `key = 'talentName'` atau `null`.
-6. **Master Status Produksi & Status Take (`SAV-12` / `SAV-55`):**
-   - Master `options.key = 'creative'` (Status Produksi, 7 opsi): `creative:1` Script, `creative:2` Shooting, `creative:3` Editing, `creative:4` QC, `creative:5` Revision, `creative:6` Ready, `creative:7` Posted.
-   - Master `options.key = 'talent'` (Status Take, 5 opsi): `talent:1` Menunggu, `talent:2` Dijadwalkan, `talent:3` Berjalan, `talent:4` Selesai, `talent:5` Tidak Diperlukan.
+6. **Master Status Produksi & Status Talent (`SAV-12` / `SAV-55`):**
+   - Master `options.key = 'creative'` (Status Produksi, 7 opsi): `creative:1` Script, `creative:2` Execution, `creative:3` Editing, `creative:4` QC, `creative:5` Revision, `creative:6` Ready, `creative:7` Posted.
+   - Master `options.key = 'talent'` (Status Talent, 5 opsi): `talent:1` Menunggu, `talent:2` Dijadwalkan, `talent:3` Berjalan, `talent:4` Selesai, `talent:5` Tidak Diperlukan.
    - `PATCH /creative-status` menentukan kewenangan perubahan berdasarkan role dan divisi (`code_division` `'MKT'`/`'CRT'` via `CreativeDeskDashboardFilter`, tanpa fallback nama tampilan) melalui `App\Policies\ContentPolicy::changeCreativeStatus()` (dipanggil di dalam `DB::transaction()` setelah `lockForUpdate()` dan `assertNotArchived`), mencatat riwayat di `events` (`field = 'creative_status'`, `reason = null`, no-op jika nilai sama), serta mengelola `contents.production_done_at` sebagai penanda waktu produksi selesai (bukan acuan KPI: diisi `now()` saat masuk `Ready` (`creative:6`) atau `Posted` (`creative:7`) hanya jika sebelumnya `null` dan direset ke `null` saat kembali ke `Script..Revision`).
    - Kredit KPI individu dan divisi dibaca langsung dari `contents.pic_account_id` dan `contents.pic_division_id` milik konten yang statusnya saat ini `Posted` (`options.semantic = 'Posted'`). Selama berstatus `Posted`, `pic_account_id` dan `pic_division_id` dikunci lewat `ContentWorkflowService::assertPicChangeAllowed()` (mengembalikan `422` bila diubah via `PATCH /pic` maupun jalur Edit Konten seperti `#203`; pengiriman ulang nilai yang sama tetap diizinkan sebagai no-op `200`). Kembali ke `Revision` mencabut kredit dan membuka kembali kunci perubahan PIC. Evaluasi tahap menggunakan `options.semantic`, bukan `label`.
    - Saat mengubah status ke `Posted` (`creative:7`), `published_date` wajib dikirim (`YYYY-MM-DD`, boleh tanggal lampau atau hari ini `Asia/Jakarta`, menolak tanggal masa depan dan non-`Posted` yang menyertakan `published_date`). Backend menyimpan `published_date` + `published_by` serta mencatat koreksi ke `events` (`field = 'published_date'`) dalam satu transaksi yang sama, dan mempertahankan `published_date` + `published_by` saat status mundur dari `Posted`.
    - `PATCH /talent-status` hanya berlaku untuk konten `type = 'Video'` (non-Video ditolak `422`), menerima opsi aktif `key = 'talent'` atau JSON eksplisit `{"talent_status": null}` (field hilang/kosong/spasi ditolak `422`), dan tidak menyentuh `contents.talent_name`.
-   - Production Queue Dashboard (`SAV-26`) mengelompokkan `Script -> script`, `Shooting` + `Editing -> editing`, `QC -> qc`, `Revision -> revision`, `Ready -> upload`, serta mengecualikan `Posted` dari antrean produksi.
+   - Production Queue Dashboard (`SAV-26`) mengelompokkan `Script -> script`, `Execution` + `Editing -> editing`, `QC -> qc`, `Revision -> revision`, `Ready -> upload`, serta mengecualikan `Posted` dari antrean produksi.
 7. **Deadline & History (`SAV-13` / `SAV-43`):**
    - Sumber deadline adalah `contents.upload_date` (`YYYY-MM-DD`). Nilai lama selalu dibaca dari baris terkunci (`lockForUpdate()`) di dalam `DB::transaction()`.
    - Pengisian pertama (`upload_date` sebelumnya `NULL`): menyimpan tanggal baru dan mencatat event `field = 'upload_date'`, `from_value = null`, `to_value = "<tanggal baru>"`, `reason = null`, `user_id = akun login`, `at = now()`. Jika klien mengirim `reason` pada pengisian pertama, nilai tersebut diabaikan (tetap disimpan `NULL`).
@@ -49,7 +49,7 @@ Audit sebelum implementasi pada `routes/api.php`, `app/Http/Controllers/Creative
      - selain kondisi di atas bernilai `false`.
      - Penanda ini hanya bersifat informatif dan tidak menolak penyimpanan.
    - Helper `ContentWorkflowService::syncScriptReadyAt(Content $locked, string $newScriptStatus)` menyinkronkan `contents.script_ready_at` berdasarkan `options(key = 'script', semantic = 'Ready')` (bukan label): mengisi `now()` saat masuk `Ready` dan `script_ready_at` masih `null`, mempertahankan nilai saat tetap `Ready`, serta mengosongkan menjadi `null` saat keluar dari `Ready`, tanpa membuka transaksi atau memanggil `save()`.
-   - Input `production_start_date` serta pemanggilan `syncScriptReadyAt()` saat mengubah `script_status` pada form worksheet tersedia pada PR `#203`.
+   - `contents.script_ready_at` diisi saat Status Produksi pertama kali keluar dari tahap `Script` (semantic `Script`), dipertahankan selama konten berada di tahap berikutnya, dan dikosongkan bila kembali ke `Script`. Kolom `script_status` dan `qc_status` (serta `qc_at`) sudah dihapus; tahap skrip dan QC kini hanya dilacak lewat Status Produksi.
 
 ## 3. Daftar Endpoint
 
@@ -62,7 +62,7 @@ Audit sebelum implementasi pada `routes/api.php`, `app/Http/Controllers/Creative
 | `PATCH` | `/api/creative-desk/contents/{content}/result-link` | `api.creative-desk.contents.result-link.update` | Isi atau ubah satu Link Hasil (`contents.link`, `contents.link_at`) tanpa mengubah field lain |
 | `PATCH` | `/api/creative-desk/contents/{content}/deadline` | `api.creative-desk.contents.deadline.update` | Isi atau ubah deadline (`contents.upload_date`) + wajib alasan saat ubah + catat event `upload_date` |
 | `PATCH` | `/api/creative-desk/contents/{content}/creative-status` | `api.creative-desk.contents.creative-status.update` | Ubah Status Produksi (`options.key = 'creative'`) + kelola `production_done_at` + catat event `creative_status` |
-| `PATCH` | `/api/creative-desk/contents/{content}/talent-status` | `api.creative-desk.contents.talent-status.update` | Ubah atau kosongkan Status Take (`options.key = 'talent'`, khusus `type = 'Video'`) |
+| `PATCH` | `/api/creative-desk/contents/{content}/talent-status` | `api.creative-desk.contents.talent-status.update` | Ubah atau kosongkan Status Talent (`options.key = 'talent'`, khusus `type = 'Video'`) |
 
 ## 4. Kontrak Request & Response
 
@@ -246,7 +246,7 @@ Mengembalikan status workflow konten saat ini, termasuk PIC Produksi historis ya
 |---|---|---|---|
 | `Admin` (`ADM`) atau `Manager` (`MGR`), divisi apa pun atau tanpa divisi | Semua | Semua (`Script..Posted`, termasuk koreksi `published_date`) | - |
 | Divisi Marketing (`code_division = 'MKT'`, semua role) | Semua | Semua (`Script..Posted`, termasuk koreksi `published_date`) | - |
-| Divisi Creative (`code_division = 'CRT'`, termasuk `Supervisor` / `SPV`) | `Script`, `Shooting`, `Editing`, `QC`, `Revision` | Hanya `Script`, `Shooting`, `Editing`, `QC` | `"Anda tidak berwenang mengubah Status Produksi ke <Semantic>."` saat target `Revision`, `Ready`, atau `Posted` |
+| Divisi Creative (`code_division = 'CRT'`, termasuk `Supervisor` / `SPV`) | `Script`, `Execution`, `Editing`, `QC`, `Revision` | Hanya `Script`, `Execution`, `Editing`, `QC` | `"Anda tidak berwenang mengubah Status Produksi ke <Semantic>."` saat target `Revision`, `Ready`, atau `Posted` |
 | Divisi Creative (`code_division = 'CRT'`, termasuk `Supervisor` / `SPV`) | `Ready` atau `Posted` | Tidak diizinkan mengubah | `"Konten berstatus Ready atau Posted hanya dapat diubah oleh Marketing."` |
 | Divisi lain atau tanpa divisi (bukan `Admin`/`Manager`) | Semua | Tidak diizinkan mengubah | `"Hanya divisi Creative atau Marketing yang dapat mengubah Status Produksi."` |
 
@@ -271,7 +271,7 @@ Mengembalikan status workflow konten saat ini, termasuk PIC Produksi historis ya
 - `403 Forbidden`: pada `PATCH /creative-status`, aktor tidak berwenang mengubah Status Produksi:
   - Divisi lain atau tanpa divisi (bukan `Admin`/`Manager`): `"Hanya divisi Creative atau Marketing yang dapat mengubah Status Produksi."`
   - Divisi Creative (`CRT` / `'Creative'`) mengubah konten yang sedang `Ready` atau `Posted`: `"Konten berstatus Ready atau Posted hanya dapat diubah oleh Marketing."`
-  - Divisi Creative (`CRT` / `'Creative'`) menetapkan target di luar `Script`, `Shooting`, `Editing`, `QC` (misalnya `Revision`, `Ready`, atau `Posted`): `"Anda tidak berwenang mengubah Status Produksi ke <Semantic>."`
+  - Divisi Creative (`CRT` / `'Creative'`) menetapkan target di luar `Script`, `Execution`, `Editing`, `QC` (misalnya `Revision`, `Ready`, atau `Posted`): `"Anda tidak berwenang mengubah Status Produksi ke <Semantic>."`
 - `404 Not Found`: `{content}` tidak ditemukan (`{"message": "Data tidak ditemukan."}`).
 - `419 Page Expired`: request `PATCH` tanpa header/token CSRF yang valid.
 - `422 Unprocessable Entity`: konten berstatus `archived = true` (`"Konten sudah diarsipkan dan tidak dapat diubah."`); field `pic_division_id`, `pic_account_id`, atau `talent_status` tidak disertakan, bernilai kosong/spasi/tab, atau request non-JSON berujung `null`; `pic_division_id` / `?division_id` tidak ditemukan atau bukan divisi Marketing/Creative; `pic_account_id` terisi saat `pic_division_id = null` atau akun tidak berasal dari `pic_division_id`; akun PIC Produksi tidak ditemukan/nonaktif/bukan divisi Marketing atau Creative; `talent_name` bukan opsi aktif `key = 'talentName'`; `creative_status` bukan opsi aktif `key = 'creative'`; saat target `Posted`, `published_date` kosong/format bukan `YYYY-MM-DD`/melebihi hari ini WIB; pada target non-`Posted`, `published_date` ikut dikirim; `talent_status` bukan opsi aktif `key = 'talent'` atau dikirim pada konten non-`Video`; `link` bukan URL `http`/`https` yang valid; `upload_date` tidak diisi/`null`/bukan format `YYYY-MM-DD`; atau `reason` kosong/hanya spasi saat mengubah deadline yang sudah terisi.

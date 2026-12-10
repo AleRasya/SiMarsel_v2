@@ -430,10 +430,8 @@ class ContentPicAssignmentTest extends TestCase
             'app' => 'app:1',
             'type' => 'Video',
             'upload_date' => '2026-12-10',
-            'script_status' => 'script:2',
             'talent_name' => 'talentName:1',
             'creative_status' => 'creative:1',
-            'qc_status' => 'qc:1',
             'pic_account_id' => $this->creativePic->id,
             'notes' => 'Catatan awal',
             'sheet' => $initialSheet,
@@ -458,10 +456,8 @@ class ContentPicAssignmentTest extends TestCase
         $this->assertSame('app:1', $fresh->app);
         $this->assertSame('Video', $fresh->type);
         $this->assertSame('2026-12-10', $fresh->upload_date->toDateString());
-        $this->assertSame('script:2', $fresh->script_status);
         $this->assertSame('talentName:1', $fresh->talent_name);
         $this->assertSame('creative:1', $fresh->creative_status);
-        $this->assertSame('qc:1', $fresh->qc_status);
         $this->assertSame($this->creativePic->id, $fresh->pic_account_id);
         $this->assertSame('Catatan awal', $fresh->notes);
         $this->assertSame($initialSheet, $fresh->sheet);
@@ -561,11 +557,9 @@ class ContentPicAssignmentTest extends TestCase
             'type_no' => null,
             'created_date' => '2026-12-01',
             'upload_date' => null,
-            'script_status' => 'script:1',
             'talent_status' => null,
             'talent_name' => null,
             'creative_status' => 'creative:1',
-            'qc_status' => 'qc:1',
             'priority' => 'priority:1',
             'editor_account_id' => $this->creativePic->id,
             'archived' => false,
@@ -784,11 +778,9 @@ class ContentPicAssignmentTest extends TestCase
             'type_no' => null,
             'created_date' => '2026-12-01',
             'upload_date' => null,
-            'script_status' => 'script:1',
             'talent_status' => null,
             'talent_name' => null,
             'creative_status' => 'creative:1',
-            'qc_status' => 'qc:1',
             'priority' => 'priority:1',
             'pic_account_id' => $this->creativePic->id,
             'archived' => false,

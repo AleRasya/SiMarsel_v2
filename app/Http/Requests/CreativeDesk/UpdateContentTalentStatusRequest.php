@@ -35,7 +35,7 @@ class UpdateContentTalentStatusRequest extends FormRequest
 
                 if ($statusId === null) {
                     if (! $this->hasExplicitJsonNullTalentStatus()) {
-                        $validator->errors()->add('talent_status', 'Status Take tidak valid; pilih opsi Status Take aktif atau kirim null secara eksplisit.');
+                        $validator->errors()->add('talent_status', 'Status Talent tidak valid; pilih opsi Status Talent aktif atau kirim null secara eksplisit.');
                     }
 
                     return;
@@ -48,7 +48,7 @@ class UpdateContentTalentStatusRequest extends FormRequest
                     ->exists();
 
                 if (! $exists) {
-                    $validator->errors()->add('talent_status', 'Status Take tidak valid; pilih opsi Status Take aktif yang tersedia.');
+                    $validator->errors()->add('talent_status', 'Status Talent tidak valid; pilih opsi Status Talent aktif yang tersedia.');
                 }
             },
         ];
@@ -61,8 +61,8 @@ class UpdateContentTalentStatusRequest extends FormRequest
     {
         return [
             'talent_status.present' => 'Field talent_status wajib disertakan.',
-            'talent_status.string' => 'Status Take harus berupa ID opsi yang valid.',
-            'talent_status.max' => 'ID Status Take terlalu panjang.',
+            'talent_status.string' => 'Status Talent harus berupa ID opsi yang valid.',
+            'talent_status.max' => 'ID Status Talent terlalu panjang.',
         ];
     }
 

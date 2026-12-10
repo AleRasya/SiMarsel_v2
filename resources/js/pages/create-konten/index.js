@@ -652,7 +652,7 @@ export function createKonten() {
                 this.updateSelectedContent(
                     (item) => applyTalentUpdate(item, normalizedTalent, normalizedStatus),
                     'Info Talent diperbarui',
-                    'Informasi Talent dan Status Take disimpan.',
+                    'Informasi Talent dan Status Talent disimpan.',
                 );
                 return;
             }
@@ -666,11 +666,11 @@ export function createKonten() {
                 });
             } else if (statusChanged) {
                 await this.runWorkflowMutation(targetId, () => updateContentTalentStatus(targetId, normalizedStatus), {
-                    title: 'Status Take diperbarui',
+                    title: 'Status Talent diperbarui',
                     text: normalizedStatus
-                        ? `Status Take diubah ke ${this.optionLabel('talentStatuses', normalizedStatus)}.`
-                        : 'Status Take dikosongkan.',
-                    fallback: 'Gagal memperbarui Status Take.',
+                        ? `Status Talent diubah ke ${this.optionLabel('talentStatuses', normalizedStatus)}.`
+                        : 'Status Talent dikosongkan.',
+                    fallback: 'Gagal memperbarui Status Talent.',
                 });
             }
         },
@@ -1285,8 +1285,6 @@ export function createKonten() {
                     deadline_state: payload.upload_date ? 'upcoming' : 'none',
                     deadline_note: payload.upload_date ? 'Terjadwal' : 'Belum ditetapkan',
                     creative_status: 'creative:1',
-                    script_status: 'script:1',
-                    qc_status: 'qc:1',
                     editor_account_id: null,
                     link: null,
                     link_at: null,

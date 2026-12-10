@@ -592,9 +592,7 @@
                             <th class="px-4 py-3">No &amp; Judul Konten</th>
                             <th class="px-3 py-3">Deadline</th>
                             <th class="px-3 py-3">Status Produksi</th>
-                            <th class="px-3 py-3">Skrip</th>
-                            <th class="px-3 py-3">Take</th>
-                            <th class="px-3 py-3">QC</th>
+                            <th class="px-3 py-3">Status Talent</th>
                             <th class="px-3 py-3">PIC Produksi &amp; Divisi</th>
                             <th class="px-3 py-3">Talent</th>
                             <th class="px-3 py-3">Link Hasil</th>
@@ -711,15 +709,7 @@
                                     </template>
                                 </td>
 
-                                <td class="px-3 py-3 whitespace-nowrap" x-text="optionLabel('scriptStatuses', item.script_status)"></td>
-
                                 <td class="px-3 py-3 whitespace-nowrap" :class="item.type !== 'Video' ? (darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]') : ''" x-text="item.type === 'Video' ? optionLabel('talentStatuses', item.talent_status) : 'Tidak perlu'"></td>
-
-                                <td
-                                    class="px-3 py-3 whitespace-nowrap"
-                                    :class="item.qc_status === 'qc:3' ? (darkMode ? 'font-semibold text-[#FF6B8E]' : 'font-semibold text-[#CF0F47]') : ''"
-                                    x-text="optionLabel('qcStatuses', item.qc_status)"
-                                ></td>
 
                                 <td class="px-3 py-3 whitespace-nowrap">
                                     <p

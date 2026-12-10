@@ -61,9 +61,9 @@ class CreateKontenSchemaTest extends TestCase
             'options' => ['id', 'key', 'label', 'semantic', 'sort', 'archived', 'category', 'created_at', 'updated_at'],
             'contents' => [
                 'id', 'title', 'app', 'type', 'type_no', 'created_date', 'upload_date', 'production_start_date',
-                'script_status', 'talent_status', 'talent_name', 'creative_status', 'qc_status', 'priority',
+                'talent_status', 'talent_name', 'creative_status', 'priority',
                 'link', 'notes', 'sheet', 'marketing_user_id', 'pic_account_id', 'pic_division_id',
-                'script_ready_at', 'talent_done_at', 'production_done_at', 'link_at', 'qc_at',
+                'script_ready_at', 'talent_done_at', 'production_done_at', 'link_at',
                 'published_url', 'published_date', 'published_by', 'archived', 'revision', 'created_at', 'updated_at',
             ],
             'events' => ['id', 'content_id', 'user_id', 'field', 'from_value', 'to_value', 'at'],
@@ -106,20 +106,18 @@ class CreateKontenSchemaTest extends TestCase
         );
     }
 
-    public function test_option_seeder_populates_all_seven_keys_and_is_idempotent(): void
+    public function test_option_seeder_populates_all_five_keys_and_is_idempotent(): void
     {
         $this->assertSame(10, DB::table('options')->where('key', 'app')->count());
         $this->assertSame(2, DB::table('options')->where('key', 'talentName')->count());
-        $this->assertSame(2, DB::table('options')->where('key', 'script')->count());
         $this->assertSame(5, DB::table('options')->where('key', 'talent')->count());
         $this->assertSame(7, DB::table('options')->where('key', 'creative')->count());
-        $this->assertSame(3, DB::table('options')->where('key', 'qc')->count());
         $this->assertSame(3, DB::table('options')->where('key', 'priority')->count());
 
         DB::table('options')->where('id', 'app:1')->update(['label' => 'JadiASN Custom']);
         $this->seed(CreativeDeskOptionSeeder::class);
 
-        $this->assertSame(32, DB::table('options')->count());
+        $this->assertSame(27, DB::table('options')->count());
         $this->assertSame('JadiASN Custom', DB::table('options')->where('id', 'app:1')->value('label'));
     }
 
@@ -295,11 +293,9 @@ class CreateKontenSchemaTest extends TestCase
             'type' => 'Video',
             'created_date' => '2026-11-25',
             'upload_date' => '2026-11-28',
-            'script_status' => 'script:1',
             'talent_status' => 'talent:1',
             'talent_name' => 'talentName:1',
             'creative_status' => 'creative:1',
-            'qc_status' => 'qc:1',
             'priority' => 'priority:1',
             'marketing_user_id' => $this->marketingAccount->id,
             'pic_account_id' => $this->creativeAccount->id,

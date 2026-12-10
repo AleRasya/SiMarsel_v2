@@ -372,9 +372,7 @@ class AccountCrudTest extends TestCase
             'app' => 'app:1',
             'type' => 'Video',
             'created_date' => '2026-11-30',
-            'script_status' => 'script:1',
             'creative_status' => 'creative:1',
-            'qc_status' => 'qc:1',
         ];
 
         match ($reference) {
@@ -390,7 +388,7 @@ class AccountCrudTest extends TestCase
             'events.user_id' => DB::table('events')->insert([
                 'content_id' => DB::table('contents')->insertGetId($baseContent),
                 'user_id' => $accountId,
-                'field' => 'script_status',
+                'field' => 'creative_status',
                 'at' => '2026-11-30 09:00:00',
             ]),
             'footage.uploaded_by' => DB::table('footage')->insert([

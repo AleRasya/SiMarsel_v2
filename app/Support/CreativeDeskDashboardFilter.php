@@ -20,13 +20,7 @@ final class CreativeDeskDashboardFilter
 
     public const OPTION_KEY_APP = 'app';
 
-    public const OPTION_KEY_SCRIPT = 'script';
-
-    public const SCRIPT_READY_SEMANTIC = 'Ready';
-
     public const OPTION_KEY_STATUS = 'creative';
-
-    public const OPTION_KEY_QC = 'qc';
 
     public const KPI_TYPE_MARKETING = 'marketing';
 
