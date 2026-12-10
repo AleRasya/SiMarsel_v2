@@ -850,7 +850,7 @@ class CreativeDeskDashboardKpiTest extends TestCase
             WHERE c.upload_date >= '2026-12-01' AND c.upload_date < '2027-01-01'
               AND c.app IN ('app:1', 'app:2')
               AND c.type = 'Video'
-              AND c.production_status IN (SELECT id FROM options WHERE key = 'creative' AND semantic = 'Posted')"
+              AND c.production_status IN (SELECT id FROM options WHERE `key` = 'creative' AND semantic = 'Posted')"
         )->total;
 
         $sqlKpis = collect(DB::select(
@@ -870,7 +870,7 @@ class CreativeDeskDashboardKpiTest extends TestCase
             WHERE c.upload_date >= '2026-12-01' AND c.upload_date < '2027-01-01'
               AND c.app IN ('app:1', 'app:2')
               AND c.type = 'Video'
-              AND c.production_status IN (SELECT id FROM options WHERE key = 'creative' AND semantic = 'Posted')
+              AND c.production_status IN (SELECT id FROM options WHERE `key` = 'creative' AND semantic = 'Posted')
               AND c.pic_division_id = ?
             GROUP BY c.pic_account_id",
             [$this->creative->id],

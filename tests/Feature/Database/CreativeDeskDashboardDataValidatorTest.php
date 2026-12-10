@@ -137,6 +137,8 @@ class CreativeDeskDashboardDataValidatorTest extends TestCase
     public function test_validator_detects_missing_columns_and_missing_indexes_without_sql_exceptions(): void
     {
         Schema::table('kpis', function (Blueprint $table) {
+            // MySQL keeps the composite unique as the index behind the user_id foreign key, so give the key its own index first.
+            $table->index('user_id');
             $table->dropUnique('kpis_user_kpi_type_app_type_work_date_unique');
             $table->dropIndex('kpis_app_type_work_date_index');
             $table->dropColumn('work_date');
@@ -745,7 +747,8 @@ class CreativeDeskDashboardDataValidatorTest extends TestCase
             ->expectsOutputToContain('unknown_conn')
             ->assertFailed();
 
-        Schema::drop('contents');
+        // footage and events still reference contents; MySQL refuses the drop unless foreign key checks are off.
+        Schema::withoutForeignKeyConstraints(fn () => Schema::drop('contents'));
 
         $this->artisan('creative-desk:validate-dashboard-data')
             ->expectsOutputToContain('Validasi gagal')
