@@ -39,6 +39,9 @@ class WorksheetContentService
 
     private const TYPE_NO_ATTEMPTS = 3;
 
+    /** Worksheet-only deadline filter value: contents that have no deadline (upload_date) yet. */
+    public const DEADLINE_NONE = 'none';
+
     public function __construct(
         private ContentWorkflowService $workflowService,
         private CreativeDeskDashboardRepository $dashboardRepository,
@@ -62,6 +65,7 @@ class WorksheetContentService
         ?string $queueGroup = null,
         array $deadlinePeriod = [null, null],
         ?string $picMetric = null,
+        ?string $search = null,
     ): LengthAwarePaginator {
         $query = Content::query()
             ->when($picMetric === null, fn (Builder $q) => $q->forWorksheet(), fn (Builder $q) => $q->withWorksheetRelations())
@@ -69,21 +73,22 @@ class WorksheetContentService
 
         if ($picMetric !== null) {
             $this->applyPicMetricLink($query, $filter, $picMetric);
+        } elseif ($deadline === self::DEADLINE_NONE) {
+            $this->applyWithoutDeadline($query, $filter);
         } elseif ($deadline !== null) {
             $this->applyDeadlineLink($query, $deadline, $deadlinePeriod);
         } elseif ($queueGroup !== null) {
             $query->whereIn('contents.production_status', $this->queueService->statusOptionIdsForGroup($queueGroup));
             $this->dashboardRepository->applyUploadDatePeriodWithCreatedFallback($query->getQuery(), $filter);
         } else {
-            $query->where('contents.created_date', '>=', $filter->dateFrom());
-
-            $nextDay = $filter->nextDayDateString();
-            if ($nextDay !== null) {
-                $query->where('contents.created_date', '<', $nextDay);
-            }
+            $this->applyCreatedDatePeriod($query, $filter);
         }
 
         $query
+            ->when($search !== null, fn (Builder $q) => $q->whereRaw(
+                "contents.title LIKE ? ESCAPE '!'",
+                ['%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $search).'%'],
+            ))
             ->when($filter->apps !== [], fn (Builder $q) => $q->whereIn('contents.app', $filter->apps))
             ->when($filter->types !== [], fn (Builder $q) => $q->whereIn('contents.type', $filter->types))
             ->when($filter->statuses !== [], fn (Builder $q) => $q->whereIn('contents.production_status', $filter->statuses))
@@ -94,6 +99,33 @@ class WorksheetContentService
             ->orderByDesc('contents.created_date')
             ->orderByDesc('contents.id')
             ->paginate($perPage);
+    }
+
+    /**
+     * Period on contents.created_date, half-open [dateFrom, nextDay) (uses contents_created_date_index).
+     *
+     * @param  Builder<Content>  $query
+     */
+    private function applyCreatedDatePeriod(Builder $query, CreativeDeskDashboardFilter $filter): void
+    {
+        $query->where('contents.created_date', '>=', $filter->dateFrom());
+
+        $nextDay = $filter->nextDayDateString();
+        if ($nextDay !== null) {
+            $query->where('contents.created_date', '<', $nextDay);
+        }
+    }
+
+    /**
+     * Non-Posted contents that have no deadline yet. They have no upload_date to filter on, so the period is created_date.
+     *
+     * @param  Builder<Content>  $query
+     */
+    private function applyWithoutDeadline(Builder $query, CreativeDeskDashboardFilter $filter): void
+    {
+        $query->whereNull('contents.upload_date');
+        $this->dashboardRepository->applyNotPostedStatus($query->getQuery());
+        $this->applyCreatedDatePeriod($query, $filter);
     }
 
     /**
@@ -209,9 +241,7 @@ class WorksheetContentService
             'production_status' => $productionStatus,
             'pic_account_id' => (int) $data['pic_account_id'],
             'pic_division_id' => (int) $data['pic_division_id'],
-            'talent_status' => $type === 'Video'
-                ? $this->initialOptionId('talent', 'talent_status', $data['talent_status'] ?? null, 'Menunggu')
-                : null,
+            'talent_status' => $data['talent_status'] ?? null,
             'priority' => $data['priority'] ?? 'priority:1',
             'notes' => array_key_exists('notes', $data) ? $data['notes'] : null,
             'sheet' => array_key_exists('sheet', $data) ? $data['sheet'] : null,

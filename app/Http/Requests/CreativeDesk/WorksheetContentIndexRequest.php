@@ -3,6 +3,7 @@
 namespace App\Http\Requests\CreativeDesk;
 
 use App\Services\CreativeDeskDashboardProductionQueueService;
+use App\Services\WorksheetContentService;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
@@ -16,6 +17,8 @@ class WorksheetContentIndexRequest extends CreativeDeskDashboardFilterRequest
     public const DEADLINE_CATEGORIES = ['upcoming', 'due_today', 'overdue'];
 
     public const PIC_METRICS = ['assigned', 'completed'];
+
+    public const SEARCH_MAX_LENGTH = 100;
 
     public function authorize(): bool
     {
@@ -31,7 +34,8 @@ class WorksheetContentIndexRequest extends CreativeDeskDashboardFilterRequest
     {
         $rules = [
             ...parent::rules(),
-            'deadline' => ['nullable', 'string', Rule::in(self::DEADLINE_CATEGORIES)],
+            'deadline' => ['nullable', 'string', Rule::in([...self::DEADLINE_CATEGORIES, WorksheetContentService::DEADLINE_NONE])],
+            'search' => ['nullable', 'string', 'max:'.self::SEARCH_MAX_LENGTH],
             'queue_group' => ['nullable', 'string', Rule::in(array_keys(CreativeDeskDashboardProductionQueueService::GROUP_SEMANTICS))],
             'pic_metric' => ['nullable', 'string', Rule::in(self::PIC_METRICS)],
             'per_page' => ['nullable', 'integer', 'between:1,'.self::MAX_PER_PAGE],
@@ -69,6 +73,16 @@ class WorksheetContentIndexRequest extends CreativeDeskDashboardFilterRequest
         $value = $this->validated('deadline');
 
         return $value !== null ? (string) $value : null;
+    }
+
+    /**
+     * Title search term; blank counts as no search.
+     */
+    public function search(): ?string
+    {
+        $value = trim((string) $this->validated('search'));
+
+        return $value !== '' ? $value : null;
     }
 
     public function queueGroup(): ?string
@@ -113,6 +127,7 @@ class WorksheetContentIndexRequest extends CreativeDeskDashboardFilterRequest
     {
         return [
             ...parent::messages(),
+            'search.max' => ':attribute maksimal :max karakter.',
             'per_page.between' => ':attribute harus antara 1 sampai :max.',
             'page.min' => ':attribute minimal 1.',
         ];
@@ -126,6 +141,7 @@ class WorksheetContentIndexRequest extends CreativeDeskDashboardFilterRequest
         return [
             ...parent::attributes(),
             'deadline' => 'Deadline',
+            'search' => 'Pencarian judul',
             'queue_group' => 'Kelompok antrean',
             'pic_metric' => 'Metrik PIC',
             'per_page' => 'Jumlah per halaman',
