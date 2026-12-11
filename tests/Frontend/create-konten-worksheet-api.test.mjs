@@ -199,6 +199,24 @@ test('createKonten loads the list from the backend with pagination and the defau
     assert.match(state.reqs[0].url, /page=1/);
 });
 
+test('title search and the "Belum ditetapkan" deadline filter tell the user they only narrow the loaded page', async () => {
+    const { fetchImpl } = createBackend({ total: 25 });
+    const { createKonten } = await loadCreateKontenModule(fetchImpl);
+    const vm1 = createKonten();
+    await vm1.loadContents();
+    assert.equal(vm1.localFilterNote, '');
+
+    vm1.filters.search = 'promo';
+    assert.match(vm1.localFilterNote, /^Pencarian judul hanya menyaring/);
+
+    vm1.filters.search = '';
+    vm1.filters.deadline = 'none';
+    assert.match(vm1.localFilterNote, /"Belum ditetapkan" hanya menyaring konten di halaman ini/);
+
+    vm1.filters.search = 'promo';
+    assert.match(vm1.localFilterNote, /^Pencarian judul dan filter Deadline/);
+});
+
 test('createKonten list: empty, error with retry, and stale answers are ignored', async () => {
     const { state, fetchImpl } = createBackend({ total: 0 });
     const { createKonten } = await loadCreateKontenModule(fetchImpl);

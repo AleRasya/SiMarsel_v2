@@ -465,6 +465,15 @@
                 x-text="`Reset filter (${activeFilterCount})`"
             ></button>
         </div>
+
+        <p
+            x-show="localFilterNote"
+            x-cloak
+            data-local-filter-note
+            class="mt-2.5 text-[11px]"
+            :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'"
+            x-text="localFilterNote"
+        ></p>
     </section>
 
     {{-- UI State: Loading --}}
