@@ -119,6 +119,52 @@ function createBackend({ total = 25 } = {}) {
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 20));
 
+test('the Deadline filter is sent as the backend deadline category, overdue only with the end of the period', () => {
+    const base = { productionStatus: 'all', editorId: 'all', divisionId: 'all', app: 'all', type: 'all' };
+    const period = { month: '2026-12', dateFrom: '2026-12-01', dateTo: '2026-12-31' };
+
+    const overdue = new URLSearchParams(buildWorksheetQuery({ filters: { ...base, deadline: 'overdue' }, period }));
+    assert.equal(overdue.get('deadline'), 'overdue');
+    assert.equal(overdue.get('date_to'), '2026-12-31');
+    assert.equal(overdue.has('date_from'), false);
+    assert.equal(overdue.has('month'), false);
+
+    const today = new URLSearchParams(buildWorksheetQuery({ filters: { ...base, deadline: 'today' }, period }));
+    assert.equal(today.get('deadline'), 'due_today');
+    assert.equal(today.get('month'), '2026-12');
+
+    const upcoming = new URLSearchParams(buildWorksheetQuery({ filters: { ...base, deadline: 'upcoming' }, period }));
+    assert.equal(upcoming.get('deadline'), 'upcoming');
+
+    for (const deadline of ['all', 'none']) {
+        const query = new URLSearchParams(buildWorksheetQuery({ filters: { ...base, deadline }, period }));
+        assert.equal(query.has('deadline'), false, `${deadline} has no backend parameter`);
+        assert.equal(query.get('month'), '2026-12');
+    }
+});
+
+test('createKonten reloads from the backend for a Deadline filter and does not filter the page again', async () => {
+    const { state, fetchImpl } = createBackend({ total: 25 });
+    const { createKonten } = await loadCreateKontenModule(fetchImpl);
+    const vm1 = createKonten();
+    await vm1.loadContents();
+
+    state.reqs.length = 0;
+    vm1.selectFilter('deadline', 'overdue');
+    await flush();
+    const call = state.reqs.find((r) => r.url.startsWith('/api/creative-desk/contents?'));
+    assert.match(decodeURIComponent(call.url), /deadline=overdue/);
+    assert.equal(vm1.filteredContents.length, vm1.contents.length, 'the answer of the backend is not narrowed again');
+    assert.equal(vm1.localFilterNote, '');
+
+    state.reqs.length = 0;
+    vm1.selectFilter('deadline', 'none');
+    await flush();
+    const none = state.reqs.find((r) => r.url.startsWith('/api/creative-desk/contents?'));
+    assert.doesNotMatch(none.url, /deadline=/);
+    assert.match(vm1.localFilterNote, /Belum ditetapkan/);
+});
+
 test('buildWorksheetQuery follows the SAV-3 filter contract and skips "all"', () => {
     const query = new URLSearchParams(buildWorksheetQuery({
         filters: { app: 'app:1', type: 'Video', productionStatus: 'all', editorId: '201', divisionId: 'all' },

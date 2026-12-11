@@ -109,7 +109,7 @@ export function createKonten(initial = {}) {
             { id: 'all', label: 'Semua' },
             { id: 'overdue', label: 'Terlambat' },
             { id: 'today', label: 'Hari ini' },
-            { id: 'upcoming', label: 'Mendekat' },
+            { id: 'upcoming', label: 'Mendekat (3 hari)' },
             { id: 'none', label: 'Belum ditetapkan' },
         ],
 
@@ -308,10 +308,15 @@ export function createKonten(initial = {}) {
             window.dispatchEvent(new CustomEvent('creative-desk:theme-changed', { detail: { darkMode: this.darkMode } }));
         },
 
-        // Type, Apps, Status, PIC, Divisi and the period are applied by the backend; the API has no title search or
-        // deadline-state filter, so those two only narrow the page that is already loaded.
+        // Type, Apps, Status, PIC, Divisi, the period and the Deadline filter (except "Belum ditetapkan") are applied by
+        // the backend; the API has no title search, so that and "Belum ditetapkan" only narrow the loaded page.
         get filteredContents() {
-            const local = { ...defaultFilters(), search: this.filters.search, deadline: this.filters.deadline };
+            // The backend applies Overdue, Hari ini and Mendekat; only "Belum ditetapkan" and the title search stay local.
+            const local = {
+                ...defaultFilters(),
+                search: this.filters.search,
+                deadline: this.filters.deadline === 'none' ? 'none' : 'all',
+            };
             return filterContents(this.contents, local, this.options.editors);
         },
 
@@ -427,7 +432,7 @@ export function createKonten(initial = {}) {
             const { month, dateFrom, dateTo } = this.activePeriod;
             return {
                 filters: this.filters,
-                period: month ? { month } : { dateFrom, dateTo },
+                period: month ? { month, dateTo } : { dateFrom, dateTo },
                 page: this.page,
                 perPage: this.perPage,
             };

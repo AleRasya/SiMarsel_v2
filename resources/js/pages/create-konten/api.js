@@ -3,6 +3,10 @@ import { POSTED_STATUS_ID, computeDeadlineMeta, getTodayWibDate, isContentPosted
 
 const TYPE_CODE_PREFIX = { Video: 'V', Carousel: 'C', Singlepost: 'S' };
 
+// Worksheet Deadline filter id -> `deadline` query value of GET /contents (categories of the Dashboard Deadline panel).
+// 'none' (Belum ditetapkan) has no backend parameter and stays a filter on the loaded page.
+const DEADLINE_QUERY = { overdue: 'overdue', today: 'due_today', upcoming: 'upcoming' };
+
 const BASE = '/api/creative-desk/contents';
 
 export function formatWibTimestamp(isoString) {
@@ -403,7 +407,14 @@ export function mapWorksheetContent(item, referenceDate = getTodayWibDate()) {
  */
 export function buildWorksheetQuery({ filters = {}, period = {}, page = 1, perPage = 10 } = {}) {
     const params = new URLSearchParams();
-    if (period.month) {
+    const deadline = DEADLINE_QUERY[filters.deadline];
+    if (deadline) {
+        params.set('deadline', deadline);
+    }
+    if (deadline === 'overdue' && period.dateTo) {
+        // Overdue is open-ended backwards like the Dashboard panel: only the end of the period is sent.
+        params.set('date_to', period.dateTo);
+    } else if (period.month) {
         params.set('month', period.month);
     } else if (period.dateFrom && period.dateTo) {
         params.set('date_from', period.dateFrom);
