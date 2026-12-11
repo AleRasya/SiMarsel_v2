@@ -320,21 +320,6 @@ export function createKonten(initial = {}) {
             return filterContents(this.contents, local, this.options.editors);
         },
 
-        // Filters the backend cannot apply narrow only the loaded page; say so instead of implying a full result.
-        get localFilterNote() {
-            const search = String(this.filters.search ?? '').trim() !== '';
-            if (search && this.filters.deadline === 'none') {
-                return 'Pencarian judul dan filter Deadline "Belum ditetapkan" hanya menyaring konten di halaman ini.';
-            }
-            if (search) {
-                return 'Pencarian judul hanya menyaring konten di halaman ini.';
-            }
-            if (this.filters.deadline === 'none') {
-                return 'Filter Deadline "Belum ditetapkan" hanya menyaring konten di halaman ini.';
-            }
-            return '';
-        },
-
         get totalPages() {
             return this.lastPage;
         },
