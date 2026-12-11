@@ -3,9 +3,9 @@ import { POSTED_STATUS_ID, computeDeadlineMeta, getTodayWibDate, isContentPosted
 
 const TYPE_CODE_PREFIX = { Video: 'V', Carousel: 'C', Singlepost: 'S' };
 
-// Worksheet Deadline filter id -> `deadline` query value of GET /contents (categories of the Dashboard Deadline panel).
-// 'none' (Belum ditetapkan) has no backend parameter and stays a filter on the loaded page.
-const DEADLINE_QUERY = { overdue: 'overdue', today: 'due_today', upcoming: 'upcoming' };
+// Worksheet Deadline filter id -> `deadline` query value of GET /contents (categories of the Dashboard Deadline panel;
+// 'none' = Belum ditetapkan, contents without a deadline).
+const DEADLINE_QUERY = { overdue: 'overdue', today: 'due_today', upcoming: 'upcoming', none: 'none' };
 
 const BASE = '/api/creative-desk/contents';
 
@@ -430,6 +430,10 @@ export function buildWorksheetQuery({ filters = {}, period = {}, page = 1, perPa
     append('statuses', filters.productionStatus);
     append('pic_ids', filters.editorId);
     append('division_ids', filters.divisionId);
+    const search = String(filters.search ?? '').trim();
+    if (search !== '') {
+        params.set('search', search);
+    }
     params.set('page', String(page));
     params.set('per_page', String(perPage));
     return params.toString();

@@ -136,14 +136,29 @@ test('the Deadline filter is sent as the backend deadline category, overdue only
     const upcoming = new URLSearchParams(buildWorksheetQuery({ filters: { ...base, deadline: 'upcoming' }, period }));
     assert.equal(upcoming.get('deadline'), 'upcoming');
 
-    for (const deadline of ['all', 'none']) {
-        const query = new URLSearchParams(buildWorksheetQuery({ filters: { ...base, deadline }, period }));
-        assert.equal(query.has('deadline'), false, `${deadline} has no backend parameter`);
-        assert.equal(query.get('month'), '2026-12');
+    // "Belum ditetapkan" is a backend category too; its period stays the normal one (created_date on the backend).
+    const none = new URLSearchParams(buildWorksheetQuery({ filters: { ...base, deadline: 'none' }, period }));
+    assert.equal(none.get('deadline'), 'none');
+    assert.equal(none.get('month'), '2026-12');
+
+    const all = new URLSearchParams(buildWorksheetQuery({ filters: { ...base, deadline: 'all' }, period }));
+    assert.equal(all.has('deadline'), false);
+    assert.equal(all.get('month'), '2026-12');
+});
+
+test('buildWorksheetQuery sends the trimmed title search and skips a blank one', () => {
+    const base = { productionStatus: 'all', editorId: 'all', divisionId: 'all', app: 'all', type: 'all', deadline: 'all' };
+
+    const searched = new URLSearchParams(buildWorksheetQuery({ filters: { ...base, search: '  promo natal ' }, period: { month: '2026-12' } }));
+    assert.equal(searched.get('search'), 'promo natal');
+
+    for (const search of ['', '   ', undefined]) {
+        const query = new URLSearchParams(buildWorksheetQuery({ filters: { ...base, search }, period: { month: '2026-12' } }));
+        assert.equal(query.has('search'), false);
     }
 });
 
-test('createKonten reloads from the backend for a Deadline filter and does not filter the page again', async () => {
+test('createKonten reloads from the backend for the Deadline filter and the title search and does not filter the page again', async () => {
     const { state, fetchImpl } = createBackend({ total: 25 });
     const { createKonten } = await loadCreateKontenModule(fetchImpl);
     const vm1 = createKonten();
@@ -160,7 +175,17 @@ test('createKonten reloads from the backend for a Deadline filter and does not f
     vm1.selectFilter('deadline', 'none');
     await flush();
     const none = state.reqs.find((r) => r.url.startsWith('/api/creative-desk/contents?'));
-    assert.doesNotMatch(none.url, /deadline=/);
+    assert.match(decodeURIComponent(none.url), /deadline=none/);
+    assert.equal(vm1.filteredContents.length, vm1.contents.length);
+
+    state.reqs.length = 0;
+    vm1.filters.search = 'promo';
+    vm1.searchContents();
+    await flush();
+    assert.equal(vm1.page, 1, 'a search goes back to page 1');
+    const searched = state.reqs.find((r) => r.url.startsWith('/api/creative-desk/contents?'));
+    assert.match(decodeURIComponent(searched.url), /search=promo/);
+    assert.equal(vm1.filteredContents.length, vm1.contents.length, 'the backend result is not narrowed again by the title');
 });
 
 test('buildWorksheetQuery follows the SAV-3 filter contract and skips "all"', () => {

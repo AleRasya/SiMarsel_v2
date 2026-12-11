@@ -31,7 +31,6 @@ import {
     contentToForm,
     createEmptyForm,
     defaultFilters,
-    filterContents,
     formatReadableDate,
     getTodayWibDate,
     hasActiveFilters,
@@ -188,6 +187,12 @@ export function createKonten(initial = {}) {
             this.closeTableStatusMenu();
         },
 
+        // Searching reloads the first page from the backend; the input waits for the user to stop typing.
+        searchContents() {
+            this.page = 1;
+            this.loadContents();
+        },
+
         selectFilter(key, value) {
             this.filters[key] = value;
             this.page = 1;
@@ -308,16 +313,10 @@ export function createKonten(initial = {}) {
             window.dispatchEvent(new CustomEvent('creative-desk:theme-changed', { detail: { darkMode: this.darkMode } }));
         },
 
-        // Type, Apps, Status, PIC, Divisi, the period and the Deadline filter (except "Belum ditetapkan") are applied by
-        // the backend; the API has no title search, so that and "Belum ditetapkan" only narrow the loaded page.
+        // Type, Apps, Status, PIC, Divisi, the period, the Deadline filter and the title search are applied by the backend.
         get filteredContents() {
-            // The backend applies Overdue, Hari ini and Mendekat; only "Belum ditetapkan" and the title search stay local.
-            const local = {
-                ...defaultFilters(),
-                search: this.filters.search,
-                deadline: this.filters.deadline === 'none' ? 'none' : 'all',
-            };
-            return filterContents(this.contents, local, this.options.editors);
+            // Every filter, including the title search and the Deadline filter, is applied by the backend.
+            return this.contents;
         },
 
         get totalPages() {

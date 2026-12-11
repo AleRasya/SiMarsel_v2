@@ -93,7 +93,7 @@
                 <input
                     type="search"
                     x-model="filters.search"
-                    @input="page = 1"
+                    @input.debounce.400ms="searchContents()"
                     placeholder="Cari judul konten"
                     aria-label="Cari judul konten"
                     class="h-9 w-full rounded-lg border pr-3 pl-9 text-xs transition-colors focus:outline-none"
