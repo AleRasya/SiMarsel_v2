@@ -22,14 +22,19 @@ class WorksheetContentController extends Controller
         $filter = $request->filter();
         $deadline = $request->deadline();
         $queueGroup = $request->queueGroup();
-        $paginator = $this->worksheetService->list($filter, $request->perPage(), $deadline, $queueGroup, $request->deadlinePeriod());
+        $search = $request->search();
+        $paginator = $this->worksheetService->list($filter, $request->perPage(), $deadline, $queueGroup, $request->deadlinePeriod(), $search);
 
         return WorksheetContentResource::collection($paginator)->additional([
             'meta' => [
                 'filter' => $filter->toArray(),
-                'date_basis' => $deadline !== null || $queueGroup !== null ? 'upload_date' : 'created_date',
+                // Contents without a deadline have no upload_date, so "none" keeps the created_date period.
+                'date_basis' => ($deadline !== null && $deadline !== WorksheetContentService::DEADLINE_NONE) || $queueGroup !== null
+                    ? 'upload_date'
+                    : 'created_date',
                 'deadline' => $deadline,
                 'queue_group' => $queueGroup,
+                'search' => $search,
             ],
         ]);
     }
