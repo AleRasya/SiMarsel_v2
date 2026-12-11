@@ -179,6 +179,79 @@ class DashboardWorksheetFilterConsistencyTest extends TestCase
         $this->assertSame(1, $this->worksheetTotal('month=2026-12&pic_ids[]='.$this->bima->id.'&types[]=Singlepost'));
     }
 
+    public function test_inactive_account_history_stays_in_contribution_and_drilldown(): void
+    {
+        $inactive = $this->account('Dedi Nonaktif', 'dedi.crt', $this->creative);
+        $inactive->update(['is_active' => false]);
+        $content = $this->content('Posted Dedi Nonaktif', '2026-12-07', 'creative:7', $inactive, $this->creative, ['published_date' => '2026-12-07']);
+        $this->assignEvent($content, $inactive, '2026-12-07 09:00:00');
+
+        $item = collect($this->getJson('/api/creative-desk/dashboard/pic-contributions?month=2026-12')
+            ->assertOk()->json('data.items'))
+            ->firstWhere('account_id', $inactive->id);
+
+        $this->assertNotNull($item);
+        $this->assertFalse($item['is_active']);
+        $this->assertSame(1, $item['assigned_count']);
+        $this->assertSame(1, $item['completed_count']);
+        foreach (['assigned', 'completed'] as $metric) {
+            $query = 'month=2026-12&pic_metric='.$metric.'&pic_ids[]='.$inactive->id.'&division_ids[]='.$this->creative->id;
+            $this->assertSame($item[$metric.'_count'], $this->worksheetTotal($query), $metric);
+            $this->assertContains('Posted Dedi Nonaktif', $this->worksheetTitles($query), $metric);
+        }
+    }
+
+    public function test_invalid_assignment_history_is_reported_not_credited(): void
+    {
+        $first = $this->content('Histori Invalid Satu', '2026-12-15', 'creative:1', $this->ayu, $this->creative);
+        $second = $this->content('Histori Invalid Dua', '2026-12-16', 'creative:1', $this->ayu, $this->creative);
+        $this->assignEvent($first, 'bukan-id-akun', '2026-12-05 09:00:00');
+        $this->assignEvent($first, 999999, '2026-12-05 10:00:00');
+        $this->assignEvent($first, 999999, '2026-12-06 10:00:00');
+        $this->assignEvent($second, 999999, '2026-12-06 11:00:00');
+
+        $data = $this->getJson('/api/creative-desk/dashboard/pic-contributions?month=2026-12')
+            ->assertOk()->json('data');
+
+        // Konten unik per to_value: bukan-id-akun pada satu konten, 999999 pada dua konten.
+        $this->assertSame(3, $data['data_limitations']['invalid_assignment_event_count']);
+        $this->assertNotContains(999999, collect($data['items'])->pluck('account_id')->all());
+        $this->assertSame(0, collect($data['items'])->where('account_id', $this->ayu->id)->sum('assigned_count'));
+        $this->getJson('/api/creative-desk/contents?month=2026-12&pic_metric=assigned&pic_ids[]=999999')
+            ->assertUnprocessable();
+    }
+
+    public function test_empty_period_is_zero_everywhere(): void
+    {
+        $categories = collect($this->getJson('/api/creative-desk/dashboard/deadlines?month=2025-01')
+            ->assertOk()->json('data.categories'))->keyBy('key');
+        $this->assertSame(0, $categories['upcoming']['count']);
+        $this->assertSame(0, $categories['due_today']['count']);
+        // Overdue memang tidak dibatasi periode (SAV-56), jadi yang dibuktikan
+        // konsistensinya dengan Worksheet, bukan nol.
+        $this->assertSame(
+            $categories['overdue']['count'],
+            $this->worksheetTotal('deadline=overdue&date_to='.$categories['overdue']['deadline_to']),
+        );
+
+        $queue = $this->getJson('/api/creative-desk/dashboard/production-queue?month=2025-01')
+            ->assertOk()->json('data');
+        $this->assertSame(0, $queue['total']);
+        $this->assertSame(0, collect($queue['groups'])->sum('count'));
+
+        $contributions = $this->getJson('/api/creative-desk/dashboard/pic-contributions?month=2025-01')
+            ->assertOk()->json('data');
+        $this->assertTrue($contributions['is_empty']);
+        $this->assertSame([], $contributions['items']);
+        $this->assertSame(['assigned_total' => 0, 'completed_total' => 0], $contributions['summary']);
+        $this->assertSame(0, $contributions['data_limitations']['invalid_assignment_event_count']);
+
+        $this->assertSame([], $this->worksheetTitles('month=2025-01'));
+        foreach (['assigned', 'completed'] as $metric) {
+            $this->assertSame(0, $this->worksheetTotal('month=2025-01&pic_metric='.$metric.'&pic_ids[]='.$this->ayu->id), $metric);
+        }
+    }
+
     private function seedContents(): void
     {
         $rows = [
@@ -230,14 +303,14 @@ class DashboardWorksheetFilterConsistencyTest extends TestCase
         ]);
     }
 
-    private function assignEvent(Content $content, Account $pic, string $at): void
+    private function assignEvent(Content $content, Account|int|string $pic, string $at): void
     {
         ContentEvent::create([
             'content_id' => $content->id,
             'user_id' => $this->actor->id,
             'field' => 'pic_account_id',
             'from_value' => null,
-            'to_value' => (string) $pic->id,
+            'to_value' => (string) ($pic instanceof Account ? $pic->id : $pic),
             'reason' => null,
             'at' => $at,
         ]);
