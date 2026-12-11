@@ -16,6 +16,8 @@ class WorksheetContentIndexRequest extends CreativeDeskDashboardFilterRequest
 
     public const DEADLINE_CATEGORIES = ['upcoming', 'due_today', 'overdue'];
 
+    public const PIC_METRICS = ['assigned', 'completed'];
+
     public const SEARCH_MAX_LENGTH = 100;
 
     public function authorize(): bool
@@ -35,6 +37,7 @@ class WorksheetContentIndexRequest extends CreativeDeskDashboardFilterRequest
             'deadline' => ['nullable', 'string', Rule::in([...self::DEADLINE_CATEGORIES, WorksheetContentService::DEADLINE_NONE])],
             'search' => ['nullable', 'string', 'max:'.self::SEARCH_MAX_LENGTH],
             'queue_group' => ['nullable', 'string', Rule::in(array_keys(CreativeDeskDashboardProductionQueueService::GROUP_SEMANTICS))],
+            'pic_metric' => ['nullable', 'string', Rule::in(self::PIC_METRICS)],
             'per_page' => ['nullable', 'integer', 'between:1,'.self::MAX_PER_PAGE],
             'page' => ['nullable', 'integer', 'min:1'],
         ];
@@ -57,6 +60,9 @@ class WorksheetContentIndexRequest extends CreativeDeskDashboardFilterRequest
             function (Validator $validator) {
                 if ($this->filled('deadline') && $this->filled('queue_group')) {
                     $validator->errors()->add('queue_group', 'Pilih salah satu: deadline atau queue_group.');
+                }
+                if ($this->filled('pic_metric') && ($this->filled('deadline') || $this->filled('queue_group'))) {
+                    $validator->errors()->add('pic_metric', 'Pilih salah satu: pic_metric, deadline, atau queue_group.');
                 }
             },
         ];
@@ -82,6 +88,13 @@ class WorksheetContentIndexRequest extends CreativeDeskDashboardFilterRequest
     public function queueGroup(): ?string
     {
         $value = $this->validated('queue_group');
+
+        return $value !== null ? (string) $value : null;
+    }
+
+    public function picMetric(): ?string
+    {
+        $value = $this->validated('pic_metric');
 
         return $value !== null ? (string) $value : null;
     }
@@ -130,6 +143,7 @@ class WorksheetContentIndexRequest extends CreativeDeskDashboardFilterRequest
             'deadline' => 'Deadline',
             'search' => 'Pencarian judul',
             'queue_group' => 'Kelompok antrean',
+            'pic_metric' => 'Metrik PIC',
             'per_page' => 'Jumlah per halaman',
             'page' => 'Halaman',
         ];
