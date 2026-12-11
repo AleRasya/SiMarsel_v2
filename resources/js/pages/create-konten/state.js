@@ -375,46 +375,6 @@ export function computeCompletion(form) {
     return { completed, total: items.length, percent: Math.round((completed / items.length) * 100), items };
 }
 
-export function filterContents(contents, filters, editors) {
-    const query = String(filters.search ?? '').trim().toLowerCase();
-    const editorById = new Map(editors.map((editor) => [editor.id, editor]));
-
-    return contents.filter((item) => {
-        if (!filters.includeArchived && item.archived) {
-            return false;
-        }
-        if (filters.type !== 'all' && item.type !== filters.type) {
-            return false;
-        }
-        if (filters.app !== 'all' && item.app !== filters.app) {
-            return false;
-        }
-        if (filters.productionStatus !== 'all' && item.production_status !== filters.productionStatus) {
-            return false;
-        }
-        if (filters.editorId !== 'all' && String(item.editor_account_id ?? '') !== String(filters.editorId)) {
-            return false;
-        }
-        if (filters.divisionId !== 'all') {
-            const editor = editorById.get(item.editor_account_id);
-            const divKey = editor?.division_id === null || editor?.division_id === undefined ? 'none' : String(editor.division_id);
-            if (divKey !== String(filters.divisionId)) {
-                return false;
-            }
-        }
-        if (filters.deadline !== 'all' && item.deadline_state !== filters.deadline) {
-            return false;
-        }
-        if (query) {
-            const haystack = `${item.code} ${item.title}`.toLowerCase();
-            if (!haystack.includes(query)) {
-                return false;
-            }
-        }
-        return true;
-    });
-}
-
 export function hasActiveFilters(filters) {
     const defaults = defaultFilters();
     return (
