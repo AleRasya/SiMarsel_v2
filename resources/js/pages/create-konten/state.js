@@ -765,9 +765,10 @@ export function resolvePeriod(presetId, today = getTodayWibDate(), custom = null
         label = 'Bulan lalu';
         range = monthRange(year, month - 2);
         monthParam = range.dateFrom.slice(0, 7);
-    } else if (presetId === 'custom' && custom?.dateFrom && custom?.dateTo) {
+    } else if (presetId === 'custom' && custom?.dateTo) {
+        // dateFrom stays null for an open-ended period (Deadline Overdue from the Dashboard sends date_to only).
         label = 'Pilih tanggal';
-        range = { dateFrom: custom.dateFrom, dateTo: custom.dateTo };
+        range = { dateFrom: custom.dateFrom ?? null, dateTo: custom.dateTo };
     } else {
         label = 'Bulan ini';
         range = monthRange(year, month - 1);
@@ -778,7 +779,22 @@ export function resolvePeriod(presetId, today = getTodayWibDate(), custom = null
         label,
         ...range,
         month: monthParam,
-        badge: formatPeriodBadge(range.dateFrom, range.dateTo),
-        range: `${range.dateFrom} s/d ${range.dateTo}`,
+        badge: range.dateFrom === null ? `s/d ${formatPeriodBadge(range.dateTo, range.dateTo)}` : formatPeriodBadge(range.dateFrom, range.dateTo),
+        range: range.dateFrom === null ? `s/d ${range.dateTo}` : `${range.dateFrom} s/d ${range.dateTo}`,
     };
+}
+
+/**
+ * The period control state for a period read from the URL: the preset whose range it equals, otherwise `custom`.
+ * `period` is { month } or { dateFrom, dateTo } (dateFrom may be null).
+ */
+export function presetForPeriod(period, today = getTodayWibDate()) {
+    const range = period.month
+        ? monthRange(Number(period.month.slice(0, 4)), Number(period.month.slice(5, 7)) - 1)
+        : { dateFrom: period.dateFrom ?? null, dateTo: period.dateTo };
+    const match = ['today', '7d', 'this_month', 'last_month'].find((id) => {
+        const candidate = resolvePeriod(id, today);
+        return candidate.dateFrom === range.dateFrom && candidate.dateTo === range.dateTo;
+    });
+    return match ? { preset: match, custom: null } : { preset: 'custom', custom: range };
 }

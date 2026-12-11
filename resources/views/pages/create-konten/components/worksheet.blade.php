@@ -465,6 +465,29 @@
                 x-text="`Reset filter (${activeFilterCount})`"
             ></button>
         </div>
+
+        {{-- Filter dari Dashboard tanpa kontrol sendiri (antrean produksi, metrik kontribusi) dan parameter URL yang diabaikan --}}
+        <div x-show="deepLinkChips.length > 0 || deepLinkNotice" x-cloak data-deeplink class="mt-3 flex flex-wrap items-center gap-2 text-xs">
+            <template x-for="chip in deepLinkChips" :key="chip.key">
+                <span
+                    data-deeplink-chip
+                    class="inline-flex items-center gap-1.5 rounded-full border py-1 pl-3 pr-1.5 font-semibold"
+                    :class="darkMode ? 'border-[#344A64] bg-[#1B2938] text-[#8FB0D6]' : 'border-[#CBD8E8] bg-[#EFF4FA] text-[#3D5A80]'"
+                >
+                    <span>Dari Dashboard · <span x-text="chip.label"></span></span>
+                    <button type="button" @click="clearDeepLinkChip(chip.key)" :aria-label="`Hapus filter ${chip.label}`" class="flex size-5 items-center justify-center rounded-full hover:bg-black/10">&times;</button>
+                </span>
+            </template>
+            <p
+                x-show="deepLinkNotice"
+                data-deeplink-notice
+                class="inline-flex items-center gap-2 rounded-lg border px-3 py-1 font-medium"
+                :class="darkMode ? 'border-[#5F4B1F] bg-[#2A2312] text-[#E8C879]' : 'border-[#F1D9A0] bg-[#FFF8E6] text-[#7A5A00]'"
+            >
+                <span x-text="deepLinkNotice"></span>
+                <button type="button" @click="dismissDeepLinkNotice()" aria-label="Tutup pemberitahuan" class="flex size-5 items-center justify-center rounded-full hover:bg-black/10">&times;</button>
+            </p>
+        </div>
     </section>
 
     {{-- UI State: Loading --}}

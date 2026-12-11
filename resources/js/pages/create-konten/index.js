@@ -18,6 +18,8 @@ import {
     updateContentTalentStatus,
     updateWorksheetContent,
 } from './api';
+import { toWorksheetQuery } from '../creativedesk/worksheet-deeplink';
+import { PIC_METRIC_LABELS, QUEUE_GROUP_LABELS, parseWorksheetDeepLink } from './deeplink';
 import { INITIAL_OPTIONS } from './fixtures';
 import {
     POSTED_STATUS_ID,
@@ -35,6 +37,7 @@ import {
     getTodayWibDate,
     hasActiveFilters,
     isInitialDeadlineEvent,
+    presetForPeriod,
     resolvePeriod,
     validateContentForm,
     validateDeadlineChange,
@@ -54,6 +57,13 @@ export function createKonten(initial = {}) {
         view: 'worksheet',
         uiState: seeded ? 'success' : 'loading',
         listError: '',
+        // Dashboard drilldown parameters without a Worksheet control of their own (SAV-46); removable from the chips.
+        queueGroup: null,
+        picMetric: null,
+        deepLinkNotice: '',
+        // A Deadline deep-link without a period uses the category range alone (no assumed month), as the API defines it.
+        periodOpen: false,
+        syncUrlEnabled: false,
         contentsRequestToken: 0,
         totalContents: seeded ? initial.contents.length : 0,
         lastPage: 1,
@@ -132,9 +142,100 @@ export function createKonten(initial = {}) {
             );
             this.loadEditorCandidates();
             if (!seeded) {
+                this.start();
+            }
+        },
+
+        // A URL with deep-link parameters waits for the master options so unknown ids can be dropped before the first request.
+        async start() {
+            const search = window.location?.search ?? '';
+            if (!parseWorksheetDeepLink(search).recognized) {
                 this.loadFilterOptions();
                 this.loadContents();
+                this.syncUrlEnabled = true;
+                return;
             }
+            const optionsLoaded = await this.loadFilterOptions();
+            this.applyDeepLink(parseWorksheetDeepLink(search, optionsLoaded ? this.deepLinkMaster() : null));
+            this.loadContents();
+            this.syncUrl();
+            this.syncUrlEnabled = true;
+        },
+
+        deepLinkMaster() {
+            const ids = (list, key = 'id') => new Set(list.map((item) => String(item[key])));
+            return {
+                apps: new Set([...ids(this.options.apps), ...Object.keys(this.archivedLabels.apps)]),
+                statuses: new Set([...ids(this.options.productionStatuses), ...Object.keys(this.archivedLabels.productionStatuses)]),
+                divisions: ids(this.options.divisions),
+                pics: ids(this.options.editors),
+            };
+        },
+
+        applyDeepLink(parsed) {
+            Object.assign(this.filters, parsed.filters);
+            this.periodOpen = false;
+            if (parsed.period) {
+                const { preset, custom } = presetForPeriod(parsed.period);
+                this.periodPreset = preset;
+                this.periodCustom = custom;
+            } else if (parsed.filters.deadline) {
+                this.periodOpen = true;
+            }
+            this.syncPeriodCalendar();
+            this.queueGroup = parsed.queueGroup;
+            this.picMetric = parsed.picMetric;
+            this.page = 1;
+            this.deepLinkNotice = parsed.ignored.length > 0
+                ? `Parameter URL berikut tidak valid atau tidak didukung dan diabaikan: ${parsed.ignored.join(', ')}.`
+                : '';
+        },
+
+        // Keeps the URL equal to the active filters so a refresh restores them and a clean URL means the default view.
+        // replaceState adds no history entry, so the browser back button still returns to the Dashboard.
+        syncUrl() {
+            if (!window.history?.replaceState || !window.location) {
+                return;
+            }
+            const asList = (value) => (value === 'all' || value === null || value === undefined ? [] : [].concat(value));
+            const deadline = { overdue: 'overdue', today: 'due_today', upcoming: 'upcoming' }[this.filters.deadline];
+            const params = {
+                deadline,
+                queue_group: deadline ? null : this.queueGroup,
+                pic_metric: deadline || this.queueGroup ? null : this.picMetric,
+                apps: asList(this.filters.app),
+                types: asList(this.filters.type),
+                statuses: asList(this.filters.productionStatus),
+                pic_ids: asList(this.filters.editorId).map(Number),
+                division_ids: asList(this.filters.divisionId).map(Number),
+            };
+            if (!this.periodOpen && this.periodPreset !== 'this_month') {
+                const { month, dateFrom, dateTo } = this.activePeriod;
+                Object.assign(params, month ? { month } : { date_from: dateFrom, date_to: dateTo });
+            }
+            const query = toWorksheetQuery(params);
+            window.history.replaceState(window.history.state, '', `${window.location.pathname}${query ? `?${query}` : ''}`);
+        },
+
+        get deepLinkChips() {
+            const chips = [];
+            if (this.queueGroup) {
+                chips.push({ key: 'queueGroup', label: `Antrean produksi: ${QUEUE_GROUP_LABELS[this.queueGroup]}` });
+            }
+            if (this.picMetric) {
+                chips.push({ key: 'picMetric', label: `Kontribusi PIC: ${PIC_METRIC_LABELS[this.picMetric]}` });
+            }
+            return chips;
+        },
+
+        clearDeepLinkChip(key) {
+            this[key] = null;
+            this.page = 1;
+            this.loadContents();
+        },
+
+        dismissDeepLinkNotice() {
+            this.deepLinkNotice = '';
         },
 
         get activeTableStatusContent() {
@@ -195,6 +296,11 @@ export function createKonten(initial = {}) {
 
         selectFilter(key, value) {
             this.filters[key] = value;
+            if (key === 'deadline' && value !== 'all') {
+                // The API takes one of deadline, queue_group or pic_metric.
+                this.queueGroup = null;
+                this.picMetric = null;
+            }
             this.page = 1;
             this.openMenu = null;
             this.loadContents();
@@ -202,9 +308,10 @@ export function createKonten(initial = {}) {
 
         selectPeriodPreset(id) {
             if (id === 'custom' && !this.periodCustom) {
-                const current = this.activePeriod;
-                this.periodCustom = { dateFrom: current.dateFrom, dateTo: current.dateTo };
+                const current = this.periodOpen ? resolvePeriod('this_month') : this.activePeriod;
+                this.periodCustom = { dateFrom: current.dateFrom ?? current.dateTo, dateTo: current.dateTo };
             }
+            this.periodOpen = false;
             this.periodPreset = id;
             this.periodPick = null;
             this.syncPeriodCalendar();
@@ -216,12 +323,16 @@ export function createKonten(initial = {}) {
         },
 
         get activePeriod() {
+            if (this.periodOpen) {
+                return { id: 'open', label: 'Semua periode', dateFrom: null, dateTo: null, month: null, badge: 'Semua periode', range: 'Rentang kategori Deadline' };
+            }
             return resolvePeriod(this.periodPreset, getTodayWibDate(), this.periodCustom);
         },
 
         syncPeriodCalendar() {
-            const { dateFrom } = this.activePeriod;
-            this.periodCalendar = { year: Number(dateFrom.slice(0, 4)), month: Number(dateFrom.slice(5, 7)) - 1 };
+            const { dateFrom, dateTo } = this.activePeriod;
+            const anchor = dateFrom ?? dateTo ?? getTodayWibDate();
+            this.periodCalendar = { year: Number(anchor.slice(0, 4)), month: Number(anchor.slice(5, 7)) - 1 };
         },
 
         shiftPeriodCalendar(delta) {
@@ -243,8 +354,8 @@ export function createKonten(initial = {}) {
         get periodCalendarDays() {
             const { year, month } = this.periodCalendar;
             const total = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
-            const from = this.periodPick ?? this.activePeriod.dateFrom;
-            const to = this.periodPick ?? this.activePeriod.dateTo;
+            const from = this.periodPick ?? this.activePeriod.dateFrom ?? this.activePeriod.dateTo ?? '';
+            const to = this.periodPick ?? this.activePeriod.dateTo ?? '';
             return Array.from({ length: total }, (_, index) => {
                 const day = index + 1;
                 const iso = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
@@ -261,6 +372,7 @@ export function createKonten(initial = {}) {
             }
             const [dateFrom, dateTo] = [this.periodPick, iso].sort();
             this.periodCustom = { dateFrom, dateTo };
+            this.periodOpen = false;
             this.periodPreset = 'custom';
             this.periodPick = null;
             this.page = 1;
@@ -273,29 +385,36 @@ export function createKonten(initial = {}) {
             if (this.filters.type !== 'all') count += 1;
             if (String(this.filters.search ?? '').trim() !== '') count += 1;
             if (this.filters.app !== 'all') count += 1;
-            if (this.periodPreset !== 'this_month') count += 1;
+            if (this.periodOpen || this.periodPreset !== 'this_month') count += 1;
             if (this.filters.productionStatus !== 'all') count += 1;
             if (this.filters.editorId !== 'all') count += 1;
             if (this.filters.divisionId !== 'all') count += 1;
             if (this.filters.deadline !== 'all') count += 1;
+            if (this.queueGroup) count += 1;
+            if (this.picMetric) count += 1;
             return count;
         },
 
+        // A deep-link may carry several ids for one filter; the control then shows how many are selected.
         get appFilterLabel() {
+            if (Array.isArray(this.filters.app)) return `${this.filters.app.length} dipilih`;
             return this.filters.app === 'all' ? 'Semua' : this.optionLabel('apps', this.filters.app);
         },
 
         get statusFilterLabel() {
+            if (Array.isArray(this.filters.productionStatus)) return `${this.filters.productionStatus.length} dipilih`;
             return this.filters.productionStatus === 'all' ? 'Semua' : this.productionStatusObj(this.filters.productionStatus).label;
         },
 
         get editorFilterLabel() {
+            if (Array.isArray(this.filters.editorId)) return `${this.filters.editorId.length} dipilih`;
             if (this.filters.editorId === 'all') return 'Semua';
             const ed = this.editorObj(Number(this.filters.editorId));
             return ed ? (ed.fullname ?? ed.name) : 'Semua';
         },
 
         get divisionFilterLabel() {
+            if (Array.isArray(this.filters.divisionId)) return `${this.filters.divisionId.length} dipilih`;
             if (this.filters.divisionId === 'all') return 'Semua';
             if (this.filters.divisionId === 'none') return 'Tanpa Divisi';
             return this.options.divisions.find((d) => String(d.id) === String(this.filters.divisionId))?.name ?? 'Semua';
@@ -329,7 +448,7 @@ export function createKonten(initial = {}) {
 
         // A period other than the default month is also a filter for the empty state.
         get worksheetFiltered() {
-            return this.filtersActive || this.periodPreset !== 'this_month';
+            return this.filtersActive || this.periodOpen || this.periodPreset !== 'this_month' || Boolean(this.queueGroup || this.picMetric);
         },
 
         goToPage(next) {
@@ -387,6 +506,10 @@ export function createKonten(initial = {}) {
 
         resetFilters() {
             this.filters = defaultFilters();
+            this.queueGroup = null;
+            this.picMetric = null;
+            this.deepLinkNotice = '';
+            this.periodOpen = false;
             this.periodPreset = 'this_month';
             this.periodPick = null;
             this.syncPeriodCalendar();
@@ -416,6 +539,7 @@ export function createKonten(initial = {}) {
             const { month, dateFrom, dateTo } = this.activePeriod;
             return {
                 filters: this.filters,
+                link: { queueGroup: this.queueGroup, picMetric: this.picMetric },
                 period: month ? { month, dateTo } : { dateFrom, dateTo },
                 page: this.page,
                 perPage: this.perPage,
@@ -427,6 +551,9 @@ export function createKonten(initial = {}) {
             const token = ++this.contentsRequestToken;
             if (!silent) {
                 this.uiState = 'loading';
+                if (this.syncUrlEnabled) {
+                    this.syncUrl();
+                }
             }
             try {
                 const result = await fetchWorksheetContents(this.worksheetQuery);
@@ -466,8 +593,10 @@ export function createKonten(initial = {}) {
                 this.options.divisions = mapped.divisions;
                 this.upsertEditorOptions(mapped.editors);
                 this.archivedLabels = mapped.labels;
+                return true;
             } catch {
                 // The fixture options keep the filters usable; the list request reports its own failure.
+                return false;
             }
         },
 

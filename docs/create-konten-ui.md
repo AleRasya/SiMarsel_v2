@@ -76,6 +76,13 @@ Daftar, detail, Create, dan Update Worksheet membaca/menulis ke backend (`/api/c
 - **State:** loading, kosong, kosong karena filter, error (Muat Ulang), `422` per field di form, `401/403/5xx/jaringan` lewat `describeCreateKontenError`.
 - **Filter dari backend & keterbatasan:** semua filter Worksheet dikirim ke `GET /contents`, sehingga total, halaman, dan daftar berasal dari backend. Pencarian judul dikirim sebagai `search` (diproses setelah pengguna berhenti mengetik, kembali ke halaman 1). Filter Deadline *Terlambat*, *Hari ini*, *Mendekat (3 hari)*, dan *Belum ditetapkan* dikirim sebagai `deadline=overdue|due_today|upcoming|none`, memakai hitungan backend yang sama dengan panel Deadline Dashboard (konten belum `Posted`). `overdue` hanya mengirim `date_to` periode (terbuka ke belakang). Saat filter Deadline selain *Belum ditetapkan* aktif, periode menyaring `upload_date`, bukan `created_date`; *Belum ditetapkan* tidak punya `upload_date` sehingga periodenya tetap `created_date`. Keterbatasan yang tersisa: rincian ringkasan selain total dihitung dari halaman ini, dan filter *Tanpa Divisi* dihapus karena API tidak mendukungnya.
 
+## 3c. Deep-Link Dashboard ke Worksheet (SAV-46)
+
+Worksheet membaca parameter dari URL Dashboard (kontrak `SAV-33`, [docs/creative-desk-worksheet-deeplink.md](creative-desk-worksheet-deeplink.md)), memvalidasinya, lalu menerapkannya sebagai filter awal lewat mekanisme filter SAV-38. Aturan validasi, pemetaan ke kontrol filter, refresh, back, reset, dan keterbatasan ada di bagian 6 dokumen kontrak.
+
+- **File:** `resources/js/pages/create-konten/deeplink.js` (parser murni), `index.js` (`start()`, `applyDeepLink()`, `syncUrl()`), Blade `worksheet.blade.php` (chip **Dari Dashboard** dan pemberitahuan parameter diabaikan).
+- Parameter tidak valid dibuang dan disebut pada pemberitahuan; halaman tetap termuat.
+
 ## 4. Skenario Pengujian UI
 
 1. **Akses, Navigasi & Kontrol UI (`tests/Feature/Web/CreateKontenPageTest.php`):**
@@ -89,3 +96,4 @@ Daftar, detail, Create, dan Update Worksheet membaca/menulis ke backend (`/api/c
    - Penugasan Editor hanya menerima kandidat yang ada di daftar backend (atau `null`), dan update `Status Produksi` hanya menerima status existing.
    - Update Talent dan Status Talent berlaku untuk semua tipe dan bisa dikosongkan.
 - **SAV-38 (API):** buka Create Konten pada DB terisi: daftar, pagination, filter (Apps/tipe/status/PIC/divisi/periode), detail, Create (PIC wajib), Edit judul, state error (matikan API lalu Muat Ulang) dan kosong. Otomatis: `npm run test:frontend` (`create-konten-worksheet-api.test.mjs`).
+- **SAV-46 (deep-link):** buka tautan dari kartu Dashboard (Upcoming, Due Today, Overdue, Antrean produksi) dan cocokkan jumlah konten dengan angka kartu; refresh (konteks tetap), back (kembali ke Dashboard), ubah filter (URL ikut berubah), Reset (URL bersih), chip ×, URL dengan parameter tidak valid/id tidak dikenal (pemberitahuan, daftar tetap tampil). Otomatis: `npm run test:frontend` (`create-konten-worksheet-api.test.mjs`).

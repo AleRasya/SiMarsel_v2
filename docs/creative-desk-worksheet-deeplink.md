@@ -75,3 +75,50 @@ Setiap fungsi builder mengembalikan objek `{ path, params, query, url }` apabila
 - **`SAV-29` (BE Kontribusi PIC Produksi, #212):** kontrak di atas sudah mengikuti response `GET /api/creative-desk/dashboard/pic-contributions` (`account_id`, `division.id`, `assigned_count`, `completed_count`). `statuses[]` diabaikan endpoint tersebut.
 - **`SAV-30` / `SAV-31` (panel Kontribusi):** memakai `buildPicContributionDeepLink` dengan `divisionId` dari `division.id` baris. Backend Worksheet sudah mendukung kontrak ini, tautan tinggal diaktifkan.
 - **`SAV-34` (BE Consistency Tests):** memverifikasi bahwa kombinasi parameter di atas (`apps[]`, `types[]`, `date_from`/`date_to`, `deadline`, `queue_group`, `statuses[]`, `pic_ids[]`, `pic_metric`, `division_ids[]`) menghasilkan himpunan konten yang konsisten dengan jumlah indikator Dashboard tanpa penghitungan ganda. Kasus yang perlu dicakup untuk Kontribusi: reassignment (penugasan lama tetap terhitung), satu PIC dengan beberapa divisi konten, konten arsip, dan periode masing-masing metrik.
+
+## 6. Penerapan di Worksheet (SAV-46)
+
+Worksheet membaca query URL saat `/creative-desk/create-konten` dibuka (`resources/js/pages/create-konten/deeplink.js`, dipanggil dari `start()` di `index.js`). Request ke backend tetap lewat `buildWorksheetQuery` (SAV-38); modul ini tidak membuat API client atau serialisasi filter baru.
+
+### Validasi parameter
+
+Parameter yang tidak valid atau tidak didukung **dibuang** dan disebut pada pemberitahuan di atas daftar, sehingga halaman tidak gagal dimuat. Parameter di luar kontrak (misalnya `utm_*`, `editor_ids[]`) tidak dibaca.
+
+| Parameter | Diterima bila | Diterapkan sebagai |
+|---|---|---|
+| `apps[]` | `app:<angka>` dan dikenal master Apps | Filter **Apps** |
+| `types[]` | `Video`, `Carousel`, `Singlepost` (peka huruf besar/kecil) | Tab/filter **Tipe** |
+| `statuses[]` | `creative:<angka>` dan dikenal master status | Filter **Status Produksi** |
+| `pic_ids[]`, `division_ids[]` | Bilangan bulat positif dan dikenal master PIC/Divisi | Filter **PIC Produksi** dan **Divisi** |
+| `deadline` | `upcoming`, `due_today`, `overdue` | Filter **Deadline** (`due_today` = "Hari ini"). Tanpa periode di URL, hanya rentang kategori backend yang berlaku dan periode tampil "Semua periode" (tidak ada bulan yang diasumsikan) |
+| `month` atau `date_from` + `date_to` | `YYYY-MM`, atau tanggal kalender nyata dengan `date_from` ≤ `date_to` | Filter **Periode**; dikenali sebagai preset (Bulan ini, 7 hari, dst.) bila rentangnya sama |
+| `date_to` saja | Hanya bersama `deadline=overdue` (open-ended ke belakang) | Periode "s/d <tanggal>" |
+| `queue_group` | `script`, `editing`, `qc`, `revision`, `upload` dan tanpa `deadline` | Chip **Dari Dashboard** (tanpa kontrol sendiri) |
+| `pic_metric` | `assigned`, `completed`, dan tanpa `deadline`/`queue_group` | Chip **Dari Dashboard** (diteruskan ke backend, yang menerapkan aturan metrik) |
+
+Aturan tambahan: backend hanya menerima salah satu dari `pic_metric`, `deadline`, `queue_group` (422 bila digabung), sehingga `pic_metric` dibuang bila bersama keduanya dan memilih Deadline di UI menghapus chip kontribusi; `month` bersama `date_from`/`date_to` memakai `month`; `deadline` bersama `queue_group` memakai `deadline` (API menerima salah satu); nilai ganda pada satu filter dipertahankan sebagai daftar dan kontrolnya menampilkan "N dipilih"; id yang tidak dikenal master dibuang agar API tidak menolak seluruh daftar (`422`). Bila master gagal dimuat, pengecekan master dilewati dan hanya format yang divalidasi.
+
+### Perilaku
+
+- **Refresh:** URL selalu disamakan dengan filter aktif (`history.replaceState`, tanpa entri riwayat baru), sehingga refresh memulihkan filter. Pencarian judul dan `deadline=none` (Belum ditetapkan) bukan bagian kontrak dan tidak masuk URL.
+- **Browser back:** kembali ke halaman asal (Dashboard) karena tidak ada entri riwayat tambahan.
+- **Ubah filter:** semua filter tetap bisa diubah. Memilih Deadline menghapus `queue_group` (API menerima salah satu).
+- **Reset filter / chip ×:** Reset mengembalikan default dan URL bersih `/creative-desk/create-konten`; chip × menghapus satu parameter Dashboard.
+- **Konsistensi dengan Dashboard:** Upcoming, Due Today, Overdue, dan semua kelompok Antrean produksi menghasilkan jumlah konten yang sama dengan angka indikatornya (diuji langsung di browser).
+
+### Keterbatasan yang dicatat
+
+- `pic_metric` kini diterapkan backend (#219), termasuk konten arsip dan basis tanggal `assignment_date`/`upload_date`; FE tinggal meneruskannya. Panel Kontribusi di Dashboard belum memakai tautan ini (SAV-30/SAV-31).
+
+### Hasil pengujian (2026-12-11)
+
+Otomatis: `npm run test:frontend` 510 lulus (parser, query, URL, chip, reset, periode terbuka). Manual di browser (Chrome, DB uji dengan migrasi terbaru, login `admin`), tautan asli dari Dashboard `?date_from=2026-12-01&date_to=2026-12-31`:
+
+| Tautan Dashboard | Angka kartu | Hasil Worksheet |
+|---|---|---|
+| Upcoming | 3 | 3 |
+| Due Today | 1 | 1 |
+| Overdue | 5 | 5 |
+| Antrean Script / Editing / QC / Revision | 7 / 7 / 2 / 4 | 7 / 7 / 2 / 4 |
+
+Skenario lain yang lulus: refresh mempertahankan filter dan URL; back kembali ke Dashboard; mengubah filter memperbarui URL; Reset membersihkan URL; chip × menghapus satu parameter; parameter tidak valid, label (bukan id), dan id tidak dikenal diabaikan dengan pemberitahuan; jaringan putus lalu *Muat Ulang* tetap memakai filter deep-link; tampilan mobile. `pic_metric` diuji ke backend setelah #219 (lihat bagian di bawah).

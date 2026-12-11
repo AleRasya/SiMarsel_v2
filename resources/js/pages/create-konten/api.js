@@ -405,7 +405,7 @@ export function mapWorksheetContent(item, referenceDate = getTodayWibDate()) {
  * Query string for GET /contents following the shared SAV-3 / SAV-16 filter contract.
  * `period` is { month } or { dateFrom, dateTo }; filter values of 'all' are not sent.
  */
-export function buildWorksheetQuery({ filters = {}, period = {}, page = 1, perPage = 10 } = {}) {
+export function buildWorksheetQuery({ filters = {}, period = {}, link = {}, page = 1, perPage = 10 } = {}) {
     const params = new URLSearchParams();
     const deadline = DEADLINE_QUERY[filters.deadline];
     if (deadline) {
@@ -420,9 +420,12 @@ export function buildWorksheetQuery({ filters = {}, period = {}, page = 1, perPa
         params.set('date_from', period.dateFrom);
         params.set('date_to', period.dateTo);
     }
+    // A filter holds one id, or several when the URL deep-link carries a list.
     const append = (key, value) => {
-        if (value !== undefined && value !== null && value !== '' && value !== 'all') {
-            params.append(`${key}[]`, String(value));
+        for (const item of Array.isArray(value) ? value : [value]) {
+            if (item !== undefined && item !== null && item !== '' && item !== 'all') {
+                params.append(`${key}[]`, String(item));
+            }
         }
     };
     append('apps', filters.app);
@@ -430,6 +433,13 @@ export function buildWorksheetQuery({ filters = {}, period = {}, page = 1, perPa
     append('statuses', filters.productionStatus);
     append('pic_ids', filters.editorId);
     append('division_ids', filters.divisionId);
+    // Dashboard drilldown only: the API accepts one of deadline, queue_group or pic_metric (422 otherwise).
+    if (link.queueGroup && !deadline) {
+        params.set('queue_group', link.queueGroup);
+    }
+    if (link.picMetric && !deadline && !link.queueGroup) {
+        params.set('pic_metric', link.picMetric);
+    }
     const search = String(filters.search ?? '').trim();
     if (search !== '') {
         params.set('search', search);

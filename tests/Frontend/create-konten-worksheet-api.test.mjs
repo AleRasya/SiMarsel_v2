@@ -10,11 +10,13 @@ globalThis.document = {
 const { buildWorksheetQuery, mapWorksheetContent, mapWorksheetFilterOptions, describeCreateKontenError } = await import(
     '../../resources/js/pages/create-konten/api.js'
 );
+const { parseWorksheetDeepLink } = await import('../../resources/js/pages/create-konten/deeplink.js');
+const { presetForPeriod } = await import('../../resources/js/pages/create-konten/state.js');
 const { buildCreatePayload, buildUpdatePayload, contentToForm, createEmptyForm, resolvePeriod, validateContentForm } = await import(
     '../../resources/js/pages/create-konten/state.js'
 );
 
-async function loadCreateKontenModule(fetchImpl) {
+async function loadCreateKontenModule(fetchImpl, windowExtra = {}) {
     const root = new URL('../../resources/js/pages/create-konten/', import.meta.url);
     const context = vm.createContext({
         URL,
@@ -30,6 +32,7 @@ async function loadCreateKontenModule(fetchImpl) {
         window: {
             localStorage: { getItem: () => null },
             addEventListener: () => {},
+            ...windowExtra,
         },
         fetch: fetchImpl,
     });
@@ -404,4 +407,240 @@ test('describeCreateKontenError maps Worksheet field errors', () => {
     const info = describeCreateKontenError({ status: 422, data: { message: 'x', errors: { title: ['Judul wajib.'], 'sheet.stages.0.script': ['Terlalu panjang.'] } } }, 'fallback');
     assert.equal(info.fields.title, 'Judul wajib.');
     assert.equal(info.fields.sheet, 'Terlalu panjang.');
+});
+
+const MASTER = { apps: new Set(['app:1']), statuses: new Set(['creative:1', 'creative:5']), divisions: new Set(['1']), pics: new Set(['201']) };
+
+test('parseWorksheetDeepLink reads the SAV-33 contract and maps due_today to the Worksheet filter', () => {
+    const parsed = parseWorksheetDeepLink('?deadline=due_today&date_from=2026-12-02&date_to=2026-12-04&apps[]=app:1&types[]=Video&statuses[]=creative:5&division_ids[]=1&pic_ids[]=201', MASTER);
+    assert.equal(parsed.recognized, true);
+    assert.deepEqual(parsed.filters, { app: 'app:1', type: 'Video', productionStatus: 'creative:5', divisionId: '1', editorId: '201', deadline: 'today' });
+    assert.deepEqual(parsed.period, { dateFrom: '2026-12-02', dateTo: '2026-12-04' });
+    assert.deepEqual(parsed.ignored, []);
+});
+
+test('parseWorksheetDeepLink: Overdue may send date_to alone, other cases may not', () => {
+    const overdue = parseWorksheetDeepLink('?deadline=overdue&date_to=2026-11-30');
+    assert.deepEqual(overdue.period, { dateFrom: null, dateTo: '2026-11-30' });
+    assert.deepEqual(overdue.ignored, []);
+
+    const upcoming = parseWorksheetDeepLink('?deadline=upcoming&date_to=2026-11-30');
+    assert.equal(upcoming.period, null);
+    assert.ok(upcoming.ignored.includes('date_to'));
+
+    assert.equal(parseWorksheetDeepLink('?date_from=2026-12-10&date_to=2026-12-01').period, null, 'reversed range is dropped');
+    assert.equal(parseWorksheetDeepLink('?date_from=2026-02-31&date_to=2026-03-02').period, null, 'impossible date is dropped');
+});
+
+test('parseWorksheetDeepLink drops invalid, unknown and conflicting values without failing', () => {
+    const parsed = parseWorksheetDeepLink('?apps[]=JadiASN&apps[]=app:1&apps[]=app:99&types[]=video&types[]=Carousel&pic_ids[]=abc&pic_ids[]=201&deadline=soon&queue_group=qc&pic_metric=weird&editor_ids[]=3&utm=1', MASTER);
+    assert.equal(parsed.filters.app, 'app:1', 'label and unknown ids are dropped');
+    assert.equal(parsed.filters.type, 'Carousel', 'types are case sensitive');
+    assert.equal(parsed.filters.editorId, '201');
+    assert.equal(parsed.filters.deadline, undefined);
+    assert.equal(parsed.queueGroup, 'qc', 'an invalid deadline does not block queue_group');
+    assert.equal(parsed.picMetric, null);
+    for (const name of ['apps[]', 'types[]', 'pic_ids[]', 'deadline', 'pic_metric']) assert.ok(parsed.ignored.includes(name), name);
+    assert.equal(parsed.ignored.includes('editor_ids[]'), false, 'legacy/unknown keys are simply not read');
+
+    const both = parseWorksheetDeepLink('?deadline=overdue&date_to=2026-11-30&queue_group=qc');
+    assert.equal(both.queueGroup, null, 'the API accepts one of deadline or queue_group');
+    assert.equal(both.filters.deadline, 'overdue');
+
+    const monthAndRange = parseWorksheetDeepLink('?month=2026-12&date_from=2026-12-01&date_to=2026-12-05');
+    assert.deepEqual(monthAndRange.period, { month: '2026-12' });
+    assert.equal(parseWorksheetDeepLink('?foo=bar').recognized, false);
+    assert.equal(parseWorksheetDeepLink('?month=2026-13').recognized, true);
+    assert.equal(parseWorksheetDeepLink('?month=2026-13').period, null);
+});
+
+test('parseWorksheetDeepLink keeps several ids as a list', () => {
+    const parsed = parseWorksheetDeepLink('?apps[]=app:1&apps[]=app:2&apps[]=app:1&types[]=Video&types[]=Carousel');
+    assert.deepEqual(parsed.filters.app, ['app:1', 'app:2']);
+    assert.deepEqual(parsed.filters.type, ['Video', 'Carousel']);
+});
+
+test('presetForPeriod recognises presets, and keeps an open-ended range as custom', () => {
+    assert.equal(presetForPeriod({ month: '2026-12' }, '2026-12-10').preset, 'this_month');
+    assert.equal(presetForPeriod({ month: '2026-11' }, '2026-12-10').preset, 'last_month');
+    assert.equal(presetForPeriod({ dateFrom: '2026-12-10', dateTo: '2026-12-10' }, '2026-12-10').preset, 'today');
+    assert.equal(presetForPeriod({ dateFrom: '2026-12-04', dateTo: '2026-12-10' }, '2026-12-10').preset, '7d');
+    assert.deepEqual(presetForPeriod({ dateFrom: null, dateTo: '2026-11-30' }, '2026-12-10'), { preset: 'custom', custom: { dateFrom: null, dateTo: '2026-11-30' } });
+    assert.equal(presetForPeriod({ month: '2026-05' }, '2026-12-10').custom.dateTo, '2026-05-31');
+});
+
+test('buildWorksheetQuery sends lists, queue_group and pic_metric; queue_group yields to deadline', () => {
+    const query = new URLSearchParams(buildWorksheetQuery({
+        filters: { app: ['app:1', 'app:2'], type: 'Video', deadline: 'all' },
+        period: { month: '2026-12' }, link: { queueGroup: 'qc', picMetric: 'assigned' },
+    }));
+    assert.deepEqual(query.getAll('apps[]'), ['app:1', 'app:2']);
+    assert.equal(query.get('queue_group'), 'qc');
+    // The API rejects pic_metric together with queue_group or deadline (422), so it is never sent with them.
+    assert.equal(query.has('pic_metric'), false);
+    const metric = new URLSearchParams(buildWorksheetQuery({ filters: { deadline: 'all' }, period: { month: '2026-12' }, link: { picMetric: 'completed' } }));
+    assert.equal(metric.get('pic_metric'), 'completed');
+
+    const withDeadline = new URLSearchParams(buildWorksheetQuery({ filters: { deadline: 'overdue' }, period: { dateTo: '2026-11-30' }, link: { queueGroup: 'qc' } }));
+    assert.equal(withDeadline.get('deadline'), 'overdue');
+    assert.equal(withDeadline.has('queue_group'), false);
+    assert.equal(withDeadline.get('date_to'), '2026-11-30');
+    assert.equal(withDeadline.has('date_from'), false);
+});
+
+function deepLinkWindow(search) {
+    const state = { search, pathname: '/creative-desk/create-konten', replaced: [] };
+    return {
+        state,
+        extra: {
+            location: { get search() { return state.search; }, pathname: state.pathname },
+            history: { state: null, replaceState: (_s, _t, url) => { state.replaced.push(url); state.search = url.includes('?') ? `?${url.split('?')[1]}` : ''; } },
+        },
+    };
+}
+
+test('createKonten opens from a Dashboard deadline deep-link: filters, period, request and URL', async () => {
+    const { state, fetchImpl } = createBackend({ total: 3 });
+    const win = deepLinkWindow('?deadline=overdue&date_to=2026-11-30&apps[]=app:1&types[]=Video&apps[]=app:77');
+    const { createKonten } = await loadCreateKontenModule(fetchImpl, win.extra);
+    const vm1 = createKonten();
+    await vm1.start();
+    await flush();
+
+    const listUrl = decodeURIComponent(state.reqs.find((r) => r.url.startsWith('/api/creative-desk/contents?')).url);
+    assert.match(listUrl, /deadline=overdue/);
+    assert.match(listUrl, /date_to=2026-11-30/);
+    assert.doesNotMatch(listUrl, /date_from/);
+    assert.match(listUrl, /apps\[\]=app:1/);
+    assert.doesNotMatch(listUrl, /app:77/, 'ids unknown to the master data never reach the API');
+    assert.equal(vm1.filters.deadline, 'overdue');
+    assert.equal(vm1.filters.type, 'Video');
+    assert.equal(vm1.periodPreset, 'custom');
+    assert.equal(vm1.activePeriod.badge, 's/d 30 Nov 2026 WIB');
+    assert.match(vm1.deepLinkNotice, /apps\[\]/);
+    assert.equal(vm1.uiState, 'success');
+    assert.match(win.state.search, /deadline=overdue/, 'the URL keeps the context for a refresh');
+    assert.doesNotMatch(win.state.search, /app:77/);
+});
+
+test('createKonten deep-link: chips, changing a filter, and Reset restore the default view and URL', async () => {
+    const { state, fetchImpl } = createBackend({ total: 3 });
+    const win = deepLinkWindow('?queue_group=revision&pic_ids[]=201&division_ids[]=1&month=2026-12');
+    const { createKonten } = await loadCreateKontenModule(fetchImpl, win.extra);
+    const vm1 = createKonten();
+    await vm1.start();
+    await flush();
+    assert.deepEqual(Array.from(vm1.deepLinkChips, (c) => c.key), ['queueGroup']);
+    assert.equal(vm1.editorFilterLabel.length > 0, true);
+    let list = decodeURIComponent(state.reqs.filter((r) => r.url.startsWith('/api/creative-desk/contents?')).at(-1).url);
+    assert.match(list, /queue_group=revision/);
+    assert.match(list, /pic_ids\[\]=201/);
+    assert.match(list, /division_ids\[\]=1/);
+
+    // The user can still change filters; choosing a Deadline replaces queue_group (the API takes one of them).
+    vm1.selectFilter('deadline', 'upcoming');
+    await flush();
+    assert.equal(vm1.queueGroup, null);
+    list = decodeURIComponent(state.reqs.filter((r) => r.url.startsWith('/api/creative-desk/contents?')).at(-1).url);
+    assert.match(list, /deadline=upcoming/);
+    assert.doesNotMatch(list, /queue_group/);
+    assert.match(win.state.search, /deadline=upcoming/);
+
+    vm1.clearDeepLinkChip('picMetric');
+    await flush();
+    assert.equal(vm1.picMetric, null);
+
+    vm1.resetFilters();
+    await flush();
+    assert.equal(vm1.deepLinkChips.length, 0);
+    assert.equal(vm1.deepLinkNotice, '');
+    assert.equal(win.state.search, '', 'Reset leaves a clean URL');
+    list = decodeURIComponent(state.reqs.filter((r) => r.url.startsWith('/api/creative-desk/contents?')).at(-1).url);
+    assert.doesNotMatch(list, /pic_ids|division_ids|queue_group|pic_metric|deadline/);
+});
+
+test('createKonten without deep-link parameters keeps the URL untouched and loads the default month', async () => {
+    const { state, fetchImpl } = createBackend({ total: 3 });
+    const win = deepLinkWindow('?utm_source=x');
+    const { createKonten } = await loadCreateKontenModule(fetchImpl, win.extra);
+    const vm1 = createKonten();
+    await vm1.start();
+    await flush();
+    assert.equal(win.state.replaced.length, 0);
+    assert.match(state.reqs.find((r) => r.url.startsWith('/api/creative-desk/contents?')).url, /month=\d{4}-\d{2}/);
+    assert.equal(vm1.deepLinkChips.length, 0);
+});
+
+test('createKonten deep-link with only invalid parameters still opens the list and says what was ignored', async () => {
+    const { fetchImpl } = createBackend({ total: 3 });
+    const win = deepLinkWindow('?types[]=podcast&deadline=later&month=oops');
+    const { createKonten } = await loadCreateKontenModule(fetchImpl, win.extra);
+    const vm1 = createKonten();
+    await vm1.start();
+    await flush();
+    assert.equal(vm1.uiState, 'success');
+    assert.match(vm1.deepLinkNotice, /types\[\]/);
+    assert.match(vm1.deepLinkNotice, /deadline/);
+    assert.equal(win.state.search, '', 'ignored parameters are removed from the URL');
+});
+
+test('createKonten deep-link: a Deadline without a period sends no assumed month; picking a period ends that', async () => {
+    const { state, fetchImpl } = createBackend({ total: 3 });
+    const win = deepLinkWindow('?deadline=upcoming');
+    const { createKonten } = await loadCreateKontenModule(fetchImpl, win.extra);
+    const vm1 = createKonten();
+    await vm1.start();
+    await flush();
+    const lists = () => state.reqs.filter((r) => r.url.startsWith('/api/creative-desk/contents?')).map((r) => decodeURIComponent(r.url));
+    assert.match(lists().at(-1), /deadline=upcoming/);
+    assert.doesNotMatch(lists().at(-1), /month=|date_from|date_to/);
+    assert.equal(vm1.activePeriod.badge, 'Semua periode');
+    assert.doesNotMatch(win.state.search, /month|date_/);
+
+    // Another filter keeps the category range; refreshing reads the same URL.
+    vm1.setTypeFilter('Video');
+    await flush();
+    assert.doesNotMatch(lists().at(-1), /month=/);
+
+    vm1.selectPeriodPreset('last_month');
+    await flush();
+    assert.match(lists().at(-1), /month=\d{4}-\d{2}/);
+    assert.notEqual(vm1.activePeriod.badge, 'Semua periode');
+
+    vm1.resetFilters();
+    await flush();
+    assert.match(lists().at(-1), /month=\d{4}-\d{2}/);
+    assert.equal(win.state.search, '');
+});
+
+test('createKonten deep-link: a queue_group without a period uses the default month like the API', async () => {
+    const { state, fetchImpl } = createBackend({ total: 3 });
+    const win = deepLinkWindow('?queue_group=qc');
+    const { createKonten } = await loadCreateKontenModule(fetchImpl, win.extra);
+    const vm1 = createKonten();
+    await vm1.start();
+    await flush();
+    const url = decodeURIComponent(state.reqs.find((r) => r.url.startsWith('/api/creative-desk/contents?')).url);
+    assert.match(url, /queue_group=qc/);
+    assert.match(url, /month=\d{4}-\d{2}/);
+});
+
+test('deep-link: pic_metric is dropped when combined with deadline or queue_group, and selecting a Deadline clears it', async () => {
+    for (const q of ['?pic_metric=assigned&deadline=overdue&date_to=2026-12-10', '?pic_metric=completed&queue_group=qc&month=2026-12']) {
+        const parsed = parseWorksheetDeepLink(q);
+        assert.equal(parsed.picMetric, null, q);
+        assert.ok(parsed.ignored.includes('pic_metric'), q);
+    }
+    const { state, fetchImpl } = createBackend({ total: 3 });
+    const win = deepLinkWindow('?pic_metric=assigned&pic_ids[]=201&division_ids[]=1&month=2026-12');
+    const { createKonten } = await loadCreateKontenModule(fetchImpl, win.extra);
+    const vm1 = createKonten();
+    await vm1.start();
+    await flush();
+    const lists = () => state.reqs.filter((r) => r.url.startsWith('/api/creative-desk/contents?')).map((r) => decodeURIComponent(r.url));
+    assert.match(lists().at(-1), /pic_metric=assigned/);
+    vm1.selectFilter('deadline', 'upcoming');
+    await flush();
+    assert.doesNotMatch(lists().at(-1), /pic_metric/);
+    assert.equal(vm1.picMetric, null);
 });
