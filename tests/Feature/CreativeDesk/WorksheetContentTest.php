@@ -475,7 +475,7 @@ class WorksheetContentTest extends TestCase
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['type_no']);
 
-        // Carousel with talent_status and Video-only sheet keys -> 422.
+        // Carousel with a Video-only sheet key -> 422 (talent_status is allowed on every type).
         $this->postJson(self::ENDPOINT, [
             'title' => 'Carousel Salah Field',
             'app' => 'app:1',
@@ -485,7 +485,8 @@ class WorksheetContentTest extends TestCase
             'sheet' => ['caption_tiktok' => 'Tidak boleh di Carousel'],
         ])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['talent_status', 'sheet']);
+            ->assertJsonValidationErrors(['sheet'])
+            ->assertJsonMissingValidationErrors(['talent_status']);
 
         // Dedicated-endpoint fields rejected on create -> 422.
         $this->postJson(self::ENDPOINT, [
@@ -696,7 +697,7 @@ class WorksheetContentTest extends TestCase
         $this->actingAs($this->picCreative)->postJson(self::ENDPOINT, [...$payload, 'title' => 'Konten Creative'])->assertCreated();
     }
 
-    public function test_store_defaults_initial_statuses_by_master_semantic_and_still_blocks_ready_and_posted(): void
+    public function test_store_defaults_production_status_by_master_semantic_leaves_status_talent_empty_and_blocks_ready_and_posted(): void
     {
         $this->actingAs($this->user);
         $base = ['title' => 'Default Status', 'app' => 'app:1', ...$this->picPayload()];
@@ -704,12 +705,12 @@ class WorksheetContentTest extends TestCase
         $video = $this->postJson(self::ENDPOINT, [...$base, 'type' => 'Video'])
             ->assertCreated()
             ->assertJsonPath('data.production_status', 'creative:1')
-            ->assertJsonPath('data.talent_status', 'talent:1')
+            ->assertJsonPath('data.talent_status', null)
             ->json('data');
         $this->assertArrayNotHasKey('script_status', $video);
         $this->assertArrayNotHasKey('qc_status', $video);
 
-        // Status Talent only exists for Video.
+        // Status Talent starts empty for every type.
         $this->postJson(self::ENDPOINT, [...$base, 'type' => 'Carousel'])
             ->assertCreated()
             ->assertJsonPath('data.production_status', 'creative:1')
@@ -726,9 +727,17 @@ class WorksheetContentTest extends TestCase
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['production_status']);
 
-        $this->postJson(self::ENDPOINT, [...$base, 'type' => 'Carousel', 'talent_status' => 'talent:1'])
+        // A chosen Status Talent is stored for every content type.
+        foreach (['Video', 'Carousel', 'Singlepost'] as $type) {
+            $this->postJson(self::ENDPOINT, [...$base, 'type' => $type, 'talent_status' => 'talent:2'])
+                ->assertCreated()
+                ->assertJsonPath('data.talent_status', 'talent:2');
+        }
+
+        // Only an active Status Talent option is accepted.
+        $this->postJson(self::ENDPOINT, [...$base, 'type' => 'Carousel', 'talent_status' => 'creative:1'])
             ->assertUnprocessable()
-            ->assertJsonPath('errors.talent_status.0', 'Status Talent hanya berlaku untuk konten bertipe Video.');
+            ->assertJsonValidationErrors(['talent_status']);
     }
 
     public function test_store_requires_pic_like_pic_endpoint_and_records_assignment_and_first_deadline(): void
