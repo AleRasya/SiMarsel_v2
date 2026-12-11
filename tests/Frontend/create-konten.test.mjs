@@ -59,10 +59,12 @@ test('validateContentForm rejects missing app, empty title, and malformed deadli
     assert.ok(errors.app);
     assert.ok(errors.title);
     assert.ok(errors.upload_date);
+    assert.match(errors.editor_account_id, /PIC Produksi wajib/, 'Create requires a PIC (backend contract)');
 
     form.app = 'app:1';
     form.title = 'Judul Valid';
     form.upload_date = '2026-12-01';
+    form.editor_account_id = 201;
     assert.deepEqual(validateContentForm(form), {});
 });
 
