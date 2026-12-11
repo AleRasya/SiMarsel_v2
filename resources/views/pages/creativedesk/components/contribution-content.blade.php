@@ -59,7 +59,12 @@
                         x-text="` · ${row.division?.name ?? 'Divisi tidak tersedia'}${row.isActive ? '' : ' · Nonaktif'}`"
                     ></span>
                 </p>
-                <p class="mt-1 text-xs tabular-nums" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'" x-text="`Penugasan ${formatCount(row.assigned)} · Produksi selesai ${formatCount(row.completed)}`"></p>
+                <p class="mt-1 text-xs tabular-nums" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">
+                    @foreach ([['assigned', 'Penugasan', 'assigned'], ['completed', 'Produksi selesai', 'completed']] as [$metric, $label, $prop])
+                        @if (! $loop->first)<span aria-hidden="true"> · </span>@endif
+                        <span data-metric="{{ $metric }}" :data-account-id="row.accountId" :data-division-id="row.division?.id" x-text="`{{ $label }} ${formatCount(row.{{ $prop }})}`"></span>
+                    @endforeach
+                </p>
             </li>
         </template>
     </ul>
