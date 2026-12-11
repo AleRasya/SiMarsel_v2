@@ -4,6 +4,7 @@ namespace Tests\Feature\CreativeDesk;
 
 use App\Models\Account;
 use App\Models\Content;
+use App\Models\ContentEvent;
 use App\Models\Division;
 use App\Models\Role;
 use Carbon\CarbonImmutable;
@@ -109,27 +110,49 @@ class DashboardWorksheetFilterConsistencyTest extends TestCase
         }
     }
 
-    public function test_completed_contribution_matches_posted_worksheet_rows_for_pic_and_division(): void
+    public function test_pic_metric_drilldown_matches_contribution_counts(): void
     {
+        // Arsip Posted: completed ikut, periode upload_date, bukan created_date.
+        $archived = $this->content('Posted Arsip Ayu', '2026-12-03', 'creative:7', $this->ayu, $this->creative, ['created_date' => '2026-11-20', 'archived' => true, 'published_date' => '2026-12-03']);
+        $this->assignEvent($archived, $this->ayu, '2026-12-03 09:00:00');
+        // Upload November tapi ditugaskan Desember: assigned ikut, completed tidak.
+        $novemberUpload = $this->content('Posted November Ayu', '2026-11-30', 'creative:7', $this->ayu, $this->marketing, ['created_date' => '2026-12-05', 'published_date' => '2026-11-30']);
+        $this->assignEvent($novemberUpload, $this->ayu, '2026-12-05 09:00:00');
+        // Dua event penugasan ke PIC yang sama tetap satu konten unik.
+        $twice = $this->content('Ditugaskan Dua Kali', '2026-12-15', 'creative:1', $this->bima, $this->creative);
+        $this->assignEvent($twice, $this->bima, '2026-11-30 23:59:59');
+        $this->assignEvent($twice, $this->bima, '2026-12-01 00:00:00');
+        $this->assignEvent($twice, $this->bima, '2026-12-20 09:00:00');
+        // Event di batas akhir periode, PIC saat ini sudah orang lain.
+        $boundary = $this->content('Batas Akhir Periode', '2026-12-15', 'creative:1', $this->citra, $this->marketing);
+        $this->assignEvent($boundary, $this->ayu, '2026-12-31 23:59:59');
+
         $items = $this->getJson('/api/creative-desk/dashboard/pic-contributions?month=2026-12')
             ->assertOk()->json('data.items');
-
         $this->assertNotEmpty($items);
 
         foreach ($items as $item) {
-            if ($item['completed_count'] === 0) {
-                continue;
+            foreach (['assigned', 'completed'] as $metric) {
+                $query = 'month=2026-12&pic_metric='.$metric
+                    .'&pic_ids[]='.$item['account_id']
+                    .'&division_ids[]='.$item['division']['id'];
+                $this->assertSame($item[$metric.'_count'], $this->worksheetTotal($query), "{$metric} akun {$item['account_id']} divisi {$item['division']['id']}");
             }
-
-            // pic_metric belum didukung backend Worksheet, jadi completed dicocokkan lewat
-            // filter Posted + PIC + divisi. Periode Worksheet tanpa deadline/queue_group
-            // memakai created_date, fixture menyamakan created_date dan upload_date.
-            $query = 'month=2026-12&statuses[]=creative:7'
-                .'&pic_ids[]='.$item['account_id']
-                .'&division_ids[]='.$item['division']['id'];
-
-            $this->assertSame($item['completed_count'], $this->worksheetTotal($query));
         }
+
+        // Tanpa pic_metric daftar Worksheet lama tetap hanya konten aktif.
+        $this->assertNotContains('Posted Arsip Ayu', $this->worksheetTitles('month=2026-12&pic_ids[]='.$this->ayu->id));
+        $this->assertContains('Posted Arsip Ayu', $this->worksheetTitles('month=2026-12&pic_metric=completed&pic_ids[]='.$this->ayu->id));
+    }
+
+    public function test_pic_metric_validation_and_conflicts(): void
+    {
+        $this->getJson('/api/creative-desk/contents?pic_metric=bogus')
+            ->assertUnprocessable()->assertJsonValidationErrors('pic_metric');
+        $this->getJson('/api/creative-desk/contents?pic_metric=assigned&deadline=overdue')
+            ->assertUnprocessable()->assertJsonValidationErrors('pic_metric');
+        $this->getJson('/api/creative-desk/contents?pic_metric=completed&queue_group=script')
+            ->assertUnprocessable()->assertJsonValidationErrors('pic_metric');
     }
 
     public function test_assigned_contribution_keeps_past_pic_while_worksheet_filters_current_pic(): void
@@ -149,10 +172,10 @@ class DashboardWorksheetFilterConsistencyTest extends TestCase
         $items = collect($this->getJson('/api/creative-desk/dashboard/pic-contributions?month=2026-12')
             ->assertOk()->json('data.items'));
 
-        // Riwayat penugasan tetap mengkreditkan Citra, Worksheet pic_ids hanya melihat PIC saat ini.
-        // Kesetaraan drilldown assigned menunggu pic_metric di backend Worksheet.
+        // Riwayat penugasan tetap mengkreditkan Citra walau PIC saat ini Bima.
         $this->assertSame(1, $items->where('account_id', $this->citra->id)->sum('assigned_count'));
         $this->assertSame(0, $this->worksheetTotal('month=2026-12&pic_ids[]='.$this->citra->id.'&types[]=Singlepost'));
+        $this->assertSame(1, $this->worksheetTotal('month=2026-12&pic_metric=assigned&pic_ids[]='.$this->citra->id.'&division_ids[]='.$this->creative->id.'&types[]=Singlepost'));
         $this->assertSame(1, $this->worksheetTotal('month=2026-12&pic_ids[]='.$this->bima->id.'&types[]=Singlepost'));
     }
 
@@ -187,6 +210,48 @@ class DashboardWorksheetFilterConsistencyTest extends TestCase
                 ...$extra,
             ]);
         }
+    }
+
+    /**
+     * @param  array<string, mixed>  $extra
+     */
+    private function content(string $title, string $uploadDate, string $status, Account $pic, Division $division, array $extra = []): Content
+    {
+        return Content::factory()->create([
+            'title' => $title,
+            'created_date' => $uploadDate,
+            'upload_date' => $uploadDate,
+            'production_status' => $status,
+            'pic_account_id' => $pic->id,
+            'pic_division_id' => $division->id,
+            'app' => 'app:1',
+            'type' => 'Video',
+            ...$extra,
+        ]);
+    }
+
+    private function assignEvent(Content $content, Account $pic, string $at): void
+    {
+        ContentEvent::create([
+            'content_id' => $content->id,
+            'user_id' => $this->actor->id,
+            'field' => 'pic_account_id',
+            'from_value' => null,
+            'to_value' => (string) $pic->id,
+            'reason' => null,
+            'at' => $at,
+        ]);
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function worksheetTitles(string $query): array
+    {
+        return collect($this->actingAs($this->actor)
+            ->getJson('/api/creative-desk/contents?per_page=100&'.$query)
+            ->assertOk()->json('data'))
+            ->pluck('title')->all();
     }
 
     private function worksheetTotal(string $query): int
