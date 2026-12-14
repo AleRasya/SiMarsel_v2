@@ -338,6 +338,20 @@ class PromoCodeSummaryTest extends TestCase
         $this->assertMatchesRegularExpression('/^markaz-\d+$/', $day['transactions'][0]['trx_id']);
     }
 
+    public function test_detail_identifies_distinct_transactions_with_the_same_order_number(): void
+    {
+        $first = $this->transaction(['HEMAT'], 100000, '2026-09-10', '09:00:00');
+        $second = $this->transaction(['HEMAT'], 150000, '2026-09-10', '10:00:00');
+        $first->update(['trx_id' => 'ORD-123']);
+        $second->update(['trx_id' => 'ORD-123']);
+
+        $rows = $this->detail('HEMAT')['data'][0]['transactions'];
+
+        $this->assertSame([$second->id, $first->id], array_column($rows, 'transaction_id'));
+        $this->assertSame(['ORD-123', 'ORD-123'], array_column($rows, 'trx_id'));
+        $this->assertEquals([150000, 100000], array_column($rows, 'revenue'));
+    }
+
     public function test_detail_of_a_main_code_and_an_unregistered_code(): void
     {
         $this->seedCodeData();

@@ -454,6 +454,7 @@ Detail penggunaan satu baris rekap, dibuka saat baris itu diklik. Kirim `platfor
             "revenue": 500000,
             "transactions": [
                 {
+                    "transaction_id": 481,
                     "trx_id": "jadiasn-476770",
                     "paid_date": "2026-09-10",
                     "paid_time": "11:00:00",

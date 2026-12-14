@@ -189,6 +189,7 @@ class PromoCodeSummaryService
                     $first = $codeUsages->first();
 
                     return [
+                        'transaction_id' => (int) $row->transaction_id,
                         'trx_id' => $row->trx_id,
                         'paid_date' => $this->date($row->paid_date),
                         'paid_time' => $row->paid_time,
