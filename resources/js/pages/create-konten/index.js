@@ -410,7 +410,7 @@ export function createKonten(initial = {}) {
             if (Array.isArray(this.filters.editorId)) return `${this.filters.editorId.length} dipilih`;
             if (this.filters.editorId === 'all') return 'Semua';
             const ed = this.editorObj(Number(this.filters.editorId));
-            return ed ? (ed.fullname ?? ed.name) : 'Semua';
+            return ed ? (ed.fullname ?? ed.name) : `PIC #${this.filters.editorId}`;
         },
 
         get divisionFilterLabel() {

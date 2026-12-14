@@ -69,7 +69,7 @@ Setiap fungsi builder mengembalikan objek `{ path, params, query, url }` apabila
 
 ## 5. Catatan Handover ke `SAV-46` & `SAV-34`
 
-- **`SAV-46` (Worksheet FE API):** membaca query parameter di atas dari `window.location.search`, memvalidasi nilai terhadap master/kontrak tanpa membuat halaman gagal dimuat bila ada parameter tidak valid atau tidak didukung, menerapkannya sebagai filter awal Worksheet, dan tetap mengizinkan pengguna mengubah atau me-reset filter.
+- **`SAV-46` (Worksheet FE API):** membaca query parameter di atas dari `window.location.search`, memvalidasi nilai terhadap master/kontrak (kecuali `pic_ids[]`/`division_ids[]` pada tautan `pic_metric`, yang dipercayakan ke validasi backend) tanpa membuat halaman gagal dimuat bila ada parameter tidak valid atau tidak didukung, menerapkannya sebagai filter awal Worksheet, dan tetap mengizinkan pengguna mengubah atau me-reset filter.
 - **`SAV-32` (Dashboard UI):** sudah memakai builder modul ini. Kartu Deadline (`linkOf()` di `deadline.js`) dan baris Production Queue (`linkOf()` di `queue.js`) menjadi tautan biasa (`<a href>`) ke Worksheet hanya bila `count > 0` dan builder mengembalikan URL; selain itu tidak menjadi tautan. Panel target tidak diberi tautan.
 - **Backend Worksheet:** aturan metrik `pic_metric` sudah diterapkan di endpoint Worksheet (lihat parameter `pic_metric`), termasuk pengecualian konten arsip dari daftar Worksheet biasa yang hanya menampilkan konten aktif. `SAV-46` tinggal membaca dan meneruskan parameternya dari URL.
 - **`SAV-29` (BE Kontribusi PIC Produksi, #212):** kontrak di atas sudah mengikuti response `GET /api/creative-desk/dashboard/pic-contributions` (`account_id`, `division.id`, `assigned_count`, `completed_count`). `statuses[]` diabaikan endpoint tersebut.
@@ -89,7 +89,7 @@ Parameter yang tidak valid atau tidak didukung **dibuang** dan disebut pada pemb
 | `apps[]` | `app:<angka>` dan dikenal master Apps | Filter **Apps** |
 | `types[]` | `Video`, `Carousel`, `Singlepost` (peka huruf besar/kecil) | Tab/filter **Tipe** |
 | `statuses[]` | `creative:<angka>` dan dikenal master status | Filter **Status Produksi** |
-| `pic_ids[]`, `division_ids[]` | Bilangan bulat positif dan dikenal master PIC/Divisi | Filter **PIC Produksi** dan **Divisi** |
+| `pic_ids[]`, `division_ids[]` | Bilangan bulat positif dan dikenal master PIC/Divisi. Bila bersama `pic_metric` (baris panel Kontribusi), master **tidak** dipakai karena akun nonaktif tanpa konten tetap punya baris; backend yang memvalidasi | Filter **PIC Produksi** dan **Divisi** |
 | `deadline` | `upcoming`, `due_today`, `overdue` | Filter **Deadline** (`due_today` = "Hari ini"). Tanpa periode di URL, hanya rentang kategori backend yang berlaku dan periode tampil "Semua periode" (tidak ada bulan yang diasumsikan) |
 | `month` atau `date_from` + `date_to` | `YYYY-MM`, atau tanggal kalender nyata dengan `date_from` ≤ `date_to` | Filter **Periode**; dikenali sebagai preset (Bulan ini, 7 hari, dst.) bila rentangnya sama |
 | `date_to` saja | Hanya bersama `deadline=overdue` (open-ended ke belakang) | Periode "s/d <tanggal>" |
@@ -112,7 +112,7 @@ Aturan tambahan: backend hanya menerima salah satu dari `pic_metric`, `deadline`
 
 ### Hasil pengujian (2026-12-11)
 
-Otomatis: `npm run test:frontend` 510 lulus (parser, query, URL, chip, reset, periode terbuka). Manual di browser (Chrome, DB uji dengan migrasi terbaru, login `admin`), tautan asli dari Dashboard `?date_from=2026-12-01&date_to=2026-12-31`:
+Otomatis: `npm run test:frontend` 512 lulus (parser, query, URL, chip, reset, periode terbuka, baris Kontribusi dengan PIC di luar master). Manual di browser (Chrome, DB uji dengan migrasi terbaru, login `admin`), tautan asli dari Dashboard `?date_from=2026-12-01&date_to=2026-12-31`:
 
 | Tautan Dashboard | Angka kartu | Hasil Worksheet |
 |---|---|---|
@@ -121,4 +121,4 @@ Otomatis: `npm run test:frontend` 510 lulus (parser, query, URL, chip, reset, pe
 | Overdue | 5 | 5 |
 | Antrean Script / Editing / QC / Revision | 7 / 7 / 2 / 4 | 7 / 7 / 2 / 4 |
 
-Skenario lain yang lulus: refresh mempertahankan filter dan URL; back kembali ke Dashboard; mengubah filter memperbarui URL; Reset membersihkan URL; chip × menghapus satu parameter; parameter tidak valid, label (bukan id), dan id tidak dikenal diabaikan dengan pemberitahuan; jaringan putus lalu *Muat Ulang* tetap memakai filter deep-link; tampilan mobile. `pic_metric` diuji ke backend setelah #219 (lihat bagian di bawah).
+PIC nonaktif yang tidak lagi memegang konten (tidak ada di master filter) tetap diteruskan dari baris Kontribusi, label filter menampilkan `PIC #<id>`, dan jumlah Worksheet sama dengan angka baris. Skenario lain yang lulus: refresh mempertahankan filter dan URL; back kembali ke Dashboard; mengubah filter memperbarui URL; Reset membersihkan URL; chip × menghapus satu parameter; parameter tidak valid, label (bukan id), dan id tidak dikenal diabaikan dengan pemberitahuan; jaringan putus lalu *Muat Ulang* tetap memakai filter deep-link; tampilan mobile. `pic_metric` diuji ke backend setelah #219 (lihat bagian di bawah).

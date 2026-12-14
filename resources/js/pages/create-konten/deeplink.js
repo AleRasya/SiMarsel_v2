@@ -74,8 +74,11 @@ export function parseWorksheetDeepLink(search, master = null) {
     const apps = takeList(params, 'apps', (value) => APP_ID.test(value), master?.apps, ignored);
     const types = takeList(params, 'types', (value) => CONTENT_TYPES.includes(value), null, ignored);
     const statuses = takeList(params, 'statuses', (value) => STATUS_ID.test(value), master?.statuses, ignored);
-    const divisions = takeList(params, 'division_ids', (value) => POSITIVE_INT.test(value), master?.divisions, ignored);
-    const pics = takeList(params, 'pic_ids', (value) => POSITIVE_INT.test(value), master?.pics, ignored);
+    // A Contribution row link carries ids from the Dashboard, including inactive PICs the filter master does not list;
+    // the backend validates them, so dropping them here would silently show every PIC.
+    const fromRow = CONTRIBUTION_METRICS.includes(params.get('pic_metric')) && !params.has('deadline') && !params.has('queue_group');
+    const divisions = takeList(params, 'division_ids', (value) => POSITIVE_INT.test(value), fromRow ? undefined : master?.divisions, ignored);
+    const pics = takeList(params, 'pic_ids', (value) => POSITIVE_INT.test(value), fromRow ? undefined : master?.pics, ignored);
     if (apps.length) filters.app = pack(apps);
     if (types.length) filters.type = pack(types);
     if (statuses.length) filters.productionStatus = pack(statuses);

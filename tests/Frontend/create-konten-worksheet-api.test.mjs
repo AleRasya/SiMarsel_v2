@@ -644,3 +644,24 @@ test('deep-link: pic_metric is dropped when combined with deadline or queue_grou
     assert.doesNotMatch(lists().at(-1), /pic_metric/);
     assert.equal(vm1.picMetric, null);
 });
+
+test('deep-link: a Contribution row keeps PIC and division ids the filter master does not list (inactive PIC)', async () => {
+    const { state, fetchImpl } = createBackend({ total: 3 });
+    const win = deepLinkWindow('?pic_metric=assigned&pic_ids[]=999&division_ids[]=88&month=2026-12');
+    const { createKonten } = await loadCreateKontenModule(fetchImpl, win.extra);
+    const vm1 = createKonten();
+    await vm1.start();
+    await flush();
+    const url = decodeURIComponent(state.reqs.filter((r) => r.url.startsWith('/api/creative-desk/contents?')).at(-1).url);
+    assert.match(url, /pic_ids\[\]=999/);
+    assert.match(url, /division_ids\[\]=88/);
+    assert.equal(vm1.deepLinkNotice, '');
+    assert.equal(vm1.editorFilterLabel, 'PIC #999');
+    assert.match(decodeURIComponent(win.state.search), /pic_ids\[\]=999/);
+
+    // Without a contribution metric the master still protects the list from an unknown id (422).
+    const plain = parseWorksheetDeepLink('?pic_ids[]=999&month=2026-12', { pics: new Set(['201']) });
+    assert.deepEqual(plain.ignored, ['pic_ids[]']);
+    const clash = parseWorksheetDeepLink('?pic_ids[]=999&pic_metric=assigned&deadline=overdue', { pics: new Set(['201']) });
+    assert.ok(clash.ignored.includes('pic_ids[]'));
+});
