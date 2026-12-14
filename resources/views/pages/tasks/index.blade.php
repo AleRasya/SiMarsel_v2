@@ -39,10 +39,10 @@
         </section>
 
         <div class="mt-3">
-            <div x-show="view === 'board'">@include('pages.tasks.components.task-board')</div>
-            <div x-show="view === 'table'" x-cloak>@include('pages.tasks.components.task-table')</div>
-            <div x-show="view === 'timeline'" x-cloak>@include('pages.tasks.components.task-timeline')</div>
-            <div x-show="view === 'calendar'" x-cloak>@include('pages.tasks.components.task-calendar')</div>
+            <div x-show="view === 'board'" x-transition:enter="transition ease-[cubic-bezier(0.16,1,0.3,1)] duration-200" x-transition:enter-start="opacity-0 translate-y-1.5" x-transition:enter-end="opacity-100 translate-y-0">@include('pages.tasks.components.task-board')</div>
+            <div x-show="view === 'table'" x-cloak x-transition:enter="transition ease-[cubic-bezier(0.16,1,0.3,1)] duration-200" x-transition:enter-start="opacity-0 translate-y-1.5" x-transition:enter-end="opacity-100 translate-y-0">@include('pages.tasks.components.task-table')</div>
+            <div x-show="view === 'timeline'" x-cloak x-transition:enter="transition ease-[cubic-bezier(0.16,1,0.3,1)] duration-200" x-transition:enter-start="opacity-0 translate-y-1.5" x-transition:enter-end="opacity-100 translate-y-0">@include('pages.tasks.components.task-timeline')</div>
+            <div x-show="view === 'calendar'" x-cloak x-transition:enter="transition ease-[cubic-bezier(0.16,1,0.3,1)] duration-200" x-transition:enter-start="opacity-0 translate-y-1.5" x-transition:enter-end="opacity-100 translate-y-0">@include('pages.tasks.components.task-calendar')</div>
         </div>
 
         @include('pages.tasks.components.task-detail')

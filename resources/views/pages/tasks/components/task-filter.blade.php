@@ -1,87 +1,44 @@
 @php
-    $selectClass = 'h-9 w-full rounded-lg border border-line bg-white pr-8 pl-3 sm:w-auto text-sm text-ink focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none disabled:bg-soft disabled:text-muted';
     $periodControlClass = 'h-9 w-full rounded-lg border border-line bg-white pr-8 pl-3 text-sm text-ink focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none';
 @endphp
 
 {{-- Toolbar ringkas: pilihan tampilan + pencarian + filter dalam satu baris (desktop). Filter berlaku di semua tampilan. --}}
-<div class="flex flex-col gap-2 2xl:flex-row 2xl:items-center 2xl:gap-3">
-    <div class="inline-flex shrink-0 self-start overflow-x-auto rounded-lg border border-line bg-soft p-1" role="tablist" aria-label="Pilih tampilan">
-        <template x-for="item in views" :key="item.key">
-            <button
-                type="button"
-                role="tab"
-                class="flex-1 rounded-md px-3.5 py-1 text-sm font-semibold whitespace-nowrap focus-visible:outline-2 focus-visible:outline-primary sm:flex-none"
-                :class="view === item.key ? 'bg-white text-ink shadow-sm' : 'text-muted hover:text-ink'"
-                :aria-selected="view === item.key"
-                @click="view = item.key"
-                x-text="item.label"
-            ></button>
-        </template>
-    </div>
+<div class="flex flex-wrap items-center gap-2">
+    <label class="relative block min-w-0 basis-full sm:min-w-48 sm:flex-1 sm:basis-48">
+        <span class="sr-only">Cari judul tugas</span>
+        <x-icon name="search" class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-label" />
+        <input id="task-search" type="search" x-model.debounce.200ms="filters.search" maxlength="150" placeholder="Cari judul tugas…"
+            class="h-9 w-full rounded-lg border border-line bg-white pr-3 pl-9 text-sm text-ink placeholder:text-label focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none">
+    </label>
+
+    <x-dropdown id="task-view" model="view" label="Pilih tampilan" class="shrink-0 sm:w-36"
+        options="views.map((item) => ({ value: item.key, label: item.label }))" />
 
     {{-- Cakupan Papan dan Tabel: seluruh tugas lintas divisi, atau tugas dengan akun ini sebagai PIC aktif. --}}
-    <div x-show="view === 'board' || view === 'table'" class="inline-flex shrink-0 self-start rounded-lg border border-line bg-soft p-1" role="group" aria-label="Cakupan tugas" data-task-scope>
-        <template x-for="item in scopes" :key="item.key">
-            <button
-                type="button"
-                class="rounded-md px-3.5 py-1 text-sm font-semibold whitespace-nowrap focus-visible:outline-2 focus-visible:outline-primary"
-                :class="taskScope === item.key ? 'bg-white text-ink shadow-sm' : 'text-muted hover:text-ink'"
-                :aria-pressed="taskScope === item.key"
-                @click="taskScope = item.key"
-                x-text="item.label"
-            ></button>
-        </template>
+    <div x-show="view === 'board' || view === 'table'" class="shrink-0 sm:w-40" data-task-scope>
+        <x-dropdown id="task-scope" model="taskScope" label="Cakupan tugas"
+            options="scopes.map((item) => ({ value: item.key, label: item.label }))" />
     </div>
 
     {{-- Lebar tiap filter mengikuti isinya agar teks tidak terpotong; baris membungkus bila tidak muat. --}}
-    <div class="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-        <label class="relative block min-w-0 basis-full sm:min-w-48 sm:flex-1 sm:basis-auto">
-            <span class="sr-only">Cari judul tugas</span>
-            <x-icon name="search" class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-label" />
-            <input id="task-search" type="search" x-model.debounce.200ms="filters.search" maxlength="150" placeholder="Cari judul tugas…"
-                class="h-9 w-full rounded-lg border border-line bg-white pr-3 pl-9 text-sm text-ink placeholder:text-label focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none">
-        </label>
+    <div class="contents">
 
-        <label x-show="view !== 'timeline'" class="block min-w-0 basis-full sm:max-w-60 sm:flex-none sm:basis-auto">
-            <span class="sr-only">Divisi</span>
-            <select id="task-division" x-model="filters.division" class="{{ $selectClass }}" title="Divisi">
-                <option value="">Semua Divisi</option>
-                <template x-for="division in divisionOptions" :key="division.code_division">
-                    <option :value="division.code_division" x-text="division.name" :selected="filters.division === division.code_division"></option>
-                </template>
-            </select>
-        </label>
+        <div x-show="view !== 'timeline'" class="min-w-0 basis-full sm:flex-none sm:basis-auto">
+            <x-dropdown id="task-division" model="filters.division" label="Divisi" class="sm:w-40"
+                options="[{ value: '', label: 'Semua Divisi' }, ...divisionOptions.map((item) => ({ value: item.code_division, label: item.name }))]" />
+        </div>
 
         {{-- PIC aktif dari tugas yang boleh dilihat akun ini; berlaku untuk Papan, Tabel, dan KPI. --}}
-        <label x-show="view === 'board' || view === 'table'" class="block min-w-0 basis-full sm:max-w-60 sm:flex-none sm:basis-auto">
-            <span class="sr-only">PIC</span>
-            <select id="task-pic" x-model="filters.pic" class="{{ $selectClass }}" title="PIC">
-                <option value="">Semua PIC</option>
-                <template x-for="pic in picOptions" :key="pic.id">
-                    <option :value="String(pic.id)" x-text="pic.fullname" :selected="filters.pic === String(pic.id)"></option>
-                </template>
-            </select>
-        </label>
+        <div x-show="view === 'board' || view === 'table'" class="min-w-0 basis-full sm:flex-none sm:basis-auto">
+            <x-dropdown id="task-pic" model="filters.pic" label="PIC" class="sm:w-40"
+                options="[{ value: '', label: 'Semua PIC' }, ...picOptions.map((item) => ({ value: String(item.id), label: item.fullname }))]" />
+        </div>
 
-        <label class="block min-w-36 flex-1 sm:min-w-0 sm:flex-none">
-            <span class="sr-only">Prioritas</span>
-            <select id="task-priority" x-model="filters.priority" class="{{ $selectClass }}" title="Prioritas">
-                <option value="">Semua Prioritas</option>
-                <template x-for="priority in priorities" :key="priority.key">
-                    <option :value="priority.key" x-text="priority.label"></option>
-                </template>
-            </select>
-        </label>
+        <x-dropdown id="task-priority" model="filters.priority" label="Prioritas" class="min-w-36 flex-1 sm:w-40 sm:min-w-0 sm:flex-none"
+            options="[{ value: '', label: 'Semua Prioritas' }, ...priorities.map((item) => ({ value: item.key, label: item.label }))]" />
 
-        <label class="block min-w-36 flex-1 sm:min-w-0 sm:flex-none">
-            <span class="sr-only">Status</span>
-            <select id="task-status" x-model="filters.status" class="{{ $selectClass }}" title="Status">
-                <option value="">Semua Status</option>
-                <template x-for="item in statuses" :key="item.key">
-                    <option :value="item.key" x-text="item.label"></option>
-                </template>
-            </select>
-        </label>
+        <x-dropdown id="task-status" model="filters.status" label="Status" class="min-w-36 flex-1 sm:w-40 sm:min-w-0 sm:flex-none"
+            options="[{ value: '', label: 'Semua Status' }, ...statuses.map((item) => ({ value: item.key, label: item.label }))]" />
 
         <button type="button" class="{{ $button }} shrink-0 basis-full sm:basis-auto" :disabled="!hasActiveFilter && !hasPeriodConfiguration" @click="resetFilters()">Atur Ulang Filter</button>
     </div>
@@ -98,24 +55,17 @@
     </div>
 
     <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
-        <label class="block min-w-0">
+        <div class="block min-w-0">
             <span class="mb-1 block text-xs font-medium text-label">Dasar Tanggal</span>
-            <select id="task-period-basis" x-model="periodFilter.basis" class="{{ $periodControlClass }}">
-                <option value="start_date">Tanggal Mulai</option>
-                <option value="deadline">Deadline</option>
-            </select>
-        </label>
+            <x-dropdown id="task-period-basis" model="periodFilter.basis" label="Dasar Tanggal"
+                options="[{ value: 'start_date', label: 'Tanggal Mulai' }, { value: 'deadline', label: 'Deadline' }]" />
+        </div>
 
-        <label class="block min-w-0">
+        <div class="block min-w-0">
             <span class="mb-1 block text-xs font-medium text-label">Jenis Periode</span>
-            <select id="task-period-mode" x-model="periodFilter.mode" class="{{ $periodControlClass }}">
-                <option value="">Tanpa filter periode</option>
-                <option value="date">Tanggal tertentu</option>
-                <option value="month">Bulan tertentu</option>
-                <option value="year">Tahun tertentu</option>
-                <option value="range">Rentang tanggal</option>
-            </select>
-        </label>
+            <x-dropdown id="task-period-mode" model="periodFilter.mode" label="Jenis Periode"
+                options="[{ value: '', label: 'Tanpa filter periode' }, { value: 'date', label: 'Tanggal tertentu' }, { value: 'month', label: 'Bulan tertentu' }, { value: 'year', label: 'Tahun tertentu' }, { value: 'range', label: 'Rentang tanggal' }]" />
+        </div>
 
         <label x-show="periodFilter.mode === 'date'" x-cloak class="block min-w-0">
             <span class="mb-1 block text-xs font-medium text-label">Tanggal</span>

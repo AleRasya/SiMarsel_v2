@@ -9,9 +9,9 @@
 
     --color-navy: #0f2340;
     --color-navy-line: #1f3557;
-    --color-primary: #059669;
-    --color-primary-hover: #047857;
-    --color-primary-soft: #ecfdf5;
+    --color-primary: #3d5a80;
+    --color-primary-hover: #2f4766;
+    --color-primary-soft: #e8eef5;
     --color-sidebar: #f0f4f8;
     --color-sidebar-line: #e2e7ec;
     --color-sidebar-text: #17212b;
@@ -21,14 +21,14 @@
     --color-sidebar-soft: #e8eef5;
     --color-canvas: #ffffff;
     --color-surface: #f0f4f8;
-    --color-soft: #e8eef5;
-    --color-line: #dbe2ea;
+    --color-soft: #d9e3ee;
+    --color-line: #aebdd0;
     --color-ink: #1e293b;
     --color-muted: #5f6b7a;
-    --color-label: #6b7685;
+    --color-label: #55616f;
 
     --color-tile: #eef2f6;
-    --color-tile-line: #cbd5e1;
+    --color-tile-line: #aebdd0;
     --color-tile-label: #556275;
     --color-tile-sub: #5f6b7a;
     --color-field: #f8fafc;
@@ -67,12 +67,14 @@ html[data-ck-theme="dark"] {
     color-scheme: dark;
     --color-canvas: #0f141a;
     --color-surface: #18212b;
-    --color-soft: #1e2a38;
-    --color-line: #26303a;
+    --color-soft: #0e141b;
+    --color-line: #4d627b;
     --color-ink: #e8edf2;
     --color-muted: #9aa6b2;
     --color-label: #94a3b8;
-    --color-primary-soft: #0d2b22;
+    --color-primary: #4a6f9f;
+    --color-primary-hover: #3d5f8c;
+    --color-primary-soft: #1e2a38;
     --color-navy: #5b8bd0;
     --color-slate-50: #1b2531;
     --color-red-800: #fecaca;
@@ -110,7 +112,57 @@ html[data-ck-theme="dark"] {
     }
 
     :where(html[data-ck-theme="dark"]) :is(.text-primary, .text-primary-hover) {
-        color: #6ee7b7;
+        color: #8fb0d6;
+    }
+
+    /* Boxes inside a card get their own fill (soft), not just an outline. */
+    :where(div, dl, ul, ol, li, section, article, form, details, p).rounded-lg.border:not([class*="bg-"]) {
+        background-color: var(--color-soft);
+    }
+
+    /* Create Konten hardcodes near-card shades for its inner boxes. */
+    :where(html:not([data-ck-theme="dark"])) :is(.bg-\[\#F5F7FA\], .bg-\[\#F8FAFB\], .bg-\[\#F8FAFC\]) {
+        background-color: var(--color-soft);
+    }
+
+    :where(html[data-ck-theme="dark"]) :is(.bg-\[\#141B23\], .bg-\[\#151B22\], .bg-\[\#1B232C\]) {
+        background-color: var(--color-soft);
+    }
+
+    /* Form controls stay distinct from the card behind them. */
+    :where(html[data-ck-theme="dark"]) :is(input:not([type="checkbox"], [type="radio"]), select, textarea, button.bg-white) {
+        background-color: var(--color-soft);
+        border-color: #3f5269;
+    }
+
+    /* Clickable cards sit on a soft column, so they go lighter in the dark. */
+    :where(html[data-ck-theme="dark"]) button.bg-white.text-left.p-3 {
+        background-color: #243041;
+    }
+
+    /* Controls inside a soft box go back to the card colour. */
+    :where(html[data-ck-theme="dark"]) .bg-soft :is(input:not([type="checkbox"], [type="radio"]), select, textarea) {
+        background-color: var(--color-surface);
+    }
+
+    /* Tables: header row in the SM logo blue, body rows that stand off the card. */
+    :root table thead th {
+        background-color: var(--color-sidebar-accent);
+        color: var(--color-sidebar-accent-text);
+    }
+
+    :root table thead th * {
+        color: inherit;
+    }
+
+    :root table tbody,
+    :root table tbody :is(th, td).sticky {
+        background-color: #fbfdff;
+    }
+
+    :root[data-ck-theme="dark"] table tbody,
+    :root[data-ck-theme="dark"] table tbody :is(th, td).sticky {
+        background-color: #222d3b;
     }
 
     /* shortcut: chart colors are hardcoded in JS, so dark mode inverts the canvas; give charts real dark colors if it looks off. */
@@ -121,7 +173,7 @@ html[data-ck-theme="dark"] {
 
 [data-ck-theme="dark"] {
     --color-tile: #1c2530;
-    --color-tile-line: #36475c;
+    --color-tile-line: #4d627b;
     --color-tile-label: #9fb0c4;
     --color-tile-sub: #94a6bc;
     --color-field: #0c1117;

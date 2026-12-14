@@ -35,7 +35,7 @@
 
             {{-- Progress bar 0-125% with 100% target line --}}
             <div class="mt-5">
-                <div class="relative h-2.5 overflow-hidden rounded-full" :class="darkMode ? 'bg-[#18212B]' : 'bg-[#F0F4F8]'" aria-hidden="true">
+                <div class="relative h-2.5 overflow-hidden rounded-full" :class="darkMode ? 'bg-[#243041]' : 'bg-[#FBFDFF]'" aria-hidden="true">
                     <div
                         class="h-full rounded-full transition-all duration-300"
                         :class="reached(calendar.achievement)
@@ -66,7 +66,7 @@
             {{-- Desktop table --}}
             <div class="hidden overflow-x-auto sm:block">
                 <table class="w-full min-w-[46rem] text-sm">
-                    <thead class="border-b border-tile-line text-xs" :class="darkMode ? 'bg-[#18212B] text-[#9AA6B2]' : 'bg-[#F0F4F8] text-[#556270]'">
+                    <thead class="border-b border-tile-line text-xs" :class="darkMode ? 'bg-[#243041] text-[#9AA6B2]' : 'bg-[#FBFDFF] text-[#556270]'">
                         <tr>
                             <th scope="col" class="px-5 py-3 text-left font-semibold">Staff</th>
                             <th scope="col" class="px-3 py-3 text-left font-semibold">Divisi &amp; Jenis KPI</th>
@@ -100,7 +100,7 @@
                                         <span
                                             x-show="typeof row.achievement === 'number' && !reached(row.achievement)"
                                             class="h-1.5 w-24 rounded-full"
-                                            :class="darkMode ? 'bg-[#18212B]' : 'bg-[#F0F4F8]'"
+                                            :class="darkMode ? 'bg-[#243041]' : 'bg-[#FBFDFF]'"
                                             aria-hidden="true"
                                         >
                                             <span
@@ -115,7 +115,7 @@
                                                 ? (darkMode ? 'rounded-md bg-emerald-500/15 px-2 py-0.5 font-bold text-emerald-400' : 'rounded-md bg-emerald-50 px-2 py-0.5 font-bold text-emerald-700')
                                                 : (typeof row.achievement === 'number'
                                                     ? 'font-bold'
-                                                    : (darkMode ? 'rounded-md bg-[#18212B] px-2 py-0.5 text-[#9AA6B2]' : 'rounded-md bg-[#F0F4F8] px-2 py-0.5 text-[#556270]'))"
+                                                    : (darkMode ? 'rounded-md bg-[#243041] px-2 py-0.5 text-[#9AA6B2]' : 'rounded-md bg-[#FBFDFF] px-2 py-0.5 text-[#556270]'))"
                                             :title="row.target === 0 || row.target_status === 'zero' ? 'Target 0: capaian tidak dapat dihitung' : null"
                                             x-text="row.target === 0 || row.target_status === 'zero' ? (formatPercent(row.achievement) ?? 'N/A') : (formatPercent(row.achievement) ?? 'Belum tersedia')"
                                         ></span>

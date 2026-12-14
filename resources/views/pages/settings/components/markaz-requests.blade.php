@@ -3,7 +3,7 @@
         <div><h2 id="markaz-requests-title" class="text-lg font-semibold text-ink">Daftar permintaan manual resync</h2><p class="mt-1 text-sm text-muted">Satu baris mewakili satu pengajuan. Progres dihitung dari pekerjaan, bukan jumlah percobaan retry. Refresh otomatis saat tab aktif.</p></div>
         <button type="button" class="{{ $button }}" @click="loadRequests()" :disabled="requestsLoading">Refresh permintaan</button>
     </div>
-    <div class="mt-4 max-w-sm"><label for="markaz-request-platform" class="text-sm text-muted">Platform permintaan</label><select id="markaz-request-platform" x-model="requestsPlatform" @change="filterRequests()" class="{{ $input }}"><option value="">Semua platform</option><template x-for="platform in platforms" :key="platform.id"><option :value="platform.id" x-text="platform.name"></option></template></select></div>
+    <div class="mt-4 rounded-lg border border-line bg-soft p-4 [&>label]:block [&>select]:max-w-sm"><label for="markaz-request-platform" class="text-sm text-muted">Platform permintaan</label><select id="markaz-request-platform" x-model="requestsPlatform" @change="filterRequests()" class="{{ $input }}"><option value="">Semua platform</option><template x-for="platform in platforms" :key="platform.id"><option :value="platform.id" x-text="platform.name"></option></template></select></div>
     <p role="alert" class="mt-4 text-sm text-red-700" x-show="requestsError" x-text="requestsError"></p>
     <p role="status" class="mt-4 text-sm text-muted" x-show="requestsLoading">Memuat daftar permintaan…</p>
     <p class="mt-4 text-sm text-muted" x-show="requestsLoaded && !requestsLoading && !requestsError && !requests.length">Belum ada permintaan yang sesuai filter. Ajukan melalui form Tarik Ulang Data.</p>

@@ -34,7 +34,7 @@
                         class="h-2.5 rounded-full"
                         :class="group.key === 'revision'
                             ? (darkMode ? 'bg-[#3A1220]' : 'bg-[#FFDEDE]')
-                            : (darkMode ? 'bg-[#18212B]' : 'bg-[#F0F4F8]')"
+                            : (darkMode ? 'bg-[#243041]' : 'bg-[#FBFDFF]')"
                         :title="`${group.label}: ${group.count} konten`"
                         aria-hidden="true"
                     >
