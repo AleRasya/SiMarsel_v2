@@ -106,22 +106,23 @@ class MarkazTransactionMapper
             if ($raw !== null && ! is_string($raw)) {
                 return [['invalid_format' => true]];
             }
-            if ($raw === null || trim($raw) === '') {
+            $raw = trim($raw ?? '');
+            if ($raw === '' || $raw === 'null') {
                 return [];
             }
-            $decoded = json_decode($raw, true);
-            // Keep malformed JSON as an anomaly, rather than attributing it as a literal code.
-            $codes = json_last_error() === JSON_ERROR_NONE ? $decoded : $raw;
-            if (is_string($codes) || is_int($codes)) {
-                $codes = [$codes];
-            }
-            if ($codes === null) {
-                return [];
-            }
-            if (! is_array($codes) || ! array_is_list($codes) || str_starts_with(ltrim($raw), '{')) {
+
+            if (str_starts_with($raw, '{')) {
                 return [['invalid_format' => true]];
             }
-            if (json_last_error() !== JSON_ERROR_NONE && in_array(substr(ltrim($raw), 0, 1), ['[', '{'], true)) {
+
+            // Plain codes can look like JSON numbers (for example 1E2). Decode only explicit JSON arrays or quoted strings.
+            $codes = str_starts_with($raw, '[') || str_starts_with($raw, '"')
+                ? json_decode($raw, true)
+                : $raw;
+            if (is_string($codes)) {
+                $codes = [$codes];
+            }
+            if (! is_array($codes) || ! array_is_list($codes)) {
                 return [['invalid_format' => true]];
             }
         }

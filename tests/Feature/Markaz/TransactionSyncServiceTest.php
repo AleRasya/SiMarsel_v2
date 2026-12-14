@@ -9,6 +9,7 @@ use App\Models\MarkazApiToken;
 use App\Models\Platform;
 use App\Models\SyncLog;
 use App\Models\Transaction;
+use App\Models\TransactionPromoCode;
 use App\Services\Markaz\TransactionSyncService;
 use App\Services\PromoCodeService;
 use App\Services\PromoCodeUsageService;
@@ -236,6 +237,24 @@ class TransactionSyncServiceTest extends TestCase
         $this->assertFalse($transaction->refresh()->promo_code_anomaly);
         $this->assertSame([], $transaction->promo_code);
         $this->assertDatabaseCount('transaction_promo_codes', 0);
+    }
+
+    public function test_fallback_preserves_plain_codes_that_look_like_json_numbers(): void
+    {
+        $rows = [];
+        foreach (['1E2', '001', '["1E2"]', '"001"', '[]', 'null', '[broken'] as $index => $raw) {
+            $row = $this->row($index + 1, ['promo_code' => $raw]);
+            unset($row['promo_codes']);
+            $rows[] = $row;
+        }
+        Http::fake(['*' => Http::response($this->page($rows))]);
+
+        $this->sync();
+
+        $transactions = Transaction::query()->orderBy('markaz_transaction_id')->get();
+        $this->assertSame([['1E2'], ['001'], ['1E2'], ['001'], [], []], $transactions->take(6)->pluck('promo_code')->all());
+        $this->assertSame([false, false, false, false, false, false, true], $transactions->pluck('promo_code_anomaly')->all());
+        $this->assertSame(['1E2', '001', '1E2', '001'], TransactionPromoCode::query()->orderBy('transaction_id')->pluck('code_snapshot')->all());
     }
 
     public function test_fallback_raw_json_preserves_blank_first_position_and_anomalies(): void
