@@ -10,8 +10,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Turns the raw Markaz promo_code value of a transaction into transaction_promo_codes rows.
- * The raw value on the transaction is never changed.
+ * Turns the stored promo_code value of a transaction into transaction_promo_codes rows.
+ * The stored list on the transaction is never changed.
  */
 class PromoCodeUsageService
 {
@@ -26,21 +26,10 @@ class PromoCodeUsageService
      */
     public function normalize(Transaction $transaction): bool
     {
-        return $this->normalizeTransaction($transaction);
-    }
-
-    /** Parsed source codes are used while transactions.promo_code retains Markaz's raw text. */
-    public function normalizeFromMarkaz(Transaction $transaction, array $codes): bool
-    {
-        return $this->normalizeTransaction($transaction, $codes);
-    }
-
-    private function normalizeTransaction(Transaction $transaction, ?array $codes = null): bool
-    {
-        return DB::transaction(function () use ($transaction, $codes) {
+        return DB::transaction(function () use ($transaction) {
             // Serialize normalization of the same transaction and use its latest persisted payload.
             $locked = Transaction::query()->whereKey($transaction->id)->lockForUpdate()->firstOrFail();
-            $result = $this->normalizeLocked($locked, $codes);
+            $result = $this->normalizeLocked($locked);
             $transaction->promo_code_anomaly = $locked->promo_code_anomaly;
             $transaction->syncOriginalAttribute('promo_code_anomaly');
 
@@ -48,7 +37,7 @@ class PromoCodeUsageService
         });
     }
 
-    private function normalizeLocked(Transaction $transaction, ?array $sourceCodes = null): bool
+    private function normalizeLocked(Transaction $transaction): bool
     {
         if ($transaction->isGroupMember()) {
             // Source rows stay available in group details; member promo values are not purchases.
@@ -58,7 +47,7 @@ class PromoCodeUsageService
             return true;
         }
 
-        $codes = PromoCodePayload::codesByPosition($sourceCodes ?? $transaction->promo_code);
+        $codes = PromoCodePayload::codesByPosition($transaction->promo_code);
         $anomaly = PromoCodePayload::anomalyReason($codes);
 
         // Internal processing state must not change Markaz/source timestamps or trigger the observer.

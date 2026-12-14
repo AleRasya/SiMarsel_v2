@@ -45,8 +45,8 @@ Success menjadi Failed memperbarui status baris yang sama. Query successful/prom
 
 ## Promo
 
-- transactions.promo_code menyimpan teks mentah sumber melalui JSON cast, termasuk JSON dalam teks; tidak dipakai untuk menyimpan array hasil parsing sebagai pengganti nilai asli.
-- promo_codes array pada payload diprioritaskan untuk normalisasi. Bila tidak tersedia, parser memproses promo_code mentah (JSON list, kode polos, atau kosong).
+- `transactions.promo_code` menyimpan daftar JSON yang telah dinormalisasi (huruf kapital dan tanpa spasi di tepi). Posisi kosong di tengah daftar dipertahankan. Sync dan observer menormalisasi penggunaan dari daftar tersimpan yang sama.
+- `promo_codes` dari API diprioritaskan. Jika field itu tidak ada, parser menerima `promo_code` sebagai cadangan (JSON list, kode polos, atau kosong). Respons tanpa kedua field ditolak. Daftar kosong yang dikirim secara eksplisit menghapus penggunaan promo yang tidak berlaku pada transaksi Success.
 - Pertahankan posisi kosong di awal, urutan, serta snapshot kode dan klasifikasi existing. Pencocokan huruf mengikuti PromoCode::normalizeCode.
 - Lebih dari dua kode atau struktur kode tidak valid mengikuti penandaan promo_code_anomaly existing. Histori valid tidak dibuang dan tidak berubah menjadi transaksi tanpa promo.
 - PromoCodeUsageService menyediakan normalizeFromMarkaz untuk daftar hasil parsing. Parser shared kini mengenali JSON array dalam teks agar reprocessing observer tetap memahami raw JSON yang disimpan.

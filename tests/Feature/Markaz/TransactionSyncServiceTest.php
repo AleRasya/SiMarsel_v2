@@ -169,8 +169,8 @@ class TransactionSyncServiceTest extends TestCase
         app(PromoCodeService::class)->create($this->platform->id, 'HEMAT');
         $promo = \Mockery::mock(PromoCodeUsageService::class, [app(PromoCodeService::class)])->makePartial();
         $this->instance(PromoCodeUsageService::class, $promo);
-        $promo->shouldReceive('normalizeFromMarkaz')->once()->ordered()->passthru();
-        $promo->shouldReceive('normalizeFromMarkaz')->once()->ordered()->andThrow(new \RuntimeException('unexpected failure'));
+        $promo->shouldReceive('normalize')->once()->ordered()->passthru();
+        $promo->shouldReceive('normalize')->once()->ordered()->andThrow(new \RuntimeException('unexpected failure'));
         Http::fake(['*' => Http::response($this->page([
             $this->row(1, ['promo_codes' => ['HEMAT']]), $this->row(2),
         ], 2))]);
@@ -186,12 +186,13 @@ class TransactionSyncServiceTest extends TestCase
         $this->assertSame(0, SyncLog::sole()->records_created);
     }
 
-    public function test_promo_raw_text_is_kept_and_parsed_codes_preserve_empty_master_snapshot(): void
+    public function test_stored_promo_list_survives_observer_reprocessing_until_explicitly_cleared(): void
     {
         $master = app(PromoCodeService::class)->create($this->platform->id, 'HEMAT');
-        $raw = '["hemat"]';
-        Http::fakeSequence()->push($this->page([$this->row(1, ['promo_code' => $raw, 'promo_codes' => ['hemat']])]))
-            ->push($this->page([$this->row(1, ['promo_code' => $raw, 'promo_codes' => ['HEMAT'], 'paid_date' => '2026-11-25 10:00:00'])]));
+        $raw = null;
+        Http::fakeSequence()->push($this->page([$this->row(1, ['promo_code' => $raw, 'promo_codes' => [' hemat ']])]))
+            ->push($this->page([$this->row(1, ['promo_code' => $raw, 'promo_codes' => ['HEMAT'], 'paid_date' => '2026-11-25 10:00:00'])]))
+            ->push($this->page([$this->row(1, ['promo_code' => '["HEMAT"]', 'promo_codes' => []])]));
         $this->sync();
         $usage = Transaction::sole()->promoCodeUsages()->sole();
         $this->assertSame('HEMAT', $usage->code_snapshot);
@@ -199,12 +200,16 @@ class TransactionSyncServiceTest extends TestCase
         $funnel = Funnel::factory()->create();
         $master->update(['funnel_id' => $funnel->id]);
         $this->sync();
-        $this->assertSame($raw, Transaction::sole()->promo_code);
+        $this->assertSame(['HEMAT'], Transaction::sole()->promo_code);
         $this->assertSame($usage->id, Transaction::sole()->promoCodeUsages()->sole()->id);
         $this->assertNull(Transaction::sole()->promoCodeUsages()->sole()->funnel_id_snapshot);
-        // Existing observer reprocessing must also understand the stored JSON text.
+        // Payment corrections reprocess the same stored promo list.
         Transaction::sole()->update(['paid_time' => '11:00:00']);
         $this->assertSame('HEMAT', Transaction::sole()->promoCodeUsages()->sole()->code_snapshot);
+
+        $this->sync();
+        $this->assertSame([], Transaction::sole()->promo_code);
+        $this->assertDatabaseCount('transaction_promo_codes', 0);
     }
 
     public function test_fallback_raw_json_preserves_blank_first_position_and_anomalies(): void
