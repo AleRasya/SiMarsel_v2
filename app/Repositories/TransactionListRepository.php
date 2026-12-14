@@ -3,6 +3,7 @@
 namespace App\Repositories;
 
 use App\Enums\TransactionDateBasis;
+use App\Models\PromoCode;
 use App\Models\Transaction;
 use App\Support\PromoCodePayload;
 use App\Support\TransactionList\TransactionListFilter;
@@ -17,12 +18,6 @@ use Illuminate\Support\Facades\DB;
  */
 class TransactionListRepository
 {
-    /**
-     * Stored promo_code values without any code: the list shapes json_encode writes for no code, a blank code,
-     * or the two code positions left empty.
-     */
-    private const NO_PROMO_PAYLOADS = ['[]', 'null', '""', '[null]', '[""]', '[null,null]', '["",""]', '[null,""]', '["",null]'];
-
     /**
      * One row per checkout: buyer rows only (a group member points at its buyer with markaz_ref_id), and only rows
      * the transaction dates contract can read (a Markaz identity and creation time). Claims stay in the list.
@@ -53,13 +48,13 @@ class TransactionListRepository
                 array_map(fn (string $method) => mb_strtolower(trim($method)), $filter->paymentMethods),
             ))
             ->when($filter->productTypes !== [], fn (Builder $query) => $query->whereIn('transactions.product_type', $filter->productTypes))
-            ->when($filter->promoCodes !== [], fn (Builder $query) => $query->where(function (Builder $codes) use ($filter) {
-                foreach ($filter->promoCodes as $code) {
-                    $codes->orWhereRaw("UPPER(transactions.promo_code) LIKE ? ESCAPE '!'", ['%"'.self::escapeLike(mb_strtoupper(trim($code))).'"%']);
-                }
-            }))
-            ->when($filter->promo === TransactionListFilter::PROMO_WITH, fn (Builder $query) => $this->withPromo($query))
-            ->when($filter->promo === TransactionListFilter::PROMO_WITHOUT, fn (Builder $query) => $this->withoutPromo($query));
+            ->when($filter->promoCodes !== [], fn (Builder $query) => $query->where(
+                $this->promoEntries($query)->whereIn(DB::raw('UPPER(TRIM(promo_entries.value))'), array_map(PromoCode::normalizeCode(...), $filter->promoCodes)),
+                '>',
+                0,
+            ))
+            ->when($filter->promo === TransactionListFilter::PROMO_WITH, fn (Builder $query) => $query->where($this->promoEntries($query), '>', 0))
+            ->when($filter->promo === TransactionListFilter::PROMO_WITHOUT, fn (Builder $query) => $query->where($this->promoEntries($query), '=', 0));
 
         return $filter->dateBasis === TransactionDateBasis::Paid
             ? $query->orderByDesc('transactions.paid_date')->orderByDesc('transactions.paid_time')->orderByDesc('transactions.id')
@@ -88,7 +83,7 @@ class TransactionListRepository
             ->distinct()
             ->pluck('transactions.promo_code')
             ->flatMap(fn (string $payload) => PromoCodePayload::codesByPosition(json_decode($payload, true)) ?? [])
-            ->map(fn (string $code) => mb_strtoupper(trim($code)))
+            ->map(PromoCode::normalizeCode(...))
             ->unique()
             ->sort()
             ->values()
@@ -172,21 +167,37 @@ class TransactionListRepository
     }
 
     /**
+     * Expand the stored list for exact element matches. Older rows can contain a plain code or a JSON list
+     * encoded inside a JSON string, so unwrap those before expanding the list.
+     *
      * @param  Builder<Transaction>  $query
      */
-    private function withPromo(Builder $query): void
+    private function promoEntries(Builder $query): QueryBuilder
     {
-        $query->whereNotNull('transactions.promo_code')->whereNotIn('transactions.promo_code', self::NO_PROMO_PAYLOADS);
-    }
+        $connection = $query->getConnection();
+        $column = 'transactions.promo_code';
+        $sqlite = $connection->getDriverName() === 'sqlite';
+        $scalar = $sqlite ? "json_extract({$column}, '$')" : "JSON_UNQUOTE({$column})";
+        $list = "CASE
+            WHEN UPPER(JSON_TYPE({$column})) = 'ARRAY' THEN {$column}
+            WHEN UPPER(JSON_TYPE({$column})) IN ('OBJECT', 'NULL') OR {$column} IS NULL THEN '[]'
+            WHEN TRIM({$scalar}) = 'null' THEN '[]'
+            WHEN SUBSTR(LTRIM({$scalar}), 1, 1) = '[' THEN
+                CASE WHEN JSON_VALID({$scalar}) THEN {$scalar} ELSE '[]' END
+            WHEN SUBSTR(LTRIM({$scalar}), 1, 1) = '{' THEN '[]'
+            ELSE JSON_ARRAY({$scalar})
+        END";
 
-    /**
-     * @param  Builder<Transaction>  $query
-     */
-    private function withoutPromo(Builder $query): void
-    {
-        $query->where(fn (Builder $none) => $none
-            ->whereNull('transactions.promo_code')
-            ->orWhereIn('transactions.promo_code', self::NO_PROMO_PAYLOADS));
+        // A scalar count keeps JSON_TABLE tied to the current row on MySQL.
+        $entries = $connection->query()->selectRaw('COUNT(*)');
+        if ($sqlite) {
+            $entries->fromRaw("json_each({$list}) AS promo_entries")
+                ->whereIn('promo_entries.type', ['text', 'integer']);
+        } else {
+            $entries->fromRaw("JSON_TABLE({$list}, '$[*]' COLUMNS (value VARCHAR(255) PATH '$' NULL ON ERROR)) AS promo_entries");
+        }
+
+        return $entries->whereRaw("TRIM(promo_entries.value) <> ''");
     }
 
     private static function escapeLike(string $value): string

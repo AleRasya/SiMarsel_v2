@@ -272,18 +272,19 @@ class TransactionListTest extends TestCase
 
     public function test_product_type_product_and_promo_filters(): void
     {
-        $this->trx('PROMO-A', ['promo_code' => ['cpns10'], 'product' => 'Paket A', 'product_type' => Transaction::TYPE_FIRST]);
+        $this->trx('PROMO-A', ['promo_code' => [' cpns10 '], 'product' => 'Paket A', 'product_type' => Transaction::TYPE_FIRST]);
         $this->trx('PROMO-B', ['promo_code' => ['UTBK_5', 'RES1'], 'product' => 'Paket B', 'product_type' => Transaction::TYPE_RENEWAL, ...$this->statuses(MarkazTransactionStatus::Pending), 'paid_date' => null]);
         $this->trx('NO-PROMO', ['promo_code' => null, 'product' => 'Paket A', 'product_type' => Transaction::TYPE_RENEWAL]);
         $this->trx('EMPTY-PROMO', ['promo_code' => [], 'product' => 'Paket B', 'product_type' => Transaction::TYPE_FIRST]);
-        $this->trx('BLANK-PROMO', ['promo_code' => ['', null], 'product' => 'Paket B', 'product_type' => Transaction::TYPE_FIRST]);
-        $this->trx('LIKE-TRAP', ['promo_code' => ['UTBKX5'], 'product' => 'Paket B', 'product_type' => Transaction::TYPE_FIRST]);
+        $this->trx('BLANK-PROMO', ['promo_code' => [' ', null], 'product' => 'Paket B', 'product_type' => Transaction::TYPE_FIRST]);
+        $this->trx('LIKE-TRAP', ['promo_code' => ['UTBKX5', 'CPNS100'], 'product' => 'Paket B', 'product_type' => Transaction::TYPE_FIRST]);
 
         $ids = fn (array $query) => array_column($this->list($query)->json('data'), 'trx_id');
 
         $this->assertEqualsCanonicalizing(['PROMO-A', 'PROMO-B', 'LIKE-TRAP'], $ids(['promo' => 'with']));
         $this->assertEqualsCanonicalizing(['NO-PROMO', 'EMPTY-PROMO', 'BLANK-PROMO'], $ids(['promo' => 'without']));
         $this->assertEqualsCanonicalizing(['PROMO-A', 'PROMO-B'], $ids(['promo_codes' => ['CPNS10', ' utbk_5 ']]), 'Pending rows have no promo usages, so the stored payload is read.');
+        $this->assertSame(['PROMO-A'], $ids(['promo_codes' => ['CPNS10'], 'statuses' => ['success']]));
         $this->assertEqualsCanonicalizing(['PROMO-A', 'NO-PROMO'], $ids(['products' => ['Paket A']]));
         $this->assertEqualsCanonicalizing(['PROMO-B', 'NO-PROMO'], $ids(['product_types' => [Transaction::TYPE_RENEWAL]]));
         $this->assertSame(['PROMO-B'], $ids(['product_types' => [Transaction::TYPE_RENEWAL], 'promo' => 'with', 'statuses' => ['pending']]));
@@ -291,7 +292,7 @@ class TransactionListTest extends TestCase
 
     public function test_options_list_the_values_of_filter_lainnya_in_the_main_period(): void
     {
-        $this->trx('A', ['product' => 'Paket A', 'payment_method' => 'QRIS', 'product_type' => Transaction::TYPE_FIRST, 'promo_code' => ['cpns10']]);
+        $this->trx('A', ['product' => 'Paket A', 'payment_method' => 'QRIS', 'product_type' => Transaction::TYPE_FIRST, 'promo_code' => '[" cpns10 "]']);
         $this->trx('B', ['product' => 'Paket B', 'payment_method' => ' qris ', 'product_type' => Transaction::TYPE_RENEWAL, 'promo_code' => ['CPNS10', 'RES1']]);
         $this->trx('OUT', ['product' => 'Paket Lama', 'payment_method' => 'BCA', 'markaz_created_at' => '2026-10-01 10:00:00', 'paid_date' => '2026-10-01']);
 
