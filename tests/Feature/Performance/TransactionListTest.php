@@ -326,6 +326,19 @@ class TransactionListTest extends TestCase
         $this->assertSame(['CPNS10', 'RES1'], $options['promo_codes']);
     }
 
+    public function test_a_long_promo_code_from_the_options_can_be_selected(): void
+    {
+        $code = str_repeat('A', 120);
+        $this->trx('LONG', ['promo_code' => [$code]]);
+        $this->trx('OTHER', ['promo_code' => [$code.'B']]);
+
+        $this->actingAs($this->manager)->getJson(self::URL.'/options?'.http_build_query(self::NOVEMBER))
+            ->assertOk()->assertJsonPath('data.promo_codes', [$code, $code.'B']);
+
+        $rows = $this->list(['promo_codes' => [$code]])->assertOk()->json('data');
+        $this->assertSame(['LONG'], array_column($rows, 'trx_id'));
+    }
+
     public function test_a_preset_uses_the_resolved_main_period(): void
     {
         $this->trx('IN', ['markaz_created_at' => '2026-11-05 10:00:00']);

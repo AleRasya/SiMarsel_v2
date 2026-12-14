@@ -52,7 +52,7 @@ class TransactionListRequest extends PerformanceFilterRequest
             'product_types' => $values,
             'product_types.*' => $value,
             'promo_codes' => [...$values, 'prohibited_if:promo,'.TransactionListFilter::PROMO_WITHOUT],
-            'promo_codes.*' => ['string', 'distinct', 'max:100'],
+            'promo_codes.*' => ['string', 'distinct', 'max:255'],
             'promo' => ['nullable', Rule::in([TransactionListFilter::PROMO_WITH, TransactionListFilter::PROMO_WITHOUT])],
             'per_page' => ['nullable', 'integer', 'between:1,'.self::MAX_PER_PAGE],
             'page' => ['nullable', 'integer', 'min:1'],

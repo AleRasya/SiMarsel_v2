@@ -25,7 +25,7 @@ Parameter periode dan platform sama dengan filter global Dashboard (`docs/api/pe
 | `products[]` | nama produk persis | |
 | `payment_methods[]` | metode pembayaran | Dicocokkan tanpa membedakan huruf besar/kecil dan spasi di ujung. |
 | `product_types[]` | `Perdana`, `Perpanjangan` | |
-| `promo_codes[]` | kode promo | Dicocokkan tanpa membedakan huruf besar/kecil pada `promo_code` yang tersimpan. Berlaku untuk semua status, termasuk Pending yang belum punya usage promo. |
+| `promo_codes[]` | kode promo, maksimal 255 karakter per kode | Dicocokkan tanpa membedakan huruf besar/kecil pada `promo_code` yang tersimpan. Berlaku untuk semua status, termasuk Pending yang belum punya usage promo. |
 | `promo` | `with`, `without` | Dengan Promo / Tanpa Promo. Data promo anomali tetap ada pada daftar umum dan dikecualikan saat filter promo diterapkan. `promo_codes[]` tidak boleh digabung dengan `without` (`422`). |
 | `page`, `per_page` | `per_page` 1–100, default 25 | |
 
