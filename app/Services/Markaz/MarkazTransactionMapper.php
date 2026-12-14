@@ -3,14 +3,16 @@
 namespace App\Services\Markaz;
 
 use App\Exceptions\InvalidMarkazTransactionException;
+use App\Models\PromoCode;
 use App\Models\Transaction;
+use App\Support\PromoCodePayload;
 use Carbon\CarbonImmutable;
 use DateTimeImmutable;
 use Illuminate\Support\Facades\Validator;
 
 class MarkazTransactionMapper
 {
-    /** @return array{attributes: array<string, mixed>, codes: array, paid_at: ?CarbonImmutable} */
+    /** @return array{attributes: array<string, mixed>, paid_at: ?CarbonImmutable} */
     public function map(#[\SensitiveParameter] mixed $row, string $from, string $to): array
     {
         if (! is_array($row) || array_is_list($row)) {
@@ -28,7 +30,6 @@ class MarkazTransactionMapper
             'status' => ['nullable', 'integer', 'between:0,4'],
             'effective_status' => ['nullable', 'integer', 'between:0,4'],
             'is_claim_coupon' => ['required', 'boolean'],
-            'promo_code' => ['present', 'nullable', 'string'],
             'product_type' => ['nullable', 'in:'.Transaction::TYPE_FIRST.','.Transaction::TYPE_RENEWAL],
         ];
 
@@ -63,7 +64,7 @@ class MarkazTransactionMapper
             'source_status' => isset($row['status']) ? (int) $row['status'] : null,
             'effective_status' => isset($row['effective_status']) ? (int) $row['effective_status'] : null,
             'is_claim_coupon' => (bool) $row['is_claim_coupon'],
-            'promo_code' => $row['promo_code'],
+            'promo_code' => $codes,
         ];
 
         if (isset($row['package_id'])) {
@@ -74,7 +75,7 @@ class MarkazTransactionMapper
             $attributes[$field] = $row[$field] ?? null;
         }
 
-        return ['attributes' => $attributes, 'codes' => $codes, 'paid_at' => $paid];
+        return ['attributes' => $attributes, 'paid_at' => $paid];
     }
 
     private function timestamp(string $value): CarbonImmutable
@@ -94,26 +95,34 @@ class MarkazTransactionMapper
         if (array_key_exists('promo_codes', $row)) {
             $codes = $row['promo_codes'];
             if (! is_array($codes) || ! array_is_list($codes)) {
-                throw new InvalidMarkazTransactionException('invalid_promo_codes');
-            }
-        } else {
-            $raw = $row['promo_code'];
-            if ($raw === null || trim($raw) === '') {
-                return [];
-            }
-            $decoded = json_decode($raw, true);
-            // Keep malformed JSON as an anomaly, rather than attributing it as a literal code.
-            $codes = json_last_error() === JSON_ERROR_NONE ? $decoded : $raw;
-            if (is_string($codes) || is_int($codes)) {
-                $codes = [$codes];
-            }
-            if ($codes === null) {
-                return [];
-            }
-            if (! is_array($codes) || ! array_is_list($codes)) {
                 return [['invalid_format' => true]];
             }
-            if (json_last_error() !== JSON_ERROR_NONE && in_array(substr(ltrim($raw), 0, 1), ['[', '{'], true)) {
+        } else {
+            if (! array_key_exists('promo_code', $row)) {
+                throw new InvalidMarkazTransactionException('missing_promo_codes');
+            }
+
+            $raw = $row['promo_code'];
+            if ($raw !== null && ! is_string($raw)) {
+                return [['invalid_format' => true]];
+            }
+            $raw = trim($raw ?? '');
+            if ($raw === '' || $raw === 'null') {
+                return [];
+            }
+
+            if (str_starts_with($raw, '{')) {
+                return [['invalid_format' => true]];
+            }
+
+            // Plain codes can look like JSON numbers (for example 1E2). Decode only explicit JSON arrays or quoted strings.
+            $codes = str_starts_with($raw, '[') || str_starts_with($raw, '"')
+                ? json_decode($raw, true)
+                : $raw;
+            if (is_string($codes)) {
+                $codes = [$codes];
+            }
+            if (! is_array($codes) || ! array_is_list($codes)) {
                 return [['invalid_format' => true]];
             }
         }
@@ -123,10 +132,24 @@ class MarkazTransactionMapper
                 return [['invalid_format' => true]];
             }
             if (is_string($code) && mb_strlen($code) > 255) {
-                throw new InvalidMarkazTransactionException('promo_code_too_long');
+                return [['invalid_format' => true]];
             }
         }
 
-        return $codes;
+        $positions = PromoCodePayload::codesByPosition($codes);
+        if ($positions === []) {
+            return [];
+        }
+
+        $normalized = array_fill(0, array_key_last($positions), null);
+        foreach ($positions as $position => $code) {
+            $normalizedCode = PromoCode::normalizeCode($code);
+            if (mb_strlen($normalizedCode) > 255) {
+                return [['invalid_format' => true]];
+            }
+            $normalized[$position - 1] = $normalizedCode;
+        }
+
+        return $normalized;
     }
 }

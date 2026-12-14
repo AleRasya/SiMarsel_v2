@@ -173,7 +173,9 @@ class MarkazApiClient
                 throw new MarkazApiException('http_error', $response->status(), $seconds);
             }
 
-            $body = $response->json();
+            $body = $endpoint === '/api/transaction'
+                ? $this->decodeTransactionPage($response->body())
+                : $response->json();
 
             if (! is_array($body)) {
                 throw new MarkazApiException('invalid_json');
@@ -189,6 +191,29 @@ class MarkazApiClient
 
             return $body;
         });
+    }
+
+    /** @return array<string, mixed>|null */
+    private function decodeTransactionPage(#[\SensitiveParameter] string $json): ?array
+    {
+        $envelope = json_decode($json);
+        if (! $envelope instanceof \stdClass) {
+            return null;
+        }
+
+        $body = (array) $envelope;
+        if (($body['meta'] ?? null) instanceof \stdClass) {
+            $body['meta'] = (array) $body['meta'];
+        }
+        if (is_array($body['data'] ?? null)) {
+            // Keep nested JSON objects intact so the mapper can distinguish {} from [] in promo_codes.
+            $body['data'] = array_map(
+                fn (mixed $row) => $row instanceof \stdClass ? (array) $row : $row,
+                $body['data'],
+            );
+        }
+
+        return $body;
     }
 
     private function platform(string $platform): void

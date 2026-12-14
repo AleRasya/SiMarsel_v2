@@ -141,12 +141,11 @@ class PromoAnalysisExportService
      */
     private function codeRows(PromoAnalysisFilter $filter, string $sort, string $direction): iterable
     {
-        yield ['Kode Promo', 'Kode Asli Markaz', 'Status', 'Platform', 'Funnel', 'Source', 'Jumlah Penggunaan', 'Jumlah Revenue', 'Kontribusi (%)'];
+        yield ['Kode Promo', 'Status', 'Platform', 'Funnel', 'Source', 'Jumlah Penggunaan', 'Jumlah Revenue', 'Kontribusi (%)'];
 
         foreach ($this->promoCodeSummaryService->allCodes($filter, $sort, $direction) as $row) {
             yield [
                 $row['code'],
-                implode(', ', $row['raw_codes']),
                 $this->registrationText($row['is_registered']),
                 $row['platform']['name'],
                 $row['funnel']['name'] ?? null,
@@ -165,7 +164,7 @@ class PromoAnalysisExportService
      */
     private function usageRows(PromoAnalysisFilter $filter): iterable
     {
-        yield ['Tanggal', 'Jam', 'ID Transaksi', 'Platform', 'Kode Promo', 'Kode Asli Markaz', 'Posisi Kode', 'Status', 'Funnel', 'Source', 'Jumlah Penggunaan', 'Revenue', 'Nominal Transaksi'];
+        yield ['Tanggal', 'Jam', 'ID Transaksi', 'Platform', 'Kode Promo', 'Posisi Kode', 'Status', 'Funnel', 'Source', 'Jumlah Penggunaan', 'Revenue', 'Nominal Transaksi'];
 
         foreach ($this->promoCodeSummaryService->allUsages($filter) as $row) {
             yield [
@@ -174,7 +173,6 @@ class PromoAnalysisExportService
                 $row['trx_id'],
                 $row['platform'],
                 $row['code'],
-                $row['raw_code'],
                 $row['code_position'],
                 $this->registrationText($row['is_registered']),
                 $row['funnel'],

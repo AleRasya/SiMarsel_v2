@@ -55,9 +55,6 @@
                                     class="ml-1 inline-flex items-center rounded-md bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-700"
                                     title="Kode belum terdaftar di master kode promo"
                                 >Belum Terdaftar</span>
-                                <p x-show="!row.is_registered" class="mt-1 text-xs text-muted">
-                                    Kode asli: <span class="font-mono break-all" x-text="rawCodes(row)"></span>
-                                </p>
                             </th>
                             <td class="px-4 py-3">
                                 <span class="inline-flex items-center rounded-md bg-primary-soft px-2 py-0.5 text-xs font-semibold text-primary-hover" x-text="row.platform.name"></span>

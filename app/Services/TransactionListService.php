@@ -91,7 +91,7 @@ class TransactionListService
     public function detail(Transaction $transaction, bool $withContact): array
     {
         $transaction->loadMissing('platform:id,slug,name');
-        $isMember = $transaction->markaz_ref_id !== null;
+        $isMember = $transaction->isGroupMember();
         $buyer = $isMember ? $this->transactionList->groupBuyer($transaction) : null;
         $members = $isMember ? collect() : $this->transactionList->groupMembers($transaction)->get();
 
@@ -104,7 +104,8 @@ class TransactionListService
             'product' => $transaction->product,
             'product_type' => $transaction->product_type,
             'payment_method' => $this->blankToNull($transaction->payment_method),
-            'promo_codes' => array_values(PromoCodePayload::codesByPosition($transaction->promo_code) ?? []),
+            'promo_codes' => $transaction->promo_code_anomaly ? [] : array_values(PromoCodePayload::codesByPosition($transaction->promo_code) ?? []),
+            'promo_code_anomaly' => $transaction->promo_code_anomaly,
             'status' => $this->status($transaction),
             'is_claim_coupon' => $transaction->is_claim_coupon,
             'customer' => $this->customer($transaction, $withContact),

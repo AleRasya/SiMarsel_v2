@@ -4,6 +4,7 @@ namespace App\Repositories;
 
 use App\Models\PromoCode;
 use App\Models\Transaction;
+use App\Support\SqlLike;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
@@ -29,10 +30,10 @@ class UnregisteredPromoCodeRepository
             ->join('platforms', 'platforms.id', '=', 'usages.platform_id_snapshot')
             ->when($platformId !== null, fn (Builder $query) => $query->where('usages.platform_id_snapshot', $platformId))
             ->when($search !== '', fn (Builder $query) => $query->where(fn (Builder $query) => $query
-                ->where('usages.code_snapshot', 'like', '%'.PromoCode::normalizeCode($search).'%')
-                ->orWhere('usages.raw_code', 'like', '%'.$search.'%')
-                ->orWhere('platforms.name', 'like', '%'.$search.'%')
-                ->orWhere('platforms.slug', 'like', '%'.$search.'%')))
+                ->whereRaw('usages.code_snapshot LIKE ? ESCAPE \'!\'', [SqlLike::contains(PromoCode::normalizeCode($search))])
+                ->orWhereRaw('UPPER(usages.raw_code) LIKE ? ESCAPE \'!\'', [SqlLike::contains(PromoCode::normalizeCode($search))])
+                ->orWhereRaw('platforms.name LIKE ? ESCAPE \'!\'', [SqlLike::contains($search)])
+                ->orWhereRaw('platforms.slug LIKE ? ESCAPE \'!\'', [SqlLike::contains($search)])))
             ->groupBy('usages.platform_id_snapshot', 'usages.code_snapshot', 'platforms.slug', 'platforms.name')
             ->selectRaw(
                 'usages.platform_id_snapshot as platform_id, platforms.slug as platform_slug, platforms.name as platform_name, '

@@ -24,7 +24,7 @@
                     <template x-for="row in codes" :key="rowKey(row)">
                         <tr class="hover:bg-soft/60">
                             <td class="px-4 py-3 font-semibold text-ink tabular-nums" x-text="row.rank"></td>
-                            <th scope="row" class="px-4 py-3 font-mono font-semibold break-words text-ink" x-text="displayCode(row)"></th>
+                            <th scope="row" class="px-4 py-3 font-mono font-semibold break-words text-ink" x-text="row.code"></th>
                             <td class="px-4 py-3 text-right text-ink tabular-nums" x-text="format(row.usages, 'number')"></td>
                             <td class="px-4 py-3 text-right whitespace-nowrap text-ink tabular-nums" x-text="format(row.revenue, 'currency')"></td>
                         </tr>

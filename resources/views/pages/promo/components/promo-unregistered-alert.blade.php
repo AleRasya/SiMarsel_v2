@@ -110,23 +110,6 @@
                                             <dd x-text="formatUsedOn(item.first_used_on)"></dd>
                                         </div>
                                     </dl>
-                                    <details class="mt-2 text-xs text-muted">
-                                        <summary class="w-fit cursor-pointer rounded-sm py-1 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">Variasi kode asli<span class="sr-only" x-text="' ' + item.code + ' di ' + item.platform.name"></span></summary>
-                                        <dl class="mt-2 grid gap-2">
-                                            <div>
-                                                <dt>Kode asli</dt>
-                                                <dd class="mt-1 flex flex-wrap gap-1" title="Penulisan asli dari transaksi Markaz">
-                                                    <template x-for="raw in item.raw_codes" :key="raw">
-                                                        <span class="rounded-md bg-soft px-1.5 py-0.5 font-mono text-xs font-semibold break-all whitespace-pre-wrap text-ink" x-text="raw"></span>
-                                                    </template>
-                                                </dd>
-                                            </div>
-                                            <div class="flex min-w-0 flex-wrap gap-x-1">
-                                                <dt>Didaftarkan sebagai:</dt>
-                                                <dd class="min-w-0 font-mono font-semibold break-all text-ink" x-text="item.register.code"></dd>
-                                            </div>
-                                        </dl>
-                                    </details>
                                 </div>
                                 <button type="button" class="inline-flex min-h-11 w-full shrink-0 items-center justify-center rounded-lg border border-line bg-white px-4 text-sm font-semibold text-ink hover:bg-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:w-auto" :aria-label="'Daftarkan kode ' + item.code + ' ' + item.platform.name" @click="register(item)">Daftarkan</button>
                             </div>

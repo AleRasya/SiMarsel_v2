@@ -45,13 +45,6 @@ export default function promoAnalysisCode() {
             return formatValue(value ?? null, format);
         },
 
-        /**
-         * Unregistered codes are shown with every raw spelling from Markaz.
-         */
-        rawCodes(row) {
-            return (row.raw_codes ?? []).map((code) => `"${code}"`).join(', ');
-        },
-
         ariaSort(key) {
             if (this.sort.key !== key) return 'none';
 

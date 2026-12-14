@@ -7,6 +7,7 @@ use App\Models\Transaction;
 use App\Repositories\Concerns\AppliesPerformanceFilter;
 use App\Services\PaymentMethodDistributionService;
 use App\Support\PromoAnalysisFilter;
+use App\Support\SqlLike;
 use Illuminate\Contracts\Database\Query\Builder as QueryBuilder;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as BaseBuilder;
@@ -241,7 +242,7 @@ class PromoAnalysisRepository
         $search = trim($search);
 
         return $query->where(fn (QueryBuilder $query) => $query
-            ->where('transaction_promo_codes.code_snapshot', 'like', '%'.PromoCode::normalizeCode($search).'%')
-            ->orWhere('transaction_promo_codes.raw_code', 'like', '%'.$search.'%'));
+            ->whereRaw('transaction_promo_codes.code_snapshot LIKE ? ESCAPE \'!\'', [SqlLike::contains(PromoCode::normalizeCode($search))])
+            ->orWhereRaw('UPPER(transaction_promo_codes.raw_code) LIKE ? ESCAPE \'!\'', [SqlLike::contains(PromoCode::normalizeCode($search))]));
     }
 }

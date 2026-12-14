@@ -38,7 +38,7 @@ class MarkazGroupPromoTest extends TestCase
         $sync->sync($platform, '2026-11-25', '2026-11-25');
         $this->assertDatabaseCount('transactions', 2);
         $this->assertDatabaseCount('transaction_promo_codes', 1);
-        $this->assertSame('MEMBER', Transaction::where('markaz_transaction_id', 2)->sole()->promo_code);
+        $this->assertSame(['MEMBER'], Transaction::where('markaz_transaction_id', 2)->sole()->promo_code);
         $filter = new PromoAnalysisFilter(PerformanceFilter::dateRange(now()->toImmutable()->startOfDay(), now()->toImmutable()->startOfDay()));
         $totals = app(PromoAnalysisRepository::class)->transactionTotals($filter);
         $this->assertSame(1, $totals['promo_transactions']);

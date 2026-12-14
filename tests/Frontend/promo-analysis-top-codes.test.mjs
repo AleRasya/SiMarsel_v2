@@ -80,17 +80,6 @@ test('top codes keep the backend rank order with usages and revenue formatted', 
     assert.match(widget.format(widget.codes[1].revenue, 'currency'), /^Rp\s?900\.000$/);
 });
 
-test('a registered code shows its code and an unregistered code shows its raw code', async () => {
-    const { default: promoAnalysisTopCodes } = await topCodesModule(async () => topCodesResponse());
-    const widget = promoAnalysisTopCodes();
-
-    await widget.load('');
-
-    assert.equal(widget.displayCode(widget.codes[0]), 'RESELLER01');
-    assert.equal(widget.displayCode(widget.codes.at(-1)), 'promobaru, PromoBaru');
-    assert.equal(widget.displayCode({ ...widget.codes.at(-1), raw_codes: [] }), 'PROMOBARU');
-});
-
 test('top codes show the backend empty message', async () => {
     const { default: promoAnalysisTopCodes } = await topCodesModule(async () => topCodesResponse({
         is_empty: true,
