@@ -363,6 +363,26 @@ class PromoCodeSummaryTest extends TestCase
         $this->assertSame($transaction->id, $detail['data'][0]['transactions'][0]['transaction_id']);
     }
 
+    public function test_promo_search_treats_wildcard_characters_as_literals(): void
+    {
+        foreach (['UTBK_5', 'UTBKX5', 'SALE%OFF', 'SALEXOFF'] as $code) {
+            $this->register($code, 'Sales', 'Reseller');
+            $this->transaction([$code], 100000, '2026-09-10');
+            $this->transaction([$code], 100000, '2026-09-10', platform: $this->cerebrum);
+        }
+
+        foreach (['UTBK_5', 'SALE%OFF'] as $code) {
+            $search = http_build_query(['search' => $code]);
+            $this->assertSame([$code, $code], array_column($this->summary(self::SEPTEMBER.'&'.$search)['data'], 'code'));
+            foreach (['/api/promo-codes', '/api/promo-codes/unregistered'] as $url) {
+                $rows = $this->actingAs($this->manager)->getJson($url.'?'.$search)->assertOk()->json('data');
+                $this->assertSame([$code], array_column($rows, 'code'));
+            }
+        }
+
+        $this->assertCount(4, $this->summary(self::SEPTEMBER.'&search=UTBK')['data']);
+    }
+
     public function test_detail_of_a_main_code_and_an_unregistered_code(): void
     {
         $this->seedCodeData();
