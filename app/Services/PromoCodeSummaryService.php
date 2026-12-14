@@ -60,8 +60,8 @@ class PromoCodeSummaryService
     }
 
     /**
-     * Every row of the rekap per kode promo, unpaginated, in the same order and format as the page. Read in chunks
-     * of EXPORT_CHUNK rows, each with the raw codes of only its own codes, so the whole rekap is never in memory.
+     * Every row of the rekap per kode promo, unpaginated, in the same order as the page. Read in chunks
+     * of EXPORT_CHUNK rows for export.
      *
      * @return LazyCollection<int, array<string, mixed>>
      */
@@ -72,12 +72,7 @@ class PromoCodeSummaryService
 
         return $this->promoCodeSummaryRepository->codes($filter, $sort, $direction)
             ->lazy(static::EXPORT_CHUNK)
-            ->chunk(static::EXPORT_CHUNK)
-            ->flatMap(function (LazyCollection $rows) use ($filter, $totalRevenue) {
-                $rawCodes = $this->rawCodesOf($filter, $rows);
-
-                return $rows->map(fn (object $row) => $this->codeRow($row, $rawCodes, $totalRevenue));
-            });
+            ->map(fn (object $row) => $this->codeRow($row, collect(), $totalRevenue));
     }
 
     /**
@@ -93,7 +88,6 @@ class PromoCodeSummaryService
             'trx_id' => $row->trx_id,
             'platform' => $row->platform_name,
             'code' => $row->code,
-            'raw_code' => $row->raw_code,
             'code_position' => (int) $row->code_position,
             'is_registered' => $row->promo_code_id !== null,
             'funnel' => $row->funnel_name,

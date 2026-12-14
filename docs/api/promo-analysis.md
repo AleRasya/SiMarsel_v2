@@ -617,8 +617,8 @@ File `promo-analisis_{date_from}_{date_to}.xlsx`, misalnya `promo-analisis_2026-
 | Ringkasan | Periode, Periode Pembanding, Platform, Metode Pembayaran, Pencarian Kode Promo; lalu tabel KPI, Nilai, Nilai Periode Pembanding, Perubahan (%), Tren | `/summary` |
 | Funnel | Funnel, Jumlah Transaksi, Jumlah Revenue, Kontribusi Funnel (%) | `/funnels` |
 | Source | Source, Jumlah Penggunaan, Jumlah Revenue, Kontribusi Source (%) | `/sources` |
-| Rekap Kode Promo | Kode Promo, Kode Asli Markaz, Status, Platform, Funnel, Source, Jumlah Penggunaan, Jumlah Revenue, Kontribusi (%) | `/codes`, **semua baris** tanpa pagination |
-| Detail Penggunaan | Tanggal, Jam, ID Transaksi, Platform, Kode Promo, Kode Asli Markaz, Posisi Kode, Status, Funnel, Source, Jumlah Penggunaan, Revenue, Nominal Transaksi | `/codes/usages` untuk **semua kode**: satu baris per penggunaan kode, transaksi terbaru lebih dulu |
+| Rekap Kode Promo | Kode Promo, Status, Platform, Funnel, Source, Jumlah Penggunaan, Jumlah Revenue, Kontribusi (%) | `/codes`, **semua baris** tanpa pagination |
+| Detail Penggunaan | Tanggal, Jam, ID Transaksi, Platform, Kode Promo, Posisi Kode, Status, Funnel, Source, Jumlah Penggunaan, Revenue, Nominal Transaksi | `/codes/usages` untuk **semua kode**: satu baris per penggunaan kode, transaksi terbaru lebih dulu |
 | Tren | Periode, Tanggal Mulai, Tanggal Akhir, Transaksi dengan Promo, Revenue dengan Promo, Total Transaksi, Total Penjualan | `/trend` |
 | Perdana vs Perpanjangan | Tipe Produk, Jumlah Transaksi Promo, Revenue Promo, Persentase Transaksi (%), Persentase Revenue (%) | `/product-types` |
 

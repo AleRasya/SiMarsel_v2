@@ -184,26 +184,26 @@ class PromoAnalysisExportTest extends TestCase
         $this->assertCount(23, $rekap);
         $this->assertEquals(
             array_map(fn (array $row) => [
-                $row['code'], implode(', ', $row['raw_codes']), $row['is_registered'] ? 'Terdaftar' : 'Belum terdaftar', $row['platform']['name'],
+                $row['code'], $row['is_registered'] ? 'Terdaftar' : 'Belum terdaftar', $row['platform']['name'],
                 $row['funnel']['name'] ?? null, $row['source']['name'] ?? null, $row['usages'], $row['revenue'], $row['contribution_percentage'],
             ], $rekap),
             array_slice($sheets['Rekap Kode Promo'], 1),
         );
         $unregistered = collect($sheets['Rekap Kode Promo'])->firstWhere(0, 'UNREG26');
-        $this->assertSame([' unreg26 ', 'Belum terdaftar', 'CEREBRUM'], [$unregistered[1], $unregistered[2], $unregistered[3]]);
+        $this->assertSame(['UNREG26', 'Belum terdaftar', 'CEREBRUM'], array_slice($unregistered, 0, 3));
 
         // Detail: one row per code usage of the filter, newest first, with the same attribution as the code detail.
         $detail = $sheets['Detail Penggunaan'];
-        $this->assertSame(['Tanggal', 'Jam', 'ID Transaksi', 'Platform', 'Kode Promo', 'Kode Asli Markaz', 'Posisi Kode', 'Status', 'Funnel', 'Source', 'Jumlah Penggunaan', 'Revenue', 'Nominal Transaksi'], $detail[0]);
+        $this->assertSame(['Tanggal', 'Jam', 'ID Transaksi', 'Platform', 'Kode Promo', 'Posisi Kode', 'Status', 'Funnel', 'Source', 'Jumlah Penggunaan', 'Revenue', 'Nominal Transaksi'], $detail[0]);
         $this->assertCount(1 + 25, $detail);
         $twoCodes = array_values(array_filter($detail, fn (array $row) => $row[0] === '2026-09-08'));
         $this->assertEquals([
-            ['APP26', 'APP26', 1, 'Terdaftar', 'Aplikasi', 'Instagram', 1, 0, 200000],
-            ['RESELLER01', 'RESELLER01', 2, 'Terdaftar', 'Sales', 'Reseller', 1, 200000, 200000],
+            ['APP26', 1, 'Terdaftar', 'Aplikasi', 'Instagram', 1, 0, 200000],
+            ['RESELLER01', 2, 'Terdaftar', 'Sales', 'Reseller', 1, 200000, 200000],
         ], array_map(fn (array $row) => array_slice($row, 4), $twoCodes));
         $this->assertEquals(
             collect($rekap)->sum('revenue'),
-            array_sum(array_column(array_slice($detail, 1), 11)),
+            array_sum(array_column(array_slice($detail, 1), 10)),
         );
     }
 
@@ -230,8 +230,8 @@ class PromoAnalysisExportTest extends TestCase
 
         $sheets = $this->sheets($this->export()->assertOk());
 
-        $this->assertSame('Aplikasi Mobile', collect($sheets['Rekap Kode Promo'])->firstWhere(0, 'APP26')[4]);
-        $this->assertSame(['Aplikasi Mobile'], collect($sheets['Detail Penggunaan'])->where(4, 'APP26')->pluck(8)->unique()->values()->all());
+        $this->assertSame('Aplikasi Mobile', collect($sheets['Rekap Kode Promo'])->firstWhere(0, 'APP26')[3]);
+        $this->assertSame(['Aplikasi Mobile'], collect($sheets['Detail Penggunaan'])->where(4, 'APP26')->pluck(7)->unique()->values()->all());
     }
 
     public function test_anomalous_transactions_are_left_out(): void
@@ -242,7 +242,7 @@ class PromoAnalysisExportTest extends TestCase
         $sheets = $this->sheets($this->export()->assertOk());
 
         $this->assertCount(1 + 5, $sheets['Detail Penggunaan']);
-        $this->assertSame(2, collect($sheets['Rekap Kode Promo'])->firstWhere(0, 'APP26')[6]);
+        $this->assertSame(2, collect($sheets['Rekap Kode Promo'])->firstWhere(0, 'APP26')[5]);
     }
 
     public function test_empty_filter_still_exports_every_sheet(): void
@@ -313,14 +313,13 @@ class PromoAnalysisExportTest extends TestCase
         foreach ($rekapReads as $sql) {
             $this->assertMatchesRegularExpression('/limit 2 offset \d+/', $sql);
         }
-        $this->assertCount(12, array_filter($queries, fn (string $sql) => str_contains($sql, 'HEX(raw_code)')));
+        $this->assertSame([], array_filter($queries, fn (string $sql) => str_contains($sql, 'HEX(raw_code)')));
 
-        // The chunked rekap is the same as the page: every row once, in order, with its raw codes.
+        // The chunked rekap is the same as the page: every row once, in order.
         $this->actingAs($this->manager);
         $rekap = $this->getJson('/api/promo-analysis/codes'.self::SEPTEMBER.'&sort=code&direction=asc&per_page=100')->json('data');
         $this->assertCount(23, $rekap);
         $this->assertSame(array_column($rekap, 'code'), array_column(array_slice($sheets['Rekap Kode Promo'], 1), 0));
-        $this->assertSame('EXTRA7, extra7', collect($sheets['Rekap Kode Promo'])->firstWhere(0, 'EXTRA7')[1]);
     }
 
     public function test_an_export_too_large_for_excel_is_refused_with_a_readable_message(): void
