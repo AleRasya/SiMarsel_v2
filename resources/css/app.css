@@ -213,3 +213,124 @@ html[data-ck-page][data-ck-theme="dark"] footer span {
         animation: none;
     }
 }
+
+/* Click motion copied from Create Konten, applied to the whole app. */
+@media (prefers-reduced-motion: no-preference) {
+    /* Panels, popups and tab content fade up when they appear (those with their own x-transition are left alone). */
+    @layer base {
+        :where([x-show]:not([x-transition], [x-transition\:enter]), template[x-if] + *, dialog[open]) {
+            animation: ck-appear 200ms cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        :where(button) {
+            transition: scale 150ms;
+        }
+
+        :where(button:active:not(:disabled)) {
+            scale: 0.98;
+        }
+    }
+}
+
+@keyframes ck-appear {
+    from {
+        opacity: 0;
+        translate: 0 6px;
+    }
+}
+
+/* Native <select> with a styled, animated list. Browsers without base-select keep their own list. */
+@supports (appearance: base-select) {
+    select,
+    ::picker(select) {
+        appearance: base-select;
+    }
+
+    select {
+        align-items: center;
+        white-space: nowrap;
+        overflow: hidden;
+    }
+
+    select.appearance-none::picker-icon {
+        display: none;
+    }
+
+    select::picker-icon {
+        margin-inline-start: auto;
+        content: "";
+        width: 0.45rem;
+        height: 0.45rem;
+        border: solid currentColor;
+        border-width: 0 1.5px 1.5px 0;
+        rotate: 45deg;
+        translate: 0 -2px;
+        opacity: 0.6;
+        transition: rotate 150ms, translate 150ms;
+    }
+
+    select:open::picker-icon {
+        rotate: 225deg;
+        translate: 0 2px;
+    }
+
+    ::picker(select) {
+        margin-block: 0.375rem;
+        max-height: 16rem;
+        padding: 0.375rem;
+        border: 1px solid var(--color-line);
+        border-radius: 0.75rem;
+        background: var(--color-surface);
+        color: var(--color-ink);
+        box-shadow: 0 12px 32px rgb(23 33 43 / 0.14);
+        transform-origin: top left;
+        opacity: 0;
+        scale: 0.96;
+        translate: 0 -4px;
+        transition: opacity 100ms ease-in, scale 100ms ease-in, translate 100ms ease-in, overlay 100ms allow-discrete, display 100ms allow-discrete;
+    }
+
+    select:open::picker(select) {
+        opacity: 1;
+        scale: 1;
+        translate: 0 0;
+        transition-duration: 150ms;
+        transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    @starting-style {
+        select:open::picker(select) {
+            opacity: 0;
+            scale: 0.96;
+            translate: 0 -4px;
+        }
+    }
+
+    select option {
+        display: flex;
+        gap: 0.75rem;
+        justify-content: space-between;
+        padding: 0.375rem 0.75rem;
+        border-radius: 0.5rem;
+        background: transparent;
+    }
+
+    select option:hover,
+    select option:focus-visible {
+        background: var(--color-soft);
+    }
+
+    select option:checked {
+        background: var(--color-primary-soft);
+        color: var(--color-primary);
+        font-weight: 600;
+    }
+
+    select option::checkmark {
+        order: 1;
+    }
+}
+
+:root[data-ck-theme="dark"] select option:checked {
+    color: #8fb0d6;
+}
