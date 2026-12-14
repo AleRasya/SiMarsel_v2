@@ -209,7 +209,8 @@ export function createKonten(initial = {}) {
                 pic_ids: asList(this.filters.editorId).map(Number),
                 division_ids: asList(this.filters.divisionId).map(Number),
             };
-            if (!this.periodOpen && this.periodPreset !== 'this_month') {
+            // With a Deadline filter a missing period means "all periods", so even the current month is written.
+            if (!this.periodOpen && (deadline || this.periodPreset !== 'this_month')) {
                 const { month, dateFrom, dateTo } = this.activePeriod;
                 Object.assign(params, month ? { month } : { date_from: dateFrom, date_to: dateTo });
             }
@@ -296,6 +297,10 @@ export function createKonten(initial = {}) {
 
         selectFilter(key, value) {
             this.filters[key] = value;
+            if (key === 'deadline' && value === 'all') {
+                // "Semua periode" only exists for a Deadline link; without it the backend uses the current month.
+                this.periodOpen = false;
+            }
             if (key === 'deadline' && value !== 'all') {
                 // The API takes one of deadline, queue_group or pic_metric.
                 this.queueGroup = null;

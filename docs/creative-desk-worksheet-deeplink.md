@@ -100,7 +100,7 @@ Aturan tambahan: backend hanya menerima salah satu dari `pic_metric`, `deadline`
 
 ### Perilaku
 
-- **Refresh:** URL selalu disamakan dengan filter aktif (`history.replaceState`, tanpa entri riwayat baru), sehingga refresh memulihkan filter. Pencarian judul dan `deadline=none` (Belum ditetapkan) bukan bagian kontrak dan tidak masuk URL.
+- **Refresh:** URL selalu disamakan dengan filter aktif (`history.replaceState`, tanpa entri riwayat baru), sehingga refresh memulihkan filter. Selama filter Deadline aktif, periode selalu ditulis, termasuk bulan berjalan, karena tautan Deadline tanpa periode berarti "Semua periode". Saat Deadline dikembalikan ke "Semua", periode kembali ke bulan berjalan. Pencarian judul dan `deadline=none` (Belum ditetapkan) bukan bagian kontrak dan tidak masuk URL.
 - **Browser back:** kembali ke halaman asal (Dashboard) karena tidak ada entri riwayat tambahan.
 - **Ubah filter:** semua filter tetap bisa diubah. Memilih Deadline menghapus `queue_group` (API menerima salah satu).
 - **Reset filter / chip ×:** Reset mengembalikan default dan URL bersih `/creative-desk/create-konten`; chip × menghapus satu parameter Dashboard.
@@ -112,7 +112,7 @@ Aturan tambahan: backend hanya menerima salah satu dari `pic_metric`, `deadline`
 
 ### Hasil pengujian (2026-12-11)
 
-Otomatis: `npm run test:frontend` 513 lulus (parser, query, URL, chip, reset, periode terbuka, baris Kontribusi dengan PIC di luar master). Manual di browser (Chrome, DB uji dengan migrasi terbaru, login `admin`), tautan asli dari Dashboard `?date_from=2026-12-01&date_to=2026-12-31`:
+Otomatis: `npm run test:frontend` 515 lulus (parser, query, URL, chip, reset, periode terbuka, baris Kontribusi dengan PIC di luar master). Manual di browser (Chrome, DB uji dengan migrasi terbaru, login `admin`), tautan asli dari Dashboard `?date_from=2026-12-01&date_to=2026-12-31`:
 
 | Tautan Dashboard | Angka kartu | Hasil Worksheet |
 |---|---|---|

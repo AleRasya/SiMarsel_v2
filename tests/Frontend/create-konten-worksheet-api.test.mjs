@@ -708,3 +708,36 @@ test('deep-link: out-of-range calendar date (e.g. 2026-13-01) does not throw, sh
     assert.match(vm1.deepLinkNotice, /date_to/);
     assert.equal(vm1.uiState, 'success');
 });
+
+test('deep-link: refreshing a current-month Deadline link sends the same request', async () => {
+    const { dateFrom, dateTo } = resolvePeriod('this_month');
+    for (const deadline of ['upcoming', 'due_today', 'overdue']) {
+        const { state, fetchImpl } = createBackend({ total: 3 });
+        const win = deepLinkWindow(`?deadline=${deadline}&date_from=${dateFrom}&date_to=${dateTo}`);
+        const { createKonten } = await loadCreateKontenModule(fetchImpl, win.extra);
+        const open = async () => {
+            state.reqs.length = 0;
+            const vm = createKonten();
+            await vm.start();
+            await flush();
+            return { vm, url: state.reqs.find((r) => r.url.startsWith('/api/creative-desk/contents?')).url };
+        };
+        const first = await open();
+        const refreshed = await open();
+        assert.equal(refreshed.url, first.url, deadline);
+        assert.equal(refreshed.vm.periodOpen, false, deadline);
+    }
+});
+
+test('deep-link: clearing the Deadline of a link without a period shows the current month again', async () => {
+    const { fetchImpl } = createBackend({ total: 3 });
+    const win = deepLinkWindow('?deadline=upcoming');
+    const { createKonten } = await loadCreateKontenModule(fetchImpl, win.extra);
+    const vm = createKonten();
+    await vm.start();
+    await flush();
+    assert.equal(vm.periodOpen, true);
+    vm.selectFilter('deadline', 'all');
+    await flush();
+    assert.equal(vm.periodOpen, false);
+});
