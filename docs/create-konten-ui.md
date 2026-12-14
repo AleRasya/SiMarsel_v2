@@ -76,6 +76,15 @@ Daftar, detail, Create, dan Update Worksheet membaca/menulis ke backend (`/api/c
 - **State:** loading, kosong, kosong karena filter, error (Muat Ulang), `422` per field di form, `401/403/5xx/jaringan` lewat `describeCreateKontenError`.
 - **Filter dari backend & keterbatasan:** semua filter Worksheet dikirim ke `GET /contents`, sehingga total, halaman, dan daftar berasal dari backend. Pencarian judul dikirim sebagai `search` (diproses setelah pengguna berhenti mengetik, kembali ke halaman 1). Filter Deadline *Terlambat*, *Hari ini*, *Mendekat (3 hari)*, dan *Belum ditetapkan* dikirim sebagai `deadline=overdue|due_today|upcoming|none`, memakai hitungan backend yang sama dengan panel Deadline Dashboard (konten belum `Posted`). `overdue` hanya mengirim `date_to` periode (terbuka ke belakang). Saat filter Deadline selain *Belum ditetapkan* aktif, periode menyaring `upload_date`, bukan `created_date`; *Belum ditetapkan* tidak punya `upload_date` sehingga periodenya tetap `created_date`. Keterbatasan yang tersisa: rincian ringkasan selain total dihitung dari halaman ini, dan filter *Tanpa Divisi* dihapus karena API tidak mendukungnya.
 
+## 3b-1. Perbaikan hasil QA End-to-End (SAV-47)
+
+- **Data contoh:** Apps, Divisi, dan PIC hanya berasal dari backend (`fixtures.js` tidak lagi ditawarkan). Bila `/dashboard/filters` gagal, muncul pesan dengan tombol **Coba lagi**.
+- **Label tanpa pil berwarna:** divisi PIC dan status "Nonaktif" ditulis sebagai teks (`· Creative`, `· Nonaktif`); badge tipe di samping judul form dihapus. Keputusan mentor; menggantikan tampilan "badge divisi" di bawah.
+- **Ringkasan:** rincian (tipe, status, terlambat, tanpa deadline) hanya tampil bila seluruh hasil ada di satu halaman, karena API belum menyediakan agregat.
+- **Kelengkapan Video:** footage dihitung siap hanya bila setiap tahapan punya tautan.
+- **Form:** Back/refresh/tutup tab pada form berisi perubahan meminta konfirmasi browser; Escape menutup dialog konfirmasi.
+- **Tampilan:** popover periode tidak keluar layar, pemilih tipe selebar tombolnya, skeleton mengikuti bentuk halaman.
+
 ## 3c. Deep-Link Dashboard ke Worksheet (SAV-46)
 
 Worksheet membaca parameter dari URL Dashboard (kontrak `SAV-33`, [docs/creative-desk-worksheet-deeplink.md](creative-desk-worksheet-deeplink.md)), memvalidasinya, lalu menerapkannya sebagai filter awal lewat mekanisme filter SAV-38. Aturan validasi, pemetaan ke kontrol filter, refresh, back, reset, dan keterbatasan ada di bagian 6 dokumen kontrak.

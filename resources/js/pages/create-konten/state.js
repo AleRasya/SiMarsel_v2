@@ -312,6 +312,7 @@ export function computeCompletion(form) {
             String(form.video.caption_tiktok ?? '').trim() && String(form.video.caption_instagram ?? '').trim(),
         );
         const failedFootage = stages.filter((stage) => stage.footage_status === 'error').length;
+        const withFootage = stages.filter((stage) => String(stage.footage_url ?? '').trim().length > 0).length;
 
         const items = [
             { label: 'Info dasar lengkap', status: basicOk ? 'ok' : 'pending' },
@@ -321,8 +322,10 @@ export function computeCompletion(form) {
             },
             { label: 'Caption TikTok dan Instagram', status: captionsOk ? 'ok' : 'pending' },
             {
-                label: failedFootage > 0 ? `Footage: ${failedFootage} file gagal diunggah` : 'Lampiran footage siap',
-                status: failedFootage > 0 ? 'error' : 'ok',
+                label: failedFootage > 0
+                    ? `Footage: ${failedFootage} file gagal diunggah`
+                    : `Lampiran footage, ${withFootage} dari ${stages.length} tahapan`,
+                status: failedFootage > 0 ? 'error' : (stages.length > 0 && withFootage === stages.length ? 'ok' : 'pending'),
             },
         ];
 

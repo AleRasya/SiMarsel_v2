@@ -27,26 +27,36 @@
         </div>
     </header>
 
+        <div x-show="uiState === 'loading'" x-cloak aria-hidden="true" class="animate-pulse motion-reduce:animate-none grid grid-cols-2 gap-3 rounded-xl border border-tile-line p-3.5 sm:grid-cols-5">
+            <template x-for="stat in 4" :key="stat">
+                <div class="space-y-2">
+                    <div class="h-3 w-20 rounded" :class="darkMode ? 'bg-[#1B232C]' : 'bg-[#EEF1F4]'"></div>
+                    <div class="h-4 w-28 rounded" :class="darkMode ? 'bg-[#1B232C]' : 'bg-[#EEF1F4]'"></div>
+                </div>
+            </template>
+        </div>
+
     {{-- Resume Summary Strip --}}
     <section
         aria-label="Ringkasan konten"
+        x-show="uiState !== 'loading' && uiState !== 'error'"
         class="grid grid-cols-2 gap-3 rounded-xl border p-3.5 sm:grid-cols-5"
         :class="darkMode ? 'border-tile-line bg-[#151B22]' : 'border-tile-line bg-white'"
     >
         <div>
             <p class="text-[11px]" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'" x-text="`Resume konten (${activePeriod.badge.replace(' WIB', '')})`">Resume konten</p>
             <p class="mt-0.5 text-sm font-bold tabular-nums" x-text="`${summary.total} konten`"></p>
-            <p x-show="summary.partial" x-cloak class="text-[10px]" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">Rincian lain dihitung dari halaman ini</p>
+            <p x-show="summary.partial" x-cloak class="text-[10px]" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">Rincian tampil bila seluruh hasil muat di satu halaman</p>
         </div>
-        <div>
+        <div x-show="!summary.partial">
             <p class="text-[11px]" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">Komposisi tipe</p>
             <p class="mt-0.5 text-xs font-semibold tabular-nums" x-text="`${summary.byType.Video} Video · ${summary.byType.Carousel} Carousel · ${summary.byType.Singlepost} Singlepost`"></p>
         </div>
-        <div>
+        <div x-show="!summary.partial">
             <p class="text-[11px]" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">Status produksi</p>
             <p class="mt-0.5 text-xs font-semibold tabular-nums" x-text="`${summary.inProgress} diproses · ${summary.revision} revisi · ${summary.published} tayang`"></p>
         </div>
-        <div>
+        <div x-show="!summary.partial">
             <p class="text-[11px]" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">Terlambat</p>
             <p
                 class="mt-0.5 text-sm font-bold tabular-nums"
@@ -54,10 +64,15 @@
                 x-text="`${summary.overdue} konten`"
             ></p>
         </div>
-        <div class="col-span-2 flex items-center sm:col-span-1 sm:justify-end">
+        <div x-show="!summary.partial" class="col-span-2 flex items-center sm:col-span-1 sm:justify-end">
             <p class="text-xs tabular-nums" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'" x-text="`${summary.noDeadline} konten belum ditetapkan deadline`"></p>
         </div>
     </section>
+
+    <p x-show="optionsError" x-cloak role="alert" class="text-xs text-[#DC2626]">
+        Daftar pilihan filter (Apps, Divisi, PIC) gagal dimuat.
+        <button type="button" class="font-semibold underline" @click="loadFilterOptions()">Coba lagi</button>
+    </p>
 
     {{-- Filter Bar --}}
     <section
@@ -188,7 +203,8 @@
                     x-transition:leave="transition ease-in duration-100 origin-top-right"
                     x-transition:leave-start="opacity-100 scale-100 translate-y-0"
                     x-transition:leave-end="opacity-0 scale-[0.96] -translate-y-1"
-                    class="absolute right-0 z-40 mt-2 w-[360px] max-w-[92vw] overflow-hidden rounded-2xl border shadow-[0_16px_40px_rgba(23,33,43,0.16)] max-sm:left-0 max-sm:right-0 max-sm:w-full max-sm:max-w-none"
+                    x-effect="if (openMenu === 'period') $nextTick(() => { $el.style.left = window.innerWidth < 640 ? '' : `${Math.min(0, window.innerWidth - 16 - $el.offsetParent.getBoundingClientRect().left - $el.offsetWidth)}px` })"
+                    class="absolute left-0 z-40 mt-2 w-[360px] max-w-[92vw] overflow-hidden rounded-2xl border shadow-[0_16px_40px_rgba(23,33,43,0.16)] max-sm:left-0 max-sm:right-0 max-sm:w-full max-sm:max-w-none"
                     :class="darkMode ? 'border-tile-line bg-[#151B22]' : 'border-tile-line bg-white'"
                 >
                     <div class="grid grid-cols-1 sm:grid-cols-[136px_minmax(0,1fr)]">
@@ -491,17 +507,25 @@
     </section>
 
     {{-- UI State: Loading --}}
-    <div
-        x-show="uiState === 'loading'"
-        x-cloak
-        data-state="loading"
-        class="space-y-3 rounded-xl border p-4"
-        :class="darkMode ? 'border-tile-line bg-[#151B22]' : 'border-tile-line bg-white'"
-        aria-busy="true"
-    >
-        <template x-for="row in 5" :key="row">
-            <div class="h-10 rounded-lg" :class="darkMode ? 'bg-[#1B232C]' : 'bg-[#EEF1F4]'"></div>
-        </template>
+    <div x-show="uiState === 'loading'" x-cloak data-state="loading" class="animate-pulse motion-reduce:animate-none" aria-busy="true" aria-label="Memuat daftar konten">
+        <div class="hidden overflow-hidden rounded-xl border border-tile-line lg:block">
+            <template x-for="row in 6" :key="row">
+                <div class="grid grid-cols-[3fr_1fr_1fr_1fr_1.5fr_1fr] gap-6 border-b border-tile-line px-4 py-4 last:border-b-0">
+                    <template x-for="cell in 6" :key="cell">
+                        <div class="h-3 rounded" :class="darkMode ? 'bg-[#1B232C]' : 'bg-[#EEF1F4]'"></div>
+                    </template>
+                </div>
+            </template>
+        </div>
+        <div class="space-y-3 lg:hidden">
+            <template x-for="card in 3" :key="card">
+                <div class="space-y-2.5 rounded-xl border border-tile-line p-4">
+                    <div class="h-3 w-32 rounded" :class="darkMode ? 'bg-[#1B232C]' : 'bg-[#EEF1F4]'"></div>
+                    <div class="h-4 w-3/4 rounded" :class="darkMode ? 'bg-[#1B232C]' : 'bg-[#EEF1F4]'"></div>
+                    <div class="h-3 w-1/2 rounded" :class="darkMode ? 'bg-[#1B232C]' : 'bg-[#EEF1F4]'"></div>
+                </div>
+            </template>
+        </div>
     </div>
 
     {{-- UI State: Error --}}
@@ -963,18 +987,8 @@
                     <div class="space-y-1.5 text-xs" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">
                         <div class="flex flex-wrap items-center gap-1.5">
                             <span>PIC Produksi: <strong class="font-semibold" :class="darkMode ? 'text-[#E8EDF2]' : 'text-[#17212B]'" x-text="editorObj(item.editor_account_id)?.fullname ?? 'Belum ditugaskan'"></strong></span>
-                            <span
-                                x-show="editorObj(item.editor_account_id)"
-                                class="inline-flex items-center rounded border px-1.5 py-0.5 text-[10px] font-semibold"
-                                :class="divisionBadgeClass(editorObj(item.editor_account_id)?.division_name)"
-                                x-text="editorObj(item.editor_account_id)?.division_name ?? 'Tanpa Divisi'"
-                            ></span>
-                            <span
-                                x-show="editorObj(item.editor_account_id)?.active === false"
-                                class="inline-flex items-center rounded bg-[#FEF2F2] px-1.5 py-0.5 text-[10px] font-medium text-[#DC2626]"
-                            >
-                                Nonaktif
-                            </span>
+                            <span x-show="editorObj(item.editor_account_id)" x-text="`· ${editorObj(item.editor_account_id)?.division_name ?? 'Tanpa Divisi'}`"></span>
+                            <span x-show="editorObj(item.editor_account_id)?.active === false" class="text-[#DC2626]">· Nonaktif</span>
                         </div>
                         <p x-text="`Talent: ${optionLabel('talentNames', item.talent_name)} · Deadline: ${item.upload_date ?? 'Belum ditetapkan'}`"></p>
                     </div>

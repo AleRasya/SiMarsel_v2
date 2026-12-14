@@ -15,7 +15,13 @@ const KEYS = ['month', 'date_from', 'date_to', 'apps[]', 'types[]', 'statuses[]'
 // `due_today` is the API/URL name; the Worksheet Deadline filter calls it `today`.
 const DEADLINE_FILTER = { upcoming: 'upcoming', due_today: 'today', overdue: 'overdue' };
 
-const isRealDate = (value) => DATE.test(value) && new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value;
+const isRealDate = (value) => {
+    if (!DATE.test(value)) {
+        return false;
+    }
+    const date = new Date(`${value}T00:00:00Z`);
+    return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+};
 
 // One value stays a string and several become an array, the shape the Worksheet filters and the API query accept.
 const pack = (list) => (list.length === 0 ? undefined : list.length === 1 ? list[0] : list);

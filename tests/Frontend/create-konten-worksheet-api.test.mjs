@@ -665,3 +665,46 @@ test('deep-link: a Contribution row keeps PIC and division ids the filter master
     const clash = parseWorksheetDeepLink('?pic_ids[]=999&pic_metric=assigned&deadline=overdue', { pics: new Set(['201']) });
     assert.ok(clash.ignored.includes('pic_ids[]'));
 });
+
+test('deep-link: out-of-range calendar date (e.g. 2026-13-01) does not throw, shows notice, and still loads Worksheet list', async () => {
+    const parsedExact = parseWorksheetDeepLink('?date_from=2026-13-01&date_to=2026-12-31', MASTER);
+    assert.equal(parsedExact.recognized, true);
+    assert.equal(parsedExact.period, null);
+    assert.deepEqual(parsedExact.ignored, ['date_from', 'date_to']);
+
+    const exact = createBackend({ total: 2 });
+    const exactWin = deepLinkWindow('?date_from=2026-13-01&date_to=2026-12-31');
+    const exactMod = await loadCreateKontenModule(exact.fetchImpl, exactWin.extra);
+    const vmExact = exactMod.createKonten();
+    await vmExact.start();
+    await flush();
+
+    const exactListReq = exact.state.reqs.find((r) => r.url.startsWith('/api/creative-desk/contents?'));
+    assert.ok(exactListReq, 'Worksheet list API must still be called for exact reproduction URL');
+    assert.doesNotMatch(decodeURIComponent(exactListReq.url), /2026-13-01/);
+    assert.match(vmExact.deepLinkNotice, /date_from/);
+    assert.match(vmExact.deepLinkNotice, /date_to/);
+    assert.equal(vmExact.uiState, 'success');
+
+    const parsed = parseWorksheetDeepLink('?date_from=2026-13-01&date_to=2026-12-31&apps[]=app:1', MASTER);
+    assert.equal(parsed.recognized, true);
+    assert.equal(parsed.period, null);
+    assert.deepEqual(parsed.ignored, ['date_from', 'date_to']);
+    assert.equal(parsed.filters.app, 'app:1');
+
+    const { state, fetchImpl } = createBackend({ total: 3 });
+    const win = deepLinkWindow('?date_from=2026-13-01&date_to=2026-12-31&apps[]=app:1');
+    const { createKonten } = await loadCreateKontenModule(fetchImpl, win.extra);
+    const vm1 = createKonten();
+    await vm1.start();
+    await flush();
+
+    const listReq = state.reqs.find((r) => r.url.startsWith('/api/creative-desk/contents?'));
+    assert.ok(listReq, 'Worksheet list API must still be called');
+    const listUrl = decodeURIComponent(listReq.url);
+    assert.match(listUrl, /apps\[\]=app:1/);
+    assert.doesNotMatch(listUrl, /2026-13-01/);
+    assert.match(vm1.deepLinkNotice, /date_from/);
+    assert.match(vm1.deepLinkNotice, /date_to/);
+    assert.equal(vm1.uiState, 'success');
+});
