@@ -30,15 +30,6 @@ export default function promoAnalysisTopCodes() {
             return `${row.platform.id}:${row.code}`;
         },
 
-        /**
-         * An unregistered code has no master yet, so it is shown with its raw code(s) from Markaz.
-         */
-        displayCode(row) {
-            const raw = row.is_registered ? [] : (row.raw_codes ?? []).map((code) => code.trim()).filter(Boolean);
-
-            return raw.length ? [...new Set(raw)].join(', ') : row.code;
-        },
-
         format(value, format) {
             return formatValue(value ?? null, format);
         },

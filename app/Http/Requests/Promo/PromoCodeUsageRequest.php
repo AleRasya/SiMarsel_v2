@@ -26,8 +26,8 @@ class PromoCodeUsageRequest extends PromoAnalysisFilterRequest
         return [
             ...parent::rules(),
             'platform_id' => ['required', 'integer', Rule::exists('platforms', 'id')],
-            'code' => ['required', 'string', 'max:100'],
-            'group' => ['nullable', 'string', 'max:1000', function (string $attribute, mixed $value, Closure $fail) {
+            'code' => ['required', 'string', 'max:255'],
+            'group' => ['nullable', 'string', 'max:'.PromoCodeGroup::MAX_TOKEN_LENGTH, function (string $attribute, mixed $value, Closure $fail) {
                 if (is_string($value) && PromoCodeGroup::decode($value) === null) {
                     $fail('Grup klasifikasi tidak valid. Buka detail dari baris rekap kode promo.');
                 }

@@ -95,9 +95,9 @@ class TransactionSyncService
                         }
                         $changed = $transaction->isDirty();
                         $transaction->synced_at = $syncedAt;
-                        // Explicit normalization sees parsed codes and is atomic with the source row.
+                        // Normalize the persisted list in the same transaction as the source row.
                         $transaction->saveQuietly();
-                        $this->promo->normalizeFromMarkaz($transaction, $record['codes']);
+                        $this->promo->normalize($transaction);
                         $pageCreated += (int) $isNew;
                         $pageUpdated += (int) (! $isNew && $changed);
                     }

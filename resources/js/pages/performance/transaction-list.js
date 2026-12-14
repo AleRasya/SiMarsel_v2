@@ -234,7 +234,7 @@ export function transactionDetail(data) {
             { label: 'Produk', value: text(data.product) },
             { label: 'Tipe Produk', value: text(data.product_type) },
             { label: 'Metode Pembayaran', value: text(data.payment_method) },
-            { label: 'Kode Promo', value: data.promo_codes?.length ? data.promo_codes.join(', ') : NO_VALUE },
+            { label: 'Kode Promo', value: data.promo_code_anomaly ? 'Data promo tidak valid' : (data.promo_codes?.length ? data.promo_codes.join(', ') : NO_VALUE) },
         ],
         customer: [
             { label: 'Nama', value: text(data.customer?.name) },

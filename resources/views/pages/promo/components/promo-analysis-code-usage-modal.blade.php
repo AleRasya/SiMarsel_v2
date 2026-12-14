@@ -55,7 +55,7 @@
                         </thead>
 
                         <tbody class="divide-y divide-line" :class="loading && transactions.length && 'opacity-50'">
-                            <template x-for="transaction in transactions" :key="transaction.trx_id">
+                            <template x-for="transaction in transactions" :key="transaction.transaction_id">
                                 <tr>
                                     <td class="px-4 py-3 whitespace-nowrap text-ink" x-text="formatDate(transaction.paid_date)"></td>
                                     <td class="px-4 py-3 text-ink" x-text="transaction.platform?.name"></td>

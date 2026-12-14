@@ -338,6 +338,69 @@ class PromoCodeSummaryTest extends TestCase
         $this->assertMatchesRegularExpression('/^markaz-\d+$/', $day['transactions'][0]['trx_id']);
     }
 
+    public function test_detail_identifies_distinct_transactions_with_the_same_order_number(): void
+    {
+        $first = $this->transaction(['HEMAT'], 100000, '2026-09-10', '09:00:00');
+        $second = $this->transaction(['HEMAT'], 150000, '2026-09-10', '10:00:00');
+        $first->update(['trx_id' => 'ORD-123']);
+        $second->update(['trx_id' => 'ORD-123']);
+
+        $rows = $this->detail('HEMAT')['data'][0]['transactions'];
+
+        $this->assertSame([$second->id, $first->id], array_column($rows, 'transaction_id'));
+        $this->assertSame(['ORD-123', 'ORD-123'], array_column($rows, 'trx_id'));
+        $this->assertEquals([150000, 100000], array_column($rows, 'revenue'));
+    }
+
+    public function test_detail_accepts_a_long_code_from_the_recap(): void
+    {
+        $code = str_repeat('A', 120);
+        $transaction = $this->transaction([$code], 100000, '2026-09-10');
+        $this->assertSame($code, $this->summary()['data'][0]['code']);
+
+        $detail = $this->detail($code);
+
+        $this->assertSame($transaction->id, $detail['data'][0]['transactions'][0]['transaction_id']);
+    }
+
+    public function test_promo_search_treats_wildcard_characters_as_literals(): void
+    {
+        foreach (['UTBK_5', 'UTBKX5', 'SALE%OFF', 'SALEXOFF'] as $code) {
+            $this->register($code, 'Sales', 'Reseller');
+            $this->transaction([$code], 100000, '2026-09-10');
+            $this->transaction([$code], 100000, '2026-09-10', platform: $this->cerebrum);
+        }
+
+        foreach (['UTBK_5', 'SALE%OFF'] as $code) {
+            $search = http_build_query(['search' => $code]);
+            $this->assertSame([$code, $code], array_column($this->summary(self::SEPTEMBER.'&'.$search)['data'], 'code'));
+            foreach (['/api/promo-codes', '/api/promo-codes/unregistered'] as $url) {
+                $rows = $this->actingAs($this->manager)->getJson($url.'?'.$search)->assertOk()->json('data');
+                $this->assertSame([$code], array_column($rows, 'code'));
+            }
+        }
+
+        $this->assertCount(4, $this->summary(self::SEPTEMBER.'&search=UTBK')['data']);
+    }
+
+    public function test_detail_opens_recap_group_with_long_unicode_names(): void
+    {
+        $funnel = Funnel::factory()->create(['name' => str_repeat('É', 100)]);
+        $source = PromoSource::factory()->create(['name' => str_repeat('À', 100)]);
+        app(PromoCodeService::class)->register($this->jadiasn->id, 'HEMAT', $funnel->id, $source->id);
+        $transaction = $this->transaction(['HEMAT'], 100000, '2026-09-10');
+        $group = $this->summary()['data'][0]['detail']['group'];
+        $legacy = rtrim(strtr(base64_encode(json_encode([$funnel->id, $funnel->name, $source->id, $source->name])), '+/', '-_'), '=');
+
+        $this->assertLessThan(strlen($legacy), strlen($group));
+        $this->assertGreaterThan(1000, strlen($legacy));
+
+        foreach ([$group, $legacy] as $token) {
+            $detail = $this->detail('HEMAT', query: self::SEPTEMBER.'&group='.$token);
+            $this->assertSame($transaction->id, $detail['data'][0]['transactions'][0]['transaction_id']);
+        }
+    }
+
     public function test_detail_of_a_main_code_and_an_unregistered_code(): void
     {
         $this->seedCodeData();

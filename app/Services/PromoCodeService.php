@@ -7,6 +7,7 @@ use App\Models\Platform;
 use App\Models\PromoCode;
 use App\Models\PromoCodeVersion;
 use App\Models\TransactionPromoCode;
+use App\Support\SqlLike;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Closure;
@@ -75,13 +76,13 @@ class PromoCodeService
             ->withCount('usages')
             ->when($platformId !== null, fn (Builder $query) => $query->where('platform_id', $platformId))
             ->when($search !== '', function (Builder $query) use ($search) {
-                $like = '%'.$search.'%';
+                $like = SqlLike::contains($search);
 
                 $query->where(fn (Builder $query) => $query
-                    ->where('code', 'like', '%'.PromoCode::normalizeCode($search).'%')
-                    ->orWhereHas('platform', fn (Builder $platform) => $platform->where('name', 'like', $like)->orWhere('slug', 'like', $like))
-                    ->orWhereHas('funnel', fn (Builder $funnel) => $funnel->where('name', 'like', $like))
-                    ->orWhereHas('source', fn (Builder $source) => $source->where('name', 'like', $like)));
+                    ->whereRaw('code LIKE ? ESCAPE \'!\'', [SqlLike::contains(PromoCode::normalizeCode($search))])
+                    ->orWhereHas('platform', fn (Builder $platform) => $platform->whereRaw('name LIKE ? ESCAPE \'!\'', [$like])->orWhereRaw('slug LIKE ? ESCAPE \'!\'', [$like]))
+                    ->orWhereHas('funnel', fn (Builder $funnel) => $funnel->whereRaw('name LIKE ? ESCAPE \'!\'', [$like]))
+                    ->orWhereHas('source', fn (Builder $source) => $source->whereRaw('name LIKE ? ESCAPE \'!\'', [$like])));
             })
             ->orderByDesc('id')
             ->paginate($perPage)

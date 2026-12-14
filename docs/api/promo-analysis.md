@@ -425,7 +425,7 @@ Detail penggunaan satu baris rekap, dibuka saat baris itu diklik. Kirim `platfor
 | Parameter | Wajib | Keterangan |
 |---|---|---|
 | `platform_id` | Ya | Platform kode |
-| `code` | Ya | Kode promo; dinormalisasi, jadi ` cpns26 ` = `CPNS26` |
+| `code` | Ya | Kode promo, maksimal 255 karakter; dinormalisasi, jadi ` cpns26 ` = `CPNS26` |
 | `group` | Tidak | Identitas grup snapshot dari `detail.group` baris rekap. Tanpa `group`, detail berisi **semua** penggunaan kode itu dari semua klasifikasi (dipakai Top 5, yang menggabungkan klasifikasi). Nilai yang tidak valid → 422. |
 | `per_page` | Tidak | 1-100 transaksi per halaman, default 15 |
 | `page` | Tidak | Default 1 |
@@ -454,6 +454,7 @@ Detail penggunaan satu baris rekap, dibuka saat baris itu diklik. Kirim `platfor
             "revenue": 500000,
             "transactions": [
                 {
+                    "transaction_id": 481,
                     "trx_id": "jadiasn-476770",
                     "paid_date": "2026-09-10",
                     "paid_time": "11:00:00",
@@ -616,8 +617,8 @@ File `promo-analisis_{date_from}_{date_to}.xlsx`, misalnya `promo-analisis_2026-
 | Ringkasan | Periode, Periode Pembanding, Platform, Metode Pembayaran, Pencarian Kode Promo; lalu tabel KPI, Nilai, Nilai Periode Pembanding, Perubahan (%), Tren | `/summary` |
 | Funnel | Funnel, Jumlah Transaksi, Jumlah Revenue, Kontribusi Funnel (%) | `/funnels` |
 | Source | Source, Jumlah Penggunaan, Jumlah Revenue, Kontribusi Source (%) | `/sources` |
-| Rekap Kode Promo | Kode Promo, Kode Asli Markaz, Status, Platform, Funnel, Source, Jumlah Penggunaan, Jumlah Revenue, Kontribusi (%) | `/codes`, **semua baris** tanpa pagination |
-| Detail Penggunaan | Tanggal, Jam, ID Transaksi, Platform, Kode Promo, Kode Asli Markaz, Posisi Kode, Status, Funnel, Source, Jumlah Penggunaan, Revenue, Nominal Transaksi | `/codes/usages` untuk **semua kode**: satu baris per penggunaan kode, transaksi terbaru lebih dulu |
+| Rekap Kode Promo | Kode Promo, Status, Platform, Funnel, Source, Jumlah Penggunaan, Jumlah Revenue, Kontribusi (%) | `/codes`, **semua baris** tanpa pagination |
+| Detail Penggunaan | Tanggal, Jam, ID Transaksi, Platform, Kode Promo, Posisi Kode, Status, Funnel, Source, Jumlah Penggunaan, Revenue, Nominal Transaksi | `/codes/usages` untuk **semua kode**: satu baris per penggunaan kode, transaksi terbaru lebih dulu |
 | Tren | Periode, Tanggal Mulai, Tanggal Akhir, Transaksi dengan Promo, Revenue dengan Promo, Total Transaksi, Total Penjualan | `/trend` |
 | Perdana vs Perpanjangan | Tipe Produk, Jumlah Transaksi Promo, Revenue Promo, Persentase Transaksi (%), Persentase Revenue (%) | `/product-types` |
 

@@ -40,13 +40,13 @@ class PromoMasterDataTest extends TestCase
     }
 
     /**
-     * @return array<string, array{0: string, 1: class-string<Funnel|PromoSource>, 2: string, 3: string}>
+     * @return array<string, array{array{string, class-string<Funnel|PromoSource>, string, string}}>
      */
     public static function masters(): array
     {
         return [
-            'funnel' => ['/api/funnels', Funnel::class, 'Funnel', 'Nama funnel'],
-            'source' => ['/api/promo-sources', PromoSource::class, 'Source', 'Nama source'],
+            'funnel' => [['/api/funnels', Funnel::class, 'Funnel', 'Nama funnel']],
+            'source' => [['/api/promo-sources', PromoSource::class, 'Source', 'Nama source']],
         ];
     }
 
@@ -76,8 +76,10 @@ class PromoMasterDataTest extends TestCase
     }
 
     #[DataProvider('masters')]
-    public function test_guest_cannot_access_master_endpoints(string $url, string $model): void
+    public function test_guest_cannot_access_master_endpoints(array $masterData): void
     {
+        [$url, $model] = $masterData;
+
         $id = $model::first()->id;
 
         $this->getJson($url)->assertUnauthorized();
@@ -88,8 +90,10 @@ class PromoMasterDataTest extends TestCase
     }
 
     #[DataProvider('masters')]
-    public function test_any_logged_in_user_can_list_with_usage_count(string $url, string $model): void
+    public function test_any_logged_in_user_can_list_with_usage_count(array $masterData): void
     {
+        [$url, $model] = $masterData;
+
         $master = $model::first();
         $this->promoCodeUsing($model, $master);
 
@@ -106,8 +110,10 @@ class PromoMasterDataTest extends TestCase
     }
 
     #[DataProvider('masters')]
-    public function test_any_logged_in_user_can_create_update_and_delete(string $url, string $model, string $label): void
+    public function test_any_logged_in_user_can_create_update_and_delete(array $masterData): void
     {
+        [$url, $model, $label] = $masterData;
+
         $this->actingAs($this->employee);
 
         $id = $this->postJson($url, ['name' => '  Webinar  '])
@@ -132,8 +138,10 @@ class PromoMasterDataTest extends TestCase
     }
 
     #[DataProvider('masters')]
-    public function test_name_is_required_unique_and_not_a_system_group(string $url, string $model, string $label, string $attribute): void
+    public function test_name_is_required_unique_and_not_a_system_group(array $masterData): void
     {
+        [$url, $model, , $attribute] = $masterData;
+
         $this->actingAs($this->employee);
         $existing = $model::first();
 
@@ -156,8 +164,10 @@ class PromoMasterDataTest extends TestCase
     }
 
     #[DataProvider('masters')]
-    public function test_master_used_by_a_promo_code_cannot_be_deleted(string $url, string $model, string $label): void
+    public function test_master_used_by_a_promo_code_cannot_be_deleted(array $masterData): void
     {
+        [$url, $model, $label] = $masterData;
+
         $master = $model::first();
         $this->promoCodeUsing($model, $master);
 
@@ -173,8 +183,10 @@ class PromoMasterDataTest extends TestCase
     }
 
     #[DataProvider('masters')]
-    public function test_master_only_in_history_can_be_deleted_and_snapshots_keep_its_name(string $url, string $model): void
+    public function test_master_only_in_history_can_be_deleted_and_snapshots_keep_its_name(array $masterData): void
     {
+        [$url, $model] = $masterData;
+
         $this->travelTo(CarbonImmutable::create(2026, 9, 1, 8));
         $master = $model::create(['name' => 'Webinar Lama']);
         $promoCode = $this->promoCodeUsing($model, $master);
@@ -197,8 +209,10 @@ class PromoMasterDataTest extends TestCase
     }
 
     #[DataProvider('masters')]
-    public function test_renaming_a_master_keeps_historical_snapshots(string $url, string $model): void
+    public function test_renaming_a_master_keeps_historical_snapshots(array $masterData): void
     {
+        [$url, $model] = $masterData;
+
         $this->travelTo(CarbonImmutable::create(2026, 9, 1, 8));
         $master = $model::create(['name' => 'Webinar Lama']);
         $promoCode = $this->promoCodeUsing($model, $master);

@@ -45,10 +45,10 @@ Success menjadi Failed memperbarui status baris yang sama. Query successful/prom
 
 ## Promo
 
-- transactions.promo_code menyimpan teks mentah sumber melalui JSON cast, termasuk JSON dalam teks; tidak dipakai untuk menyimpan array hasil parsing sebagai pengganti nilai asli.
-- promo_codes array pada payload diprioritaskan untuk normalisasi. Bila tidak tersedia, parser memproses promo_code mentah (JSON list, kode polos, atau kosong).
+- `transactions.promo_code` menyimpan daftar JSON yang telah dinormalisasi (huruf kapital dan tanpa spasi di tepi). Posisi kosong di tengah daftar dipertahankan. Sync dan observer menormalisasi penggunaan dari daftar tersimpan yang sama.
+- `promo_codes` dari API diprioritaskan. Jika field itu tidak ada, parser menerima `promo_code` sebagai cadangan (daftar JSON, kode polos, atau kosong). Kode polos seperti `1E2` tetap dibaca sebagai teks. Respons tanpa kedua field ditolak. Daftar kosong JSON `[]` yang dikirim secara eksplisit menghapus penggunaan yang tidak berlaku pada transaksi Success. Objek JSON seperti `{}` atau `{"0":"HEMAT"}` ditandai sebagai anomali dan penggunaan valid sebelumnya tetap tersimpan.
 - Pertahankan posisi kosong di awal, urutan, serta snapshot kode dan klasifikasi existing. Pencocokan huruf mengikuti PromoCode::normalizeCode.
-- Lebih dari dua kode atau struktur kode tidak valid mengikuti penandaan promo_code_anomaly existing. Histori valid tidak dibuang dan tidak berubah menjadi transaksi tanpa promo.
+- Lebih dari dua kode, struktur promo tidak valid, atau kode melebihi batas penyimpanan ditandai promo_code_anomaly. Transaksi dengan data lain yang valid tetap disimpan. Histori valid tidak dibuang dan tidak berubah menjadi transaksi tanpa promo.
 - PromoCodeUsageService menyediakan normalizeFromMarkaz untuk daftar hasil parsing. Parser shared kini mengenali JSON array dalam teks agar reprocessing observer tetap memahami raw JSON yang disimpan.
 - Pending tidak membentuk usage; perubahan menjadi Success memproses usage. Success menjadi Failed mempertahankan histori usage, sementara query analisis mengecualikannya.
 - Klaim dan anggota grup tetap disimpan sebagai fakta sumber. Tahap ini tidak mengubah definisi agregasi modul lain.

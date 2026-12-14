@@ -1,5 +1,7 @@
 # API Master Kode Promo
 
+Identitas kode mengikuti platform dan kode setelah normalisasi huruf kapital serta spasi di tepi. Aksen dipertahankan, sehingga `CAFE` dan `CAFÉ` dapat didaftarkan terpisah pada platform yang sama.
+
 Daftar, Single Entry, edit metadata, dan hapus kode promo untuk tab **Kode Promo** di halaman Manajemen Promo. Aturan versi dan snapshot ada di [promo-codes.md](../promo-codes.md); master Funnel, Source, dan Platform ada di [promo-master-data.md](promo-master-data.md).
 
 Wajib login. **Semua user yang login** boleh melihat, menambah, mengubah, dan menghapus kode promo. Aturan header dan kode error umum ada di [authentication.md](authentication.md).

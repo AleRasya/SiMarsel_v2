@@ -5,9 +5,11 @@ namespace Tests\Feature\Performance;
 use App\Enums\MarkazTransactionStatus;
 use App\Models\Account;
 use App\Models\Platform;
+use App\Models\PromoSource;
 use App\Models\Role;
 use App\Models\Transaction;
 use App\Repositories\TransactionListRepository;
+use App\Services\PromoCodeService;
 use App\Services\TransactionListService;
 use App\Support\PerformanceFilter;
 use Carbon\CarbonImmutable;
@@ -131,16 +133,20 @@ class TransactionListTest extends TestCase
 
     public function test_ac04_one_row_per_group_and_the_detail_shows_members_and_the_claim_flag(): void
     {
-        $buyer = $this->trx('GRP-1', ['markaz_transaction_id' => 5001, 'nominal' => 300000, 'net_nominal' => 300000]);
+        $buyer = $this->trx('GRP-1', ['markaz_transaction_id' => 5001, 'markaz_ref_id' => 5001, 'promo_code' => ['HEMAT'], 'nominal' => 300000, 'net_nominal' => 300000]);
         $this->trx('GRP-1-M1', ['markaz_transaction_id' => 5002, 'markaz_ref_id' => 5001, 'customer_name' => 'Anggota 1']);
         $this->trx('GRP-1-M2', ['markaz_transaction_id' => 5003, 'markaz_ref_id' => 5001, 'customer_name' => 'Anggota 2']);
         $claim = $this->trx('CLAIM-1', ['markaz_transaction_id' => 5004, 'is_claim_coupon' => true, 'nominal' => 0, 'net_nominal' => 0]);
         // A member on another platform with the same Markaz reference is not part of this group.
         $this->trx('B-M', ['markaz_transaction_id' => 6001, 'markaz_ref_id' => 5001], $this->platformB);
+        $single = $this->trx('SINGLE', ['markaz_transaction_id' => 5005, 'markaz_ref_id' => 5005, 'promo_code' => ['HEMAT']]);
+        $promoRows = $this->list(['promo_codes' => ['HEMAT']])->assertOk()->json('data');
+        $this->assertEqualsCanonicalizing(['GRP-1', 'SINGLE'], array_column($promoRows, 'trx_id'));
+        $this->detail($single)->assertOk()->assertJsonPath('data.group.role', null)->assertJsonCount(0, 'data.group.members');
 
         $rows = $this->list(['platforms' => ['app-a']])->assertOk()->json('data');
 
-        $this->assertEqualsCanonicalizing(['GRP-1', 'CLAIM-1'], array_column($rows, 'trx_id'));
+        $this->assertEqualsCanonicalizing(['GRP-1', 'CLAIM-1', 'SINGLE'], array_column($rows, 'trx_id'));
         $this->assertSame(2, collect($rows)->firstWhere('trx_id', 'GRP-1')['group_member_count']);
 
         $group = $this->detail($buyer)->assertOk();
@@ -272,26 +278,44 @@ class TransactionListTest extends TestCase
 
     public function test_product_type_product_and_promo_filters(): void
     {
-        $this->trx('PROMO-A', ['promo_code' => ['cpns10'], 'product' => 'Paket A', 'product_type' => Transaction::TYPE_FIRST]);
+        $this->trx('PROMO-A', ['promo_code' => [' cpns10 '], 'product' => 'Paket A', 'product_type' => Transaction::TYPE_FIRST]);
         $this->trx('PROMO-B', ['promo_code' => ['UTBK_5', 'RES1'], 'product' => 'Paket B', 'product_type' => Transaction::TYPE_RENEWAL, ...$this->statuses(MarkazTransactionStatus::Pending), 'paid_date' => null]);
         $this->trx('NO-PROMO', ['promo_code' => null, 'product' => 'Paket A', 'product_type' => Transaction::TYPE_RENEWAL]);
         $this->trx('EMPTY-PROMO', ['promo_code' => [], 'product' => 'Paket B', 'product_type' => Transaction::TYPE_FIRST]);
-        $this->trx('BLANK-PROMO', ['promo_code' => ['', null], 'product' => 'Paket B', 'product_type' => Transaction::TYPE_FIRST]);
-        $this->trx('LIKE-TRAP', ['promo_code' => ['UTBKX5'], 'product' => 'Paket B', 'product_type' => Transaction::TYPE_FIRST]);
+        $this->trx('BLANK-PROMO', ['promo_code' => [' ', null], 'product' => 'Paket B', 'product_type' => Transaction::TYPE_FIRST]);
+        $this->trx('LIKE-TRAP', ['promo_code' => ['UTBKX5', 'CPNS100'], 'product' => 'Paket B', 'product_type' => Transaction::TYPE_FIRST]);
 
         $ids = fn (array $query) => array_column($this->list($query)->json('data'), 'trx_id');
 
         $this->assertEqualsCanonicalizing(['PROMO-A', 'PROMO-B', 'LIKE-TRAP'], $ids(['promo' => 'with']));
         $this->assertEqualsCanonicalizing(['NO-PROMO', 'EMPTY-PROMO', 'BLANK-PROMO'], $ids(['promo' => 'without']));
         $this->assertEqualsCanonicalizing(['PROMO-A', 'PROMO-B'], $ids(['promo_codes' => ['CPNS10', ' utbk_5 ']]), 'Pending rows have no promo usages, so the stored payload is read.');
+        $this->assertSame(['PROMO-A'], $ids(['promo_codes' => ['CPNS10'], 'statuses' => ['success']]));
         $this->assertEqualsCanonicalizing(['PROMO-A', 'NO-PROMO'], $ids(['products' => ['Paket A']]));
         $this->assertEqualsCanonicalizing(['PROMO-B', 'NO-PROMO'], $ids(['product_types' => [Transaction::TYPE_RENEWAL]]));
         $this->assertSame(['PROMO-B'], $ids(['product_types' => [Transaction::TYPE_RENEWAL], 'promo' => 'with', 'statuses' => ['pending']]));
     }
 
+    public function test_promo_anomaly_remains_visible_but_is_not_treated_as_no_promo(): void
+    {
+        $invalid = $this->trx('INVALID', [
+            'promo_code' => [['invalid_format' => true]],
+            ...$this->statuses(MarkazTransactionStatus::Pending),
+            'paid_date' => null,
+        ]);
+        $this->trx('EMPTY', ['promo_code' => []]);
+
+        $this->assertTrue($invalid->refresh()->promo_code_anomaly);
+        $this->assertEqualsCanonicalizing(['INVALID', 'EMPTY'], array_column($this->list()->assertOk()->json('data'), 'trx_id'));
+        $this->assertSame(['EMPTY'], array_column($this->list(['promo' => 'without'])->assertOk()->json('data'), 'trx_id'));
+        $this->detail($invalid)->assertOk()
+            ->assertJsonPath('data.promo_code_anomaly', true)
+            ->assertJsonPath('data.promo_codes', []);
+    }
+
     public function test_options_list_the_values_of_filter_lainnya_in_the_main_period(): void
     {
-        $this->trx('A', ['product' => 'Paket A', 'payment_method' => 'QRIS', 'product_type' => Transaction::TYPE_FIRST, 'promo_code' => ['cpns10']]);
+        $this->trx('A', ['product' => 'Paket A', 'payment_method' => 'QRIS', 'product_type' => Transaction::TYPE_FIRST, 'promo_code' => '[" cpns10 "]']);
         $this->trx('B', ['product' => 'Paket B', 'payment_method' => ' qris ', 'product_type' => Transaction::TYPE_RENEWAL, 'promo_code' => ['CPNS10', 'RES1']]);
         $this->trx('OUT', ['product' => 'Paket Lama', 'payment_method' => 'BCA', 'markaz_created_at' => '2026-10-01 10:00:00', 'paid_date' => '2026-10-01']);
 
@@ -302,6 +326,42 @@ class TransactionListTest extends TestCase
         $this->assertSame('qris', mb_strtolower($options['payment_methods'][0]));
         $this->assertSame([Transaction::TYPE_FIRST, Transaction::TYPE_RENEWAL], $options['product_types']);
         $this->assertSame(['CPNS10', 'RES1'], $options['promo_codes']);
+    }
+
+    public function test_a_long_promo_code_from_the_options_can_be_selected(): void
+    {
+        $code = str_repeat('A', 120);
+        $this->trx('LONG', ['promo_code' => [$code]]);
+        $this->trx('OTHER', ['promo_code' => [$code.'B']]);
+
+        $this->actingAs($this->manager)->getJson(self::URL.'/options?'.http_build_query(self::NOVEMBER))
+            ->assertOk()->assertJsonPath('data.promo_codes', [$code, $code.'B']);
+
+        $rows = $this->list(['promo_codes' => [$code]])->assertOk()->json('data');
+        $this->assertSame(['LONG'], array_column($rows, 'trx_id'));
+    }
+
+    public function test_promo_codes_with_different_accents_keep_separate_filters_and_attribution(): void
+    {
+        $sourceA = PromoSource::factory()->create();
+        $sourceB = PromoSource::factory()->create();
+        $service = app(PromoCodeService::class);
+        $plain = $service->create($this->platformA->id, 'CAFE', sourceId: $sourceA->id);
+        $accented = $service->create($this->platformA->id, 'CAFÉ', sourceId: $sourceB->id);
+        $first = $this->trx('PLAIN', ['promo_code' => ['CAFE']]);
+        $second = $this->trx('ACCENTED', ['promo_code' => ['CAFÉ']]);
+
+        $this->assertSame($plain->id, $first->promoCodeUsages()->sole()->promo_code_id);
+        $this->assertSame($accented->id, $second->promoCodeUsages()->sole()->promo_code_id);
+        $this->assertSame($sourceA->id, $first->promoCodeUsages()->sole()->source_id_snapshot);
+        $this->assertSame($sourceB->id, $second->promoCodeUsages()->sole()->source_id_snapshot);
+        $this->assertSame(['PLAIN'], array_column($this->list(['promo_codes' => [' cafe ']])->assertOk()->json('data'), 'trx_id'));
+        $this->assertSame(['ACCENTED'], array_column($this->list(['promo_codes' => ['CAFÉ']])->assertOk()->json('data'), 'trx_id'));
+
+        $rows = $this->actingAs($this->manager)
+            ->getJson('/api/promo-analysis/codes?year=2026&month=11')->assertOk()->json('data');
+        $this->assertEqualsCanonicalizing(['CAFE', 'CAFÉ'], array_column($rows, 'code'));
+        $this->assertSame([1, 1], array_column($rows, 'usages'));
     }
 
     public function test_a_preset_uses_the_resolved_main_period(): void
