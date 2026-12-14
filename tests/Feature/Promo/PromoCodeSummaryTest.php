@@ -352,6 +352,17 @@ class PromoCodeSummaryTest extends TestCase
         $this->assertEquals([150000, 100000], array_column($rows, 'revenue'));
     }
 
+    public function test_detail_accepts_a_long_code_from_the_recap(): void
+    {
+        $code = str_repeat('A', 120);
+        $transaction = $this->transaction([$code], 100000, '2026-09-10');
+        $this->assertSame($code, $this->summary()['data'][0]['code']);
+
+        $detail = $this->detail($code);
+
+        $this->assertSame($transaction->id, $detail['data'][0]['transactions'][0]['transaction_id']);
+    }
+
     public function test_detail_of_a_main_code_and_an_unregistered_code(): void
     {
         $this->seedCodeData();

@@ -425,7 +425,7 @@ Detail penggunaan satu baris rekap, dibuka saat baris itu diklik. Kirim `platfor
 | Parameter | Wajib | Keterangan |
 |---|---|---|
 | `platform_id` | Ya | Platform kode |
-| `code` | Ya | Kode promo; dinormalisasi, jadi ` cpns26 ` = `CPNS26` |
+| `code` | Ya | Kode promo, maksimal 255 karakter; dinormalisasi, jadi ` cpns26 ` = `CPNS26` |
 | `group` | Tidak | Identitas grup snapshot dari `detail.group` baris rekap. Tanpa `group`, detail berisi **semua** penggunaan kode itu dari semua klasifikasi (dipakai Top 5, yang menggabungkan klasifikasi). Nilai yang tidak valid → 422. |
 | `per_page` | Tidak | 1-100 transaksi per halaman, default 15 |
 | `page` | Tidak | Default 1 |
