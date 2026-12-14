@@ -8,12 +8,15 @@ namespace App\Support;
  */
 final class PromoCodeGroup
 {
+    // Fits two 100-character names, including tokens encoded with legacy Unicode escapes.
+    public const MAX_TOKEN_LENGTH = 4096;
+
     /**
      * @param  array{funnel_id: int|null, funnel_name: string|null, source_id: int|null, source_name: string|null}  $group
      */
     public static function encode(array $group): string
     {
-        $json = json_encode([$group['funnel_id'], $group['funnel_name'], $group['source_id'], $group['source_name']]);
+        $json = json_encode([$group['funnel_id'], $group['funnel_name'], $group['source_id'], $group['source_name']], JSON_UNESCAPED_UNICODE);
 
         return rtrim(strtr(base64_encode($json), '+/', '-_'), '=');
     }
