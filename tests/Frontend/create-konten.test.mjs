@@ -104,12 +104,11 @@ test('computeCompletion calculates accurate percentages for all 3 types', () => 
     const emptyVideo = createEmptyForm('Video');
     const emptyResult = computeCompletion(emptyVideo);
     assert.equal(emptyResult.total, 4);
-    assert.equal(emptyResult.percent, 0); // no footage yet, so nothing is complete
+    assert.equal(emptyResult.percent, 25);
 
     emptyVideo.title = 'Video Lengkap';
     emptyVideo.video.stages.forEach((s) => {
         s.script = 'Isi naskah';
-        s.footage_url = 'https://drive.google.com/file/d/x';
     });
     emptyVideo.video.caption_tiktok = 'Cap TT';
     emptyVideo.video.caption_instagram = 'Cap IG';

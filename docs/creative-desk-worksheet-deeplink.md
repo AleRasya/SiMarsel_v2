@@ -112,7 +112,7 @@ Aturan tambahan: backend hanya menerima salah satu dari `pic_metric`, `deadline`
 
 ### Hasil pengujian (2026-12-11)
 
-Otomatis: `npm run test:frontend` 512 lulus (parser, query, URL, chip, reset, periode terbuka, baris Kontribusi dengan PIC di luar master). Manual di browser (Chrome, DB uji dengan migrasi terbaru, login `admin`), tautan asli dari Dashboard `?date_from=2026-12-01&date_to=2026-12-31`:
+Otomatis: `npm run test:frontend` 513 lulus (parser, query, URL, chip, reset, periode terbuka, baris Kontribusi dengan PIC di luar master). Manual di browser (Chrome, DB uji dengan migrasi terbaru, login `admin`), tautan asli dari Dashboard `?date_from=2026-12-01&date_to=2026-12-31`:
 
 | Tautan Dashboard | Angka kartu | Hasil Worksheet |
 |---|---|---|

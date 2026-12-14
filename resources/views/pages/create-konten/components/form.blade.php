@@ -13,6 +13,11 @@
             </button>
             <div class="flex flex-wrap items-center gap-2.5">
                 <h1 class="text-xl font-semibold tracking-tight sm:text-2xl" x-text="form.mode === 'edit' ? 'Edit Konten ' + form.code : 'Buat Konten Baru'"></h1>
+                <span
+                    class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium"
+                    :class="darkMode ? 'bg-[#1D2835] text-[#93C5FD]' : 'bg-[#EFF6FF] text-[#1D4ED8]'"
+                    x-text="form.type"
+                ></span>
             </div>
         </div>
 
@@ -90,7 +95,11 @@
                         <p class="mt-1 truncate text-sm font-medium" x-text="editorObj(form.editor_account_id)?.fullname ?? 'Belum ditugaskan'"></p>
                         <div class="mt-1 flex flex-wrap items-center gap-1.5">
                             <template x-if="editorObj(form.editor_account_id)">
-                                <span class="text-xs text-tile-sub" x-text="editorObj(form.editor_account_id)?.division_name ?? 'Tanpa Divisi'"></span>
+                                <span
+                                    class="inline-flex items-center rounded-md border px-1.5 py-0.5 text-[10px] font-semibold"
+                                    :class="divisionBadgeClass(editorObj(form.editor_account_id)?.division_name)"
+                                    x-text="editorObj(form.editor_account_id)?.division_name ?? 'Tanpa Divisi'"
+                                ></span>
                             </template>
                             <template x-if="editorObj(form.editor_account_id)?.active === false">
                                 <span class="text-[10px] font-semibold text-[#DC2626]">· Nonaktif</span>
@@ -152,7 +161,11 @@
                                             <x-icon name="check" x-show="form.editor_account_id === ed.id" class="size-3.5" aria-hidden="true" />
                                         </span>
                                         <span class="truncate text-[13px]" x-text="ed.fullname"></span>
-                                        <span class="text-[11px]" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'" x-text="`· ${ed.division_name ?? 'Tanpa Divisi'}`"></span>
+                                        <span
+                                            class="inline-flex items-center rounded-md border px-1.5 py-0.5 text-[10px] font-semibold"
+                                            :class="divisionBadgeClass(ed.division_name)"
+                                            x-text="ed.division_name ?? 'Tanpa Divisi'"
+                                        ></span>
                                     </button>
                                 </template>
                             </div>
@@ -628,7 +641,7 @@
                     {{-- Create Mode: Segmented Switcher --}}
                     <template x-if="form.mode === 'create'">
                         <div
-                            class="inline-flex self-start rounded-lg border p-0.5"
+                            class="inline-flex rounded-lg border p-0.5"
                             :class="darkMode ? 'border-[#2B3746] bg-[#0F141A]' : 'border-[#E2E8F0] bg-[#F8FAFC]'"
                             role="tablist"
                             aria-label="Pilih tipe konten"
@@ -1672,7 +1685,6 @@
         x-transition:leave-start="opacity-100"
         x-transition:leave-end="opacity-0"
         @click.self="confirmLeaveOpen = false"
-        @keydown.escape.window="confirmLeaveOpen = false"
         class="fixed inset-0 z-50 flex items-center justify-center bg-[#0F172A]/45 p-4 backdrop-blur-[2px]"
         role="dialog"
         aria-modal="true"
@@ -1723,7 +1735,6 @@
         x-transition:leave-start="opacity-100"
         x-transition:leave-end="opacity-0"
         @click.self="pendingRowDelete = null"
-        @keydown.escape.window="pendingRowDelete = null"
         class="fixed inset-0 z-50 flex items-center justify-center bg-[#0F172A]/45 p-4 backdrop-blur-[2px]"
         role="dialog"
         aria-modal="true"
