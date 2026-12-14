@@ -72,7 +72,7 @@ function codesResponse(extra = {}) {
     };
 }
 
-test('recap loads with the shared filter, default revenue sort, and shows unregistered raw codes', async () => {
+test('recap loads with the shared filter, default revenue sort, and shows normalized unregistered codes', async () => {
     const queries = [];
     const promoAnalysisCode = await loadModule('pages/promo/analysis-code.js', {
         fetchAnalysisCodes: async (query) => { queries.push(query); return codesResponse(); },
@@ -85,7 +85,6 @@ test('recap loads with the shared filter, default revenue sort, and shows unregi
     assert.equal(table.loading, false);
     assert.deepEqual(table.rows.map((row) => row.code), ['RESELLER01', 'UNREG26']);
     assert.equal(new Set(table.rows.map((row) => table.rowKey(row))).size, 2);
-    assert.equal(table.rawCodes(unregistered), '" unreg26 ", "UNREG26"');
     assert.match(table.format(registered.revenue, 'currency'), /^Rp\s?500\.000$/);
     assert.equal(table.format(registered.contribution_percentage, 'percent'), '23,81%');
     assert.equal(table.format(unregistered.revenue, 'currency').replace(/\s/g, ''), 'Rp0');

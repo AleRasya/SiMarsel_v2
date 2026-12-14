@@ -391,10 +391,11 @@ class PromoPageTest extends TestCase
                 'Tinjau kode',
                 'aria-label="Daftar kode transaksi belum terdaftar"',
             ], false)
-            ->assertSeeInOrder(['Cari kode belum terdaftar', 'Kode transaksi untuk ditinjau', 'Variasi kode asli', 'Kode asli', 'Didaftarkan sebagai:', 'Daftarkan', 'Tentang pemetaan transaksi'])
+            ->assertSeeInOrder(['Cari kode belum terdaftar', 'Kode transaksi untuk ditinjau', 'Daftarkan', 'Tentang pemetaan transaksi'])
             ->assertSee('aria-label="Navigasi halaman kode belum terdaftar"', false)
             ->assertSee('Transaksi dengan kode ini tetap tersimpan dan tetap dihitung dalam analisis.')
-            ->assertDontSee('Kode Promo Belum Terdaftar');
+            ->assertDontSee('Kode Promo Belum Terdaftar')
+            ->assertDontSee('Variasi kode asli');
 
         $review = str($response->getContent())->between('id="unregistered-review"', 'id="promo-list-title"');
         $this->assertStringContainsString('<ul', $review);
@@ -402,7 +403,7 @@ class PromoPageTest extends TestCase
         $this->assertStringContainsString('divide-y divide-line', $review);
         $this->assertStringContainsString("item.platform.id + ':' + item.code", $review);
         $this->assertStringContainsString('x-text="item.platform.name"', $review);
-        $this->assertStringContainsString('x-text="item.register.code"', $review);
+        $this->assertStringContainsString('x-text="item.code"', $review);
         $this->assertStringContainsString('@click="register(item)"', $review);
         $this->assertStringContainsString('item.transactions_count', $review);
         $this->assertStringContainsString('item.first_used_on', $review);
