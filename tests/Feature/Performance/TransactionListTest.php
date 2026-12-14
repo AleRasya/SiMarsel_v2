@@ -294,6 +294,23 @@ class TransactionListTest extends TestCase
         $this->assertSame(['PROMO-B'], $ids(['product_types' => [Transaction::TYPE_RENEWAL], 'promo' => 'with', 'statuses' => ['pending']]));
     }
 
+    public function test_promo_anomaly_remains_visible_but_is_not_treated_as_no_promo(): void
+    {
+        $invalid = $this->trx('INVALID', [
+            'promo_code' => [['invalid_format' => true]],
+            ...$this->statuses(MarkazTransactionStatus::Pending),
+            'paid_date' => null,
+        ]);
+        $this->trx('EMPTY', ['promo_code' => []]);
+
+        $this->assertTrue($invalid->refresh()->promo_code_anomaly);
+        $this->assertEqualsCanonicalizing(['INVALID', 'EMPTY'], array_column($this->list()->assertOk()->json('data'), 'trx_id'));
+        $this->assertSame(['EMPTY'], array_column($this->list(['promo' => 'without'])->assertOk()->json('data'), 'trx_id'));
+        $this->detail($invalid)->assertOk()
+            ->assertJsonPath('data.promo_code_anomaly', true)
+            ->assertJsonPath('data.promo_codes', []);
+    }
+
     public function test_options_list_the_values_of_filter_lainnya_in_the_main_period(): void
     {
         $this->trx('A', ['product' => 'Paket A', 'payment_method' => 'QRIS', 'product_type' => Transaction::TYPE_FIRST, 'promo_code' => '[" cpns10 "]']);

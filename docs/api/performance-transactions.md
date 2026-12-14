@@ -26,7 +26,7 @@ Parameter periode dan platform sama dengan filter global Dashboard (`docs/api/pe
 | `payment_methods[]` | metode pembayaran | Dicocokkan tanpa membedakan huruf besar/kecil dan spasi di ujung. |
 | `product_types[]` | `Perdana`, `Perpanjangan` | |
 | `promo_codes[]` | kode promo | Dicocokkan tanpa membedakan huruf besar/kecil pada `promo_code` yang tersimpan. Berlaku untuk semua status, termasuk Pending yang belum punya usage promo. |
-| `promo` | `with`, `without` | Dengan Promo / Tanpa Promo. `promo_codes[]` tidak boleh digabung dengan `without` (`422`). |
+| `promo` | `with`, `without` | Dengan Promo / Tanpa Promo. Data promo anomali tetap ada pada daftar umum dan dikecualikan saat filter promo diterapkan. `promo_codes[]` tidak boleh digabung dengan `without` (`422`). |
 | `page`, `per_page` | `per_page` 1–100, default 25 | |
 
 Semua filter bisa digabung (AND antarfilter, OR di dalam satu daftar nilai). Reset Filter Daftar di FE cukup mengirim ulang filter utama tanpa parameter lokal: `date_basis` kembali ke `created`.
@@ -110,6 +110,7 @@ Menerima filter utama dan `date_basis`. Nilainya diambil dari baris daftar dalam
     "product_type": "Perdana",
     "payment_method": "QRIS",
     "promo_codes": ["CPNS10"],
+    "promo_code_anomaly": false,
     "status": { "code": 1, "label": "Success" },
     "is_claim_coupon": false,
     "customer": { "name": "Rina", "markaz_customer_id": 501, "email": "rina@example.test", "phone": null },

@@ -39,14 +39,6 @@ class PromoCodeUsageService
 
     private function normalizeLocked(Transaction $transaction): bool
     {
-        if ($transaction->isGroupMember()) {
-            // Source rows stay available in group details; member promo values are not purchases.
-            return true;
-        }
-        if (! $transaction->isSuccessful()) {
-            return true;
-        }
-
         $codes = PromoCodePayload::codesByPosition($transaction->promo_code);
         $anomaly = PromoCodePayload::anomalyReason($codes);
 
@@ -59,6 +51,10 @@ class PromoCodeUsageService
             $this->recordAnomaly($transaction, $anomaly);
 
             return false;
+        }
+
+        if ($transaction->isGroupMember() || ! $transaction->isSuccessful()) {
+            return true;
         }
 
         if ($codes === []) {
