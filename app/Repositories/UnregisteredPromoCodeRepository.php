@@ -31,7 +31,7 @@ class UnregisteredPromoCodeRepository
             ->when($platformId !== null, fn (Builder $query) => $query->where('usages.platform_id_snapshot', $platformId))
             ->when($search !== '', fn (Builder $query) => $query->where(fn (Builder $query) => $query
                 ->whereRaw('usages.code_snapshot LIKE ? ESCAPE \'!\'', [SqlLike::contains(PromoCode::normalizeCode($search))])
-                ->orWhereRaw('usages.raw_code LIKE ? ESCAPE \'!\'', [SqlLike::contains($search)])
+                ->orWhereRaw('UPPER(usages.raw_code) LIKE ? ESCAPE \'!\'', [SqlLike::contains(PromoCode::normalizeCode($search))])
                 ->orWhereRaw('platforms.name LIKE ? ESCAPE \'!\'', [SqlLike::contains($search)])
                 ->orWhereRaw('platforms.slug LIKE ? ESCAPE \'!\'', [SqlLike::contains($search)])))
             ->groupBy('usages.platform_id_snapshot', 'usages.code_snapshot', 'platforms.slug', 'platforms.name')

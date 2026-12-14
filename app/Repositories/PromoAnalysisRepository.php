@@ -243,6 +243,6 @@ class PromoAnalysisRepository
 
         return $query->where(fn (QueryBuilder $query) => $query
             ->whereRaw('transaction_promo_codes.code_snapshot LIKE ? ESCAPE \'!\'', [SqlLike::contains(PromoCode::normalizeCode($search))])
-            ->orWhereRaw('transaction_promo_codes.raw_code LIKE ? ESCAPE \'!\'', [SqlLike::contains($search)]));
+            ->orWhereRaw('UPPER(transaction_promo_codes.raw_code) LIKE ? ESCAPE \'!\'', [SqlLike::contains(PromoCode::normalizeCode($search))]));
     }
 }

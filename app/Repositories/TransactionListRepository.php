@@ -51,7 +51,7 @@ class TransactionListRepository
             ->when($filter->productTypes !== [], fn (Builder $query) => $query->whereIn('transactions.product_type', $filter->productTypes))
             ->when($filter->promoCodes !== [] || $filter->promo !== null, fn (Builder $query) => $query->where('transactions.promo_code_anomaly', false))
             ->when($filter->promoCodes !== [], fn (Builder $query) => $query->where(
-                $this->promoEntries($query)->whereIn(DB::raw('UPPER(TRIM(promo_entries.value))'), array_map(PromoCode::normalizeCode(...), $filter->promoCodes)),
+                $this->promoEntries($query)->whereIn(DB::raw($this->normalizedPromoEntry($query)), array_map(PromoCode::normalizeCode(...), $filter->promoCodes)),
                 '>',
                 0,
             ))
@@ -202,6 +202,17 @@ class TransactionListRepository
         }
 
         return $entries->whereRaw("TRIM(promo_entries.value) <> ''");
+    }
+
+    private function normalizedPromoEntry(Builder $query): string
+    {
+        $normalized = 'UPPER(TRIM(promo_entries.value))';
+
+        if (in_array($query->getConnection()->getDriverName(), ['mysql', 'mariadb'], true)) {
+            return "CONVERT({$normalized} USING utf8mb4) COLLATE utf8mb4_bin";
+        }
+
+        return $normalized;
     }
 
     private static function escapeLike(string $value): string

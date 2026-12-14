@@ -5,9 +5,11 @@ namespace Tests\Feature\Performance;
 use App\Enums\MarkazTransactionStatus;
 use App\Models\Account;
 use App\Models\Platform;
+use App\Models\PromoSource;
 use App\Models\Role;
 use App\Models\Transaction;
 use App\Repositories\TransactionListRepository;
+use App\Services\PromoCodeService;
 use App\Services\TransactionListService;
 use App\Support\PerformanceFilter;
 use Carbon\CarbonImmutable;
@@ -337,6 +339,29 @@ class TransactionListTest extends TestCase
 
         $rows = $this->list(['promo_codes' => [$code]])->assertOk()->json('data');
         $this->assertSame(['LONG'], array_column($rows, 'trx_id'));
+    }
+
+    public function test_promo_codes_with_different_accents_keep_separate_filters_and_attribution(): void
+    {
+        $sourceA = PromoSource::factory()->create();
+        $sourceB = PromoSource::factory()->create();
+        $service = app(PromoCodeService::class);
+        $plain = $service->create($this->platformA->id, 'CAFE', sourceId: $sourceA->id);
+        $accented = $service->create($this->platformA->id, 'CAFÉ', sourceId: $sourceB->id);
+        $first = $this->trx('PLAIN', ['promo_code' => ['CAFE']]);
+        $second = $this->trx('ACCENTED', ['promo_code' => ['CAFÉ']]);
+
+        $this->assertSame($plain->id, $first->promoCodeUsages()->sole()->promo_code_id);
+        $this->assertSame($accented->id, $second->promoCodeUsages()->sole()->promo_code_id);
+        $this->assertSame($sourceA->id, $first->promoCodeUsages()->sole()->source_id_snapshot);
+        $this->assertSame($sourceB->id, $second->promoCodeUsages()->sole()->source_id_snapshot);
+        $this->assertSame(['PLAIN'], array_column($this->list(['promo_codes' => [' cafe ']])->assertOk()->json('data'), 'trx_id'));
+        $this->assertSame(['ACCENTED'], array_column($this->list(['promo_codes' => ['CAFÉ']])->assertOk()->json('data'), 'trx_id'));
+
+        $rows = $this->actingAs($this->manager)
+            ->getJson('/api/promo-analysis/codes?year=2026&month=11')->assertOk()->json('data');
+        $this->assertEqualsCanonicalizing(['CAFE', 'CAFÉ'], array_column($rows, 'code'));
+        $this->assertSame([1, 1], array_column($rows, 'usages'));
     }
 
     public function test_a_preset_uses_the_resolved_main_period(): void
