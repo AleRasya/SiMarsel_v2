@@ -131,16 +131,20 @@ class TransactionListTest extends TestCase
 
     public function test_ac04_one_row_per_group_and_the_detail_shows_members_and_the_claim_flag(): void
     {
-        $buyer = $this->trx('GRP-1', ['markaz_transaction_id' => 5001, 'nominal' => 300000, 'net_nominal' => 300000]);
+        $buyer = $this->trx('GRP-1', ['markaz_transaction_id' => 5001, 'markaz_ref_id' => 5001, 'promo_code' => ['HEMAT'], 'nominal' => 300000, 'net_nominal' => 300000]);
         $this->trx('GRP-1-M1', ['markaz_transaction_id' => 5002, 'markaz_ref_id' => 5001, 'customer_name' => 'Anggota 1']);
         $this->trx('GRP-1-M2', ['markaz_transaction_id' => 5003, 'markaz_ref_id' => 5001, 'customer_name' => 'Anggota 2']);
         $claim = $this->trx('CLAIM-1', ['markaz_transaction_id' => 5004, 'is_claim_coupon' => true, 'nominal' => 0, 'net_nominal' => 0]);
         // A member on another platform with the same Markaz reference is not part of this group.
         $this->trx('B-M', ['markaz_transaction_id' => 6001, 'markaz_ref_id' => 5001], $this->platformB);
+        $single = $this->trx('SINGLE', ['markaz_transaction_id' => 5005, 'markaz_ref_id' => 5005, 'promo_code' => ['HEMAT']]);
+        $promoRows = $this->list(['promo_codes' => ['HEMAT']])->assertOk()->json('data');
+        $this->assertEqualsCanonicalizing(['GRP-1', 'SINGLE'], array_column($promoRows, 'trx_id'));
+        $this->detail($single)->assertOk()->assertJsonPath('data.group.role', null)->assertJsonCount(0, 'data.group.members');
 
         $rows = $this->list(['platforms' => ['app-a']])->assertOk()->json('data');
 
-        $this->assertEqualsCanonicalizing(['GRP-1', 'CLAIM-1'], array_column($rows, 'trx_id'));
+        $this->assertEqualsCanonicalizing(['GRP-1', 'CLAIM-1', 'SINGLE'], array_column($rows, 'trx_id'));
         $this->assertSame(2, collect($rows)->firstWhere('trx_id', 'GRP-1')['group_member_count']);
 
         $group = $this->detail($buyer)->assertOk();

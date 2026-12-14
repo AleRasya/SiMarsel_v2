@@ -34,7 +34,8 @@ class TransactionListRepository
                 ->from('transactions as members')
                 ->selectRaw('COUNT(*)')
                 ->whereColumn('members.platform_id', 'transactions.platform_id')
-                ->whereColumn('members.markaz_ref_id', 'transactions.markaz_transaction_id'), 'group_member_count')
+                ->whereColumn('members.markaz_ref_id', 'transactions.markaz_transaction_id')
+                ->whereColumn('members.id', '!=', 'transactions.id'), 'group_member_count')
             ->when($filter->search !== null, fn (Builder $query) => $this->search($query, $filter->search))
             ->when($filter->filtersStatus(), fn (Builder $query) => $query->where(fn (Builder $status) => $status
                 ->when($filter->statuses !== [], fn (Builder $known) => $known->whereRaw(
@@ -113,6 +114,7 @@ class TransactionListRepository
         return Transaction::query()
             ->where('platform_id', $buyer->platform_id)
             ->where('markaz_ref_id', $buyer->markaz_transaction_id)
+            ->whereKeyNot($buyer->id)
             ->orderBy('markaz_transaction_id');
     }
 
@@ -138,7 +140,7 @@ class TransactionListRepository
 
         return Transaction::query()
             ->whereIn('transactions.platform_id', $filter->platformIds)
-            ->whereNull('transactions.markaz_ref_id')
+            ->buyerRows()
             ->whereNotNull('transactions.markaz_transaction_id')
             ->whereNotNull('transactions.markaz_created_at')
             ->where(function (Builder $period) use ($filter, $paid) {

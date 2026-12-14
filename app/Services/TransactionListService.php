@@ -91,7 +91,7 @@ class TransactionListService
     public function detail(Transaction $transaction, bool $withContact): array
     {
         $transaction->loadMissing('platform:id,slug,name');
-        $isMember = $transaction->markaz_ref_id !== null;
+        $isMember = $transaction->isGroupMember();
         $buyer = $isMember ? $this->transactionList->groupBuyer($transaction) : null;
         $members = $isMember ? collect() : $this->transactionList->groupMembers($transaction)->get();
 
