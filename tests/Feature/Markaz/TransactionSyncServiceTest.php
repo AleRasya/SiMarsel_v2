@@ -212,6 +212,32 @@ class TransactionSyncServiceTest extends TestCase
         $this->assertDatabaseCount('transaction_promo_codes', 0);
     }
 
+    public function test_json_promo_objects_preserve_existing_usage_until_a_real_empty_list_arrives(): void
+    {
+        Http::fakeSequence()
+            ->push($this->page([$this->row(1, ['promo_codes' => ['HEMAT']])]))
+            ->push($this->page([
+                $this->row(1, ['promo_codes' => (object) []]),
+                $this->row(2, ['promo_codes' => (object) ['0' => 'HEMAT']]),
+            ], 2))
+            ->push($this->page([$this->row(1, ['promo_codes' => []])]));
+
+        $this->sync();
+        $transaction = Transaction::sole();
+        $usageId = $transaction->promoCodeUsages()->sole()->id;
+
+        $this->sync();
+        $this->assertTrue($transaction->refresh()->promo_code_anomaly);
+        $this->assertSame($usageId, $transaction->promoCodeUsages()->sole()->id);
+        $this->assertTrue(Transaction::where('markaz_transaction_id', 2)->sole()->promo_code_anomaly);
+        $this->assertDatabaseCount('transaction_promo_codes', 1);
+
+        $this->sync();
+        $this->assertFalse($transaction->refresh()->promo_code_anomaly);
+        $this->assertSame([], $transaction->promo_code);
+        $this->assertDatabaseCount('transaction_promo_codes', 0);
+    }
+
     public function test_fallback_raw_json_preserves_blank_first_position_and_anomalies(): void
     {
         $row = $this->row(1, ['promo_code' => '["", "res"]']);
