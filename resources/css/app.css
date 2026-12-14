@@ -12,10 +12,17 @@
     --color-primary: #059669;
     --color-primary-hover: #047857;
     --color-primary-soft: #ecfdf5;
-    --color-canvas: #f7f7f4;
-    --color-surface: #ffffff;
-    --color-soft: #f2f4f6;
-    --color-line: #e3e6ea;
+    --color-sidebar: #f0f4f8;
+    --color-sidebar-line: #e2e7ec;
+    --color-sidebar-text: #17212b;
+    --color-sidebar-muted: #556270;
+    --color-sidebar-accent: #3d5a80;
+    --color-sidebar-accent-text: #ffffff;
+    --color-sidebar-soft: #e8eef5;
+    --color-canvas: #ffffff;
+    --color-surface: #f0f4f8;
+    --color-soft: #e8eef5;
+    --color-line: #dbe2ea;
     --color-ink: #1e293b;
     --color-muted: #5f6b7a;
     --color-label: #6b7685;
@@ -43,6 +50,73 @@
 
 [x-cloak] {
     display: none !important;
+}
+
+html[data-ck-theme="dark"] {
+    --color-sidebar: #18212b;
+    --color-sidebar-line: #26303a;
+    --color-sidebar-text: #e8edf2;
+    --color-sidebar-muted: #9aa6b2;
+    --color-sidebar-accent: #8fb0d6;
+    --color-sidebar-accent-text: #151b22;
+    --color-sidebar-soft: #1e2a38;
+}
+
+/* App-wide dark theme: pages are built on these tokens, so overriding them is enough. */
+html[data-ck-theme="dark"] {
+    color-scheme: dark;
+    --color-canvas: #0f141a;
+    --color-surface: #18212b;
+    --color-soft: #1e2a38;
+    --color-line: #26303a;
+    --color-ink: #e8edf2;
+    --color-muted: #9aa6b2;
+    --color-label: #94a3b8;
+    --color-primary-soft: #0d2b22;
+    --color-navy: #5b8bd0;
+    --color-slate-50: #1b2531;
+    --color-red-800: #fecaca;
+    --color-amber-900: #fde68a;
+
+    --color-slate-100: #1e2a38;
+    --color-slate-200: #26303a;
+    --color-slate-300: #334155;
+    --color-slate-700: #cbd5e1;
+    --color-red-50: #35191f;
+    --color-red-200: #6b2b35;
+    --color-red-600: #f87171;
+    --color-red-700: #fca5a5;
+    --color-emerald-50: #0f2b22;
+    --color-emerald-100: #123a2c;
+    --color-emerald-200: #1f5a45;
+    --color-emerald-700: #6ee7b7;
+    --color-amber-50: #2e2410;
+    --color-amber-100: #3d2f12;
+    --color-amber-200: #6b5220;
+    --color-amber-700: #fcd34d;
+    --color-amber-800: #fde68a;
+    --color-sky-50: #10273a;
+    --color-sky-700: #7dd3fc;
+}
+
+@layer utilities {
+    /* Card-shaped white boxes follow the surface color; white stays on the page and small controls. */
+    .bg-white:where(.rounded-panel, .rounded-xl, .rounded-2xl) {
+        background-color: var(--color-surface);
+    }
+
+    :where(html[data-ck-theme="dark"]) .bg-white {
+        background-color: var(--color-surface);
+    }
+
+    :where(html[data-ck-theme="dark"]) :is(.text-primary, .text-primary-hover) {
+        color: #6ee7b7;
+    }
+
+    /* shortcut: chart colors are hardcoded in JS, so dark mode inverts the canvas; give charts real dark colors if it looks off. */
+    :where(html[data-ck-theme="dark"]) canvas {
+        filter: invert(0.9) hue-rotate(180deg);
+    }
 }
 
 [data-ck-theme="dark"] {
