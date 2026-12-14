@@ -297,8 +297,27 @@ class TransactionSyncServiceTest extends TestCase
             [['status' => 5]], [['effective_status' => 'unknown']], [['is_claim_coupon' => null]],
             [['paid_date' => '2026-02-30 10:00:00']], [['created_at' => '2026-11-22 12:00:00']],
             [['net_nominal' => null]], [['nominal' => '100.123']], [['customer_id' => -1]],
-            [['promo_codes' => [str_repeat('A', 256)]]],
         ];
+    }
+
+    public function test_malformed_promo_does_not_prevent_other_transactions_from_syncing(): void
+    {
+        Http::fakeSequence()->push($this->page([
+            $this->row(1, ['promo_codes' => ['code' => 'HEMAT'], 'status' => 0]),
+            $this->row(2, ['promo_codes' => ['HEMAT'], 'promo_code' => ['ignored']]),
+            $this->row(3, ['promo_codes' => [str_repeat('A', 256)]]),
+        ], 3))->push($this->page([$this->row(1, ['promo_codes' => ['HEMAT']])]));
+
+        $this->sync();
+        $rows = Transaction::query()->orderBy('markaz_transaction_id')->get();
+        $this->assertSame([true, false, true], $rows->pluck('promo_code_anomaly')->all());
+        $this->assertSame(['HEMAT'], $rows[1]->promo_code);
+        $this->assertDatabaseCount('transaction_promo_codes', 1);
+        $this->assertSame('success', SyncLog::sole()->status);
+
+        $this->sync();
+        $this->assertFalse($rows[0]->refresh()->promo_code_anomaly);
+        $this->assertSame('HEMAT', $rows[0]->promoCodeUsages()->sole()->code_snapshot);
     }
 
     public function test_invalid_unit_parameters_do_not_leave_running_logs(): void

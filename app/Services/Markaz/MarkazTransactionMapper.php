@@ -30,7 +30,6 @@ class MarkazTransactionMapper
             'status' => ['nullable', 'integer', 'between:0,4'],
             'effective_status' => ['nullable', 'integer', 'between:0,4'],
             'is_claim_coupon' => ['required', 'boolean'],
-            'promo_code' => ['nullable', 'string'],
             'product_type' => ['nullable', 'in:'.Transaction::TYPE_FIRST.','.Transaction::TYPE_RENEWAL],
         ];
 
@@ -96,7 +95,7 @@ class MarkazTransactionMapper
         if (array_key_exists('promo_codes', $row)) {
             $codes = $row['promo_codes'];
             if (! is_array($codes) || ! array_is_list($codes)) {
-                throw new InvalidMarkazTransactionException('invalid_promo_codes');
+                return [['invalid_format' => true]];
             }
         } else {
             if (! array_key_exists('promo_code', $row)) {
@@ -104,6 +103,9 @@ class MarkazTransactionMapper
             }
 
             $raw = $row['promo_code'];
+            if ($raw !== null && ! is_string($raw)) {
+                return [['invalid_format' => true]];
+            }
             if ($raw === null || trim($raw) === '') {
                 return [];
             }
@@ -116,7 +118,7 @@ class MarkazTransactionMapper
             if ($codes === null) {
                 return [];
             }
-            if (! is_array($codes) || ! array_is_list($codes)) {
+            if (! is_array($codes) || ! array_is_list($codes) || str_starts_with(ltrim($raw), '{')) {
                 return [['invalid_format' => true]];
             }
             if (json_last_error() !== JSON_ERROR_NONE && in_array(substr(ltrim($raw), 0, 1), ['[', '{'], true)) {
@@ -129,7 +131,7 @@ class MarkazTransactionMapper
                 return [['invalid_format' => true]];
             }
             if (is_string($code) && mb_strlen($code) > 255) {
-                throw new InvalidMarkazTransactionException('promo_code_too_long');
+                return [['invalid_format' => true]];
             }
         }
 
@@ -140,7 +142,11 @@ class MarkazTransactionMapper
 
         $normalized = array_fill(0, array_key_last($positions), null);
         foreach ($positions as $position => $code) {
-            $normalized[$position - 1] = PromoCode::normalizeCode($code);
+            $normalizedCode = PromoCode::normalizeCode($code);
+            if (mb_strlen($normalizedCode) > 255) {
+                return [['invalid_format' => true]];
+            }
+            $normalized[$position - 1] = $normalizedCode;
         }
 
         return $normalized;
