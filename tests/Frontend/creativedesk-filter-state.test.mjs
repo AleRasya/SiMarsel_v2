@@ -173,7 +173,7 @@ test('extractValidationErrors maps backend 422 responses for date and App fields
     );
     assert.deepEqual(
         plain(state.extractValidationErrors({ kind: 'validation', fields: { date_to: 'Tanggal akhir tidak boleh sebelum tanggal mulai.' } })),
-        { period: 'Tanggal akhir tidak valid.', app: null },
+        { period: 'Tanggal akhir tidak boleh sebelum tanggal mulai.', app: null },
     );
     assert.deepEqual(
         plain(state.extractValidationErrors({ kind: 'validation', fields: { 'apps.0': 'Apps tidak ditemukan.' } })),

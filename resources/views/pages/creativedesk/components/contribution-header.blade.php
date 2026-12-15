@@ -8,7 +8,7 @@
             <span class="shrink-0">{{ $label }}</span>
             <select
                 data-contribution-{{ $field }}
-                class="h-9 min-w-0 flex-1 rounded-lg border border-tile-line px-2.5 text-[13px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 sm:w-44 sm:flex-none"
+                class="h-11 min-w-0 flex-1 rounded-lg border border-tile-line px-2.5 text-[13px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 sm:h-9 sm:w-44 sm:flex-none"
                 :class="darkMode
                     ? 'bg-[#18212B] text-[#E8EDF2] focus-visible:outline-[#8FB0D6]'
                     : 'bg-white text-[#17212B] focus-visible:outline-[#3D5A80]'"

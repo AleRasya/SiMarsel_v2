@@ -203,7 +203,8 @@ export function createCreativeDeskDashboard(today) {
         selectApp(value) {
             this.appError = null;
             this.app = value;
-            this.close();
+            // Return focus to the trigger so keyboard users stay in place.
+            this.close(true);
         },
 
         get periodLabel() {
@@ -251,6 +252,19 @@ export function createCreativeDeskDashboard(today) {
 
         inRange(date) {
             return date >= this.from && date <= this.to;
+        },
+
+        // Up and down arrows walk the Apps options, opening the list first when it is closed.
+        moveOption(step) {
+            const wasOpen = this.open === 'apps';
+            this.open = 'apps';
+
+            this.$nextTick(() => {
+                const items = [...this.$refs.appsList.querySelectorAll('[role="option"]')];
+                const index = wasOpen ? items.indexOf(document.activeElement) : -1;
+                const next = index < 0 ? (step > 0 ? 0 : items.length - 1) : (index + step + items.length) % items.length;
+                items[next]?.focus();
+            });
         },
 
         toggle(name) {

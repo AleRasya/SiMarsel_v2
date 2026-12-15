@@ -64,27 +64,27 @@
     <template x-if="individual.length > 0">
         <div>
             {{-- Desktop table --}}
-            <div class="hidden overflow-x-auto sm:block">
-                <table class="w-full min-w-[46rem] text-sm">
+            <div class="hidden overflow-x-auto md:block">
+                <table class="w-full min-w-[40rem] text-sm">
                     <thead class="border-b border-tile-line text-xs" :class="darkMode ? 'bg-[#243041] text-[#9AA6B2]' : 'bg-[#FBFDFF] text-[#556270]'">
                         <tr>
-                            <th scope="col" class="px-5 py-3 text-left font-semibold">Staff</th>
-                            <th scope="col" class="px-3 py-3 text-left font-semibold">Divisi &amp; Jenis KPI</th>
-                            <th scope="col" class="px-3 py-3 text-right font-semibold">Target</th>
-                            <th scope="col" class="px-3 py-3 text-right font-semibold">Realisasi</th>
-                            <th scope="col" class="px-3 py-3 text-left font-semibold">Capaian (%)</th>
-                            <th scope="col" class="px-3 py-3 text-right font-semibold">Selisih</th>
-                            <th scope="col" class="px-5 py-3 text-right font-semibold">Sisa</th>
+                            <th scope="col" class="px-3 py-3 lg:px-5 text-left font-semibold">Staff</th>
+                            <th scope="col" class="px-2 py-3 lg:px-3 text-left font-semibold">Divisi &amp; Jenis KPI</th>
+                            <th scope="col" class="px-2 py-3 lg:px-3 text-right font-semibold">Target</th>
+                            <th scope="col" class="px-2 py-3 lg:px-3 text-right font-semibold">Realisasi</th>
+                            <th scope="col" class="px-2 py-3 lg:px-3 text-left font-semibold">Capaian (%)</th>
+                            <th scope="col" class="px-2 py-3 lg:px-3 text-right font-semibold">Selisih</th>
+                            <th scope="col" class="px-3 py-3 lg:px-5 text-right font-semibold">Sisa</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-tile-line">
                         <template x-for="row in individual" :key="row.key">
                             <tr :class="darkMode ? 'text-[#E8EDF2]' : 'text-[#17212B]'">
-                                <th scope="row" class="px-5 py-3 text-left font-bold" :class="!row.is_active && (darkMode ? 'font-semibold text-[#9AA6B2]' : 'font-semibold text-[#556270]')">
+                                <th scope="row" class="px-3 py-3 lg:px-5 text-left font-bold" :class="!row.is_active && (darkMode ? 'font-semibold text-[#9AA6B2]' : 'font-semibold text-[#556270]')">
                                     <span x-text="row.fullname"></span>
                                     <span x-show="!row.is_active" class="font-normal"> · Nonaktif</span>
                                 </th>
-                                <td class="px-3 py-3">
+                                <td class="px-2 py-3 lg:px-3">
                                     <span :class="!row.division && (darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]')" x-text="row.division?.name ?? 'Tanpa divisi'"></span>
                                     <span
                                         x-show="row.kpi_type"
@@ -93,13 +93,13 @@
                                         x-text="row.kpi_type"
                                     ></span>
                                 </td>
-                                <td class="px-3 py-3 text-right tabular-nums" :class="row.target === null && (darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]')" x-text="row.target ?? 'Belum diatur'"></td>
-                                <td class="px-3 py-3 text-right font-bold tabular-nums" :class="row.realization === null && (darkMode ? 'font-normal text-[#9AA6B2]' : 'font-normal text-[#556270]')" x-text="row.realization ?? 'Belum tersedia'"></td>
-                                <td class="px-3 py-3">
+                                <td class="px-2 py-3 lg:px-3 text-right tabular-nums" :class="row.target === null && (darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]')" x-text="row.target ?? 'Belum diatur'"></td>
+                                <td class="px-2 py-3 lg:px-3 text-right font-bold tabular-nums" :class="row.realization === null && (darkMode ? 'font-normal text-[#9AA6B2]' : 'font-normal text-[#556270]')" x-text="row.realization ?? 'Belum tersedia'"></td>
+                                <td class="px-2 py-3 lg:px-3">
                                     <div class="flex items-center gap-3">
                                         <span
                                             x-show="typeof row.achievement === 'number' && !reached(row.achievement)"
-                                            class="h-1.5 w-24 rounded-full"
+                                            class="h-1.5 w-12 rounded-full lg:w-24"
                                             :class="darkMode ? 'bg-[#243041]' : 'bg-[#FBFDFF]'"
                                             aria-hidden="true"
                                         >
@@ -122,13 +122,13 @@
                                     </div>
                                 </td>
                                 <td
-                                    class="px-3 py-3 text-right tabular-nums"
+                                    class="px-2 py-3 lg:px-3 text-right tabular-nums"
                                     :class="(row.difference ?? 0) > 0
                                         ? (darkMode ? 'font-bold text-emerald-400' : 'font-bold text-emerald-600')
                                         : (darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]')"
                                     x-text="formatSigned(row.difference) ?? '—'"
                                 ></td>
-                                <td class="px-5 py-3 text-right tabular-nums" x-text="row.remaining ?? '—'"></td>
+                                <td class="px-3 py-3 lg:px-5 text-right tabular-nums" x-text="row.remaining ?? '—'"></td>
                             </tr>
                         </template>
                     </tbody>
@@ -136,7 +136,7 @@
             </div>
 
             {{-- Mobile compact list --}}
-            <ul class="divide-y divide-tile-line sm:hidden">
+            <ul class="divide-y divide-tile-line md:hidden">
                 <template x-for="row in individual" :key="row.key">
                     <li class="px-4 py-3">
                         <div class="flex items-center justify-between gap-3">

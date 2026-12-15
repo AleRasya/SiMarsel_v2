@@ -94,7 +94,8 @@ export function extractValidationErrors(error) {
     if ('date_from' in fields) {
         period = DATE_FROM_INVALID_MESSAGE;
     } else if ('date_to' in fields) {
-        period = DATE_TO_INVALID_MESSAGE;
+        // A reversed range keeps the backend message because it names the cause.
+        period = String(fields.date_to).includes('sebelum tanggal mulai') ? fields.date_to : DATE_TO_INVALID_MESSAGE;
     } else if ('month' in fields || 'filter' in fields) {
         period = PERIOD_INVALID_MESSAGE;
     }

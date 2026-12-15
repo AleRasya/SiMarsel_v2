@@ -5,14 +5,14 @@
 @endphp
 
 <div
-    class="space-y-2.5 rounded-xl border border-tile-line p-3 sm:px-4"
+    class="relative space-y-2.5 rounded-xl border border-tile-line p-3 sm:px-4"
     :class="darkMode ? 'bg-[#18212B]' : 'bg-[#F0F4F8]'"
 >
-    <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <div class="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
         <div
             role="radiogroup"
             aria-label="Tipe konten"
-            class="flex overflow-x-auto rounded-full border border-tile-line p-1 sm:inline-flex"
+            class="flex overflow-x-auto rounded-full border border-tile-line p-1 sm:inline-flex sm:self-start"
             :class="darkMode ? 'bg-[#151B22]' : 'bg-white'"
             @keydown.right.prevent="moveType(1, $event)"
             @keydown.left.prevent="moveType(-1, $event)"
@@ -24,7 +24,7 @@
                     :data-type="item.value"
                     :aria-checked="type === item.value"
                     :tabindex="type === item.value ? 0 : -1"
-                    class="h-11 flex-auto shrink-0 rounded-full px-2 text-sm sm:px-4 font-semibold whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 sm:h-9 sm:flex-none"
+                    class="h-11 flex-auto shrink-0 rounded-full px-2 text-sm sm:px-4 font-semibold max-[359px]:px-1 max-[359px]:text-xs whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 sm:h-9 sm:flex-none"
                     :class="type === item.value
                         ? (darkMode ? 'bg-[#8FB0D6] text-[#151B22] focus-visible:outline-[#8FB0D6]' : 'bg-[#3D5A80] text-white focus-visible:outline-[#3D5A80]')
                         : (darkMode ? 'text-[#9AA6B2] hover:text-[#E8EDF2] focus-visible:outline-[#8FB0D6]' : 'text-[#556270] hover:text-[#17212B] focus-visible:outline-[#3D5A80]')"
@@ -36,7 +36,13 @@
 
         <div class="flex flex-wrap items-center gap-1.5 sm:gap-2" @keydown.escape="close(true)">
             {{-- Apps --}}
-            <div class="relative" @click.outside="open === 'apps' && close()">
+            <div
+                class="relative"
+                @click.outside="open === 'apps' && close()"
+                @focusout="$event.relatedTarget && !$el.contains($event.relatedTarget) && open === 'apps' && close()"
+                @keydown.down.prevent="moveOption(1)"
+                @keydown.up.prevent="moveOption(-1)"
+            >
                 <button
                     type="button"
                     x-ref="appsTrigger"
@@ -55,11 +61,12 @@
 
                 <div
                     id="filter-apps-list"
+                    x-ref="appsList"
                     x-show="open === 'apps'"
                     x-cloak
                     role="listbox"
                     aria-label="Apps"
-                    class="absolute left-0 z-20 mt-2 max-h-80 w-56 overflow-y-auto rounded-xl border border-tile-line p-1.5 shadow-lg sm:right-0 sm:left-auto"
+                    class="absolute left-0 z-20 mt-2 max-h-80 w-56 overflow-y-auto rounded-xl border border-tile-line p-1.5 shadow-lg xl:right-0 xl:left-auto"
                     :class="darkMode ? 'bg-[#151B22]' : 'bg-white'"
                 >
                     <div x-show="optionsError" class="px-3 py-2 text-xs" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'" role="status">
@@ -100,10 +107,15 @@
                 </div>
             </div>
 
-            <span class="h-6 w-px bg-tile-line" aria-hidden="true"></span>
+            <span class="hidden h-6 w-px bg-tile-line sm:block" aria-hidden="true"></span>
 
             {{-- Periode --}}
-            <div class="relative" @click.outside="open === 'period' && close()">
+            {{-- Below xl the panel is positioned against the filter card, so it cannot leave the screen. --}}
+            <div
+                class="xl:relative"
+                @click.outside="open === 'period' && close()"
+                @focusout="$event.relatedTarget && !$el.contains($event.relatedTarget) && open === 'period' && close()"
+            >
                 <button
                     type="button"
                     x-ref="periodTrigger"
@@ -134,7 +146,7 @@
                     x-cloak
                     role="dialog"
                     aria-label="Pilih periode"
-                    class="absolute right-0 z-20 mt-2 w-[min(calc(100vw-2rem),27rem)] rounded-xl border border-tile-line shadow-lg"
+                    class="absolute inset-x-0 z-20 mt-2 rounded-xl border border-tile-line shadow-lg sm:left-auto sm:w-[27rem]"
                     :class="darkMode ? 'bg-[#151B22]' : 'bg-white'"
                 >
                     <div class="grid sm:grid-cols-[9rem_1fr]">
