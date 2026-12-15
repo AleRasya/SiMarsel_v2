@@ -9,7 +9,7 @@
             <li :data-deadline-category="category.key">
                 <a
                     class="block rounded-xl border border-tile-line px-4 py-3 transition-colors"
-                    :class="(darkMode ? 'bg-[#18212B]' : 'bg-[#F0F4F8]') + (linkTo(category) ? (darkMode ? ' hover:border-[#8FB0D6] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8FB0D6]' : ' hover:border-[#3D5A80] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3D5A80]') : '')"
+                    :class="(darkMode ? 'bg-[#243041]' : 'bg-[#FBFDFF]') + (linkTo(category) ? (darkMode ? ' hover:border-[#8FB0D6] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8FB0D6]' : ' hover:border-[#3D5A80] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3D5A80]') : '')"
                     :href="linkTo(category)"
                     :aria-label="linkTo(category) && `${labelOf(category)}: ${category.count} konten, buka di Worksheet`"
                 >

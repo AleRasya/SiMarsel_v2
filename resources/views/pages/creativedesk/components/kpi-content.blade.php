@@ -11,7 +11,7 @@
 
     <template x-if="calendar">
         <dl class="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <div class="rounded-xl border border-tile-line px-4 py-3" :class="darkMode ? 'bg-[#18212B]' : 'bg-[#F0F4F8]'">
+            <div class="rounded-xl border border-tile-line px-4 py-3" :class="darkMode ? 'bg-[#243041]' : 'bg-[#FBFDFF]'">
                 <dt class="text-xs" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">Target kalender</dt>
                 <dd
                     class="mt-1 text-xl font-bold tabular-nums"
@@ -22,7 +22,7 @@
                 ></dd>
             </div>
 
-            <div class="rounded-xl border border-tile-line px-4 py-3" :class="darkMode ? 'bg-[#18212B]' : 'bg-[#F0F4F8]'">
+            <div class="rounded-xl border border-tile-line px-4 py-3" :class="darkMode ? 'bg-[#243041]' : 'bg-[#FBFDFF]'">
                 <dt class="text-xs" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">Realisasi</dt>
                 <dd
                     class="mt-1 text-xl font-bold tabular-nums"
@@ -33,7 +33,7 @@
                 ></dd>
             </div>
 
-            <div class="rounded-xl border border-tile-line px-4 py-3" :class="darkMode ? 'bg-[#18212B]' : 'bg-[#F0F4F8]'">
+            <div class="rounded-xl border border-tile-line px-4 py-3" :class="darkMode ? 'bg-[#243041]' : 'bg-[#FBFDFF]'">
                 <dt class="text-xs" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">Capaian</dt>
                 <dd
                     class="mt-1 text-xl font-bold tabular-nums"
@@ -46,7 +46,7 @@
                 ></dd>
             </div>
 
-            <div class="rounded-xl border border-tile-line px-4 py-3" :class="darkMode ? 'bg-[#18212B]' : 'bg-[#F0F4F8]'">
+            <div class="rounded-xl border border-tile-line px-4 py-3" :class="darkMode ? 'bg-[#243041]' : 'bg-[#FBFDFF]'">
                 <dt class="text-xs" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">Selisih / Sisa</dt>
                 <dd class="mt-1 text-base font-bold tabular-nums" :class="darkMode ? 'text-[#E8EDF2]' : 'text-[#17212B]'">
                     {{-- Same wording as the Target & capaian panel when neither value exists. --}}

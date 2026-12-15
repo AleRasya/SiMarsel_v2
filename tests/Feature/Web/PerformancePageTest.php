@@ -415,6 +415,14 @@ class PerformancePageTest extends TestCase
             ->assertSee('@click="retry()"', false);
     }
 
+    public function test_theme_toggle_is_in_the_sidebar_outside_creative_desk(): void
+    {
+        $this->actingAs($this->employee)
+            ->get('/dashboard')
+            ->assertOk()
+            ->assertSeeInOrder(['id="sidebar"', 'data-theme-toggle', '</aside>'], false);
+    }
+
     public function test_sidebar_links_performance_page_and_marks_it_active(): void
     {
         $this->actingAs($this->employee)

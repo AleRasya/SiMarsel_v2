@@ -12,7 +12,7 @@
     {{-- Desktop table --}}
     <div class="hidden overflow-x-auto sm:block">
         <table class="w-full min-w-[40rem] text-sm">
-            <thead class="border-b border-tile-line text-xs" :class="darkMode ? 'bg-[#18212B] text-[#9AA6B2]' : 'bg-[#F0F4F8] text-[#556270]'">
+            <thead class="border-b border-tile-line text-xs" :class="darkMode ? 'bg-[#243041] text-[#9AA6B2]' : 'bg-[#FBFDFF] text-[#556270]'">
                 <tr>
                     <th scope="col" class="px-5 py-3 text-left font-semibold">PIC Produksi</th>
                     <th scope="col" class="px-3 py-3 text-left font-semibold">Divisi</th>
@@ -35,7 +35,7 @@
                             <td class="{{ $pad }} py-3" data-metric="{{ $metric }}" :data-account-id="row.accountId" :data-division-id="row.division?.id">
                                 <div class="flex items-center gap-3">
                                     <span class="w-10 text-right font-bold tabular-nums" :class="row.{{ $prop }} === 0 && (darkMode ? 'font-normal text-[#9AA6B2]' : 'font-normal text-[#556270]')" x-text="formatCount(row.{{ $prop }})"></span>
-                                    <span class="h-1.5 w-24 rounded-full" :class="darkMode ? 'bg-[#18212B]' : 'bg-[#F0F4F8]'" aria-hidden="true">
+                                    <span class="h-1.5 w-24 rounded-full" :class="darkMode ? 'bg-[#243041]' : 'bg-[#FBFDFF]'" aria-hidden="true">
                                         <span class="block h-1.5 rounded-full" :class="darkMode ? 'bg-[#8FB0D6]' : 'bg-[#3D5A80]'" :style="`width: ${barWidth(row.{{ $prop }}, {{ $max }})}%`"></span>
                                     </span>
                                 </div>

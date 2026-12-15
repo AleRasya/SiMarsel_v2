@@ -9,19 +9,26 @@
 
     --color-navy: #0f2340;
     --color-navy-line: #1f3557;
-    --color-primary: #059669;
-    --color-primary-hover: #047857;
-    --color-primary-soft: #ecfdf5;
-    --color-canvas: #f7f7f4;
-    --color-surface: #ffffff;
-    --color-soft: #f2f4f6;
-    --color-line: #e3e6ea;
+    --color-primary: #3d5a80;
+    --color-primary-hover: #2f4766;
+    --color-primary-soft: #e8eef5;
+    --color-sidebar: #f0f4f8;
+    --color-sidebar-line: #e2e7ec;
+    --color-sidebar-text: #17212b;
+    --color-sidebar-muted: #556270;
+    --color-sidebar-accent: #3d5a80;
+    --color-sidebar-accent-text: #ffffff;
+    --color-sidebar-soft: #e8eef5;
+    --color-canvas: #ffffff;
+    --color-surface: #f0f4f8;
+    --color-soft: #d9e3ee;
+    --color-line: #aebdd0;
     --color-ink: #1e293b;
     --color-muted: #5f6b7a;
-    --color-label: #6b7685;
+    --color-label: #55616f;
 
     --color-tile: #eef2f6;
-    --color-tile-line: #cbd5e1;
+    --color-tile-line: #aebdd0;
     --color-tile-label: #556275;
     --color-tile-sub: #5f6b7a;
     --color-field: #f8fafc;
@@ -45,9 +52,128 @@
     display: none !important;
 }
 
+html[data-ck-theme="dark"] {
+    --color-sidebar: #18212b;
+    --color-sidebar-line: #26303a;
+    --color-sidebar-text: #e8edf2;
+    --color-sidebar-muted: #9aa6b2;
+    --color-sidebar-accent: #8fb0d6;
+    --color-sidebar-accent-text: #151b22;
+    --color-sidebar-soft: #1e2a38;
+}
+
+/* App-wide dark theme: pages are built on these tokens, so overriding them is enough. */
+html[data-ck-theme="dark"] {
+    color-scheme: dark;
+    --color-canvas: #0f141a;
+    --color-surface: #18212b;
+    --color-soft: #0e141b;
+    --color-line: #4d627b;
+    --color-ink: #e8edf2;
+    --color-muted: #9aa6b2;
+    --color-label: #94a3b8;
+    --color-primary: #4a6f9f;
+    --color-primary-hover: #3d5f8c;
+    --color-primary-soft: #1e2a38;
+    --color-navy: #5b8bd0;
+    --color-slate-50: #1b2531;
+    --color-red-800: #fecaca;
+    --color-amber-900: #fde68a;
+
+    --color-slate-100: #1e2a38;
+    --color-slate-200: #26303a;
+    --color-slate-300: #334155;
+    --color-slate-700: #cbd5e1;
+    --color-red-50: #35191f;
+    --color-red-200: #6b2b35;
+    --color-red-600: #f87171;
+    --color-red-700: #fca5a5;
+    --color-emerald-50: #0f2b22;
+    --color-emerald-100: #123a2c;
+    --color-emerald-200: #1f5a45;
+    --color-emerald-700: #6ee7b7;
+    --color-amber-50: #2e2410;
+    --color-amber-100: #3d2f12;
+    --color-amber-200: #6b5220;
+    --color-amber-700: #fcd34d;
+    --color-amber-800: #fde68a;
+    --color-sky-50: #10273a;
+    --color-sky-700: #7dd3fc;
+}
+
+@layer utilities {
+    /* Card-shaped white boxes follow the surface color; white stays on the page and small controls. */
+    .bg-white:where(.rounded-panel, .rounded-xl, .rounded-2xl) {
+        background-color: var(--color-surface);
+    }
+
+    :where(html[data-ck-theme="dark"]) .bg-white {
+        background-color: var(--color-surface);
+    }
+
+    :where(html[data-ck-theme="dark"]) :is(.text-primary, .text-primary-hover) {
+        color: #8fb0d6;
+    }
+
+    /* Boxes inside a card get their own fill (soft), not just an outline. */
+    :where(div, dl, ul, ol, li, section, article, form, details, p).rounded-lg.border:not([class*="bg-"]) {
+        background-color: var(--color-soft);
+    }
+
+    /* Create Konten hardcodes near-card shades for its inner boxes. */
+    :where(html:not([data-ck-theme="dark"])) :is(.bg-\[\#F5F7FA\], .bg-\[\#F8FAFB\], .bg-\[\#F8FAFC\]) {
+        background-color: var(--color-soft);
+    }
+
+    :where(html[data-ck-theme="dark"]) :is(.bg-\[\#141B23\], .bg-\[\#151B22\], .bg-\[\#1B232C\]) {
+        background-color: var(--color-soft);
+    }
+
+    /* Form controls stay distinct from the card behind them. */
+    :where(html[data-ck-theme="dark"]) :is(input:not([type="checkbox"], [type="radio"]), select, textarea, button.bg-white) {
+        background-color: var(--color-soft);
+        border-color: #3f5269;
+    }
+
+    /* Clickable cards sit on a soft column, so they go lighter in the dark. */
+    :where(html[data-ck-theme="dark"]) button.bg-white.text-left.p-3 {
+        background-color: #243041;
+    }
+
+    /* Controls inside a soft box go back to the card colour. */
+    :where(html[data-ck-theme="dark"]) .bg-soft :is(input:not([type="checkbox"], [type="radio"]), select, textarea) {
+        background-color: var(--color-surface);
+    }
+
+    /* Tables: header row in the SM logo blue, body rows that stand off the card. */
+    :root table thead th {
+        background-color: var(--color-sidebar-accent);
+        color: var(--color-sidebar-accent-text);
+    }
+
+    :root table thead th * {
+        color: inherit;
+    }
+
+    :root table tbody,
+    :root table tbody :is(th, td).sticky {
+        background-color: #fbfdff;
+    }
+
+    :root[data-ck-theme="dark"] table tbody,
+    :root[data-ck-theme="dark"] table tbody :is(th, td).sticky {
+        background-color: #222d3b;
+    }
+
+    /* shortcut: chart colors are hardcoded in JS, so dark mode inverts the canvas; give charts real dark colors if it looks off. */
+    :where(html[data-ck-theme="dark"]) canvas {
+        filter: invert(0.9) hue-rotate(180deg);
+    }
+}
+
 [data-ck-theme="dark"] {
     --color-tile: #1c2530;
-    --color-tile-line: #36475c;
+    --color-tile-line: #4d627b;
     --color-tile-label: #9fb0c4;
     --color-tile-sub: #94a6bc;
     --color-field: #0c1117;
@@ -86,4 +212,125 @@ html[data-ck-page][data-ck-theme="dark"] footer span {
     .ck-row-enter {
         animation: none;
     }
+}
+
+/* Click motion copied from Create Konten, applied to the whole app. */
+@media (prefers-reduced-motion: no-preference) {
+    /* Panels, popups and tab content fade up when they appear (those with their own x-transition are left alone). */
+    @layer base {
+        :where([x-show]:not([x-transition], [x-transition\:enter]), template[x-if] + *, dialog[open]) {
+            animation: ck-appear 200ms cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        :where(button) {
+            transition: scale 150ms;
+        }
+
+        :where(button:active:not(:disabled)) {
+            scale: 0.98;
+        }
+    }
+}
+
+@keyframes ck-appear {
+    from {
+        opacity: 0;
+        translate: 0 6px;
+    }
+}
+
+/* Native <select> with a styled, animated list. Browsers without base-select keep their own list. */
+@supports (appearance: base-select) {
+    select,
+    ::picker(select) {
+        appearance: base-select;
+    }
+
+    select {
+        align-items: center;
+        white-space: nowrap;
+        overflow: hidden;
+    }
+
+    select.appearance-none::picker-icon {
+        display: none;
+    }
+
+    select::picker-icon {
+        margin-inline-start: auto;
+        content: "";
+        width: 0.45rem;
+        height: 0.45rem;
+        border: solid currentColor;
+        border-width: 0 1.5px 1.5px 0;
+        rotate: 45deg;
+        translate: 0 -2px;
+        opacity: 0.6;
+        transition: rotate 150ms, translate 150ms;
+    }
+
+    select:open::picker-icon {
+        rotate: 225deg;
+        translate: 0 2px;
+    }
+
+    ::picker(select) {
+        margin-block: 0.375rem;
+        max-height: 16rem;
+        padding: 0.375rem;
+        border: 1px solid var(--color-line);
+        border-radius: 0.75rem;
+        background: var(--color-surface);
+        color: var(--color-ink);
+        box-shadow: 0 12px 32px rgb(23 33 43 / 0.14);
+        transform-origin: top left;
+        opacity: 0;
+        scale: 0.96;
+        translate: 0 -4px;
+        transition: opacity 100ms ease-in, scale 100ms ease-in, translate 100ms ease-in, overlay 100ms allow-discrete, display 100ms allow-discrete;
+    }
+
+    select:open::picker(select) {
+        opacity: 1;
+        scale: 1;
+        translate: 0 0;
+        transition-duration: 150ms;
+        transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    @starting-style {
+        select:open::picker(select) {
+            opacity: 0;
+            scale: 0.96;
+            translate: 0 -4px;
+        }
+    }
+
+    select option {
+        display: flex;
+        gap: 0.75rem;
+        justify-content: space-between;
+        padding: 0.375rem 0.75rem;
+        border-radius: 0.5rem;
+        background: transparent;
+    }
+
+    select option:hover,
+    select option:focus-visible {
+        background: var(--color-soft);
+    }
+
+    select option:checked {
+        background: var(--color-primary-soft);
+        color: var(--color-primary);
+        font-weight: 600;
+    }
+
+    select option::checkmark {
+        order: 1;
+    }
+}
+
+:root[data-ck-theme="dark"] select option:checked {
+    color: #8fb0d6;
 }

@@ -24,7 +24,7 @@
 
     <div
         class="mt-4 min-w-0 rounded-xl border border-tile-line"
-        :class="darkMode ? 'bg-[#151B22]' : 'bg-white'"
+        :class="darkMode ? 'bg-[#0E141B]' : 'bg-[#D9E3EE]'"
         aria-live="polite"
         :aria-busy="state === 'loading'"
     >

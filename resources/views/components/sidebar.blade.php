@@ -1,10 +1,10 @@
 @php
     $account = auth()->user();
 
-    $base = 'relative flex h-9 w-full items-center gap-2.5 rounded-lg px-3 text-left text-[13px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white';
-    $idle = 'text-slate-300 hover:bg-white/5 hover:text-white';
-    $active = 'bg-primary-hover text-white';
-    $soon = 'text-slate-400 hover:bg-white/5 hover:text-white';
+    $base = 'relative flex h-9 w-full items-center gap-2.5 rounded-lg px-3 text-left text-[13px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sidebar-accent';
+    $idle = 'text-sidebar-text hover:bg-sidebar-soft';
+    $active = 'bg-sidebar-accent text-sidebar-accent-text';
+    $soon = 'text-sidebar-muted hover:bg-sidebar-soft';
 
     $subBase = $base;
     $subActive = $active;
@@ -14,28 +14,28 @@
     id="sidebar"
     :inert="!desktop && !open"
     :aria-hidden="!desktop && !open ? 'true' : null"
-    class="fixed inset-y-0 left-0 z-50 flex w-64 -translate-x-full flex-col overflow-hidden bg-navy transition-transform duration-300 ease-in-out motion-reduce:transition-none lg:translate-x-0"
+    class="fixed inset-y-0 left-0 z-50 flex w-64 -translate-x-full flex-col overflow-hidden border-r border-sidebar-line bg-sidebar transition-transform duration-300 ease-in-out motion-reduce:transition-none lg:translate-x-0"
     :class="{ '-translate-x-full': !open }"
     aria-label="Menu Utama"
 >
     {{-- 1. Logo & tombol tutup (mobile) --}}
     <div class="relative flex shrink-0 items-center justify-between px-4 pt-6 pb-5">
         <a href="{{ route('dashboard') }}" class="flex items-center gap-3 px-2">
-            <span class="grid size-9 place-items-center rounded-lg bg-primary text-sm font-bold text-white">SM</span>
+            <span class="grid size-9 place-items-center rounded-lg bg-sidebar-accent text-sm font-bold text-sidebar-accent-text">SM</span>
             <span>
-                <span class="block text-base leading-tight font-bold text-white">SiMarsel</span>
-                <span class="block text-[9px] leading-tight font-bold tracking-wider text-slate-400 uppercase">PT. Cerebrum<br>Edukanesia Nusantara</span>
+                <span class="block text-base leading-tight font-bold text-sidebar-text">SiMarsel</span>
+                <span class="block text-[9px] leading-tight font-bold tracking-wider text-sidebar-muted uppercase">PT. Cerebrum<br>Edukanesia Nusantara</span>
             </span>
         </a>
-        <button type="button" data-dialog-initial class="inline-grid size-11 place-items-center rounded-lg text-slate-400 hover:text-white focus-visible:outline-2 focus-visible:outline-white lg:hidden" aria-label="Tutup Menu" @click="open = false">
+        <button type="button" data-dialog-initial class="inline-grid size-11 place-items-center rounded-lg text-sidebar-muted hover:text-sidebar-text focus-visible:outline-2 focus-visible:outline-sidebar-accent lg:hidden" aria-label="Tutup Menu" @click="open = false">
             <x-icon name="close" class="size-5" />
         </button>
     </div>
 
     {{-- 2. Navigasi --}}
-    <div class="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 [scrollbar-color:rgba(255,255,255,0.2)_transparent] [scrollbar-width:thin]">
+    <div class="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 [scrollbar-color:var(--color-sidebar-line)_transparent] [scrollbar-width:thin]">
         @foreach ($sections as $title => $items)
-            <p class="mb-2 px-2 text-[11px] font-semibold text-slate-400">{{ $title }}</p>
+            <p @class(['mb-2 px-2 text-[11px] font-semibold', $title === 'CreativeDesk' ? 'text-sidebar-accent' : 'text-sidebar-muted'])>{{ $title }}</p>
 
             <nav class="mb-6 space-y-1" aria-label="{{ $title }}">
                 @foreach ($items as $item)
@@ -68,7 +68,7 @@
                                         <button type="button" class="{{ $subBase }} {{ $soon }}" title="Fitur belum dibuat" @click="soon(@js($child['label']))">
                                             <x-icon :name="$child['icon']" />
                                             {{ $child['label'] }}
-                                            <span class="ml-auto rounded-md bg-white/5 px-1.5 py-0.5 text-[8.5px] font-bold tracking-wider text-slate-500 uppercase">Segera</span>
+                                            <span class="ml-auto rounded-md bg-sidebar-soft px-1.5 py-0.5 text-[8.5px] font-bold tracking-wider text-sidebar-muted uppercase">Segera</span>
                                         </button>
                                     @endif
                                 @endforeach
@@ -87,7 +87,7 @@
                         <button type="button" class="{{ $base }} {{ $soon }}" title="Fitur belum dibuat" @click="soon(@js($item['label']))">
                             <x-icon :name="$item['icon']" />
                             {{ $item['label'] }}
-                            <span class="ml-auto rounded-md bg-white/5 px-1.5 py-0.5 text-[8.5px] font-bold tracking-wider text-slate-500 uppercase">Segera</span>
+                            <span class="ml-auto rounded-md bg-sidebar-soft px-1.5 py-0.5 text-[8.5px] font-bold tracking-wider text-sidebar-muted uppercase">Segera</span>
                         </button>
                     @endif
                 @endforeach
@@ -103,35 +103,30 @@
     </div>
 
     {{-- 3. Akun aktif --}}
-    <div class="relative shrink-0 border-t border-navy-line px-4 pt-4 pb-5">
-        <div class="rounded-lg border border-navy-line p-3">
-            <div class="mb-2 flex items-center justify-between gap-2">
-                <p class="text-[11px] font-semibold text-slate-400">Akun Aktif</p>
-                <span class="shrink-0 rounded-md bg-white/10 px-2 py-0.5 text-[11px] font-semibold text-white">{{ $account->role->name }}</span>
-            </div>
-
+    <div class="relative shrink-0 border-t border-sidebar-line px-4 pt-4 pb-5">
+        <div class="rounded-lg border border-sidebar-line p-3">
             <div class="flex items-start justify-between gap-2">
                 <div class="min-w-0">
-                    <p class="truncate text-xs leading-tight font-bold text-slate-100" title="{{ $account->fullname }}">{{ $account->fullname }}</p>
-                    <p class="mt-0.5 text-[10px] leading-snug font-semibold break-all text-slate-400">{{ '@'.$account->username }}</p>
+                    <p class="truncate text-xs leading-tight font-bold text-sidebar-text" title="{{ $account->fullname }}">{{ $account->fullname }}</p>
+                    <p class="mt-0.5 text-[10px] leading-snug font-semibold break-all text-sidebar-muted">{{ '@'.$account->username }}</p>
                 </div>
-                @if (request()->routeIs('creative-desk.*'))
-                    <button
-                        type="button"
-                        @click="toggleCreativeDeskTheme()"
-                        :aria-label="ckDarkMode ? 'Beralih ke mode terang' : 'Beralih ke mode gelap'"
-                        :title="ckDarkMode ? 'Beralih ke mode terang' : 'Beralih ke mode gelap'"
-                        class="inline-grid size-[30px] shrink-0 place-items-center rounded-[8px] border border-navy-line text-slate-300 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-                    >
-                        <x-icon name="moon" x-show="!ckDarkMode" class="size-4" />
-                        <x-icon name="sun" x-show="ckDarkMode" x-cloak class="size-4" />
-                    </button>
-                @endif
+                <button
+                    type="button"
+                    data-theme-toggle
+                    @click="toggleCreativeDeskTheme()"
+                    :aria-label="ckDarkMode ? 'Beralih ke mode terang' : 'Beralih ke mode gelap'"
+                    :title="ckDarkMode ? 'Beralih ke mode terang' : 'Beralih ke mode gelap'"
+                    class="inline-grid size-[30px] shrink-0 place-items-center rounded-[8px] border border-sidebar-line text-sidebar-muted transition-colors hover:bg-sidebar-soft hover:text-sidebar-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sidebar-accent"
+                >
+                    <x-icon name="moon" x-show="!ckDarkMode" class="size-4" />
+                    <x-icon name="sun" x-show="ckDarkMode" x-cloak class="size-4" />
+                </button>
             </div>
 
-            <p class="mt-2 text-[11px] font-semibold text-emerald-300">
-                {{ $account->division?->name ?? 'Tanpa Divisi' }}
-            </p>
+            <div class="mt-2 flex items-center justify-between gap-2">
+                <p class="min-w-0 text-[11px] font-semibold text-sidebar-accent">{{ $account->division?->name ?? 'Tanpa Divisi' }}</p>
+                <span class="shrink-0 rounded-md bg-sidebar-soft px-2 py-0.5 text-[11px] font-semibold text-sidebar-accent">{{ $account->role->name }}</span>
+            </div>
         </div>
     </div>
 </aside>

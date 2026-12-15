@@ -2,6 +2,12 @@
 
 @section('body_class', 'min-h-screen bg-canvas text-ink antialiased')
 
+@push('scripts')
+    <script>
+        document.documentElement.setAttribute('data-ck-theme', window.localStorage?.getItem('simarsel.createKonten.theme') === 'dark' ? 'dark' : 'light');
+    </script>
+@endpush
+
 @section('content')
     <div x-data="sidebar" class="relative min-h-screen">
         <div
@@ -19,14 +25,14 @@
 
         <div class="relative flex min-h-screen min-w-0 flex-col lg:ml-64">
             {{-- Header mobile --}}
-            <header class="sticky top-0 z-30 flex items-center justify-between border-b border-navy-line bg-navy px-4 py-2.5 text-white lg:hidden">
+            <header class="sticky top-0 z-30 flex items-center justify-between border-b border-sidebar-line bg-sidebar px-4 py-2.5 text-sidebar-text lg:hidden">
                 <div class="flex items-center gap-3">
-                    <button type="button" class="inline-grid size-11 place-items-center rounded-lg hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white" aria-label="Buka Menu" aria-controls="sidebar" :aria-expanded="open" @click="open = true">
+                    <button type="button" class="inline-grid size-11 place-items-center rounded-lg hover:bg-sidebar-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sidebar-accent" aria-label="Buka Menu" aria-controls="sidebar" :aria-expanded="open" @click="open = true">
                         <x-icon name="menu" class="size-5" />
                     </button>
                     <span class="text-base font-bold tracking-tight">SiMarsel</span>
                 </div>
-                <span class="rounded-md bg-white/10 px-2 py-0.5 text-[11px] font-semibold text-white">{{ auth()->user()->role->name }}</span>
+                <span class="rounded-md bg-sidebar-soft px-2 py-0.5 text-[11px] font-semibold text-sidebar-accent">{{ auth()->user()->role->name }}</span>
             </header>
 
             <main class="flex-1 px-4 py-6 sm:px-6 sm:py-8">

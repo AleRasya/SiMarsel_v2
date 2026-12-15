@@ -38,7 +38,7 @@ class PageAccessTest extends TestCase
     {
         $this->actingAs($this->manager)->get('/dashboard')
             ->assertOk()
-            ->assertSeeInOrder(['Analitik', 'Dashboard', 'Pekerjaan', 'Tasklist', 'Penjualan &amp; Pemasaran', 'Manajemen Promo', 'CreativeDesk', 'Sistem', 'Keluar', 'Akun Aktif'], false)
+            ->assertSeeInOrder(['Analitik', 'Dashboard', 'Pekerjaan', 'Tasklist', 'Penjualan &amp; Pemasaran', 'Manajemen Promo', 'CreativeDesk', 'Sistem', 'Keluar'], false)
             ->assertSee('x-dialog="open && !desktop"', false)
             ->assertSeeInOrder(['id="sidebar-dialog"', 'x-dialog="open && !desktop"', 'x-show="open"', 'id="sidebar"', '</aside>', '<main'], false)
             ->assertSee(':inert="!desktop && !open"', false)
@@ -69,7 +69,7 @@ class PageAccessTest extends TestCase
         foreach (['/dashboard', '/promo'] as $url) {
             $response = $this->actingAs($this->manager)->get($url)->assertOk();
             $sidebar = str($response->getContent())->between('id="sidebar"', '</aside>');
-            $this->assertMatchesRegularExpression('/class="[^"<>]*bg-primary-hover text-white[^"<>]*"[^>]*aria-current="page"/s', (string) $sidebar);
+            $this->assertMatchesRegularExpression('/class="[^"<>]*bg-sidebar-accent text-sidebar-accent-text[^"<>]*"[^>]*aria-current="page"/s', (string) $sidebar);
             $this->assertStringNotContainsString('before:w-[3px]', $sidebar);
         }
     }
