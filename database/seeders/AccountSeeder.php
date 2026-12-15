@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use App\Models\Account;
 use App\Models\Role;
 use Illuminate\Database\Seeder;
+use RuntimeException;
 
 class AccountSeeder extends Seeder
 {
@@ -19,7 +20,7 @@ class AccountSeeder extends Seeder
                 'role_id' => Role::where('code_role', 'MGR')->value('id'),
                 'division_id' => null,
                 'fullname' => 'Admin',
-                'password' => 'admin123',
+                'password' => env('SEED_ADMIN_PASSWORD') ?: throw new RuntimeException('Isi SEED_ADMIN_PASSWORD sebelum menjalankan seeder.'),
             ],
         );
     }

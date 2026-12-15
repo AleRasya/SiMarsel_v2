@@ -103,7 +103,7 @@
                         <button type="button" class="absolute inset-y-0 right-1 rounded-md px-2 text-xs font-semibold text-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-primary-hover"
                             @click="{{ $visibility }} = !{{ $visibility }}" x-text="{{ $visibility }} ? 'Sembunyikan' : 'Tampilkan'" :aria-pressed="{{ $visibility }}.toString()" aria-controls="{{ $mode }}-password"></button>
                     </div>
-                    <p id="{{ $mode }}-password-help" class="mt-1.5 text-xs text-muted">{{ $isCreate ? 'Minimal 8 karakter.' : 'Biarkan kosong jika tidak diganti. Minimal 8 karakter untuk password baru.' }}</p>
+                    <p id="{{ $mode }}-password-help" class="mt-1.5 text-xs text-muted">{{ $isCreate ? 'Minimal 8 karakter, berisi huruf besar, huruf kecil, angka, dan simbol.' : 'Biarkan kosong jika tidak diganti. Password baru minimal 8 karakter, berisi huruf besar, huruf kecil, angka, dan simbol.' }}</p>
                     <p id="{{ $mode }}-password-error" aria-live="polite" x-show="{{ $fieldErrors }}.password" x-text="{{ $fieldErrors }}.password" class="{{ $errorClass }}"></p>
                 </div>
 

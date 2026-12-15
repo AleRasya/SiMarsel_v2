@@ -76,6 +76,17 @@ class TaskEvidenceTest extends TestCase
 
     // Pengiriman evidence
 
+    public function test_a_file_name_longer_than_the_column_keeps_its_last_255_characters(): void
+    {
+        $task = $this->task(TaskStatus::InProgress);
+        $name = str_repeat('a', 260).'.pdf';
+
+        $this->actingAs($this->staff)
+            ->postJson($this->url($task), ['file' => UploadedFile::fake()->create($name, 10, 'application/pdf')])
+            ->assertCreated()
+            ->assertJsonPath('data.file_name', mb_substr($name, -255));
+    }
+
     public function test_pic_submits_a_file_as_evidence(): void
     {
         $task = $this->task(TaskStatus::InProgress);

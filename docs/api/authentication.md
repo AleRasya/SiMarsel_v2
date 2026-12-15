@@ -39,7 +39,7 @@ Dibatasi **5 percobaan per menit**.
 | `password` | string | Wajib |
 
 ```json
-{ "username": "admin", "password": "admin123" }
+{ "username": "admin", "password": "<password akun>" }
 ```
 
 **200 OK**
@@ -68,7 +68,7 @@ Gunakan `data.role.code_role` untuk menentukan halaman yang ditampilkan (`MGR` =
 }
 ```
 
-Akun yang dinonaktifkan (`is_active = false`) juga ditolak dengan **422** dan pesan `Akun Anda nonaktif. Hubungi Admin.` di `errors.username`, walaupun password-nya benar.
+Akun yang dinonaktifkan (`is_active = false`) juga ditolak dengan **422** dan pesan `Akun Anda nonaktif. Hubungi Admin.` di `errors.username`, walaupun password-nya benar. Sesi yang sudah terbuka sebelum akun dinonaktifkan diakhiri pada request berikutnya dengan **403** dan pesan yang sama.
 
 Jika format input salah, `errors` berisi pesan per field (`username`, `password`).
 

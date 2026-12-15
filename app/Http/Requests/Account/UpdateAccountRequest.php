@@ -5,6 +5,7 @@ namespace App\Http\Requests\Account;
 use App\Models\Account;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Password;
 
 class UpdateAccountRequest extends StoreAccountRequest
 {
@@ -24,7 +25,7 @@ class UpdateAccountRequest extends StoreAccountRequest
                 'regex:'.Account::USERNAME_FORMAT,
                 Rule::unique('accounts', 'username')->ignore($this->route('account')),
             ],
-            'password' => ['sometimes', 'required', 'string', 'min:8', 'max:255'],
+            'password' => ['sometimes', 'required', 'string', 'max:255', Password::min(8)->mixedCase()->numbers()->symbols()],
             'role_id' => ['sometimes', 'required', 'integer', Rule::exists('roles', 'id')],
             'division_id' => ['sometimes', 'nullable', 'integer', Rule::exists('divisions', 'id')],
         ];

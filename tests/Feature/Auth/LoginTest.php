@@ -26,7 +26,7 @@ class LoginTest extends TestCase
         $this->assertNotNull($account);
         $this->assertSame('MGR', $account->role->code_role);
         $this->assertNull($account->division_id);
-        $this->assertTrue(Hash::check('admin123', $account->password));
+        $this->assertTrue(Hash::check('Uji-Admin-1', $account->password));
     }
 
     public function test_an_inactive_account_cannot_log_in(): void
@@ -55,7 +55,7 @@ class LoginTest extends TestCase
 
         $this->postJson('/api/login', [
             'username' => 'admin',
-            'password' => 'admin123',
+            'password' => 'Uji-Admin-1',
         ])
             ->assertOk()
             ->assertJson([
@@ -89,7 +89,7 @@ class LoginTest extends TestCase
     {
         $this->postJson('/api/login', [
             'username' => 'nobody',
-            'password' => 'admin123',
+            'password' => 'Uji-Admin-1',
         ])->assertJsonValidationErrors(['username' => 'Username atau password salah.']);
 
         $this->assertGuest();
@@ -99,12 +99,12 @@ class LoginTest extends TestCase
     {
         $this->postJson('/api/login', [
             'username' => 'ab',
-            'password' => 'admin123',
+            'password' => 'Uji-Admin-1',
         ])->assertJsonValidationErrors('username');
 
         $this->postJson('/api/login', [
             'username' => 'man ager!',
-            'password' => 'admin123',
+            'password' => 'Uji-Admin-1',
         ])->assertJsonValidationErrors('username');
 
         $this->assertGuest();
@@ -122,7 +122,7 @@ class LoginTest extends TestCase
             $this->postJson('/api/login', ['username' => 'admin', 'password' => 'wrong-password']);
         }
 
-        $this->postJson('/api/login', ['username' => 'admin', 'password' => 'admin123'])
+        $this->postJson('/api/login', ['username' => 'admin', 'password' => 'Uji-Admin-1'])
             ->assertTooManyRequests();
     }
 
