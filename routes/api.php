@@ -168,6 +168,8 @@ Route::middleware('auth')->group(function () {
     Route::prefix('creative-desk')->name('api.creative-desk.')->group(function () {
         Route::get('/contents', [WorksheetContentController::class, 'index'])
             ->name('contents.index');
+        Route::get('/contents/summary', [WorksheetContentController::class, 'summary'])
+            ->name('contents.summary');
         Route::post('/contents', [WorksheetContentController::class, 'store'])
             ->name('contents.store');
         Route::get('/contents/{content}', [WorksheetContentController::class, 'show'])

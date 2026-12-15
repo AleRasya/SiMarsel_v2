@@ -10,6 +10,7 @@ use App\Http\Resources\WorksheetContentDetailResource;
 use App\Http\Resources\WorksheetContentResource;
 use App\Models\Content;
 use App\Services\WorksheetContentService;
+use App\Support\CreativeDeskDashboardFilter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
@@ -27,20 +28,42 @@ class WorksheetContentController extends Controller
         $paginator = $this->worksheetService->list($filter, $request->perPage(), $deadline, $queueGroup, $request->deadlinePeriod(), $picMetric, $search);
 
         return WorksheetContentResource::collection($paginator)->additional([
-            'meta' => [
-                'filter' => $filter->toArray(),
-                // Contents without a deadline have no upload_date, so deadline=none keeps the created_date period.
-                'date_basis' => match (true) {
-                    $picMetric === 'assigned' => 'assignment_date',
-                    ($deadline !== null && $deadline !== WorksheetContentService::DEADLINE_NONE) || $queueGroup !== null || $picMetric === 'completed' => 'upload_date',
-                    default => 'created_date',
-                },
-                'deadline' => $deadline,
-                'queue_group' => $queueGroup,
-                'pic_metric' => $picMetric,
-                'search' => $search,
-            ],
+            'meta' => $this->worksheetMeta($filter, $deadline, $queueGroup, $picMetric, $search),
         ]);
+    }
+
+    public function summary(WorksheetContentIndexRequest $request): JsonResponse
+    {
+        $filter = $request->filter();
+        $deadline = $request->deadline();
+        $queueGroup = $request->queueGroup();
+        $picMetric = $request->picMetric();
+        $search = $request->search();
+
+        return response()->json([
+            'data' => $this->worksheetService->summarize($filter, $deadline, $queueGroup, $request->deadlinePeriod(), $picMetric, $search),
+            'meta' => $this->worksheetMeta($filter, $deadline, $queueGroup, $picMetric, $search),
+        ]);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function worksheetMeta(
+        CreativeDeskDashboardFilter $filter,
+        ?string $deadline,
+        ?string $queueGroup,
+        ?string $picMetric,
+        ?string $search,
+    ): array {
+        return [
+            'filter' => $filter->toArray(),
+            'date_basis' => $this->worksheetService->dateBasis($deadline, $queueGroup, $picMetric),
+            'deadline' => $deadline,
+            'queue_group' => $queueGroup,
+            'pic_metric' => $picMetric,
+            'search' => $search,
+        ];
     }
 
     public function show(Content $content): WorksheetContentDetailResource

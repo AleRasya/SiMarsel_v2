@@ -38,6 +38,7 @@ Audit sebelum implementasi pada backend dan UI Worksheet FE di upstream:
 | Method | Endpoint | Route Name | Fungsi |
 |---|---|---|---|
 | `GET` | `/api/creative-desk/contents` | `api.creative-desk.contents.index` | Daftar konten aktif (`archived = false`) dengan filter SAV-16 & pagination |
+| `GET` | `/api/creative-desk/contents/summary` | `api.creative-desk.contents.summary` | Ringkasan agregat seluruh konten hasil filter Worksheet (lintas halaman) |
 | `POST` | `/api/creative-desk/contents` | `api.creative-desk.contents.store` | Membuat konten baru (`Video`, `Carousel`, atau `Singlepost`) |
 | `GET` | `/api/creative-desk/contents/{content}` | `api.creative-desk.contents.show` | Detail lengkap konten (aktif maupun arsip) + riwayat workflow existing |
 | `PATCH` / `PUT` | `/api/creative-desk/contents/{content}` | `api.creative-desk.contents.update` | Pembaruan parsial field Worksheet konten aktif |
@@ -103,6 +104,50 @@ Response `200 OK`:
         "total": 1,
         "date_basis": "created_date",
         "filter": { "mode": "month", "timezone": "Asia/Jakarta", "month": "2026-12" }
+    }
+}
+```
+
+### 5.1b `GET /api/creative-desk/contents/summary`
+
+Mengembalikan angka agregat ringkasan Worksheet di seluruh baris hasil filter (tidak terbatas pada halaman aktif seperti perhitungan sementara di FE sebelumnya). Menerima kontrak query parameter dan validasi `422` yang identik dengan `GET /api/creative-desk/contents` (`WorksheetContentIndexRequest`); `page` dan `per_page` diabaikan. `data.total` selalu sama dengan `meta.total` pada `GET /api/creative-desk/contents` untuk query yang sama.
+
+Definisi field pada `data`:
+- `total`: jumlah seluruh baris konten yang cocok dengan filter aktif (konten `archived = true` hanya ikut saat `pic_metric` aktif, sama dengan `GET /contents`).
+- `by_type`: jumlah per tipe (`Video`, `Carousel`, `Singlepost`), selalu terisi `0` bila kosong.
+- `by_production_status`: daftar `{ id, label, semantic, count }` untuk seluruh opsi `options.key = 'creative'` non-arsip (count `0` bila kosong); opsi arsip hanya muncul bila `count > 0`.
+- `in_progress`, `revision`, `posted`: ringkasan berbasis `semantic` Status Produksi (`posted` = `Posted`, `revision` = `Revision`, `in_progress` = sisanya; jumlah ketiganya sama dengan `total`).
+- `by_talent_status`: daftar `{ id, label, semantic, count }` untuk seluruh opsi `options.key = 'talent'` non-arsip (opsi arsip hanya muncul bila `count > 0`).
+- `talent_unassigned`: jumlah konten dengan `talent_status IS NULL` (`sum(by_talent_status.count) + talent_unassigned == total`).
+- `overdue`: jumlah konten dengan `upload_date IS NOT NULL`, `upload_date <=` batas `CreativeDeskDashboardDeadlineService::categoryRange('overdue')` (kemarin WIB), dan Status Produksi bukan `Posted`.
+- `no_deadline`: jumlah konten dengan `upload_date IS NULL` dan Status Produksi bukan `Posted` (mengikuti definisi tautan `deadline=none`).
+
+Response `200 OK`:
+```json
+{
+    "data": {
+        "total": 5,
+        "by_type": { "Video": 2, "Carousel": 2, "Singlepost": 1 },
+        "by_production_status": [
+            { "id": "creative:1", "label": "Script", "semantic": "Script", "count": 1 }
+        ],
+        "in_progress": 2,
+        "revision": 1,
+        "posted": 2,
+        "by_talent_status": [
+            { "id": "talent:1", "label": "Menunggu", "semantic": "Menunggu", "count": 1 }
+        ],
+        "talent_unassigned": 2,
+        "overdue": 1,
+        "no_deadline": 1
+    },
+    "meta": {
+        "filter": { "mode": "month", "timezone": "Asia/Jakarta", "month": "2026-12" },
+        "date_basis": "created_date",
+        "deadline": null,
+        "queue_group": null,
+        "pic_metric": null,
+        "search": null
     }
 }
 ```
