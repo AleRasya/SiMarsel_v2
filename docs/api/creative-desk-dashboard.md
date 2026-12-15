@@ -34,7 +34,7 @@ Mengembalikan seluruh opsi master untuk filter global Dashboard beserta periode 
 
 - `apps`: diambil dari `options` dengan `key = 'app'` dan `archived = false`, diurutkan berdasarkan `sort`, lalu `id`. Tidak membaca tabel `platforms`.
 - `types`: daftar tetap `["Video", "Carousel", "Singlepost"]`.
-- `statuses`: diambil dari `options` dengan `key = 'creative'` dan `archived = false`, diurutkan berdasarkan `sort`, lalu `id`. Field `status_label` berisi `"Status Produksi"` sebagai label UI untuk `contents.production_status`.
+- `statuses`: diambil dari `options` dengan `key = 'creative'` dan `archived = false`, diurutkan berdasarkan `sort`, lalu `id`. Field `status_label` berisi `"Status Produksi"` sebagai label UI untuk `contents.production_status`. Kolom workflow lain (`script`, `qc`, `priority`) tidak masuk kontrak filter ini.
 - `talents`: diambil dari `options` dengan `key = 'talentName'` dan `archived = false`, diurutkan berdasarkan `sort`, lalu `id` (`id`, `label`, `sort`, `archived`). Dipakai dropdown Talent di Worksheet untuk `PATCH /api/creative-desk/contents/{content}/talent`.
 - `talent_statuses`: diambil dari `options` dengan `key = 'talent'` dan `archived = false`, diurutkan berdasarkan `sort`, lalu `id` (`id`, `label`, `semantic`, `sort`, `archived`). Dipakai dropdown Status Talent di Worksheet untuk `PATCH /api/creative-desk/contents/{content}/talent-status`.
 - `divisions`: diambil dari `divisions` urut `id`. Jika tabel kosong, respons tetap **200 OK** dengan `"divisions": []`.

@@ -110,7 +110,7 @@ Response `200 OK`:
 
 ### 5.1b `GET /api/creative-desk/contents/summary`
 
-Mengembalikan angka agregat ringkasan Worksheet di seluruh baris hasil filter (tidak terbatas pada halaman aktif seperti perhitungan sementara di FE sebelumnya). Menerima kontrak query parameter dan validasi `422` yang identik dengan `GET /api/creative-desk/contents` (`WorksheetContentIndexRequest`); `page` dan `per_page` diabaikan. `data.total` selalu sama dengan `meta.total` pada `GET /api/creative-desk/contents` untuk query yang sama.
+Mengembalikan angka agregat ringkasan Worksheet di seluruh baris hasil filter (tidak terbatas pada halaman aktif seperti perhitungan sementara di FE sebelumnya). Menerima kontrak query parameter dan validasi `422` yang identik dengan `GET /api/creative-desk/contents` (`WorksheetContentIndexRequest`); `page` dan `per_page` diabaikan. `data.total` selalu sama dengan `meta.total` pada `GET /api/creative-desk/contents` untuk query yang sama. Ringkasan memakai ID dan semantik kanonis dari master opsi (`options`), sehingga tetap konsisten dengan filter walau ada data lama dengan huruf besar-kecil berbeda.
 
 Definisi field pada `data`:
 - `total`: jumlah seluruh baris konten yang cocok dengan filter aktif (konten `archived = true` hanya ikut saat `pic_metric` aktif, sama dengan `GET /contents`).

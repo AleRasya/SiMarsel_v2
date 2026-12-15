@@ -90,18 +90,28 @@ class WorksheetContentService
         ?string $search = null,
     ): array {
         [, $overdueTo] = $this->deadlineService->categoryRange('overdue');
-        $postedIds = $this->dashboardRepository->postedStatusOptionIds();
-        $creativeSemantics = $this->dashboardRepository->workflowOptionSemantics()[CreativeDeskDashboardFilter::OPTION_KEY_STATUS];
 
         $rows = $this->buildFilteredQuery($filter, $deadline, $queueGroup, $deadlinePeriod, $picMetric, $search)
             ->toBase()
+            ->leftJoin('options as production_options', function ($join): void {
+                $join->on('production_options.id', '=', 'contents.production_status')
+                    ->where('production_options.key', '=', CreativeDeskDashboardFilter::OPTION_KEY_STATUS);
+            })
+            ->leftJoin('options as talent_options', function ($join): void {
+                $join->on('talent_options.id', '=', 'contents.talent_status')
+                    ->where('talent_options.key', '=', CreativeDeskDashboardFilter::OPTION_KEY_TALENT_STATUS);
+            })
             ->selectRaw(
-                'contents.type, contents.production_status, contents.talent_status, COUNT(*) as row_count, '
+                'contents.type, '
+                .'production_options.id as production_status_id, '
+                .'production_options.semantic as production_semantic, '
+                .'talent_options.id as talent_status_id, '
+                .'COUNT(*) as row_count, '
                 .'COALESCE(SUM(CASE WHEN contents.upload_date IS NOT NULL AND contents.upload_date <= ? THEN 1 ELSE 0 END), 0) as overdue_candidate_count, '
                 .'COALESCE(SUM(CASE WHEN contents.upload_date IS NULL THEN 1 ELSE 0 END), 0) as no_deadline_candidate_count',
                 [$overdueTo],
             )
-            ->groupBy('contents.type', 'contents.production_status', 'contents.talent_status')
+            ->groupBy('contents.type', 'production_options.id', 'production_options.semantic', 'talent_options.id')
             ->get();
 
         $total = 0;
@@ -118,8 +128,9 @@ class WorksheetContentService
         foreach ($rows as $row) {
             $count = (int) $row->row_count;
             $type = (string) $row->type;
-            $productionStatus = (string) $row->production_status;
-            $talentStatus = $row->talent_status !== null ? (string) $row->talent_status : null;
+            $productionStatusId = $row->production_status_id !== null ? (string) $row->production_status_id : null;
+            $semantic = $row->production_semantic !== null ? (string) $row->production_semantic : '';
+            $talentStatusId = $row->talent_status_id !== null ? (string) $row->talent_status_id : null;
 
             $total += $count;
 
@@ -127,15 +138,16 @@ class WorksheetContentService
                 $byType[$type] += $count;
             }
 
-            $productionCounts[$productionStatus] = ($productionCounts[$productionStatus] ?? 0) + $count;
-
-            if ($talentStatus === null) {
-                $talentUnassigned += $count;
-            } else {
-                $talentCounts[$talentStatus] = ($talentCounts[$talentStatus] ?? 0) + $count;
+            if ($productionStatusId !== null) {
+                $productionCounts[$productionStatusId] = ($productionCounts[$productionStatusId] ?? 0) + $count;
             }
 
-            $semantic = $creativeSemantics[$productionStatus] ?? '';
+            if ($talentStatusId === null) {
+                $talentUnassigned += $count;
+            } else {
+                $talentCounts[$talentStatusId] = ($talentCounts[$talentStatusId] ?? 0) + $count;
+            }
+
             if ($semantic === 'Posted') {
                 $posted += $count;
             } elseif ($semantic === 'Revision') {
@@ -144,7 +156,7 @@ class WorksheetContentService
                 $inProgress += $count;
             }
 
-            if (! in_array($productionStatus, $postedIds, true)) {
+            if ($semantic !== 'Posted') {
                 $overdue += (int) $row->overdue_candidate_count;
                 $noDeadline += (int) $row->no_deadline_candidate_count;
             }
@@ -226,7 +238,7 @@ class WorksheetContentService
         ?string $search = null,
     ): Builder {
         $query = Content::query()
-            ->when($picMetric === null, fn (Builder $q) => $q->active());
+            ->when($picMetric === null, fn (Builder $q) => $q->where('contents.archived', false));
 
         if ($picMetric !== null) {
             $this->applyPicMetricLink($query, $filter, $picMetric);
