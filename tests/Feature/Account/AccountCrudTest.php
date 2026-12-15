@@ -211,6 +211,48 @@ class AccountCrudTest extends TestCase
         $this->assertDatabaseMissing('accounts', ['username' => 'new.employee']);
     }
 
+    public function test_deactivating_an_account_ends_its_sessions_on_every_device(): void
+    {
+        config(['session.driver' => 'database']);
+        $laptop = $this->logInAsEmployee();
+        $phone = $this->logInAsEmployee();
+        $this->assertSame(2, DB::table('sessions')->where('user_id', $this->employee->id)->count());
+
+        $this->withCookie(config('session.cookie'), $phone)->getJson('/api/tasks/meta')->assertOk();
+
+        $this->employee->update(['is_active' => false]);
+        $this->employee->update(['is_active' => true]);
+
+        $this->assertDatabaseMissing('sessions', ['user_id' => $this->employee->id]);
+
+        foreach ([$laptop, $phone] as $session) {
+            $this->newDevice();
+            $this->withCookie(config('session.cookie'), $session)->getJson('/api/tasks/meta')->assertUnauthorized();
+            $this->newDevice();
+            $this->withCookie(config('session.cookie'), $session)->get('/dashboard')->assertRedirect(route('login'));
+        }
+    }
+
+    private function logInAsEmployee(): string
+    {
+        $this->newDevice();
+
+        return $this->postJson('/api/login', ['username' => 'employee', 'password' => 'Employee123!'])
+            ->assertOk()
+            ->getCookie(config('session.cookie'))
+            ->getValue();
+    }
+
+    /**
+     * Tests share one app, so drop the user and session data the previous request left in memory.
+     */
+    private function newDevice(): void
+    {
+        $this->app['auth']->forgetGuards();
+        $this->app['session']->forgetDrivers();
+        $this->app->forgetInstance('session.store');
+    }
+
     public function test_manager_can_update_account_by_id(): void
     {
         $division = Division::create(['code_division' => 'HR', 'name' => 'Human Resource']);

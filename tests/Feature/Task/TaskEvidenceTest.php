@@ -76,15 +76,22 @@ class TaskEvidenceTest extends TestCase
 
     // Pengiriman evidence
 
-    public function test_a_file_name_longer_than_the_column_keeps_its_last_255_characters(): void
+    public function test_a_file_name_longer_than_255_characters_is_rejected(): void
     {
         $task = $this->task(TaskStatus::InProgress);
-        $name = str_repeat('a', 260).'.pdf';
+        $name = str_repeat('a', 252).'.pdf';
 
         $this->actingAs($this->staff)
             ->postJson($this->url($task), ['file' => UploadedFile::fake()->create($name, 10, 'application/pdf')])
-            ->assertCreated()
-            ->assertJsonPath('data.file_name', mb_substr($name, -255));
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['file' => 'Nama file maksimal 255 karakter.']);
+
+        $this->assertDatabaseCount('task_evidences', 0);
+        $this->assertSame([], Storage::disk('local')->allFiles());
+
+        $this->actingAs($this->staff)
+            ->postJson($this->url($task), ['file' => UploadedFile::fake()->create(str_repeat('a', 251).'.pdf', 10, 'application/pdf')])
+            ->assertCreated();
     }
 
     public function test_pic_submits_a_file_as_evidence(): void

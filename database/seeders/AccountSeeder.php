@@ -10,13 +10,14 @@ use RuntimeException;
 class AccountSeeder extends Seeder
 {
     /**
-     * Seed the default admin account, since the app has no registration.
+     * Seed the default admin account, since the app has no registration. An existing admin is left untouched;
+     * rotate its password through the app instead.
      */
     public function run(): void
     {
-        Account::updateOrCreate(
+        Account::firstOrCreate(
             ['username' => 'admin'],
-            [
+            fn () => [
                 'role_id' => Role::where('code_role', 'MGR')->value('id'),
                 'division_id' => null,
                 'fullname' => 'Admin',

@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Support\Facades\DB;
 
 #[Fillable(['role_id', 'division_id', 'fullname', 'username', 'password', 'is_active'])]
 #[Hidden(['password'])]
@@ -29,6 +30,20 @@ class Account extends Authenticatable
     protected $attributes = [
         'is_active' => true,
     ];
+
+    /**
+     * Deactivating an account ends its sessions on every device, so reactivating it requires a new login.
+     * EnsureAccountIsActive still catches sessions of accounts deactivated outside Eloquent.
+     */
+    protected static function booted(): void
+    {
+        // shortcut: only the database session driver stores user_id; revisit if SESSION_DRIVER changes.
+        static::updated(function (Account $account) {
+            if ($account->wasChanged('is_active') && ! $account->is_active) {
+                DB::table(config('session.table'))->where('user_id', $account->id)->delete();
+            }
+        });
+    }
 
     /**
      * Get the attributes that should be cast.

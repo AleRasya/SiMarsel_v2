@@ -147,7 +147,7 @@ Skema `transactions` mengikuti [kontrak tanggal transaksi](transaction-dates-cov
 | Data | Nilai |
 |---|---|
 | Role | `MGR` Manager (id 1), `EMP` Employee (id 2) |
-| Akun admin default (role `MGR`) | username `admin`, password dari env `SEED_ADMIN_PASSWORD` (seeding gagal bila kosong) |
+| Akun admin default (role `MGR`) | username `admin`, password dari env `SEED_ADMIN_PASSWORD` (seeding gagal bila kosong); hanya dibuat bila akun `admin` belum ada, akun yang sudah ada tidak diubah |
 | Divisi | Kosong |
 | Funnel | Aplikasi, Marketing, Sales, Ads, Live, Lainnya |
 | Source promo | Aplikasi, Instagram, TikTok, Telegram, Sales, Ads, Live, Reseller, Lainnya |

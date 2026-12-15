@@ -70,8 +70,7 @@ class TaskEvidenceService
                     'submitter_id' => $submitter->id,
                     'type' => $path ? TaskEvidence::FILE : TaskEvidence::LINK,
                     'file_path' => $path,
-                    // The column holds 255 characters; keep the end so the extension stays.
-                    'file_name' => $path ? mb_substr($file->getClientOriginalName(), -255) : null,
+                    'file_name' => $path ? $file->getClientOriginalName() : null,
                     // The type detected from the content, never the one the browser claimed.
                     'mime_type' => $path ? $file->getMimeType() : null,
                     'file_size' => $path ? $file->getSize() : null,
