@@ -23,7 +23,7 @@ const mod = await loadCreativeDeskModule('contribution.js', {
 });
 
 const contribution = mod.default;
-const { FILTER_ERROR_EVENT, FILTER_EVENT, OPTIONS_EVENT, RETRY_EVENT, barWidth, contextOf, createContributionPanel, isEmpty, mapContributions } = mod;
+const { FILTER_ERROR_EVENT, FILTER_EVENT, OPTIONS_EVENT, RETRY_EVENT, barWidth, contextOf, createContributionPanel, isEmpty, linkOf, mapContributions } = mod;
 const decode = (url) => decodeURIComponent(url);
 
 const division = (id, code, name) => ({ id, code_division: code, name });
@@ -207,4 +207,13 @@ test('API errors and malformed payloads enter error state without stale rows, an
 
     assert.throws(() => mapContributions({ items: [{ account_id: '2', assigned_count: 1, completed_count: 1 }] }), { name: 'TypeError' });
     assert.throws(() => mapContributions({ items: [{ account_id: 2, assigned_count: -1, completed_count: 1 }] }), { name: 'TypeError' });
+});
+
+test('linkOf builds the Worksheet drilldown with the row PIC, division, metric and period, and skips zero counts', () => {
+    const [row] = mapContributions(response).rows;
+    const url = decodeURIComponent(linkOf({ ...row, assigned: 3, completed: 0 }, 'assigned', { month: '2026-12', divisionIds: [9], picIds: [9] }));
+
+    assert.equal(url, '/creative-desk/create-konten?pic_ids[]=2&pic_metric=assigned&month=2026-12&division_ids[]=1');
+    assert.equal(linkOf({ ...row, assigned: 3, completed: 0 }, 'completed', { month: '2026-12' }), null);
+    assert.equal(linkOf({ ...row, division: null, assigned: 3 }, 'assigned', {}), null);
 });

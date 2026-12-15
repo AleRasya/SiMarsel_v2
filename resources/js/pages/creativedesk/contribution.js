@@ -3,6 +3,7 @@
 // (GET /api/creative-desk/dashboard/pic-contributions); the two metrics stay separate and are never
 // summed, recalculated or redefined here. One row is one PIC (accounts.id) in one content division.
 import { describeError, fetchDashboard } from './api';
+import { buildPicContributionDeepLink } from './worksheet-deeplink';
 
 export const FILTER_EVENT = 'creativedesk-filter-change';
 export const OPTIONS_EVENT = 'creativedesk-filter-options';
@@ -24,9 +25,18 @@ export function barWidth(value, max = 0) {
     return Math.min((value / max) * 100, 100);
 }
 
-// Context a Worksheet drilldown needs (SAV-9). Links are not rendered yet: the Worksheet backend must
-// apply pic_metric first (docs/creative-desk-worksheet-deeplink.md), so the row only exposes its ids.
+// Context a Worksheet drilldown needs (SAV-9): the row's ids plus the metric.
 export const contextOf = (row, metric) => ({ accountId: row.accountId, divisionId: row.division?.id ?? null, metric });
+
+// Worksheet drilldown URL (SAV-30 / SAV-31); null when the count is 0 or the row has no division id.
+// The row's PIC and division replace the panel Divisi/PIC controls, so only the global filter is passed.
+export function linkOf(row, metric, filter = {}) {
+    if (!(row[metric] > 0)) {
+        return null;
+    }
+
+    return buildPicContributionDeepLink(contextOf(row, metric), filter)?.url ?? null;
+}
 
 const isCount = (value) => typeof value === 'number' && Number.isFinite(value) && value >= 0;
 
@@ -91,6 +101,9 @@ export function createContributionPanel({
         errorMessage: '',
         formatCount,
         contextOf,
+        linkTo(row, metric) {
+            return linkOf(row, metric, this.globalFilter);
+        },
 
         get maxAssigned() {
             return this.rows.reduce((max, row) => Math.max(max, row.assigned), 0);
