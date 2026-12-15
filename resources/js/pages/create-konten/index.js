@@ -50,7 +50,9 @@ export function createKonten(initial = {}) {
     const periodNow = resolvePeriod('this_month');
 
     return {
-        options: structuredClone(INITIAL_OPTIONS),
+        // Apps, divisions and PIC accounts come from the backend only; the sample lists must never be offered.
+        options: { ...structuredClone(INITIAL_OPTIONS), apps: [], divisions: [], editors: [], editorCandidates: [] },
+        optionsError: false,
         archivedLabels: { apps: {}, productionStatuses: {} },
         contents: seeded ? initial.contents : [],
         filters: defaultFilters(),
@@ -123,6 +125,12 @@ export function createKonten(initial = {}) {
         ],
 
         init() {
+            window.addEventListener('beforeunload', (event) => {
+                if (this.view === 'form' && this.formDirty) {
+                    event.preventDefault();
+                    event.returnValue = '';
+                }
+            });
             const savedTheme = window.localStorage?.getItem('simarsel.createKonten.theme');
             this.darkMode = savedTheme === 'dark';
             document.documentElement.setAttribute('data-ck-page', 'true');
@@ -489,7 +497,8 @@ export function createKonten(initial = {}) {
                 if (item.deadline_state === 'overdue') {
                     overdue += 1;
                 }
-                if (!item.upload_date) {
+                // Same rule as the backend deadline=none filter: Posted contents do not count.
+                if (!item.upload_date && item.production_status !== POSTED_STATUS_ID) {
                     noDeadline += 1;
                 }
             }
@@ -598,9 +607,10 @@ export function createKonten(initial = {}) {
                 this.options.divisions = mapped.divisions;
                 this.upsertEditorOptions(mapped.editors);
                 this.archivedLabels = mapped.labels;
+                this.optionsError = false;
                 return true;
             } catch {
-                // The fixture options keep the filters usable; the list request reports its own failure.
+                this.optionsError = true;
                 return false;
             }
         },
@@ -1213,22 +1223,6 @@ export function createKonten(initial = {}) {
                 published_date: 'Tanggal Tayang',
             };
             return labels[ev.field] ?? ev.field;
-        },
-
-        divisionBadgeClass(divisionName) {
-            if (divisionName === 'Creative') {
-                return this.darkMode
-                    ? 'bg-[#17293D] text-[#93C5FD] border-[#26415E]'
-                    : 'bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]';
-            }
-            if (divisionName === 'Marketing') {
-                return this.darkMode
-                    ? 'bg-[#122D2B] text-[#6EE7B7] border-[#1F4A46]'
-                    : 'bg-[#ECFDF5] text-[#047857] border-[#A7F3D0]';
-            }
-            return this.darkMode
-                ? 'bg-[#1E293B] text-[#94A3B8] border-[#334155]'
-                : 'bg-[#F1F5F9] text-[#475569] border-[#CBD5E1]';
         },
 
         switchFormType(type) {

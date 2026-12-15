@@ -342,6 +342,7 @@ test('createKonten create flow: POST, then Talent through dedicated endpoints, t
     await vm1.loadContents();
     vm1.options.editors = [{ id: 201, fullname: 'Sari', active: true, division_id: 1, division_name: 'Creative' }];
 
+    vm1.options.apps = [{ id: 'app:1', label: 'App 01' }];
     vm1.openCreate('Video');
     vm1.form.title = 'Konten Baru';
     vm1.form.editor_account_id = 201;
@@ -369,6 +370,7 @@ test('createKonten create flow: validation errors from the backend stay on the f
     await vm1.loadContents();
     vm1.options.editors = [{ id: 201, fullname: 'Sari', active: true, division_id: 1, division_name: 'Creative' }];
 
+    vm1.options.apps = [{ id: 'app:1', label: 'App 01' }];
     vm1.openCreate('Video');
     vm1.form.title = 'Judul';
     vm1.form.editor_account_id = 201;
@@ -709,6 +711,24 @@ test('deep-link: out-of-range calendar date (e.g. 2026-13-01) does not throw, sh
     assert.equal(vm1.uiState, 'success');
 });
 
+test('SAV-47: a new form has no Apps until the backend list provides one', () => {
+    const form = createEmptyForm('Video');
+    assert.equal(form.app, '');
+    assert.ok(validateContentForm(form).app);
+});
+
+test('SAV-47: the no-deadline summary skips Posted contents, like the deadline=none filter', async () => {
+    const { fetchImpl } = createBackend({ total: 1 });
+    const { createKonten } = await loadCreateKontenModule(fetchImpl, deepLinkWindow('').extra);
+    const vm1 = createKonten();
+    vm1.contents = [
+        { type: 'Video', production_status: 'creative:7', upload_date: null },
+        { type: 'Video', production_status: 'creative:1', upload_date: null },
+    ];
+    vm1.totalContents = 2;
+    assert.equal(vm1.summary.noDeadline, 1);
+});
+
 test('deep-link: refreshing a current-month Deadline link sends the same request', async () => {
     const { dateFrom, dateTo } = resolvePeriod('this_month');
     for (const deadline of ['upcoming', 'due_today', 'overdue']) {
@@ -740,4 +760,10 @@ test('deep-link: clearing the Deadline of a link without a period shows the curr
     vm.selectFilter('deadline', 'all');
     await flush();
     assert.equal(vm.periodOpen, false);
+});
+
+test('SAV-47: a new form of any type preselects no Talent', () => {
+    for (const type of ['Video', 'Carousel', 'Singlepost']) {
+        assert.equal(createEmptyForm(type).talent_name, null, type);
+    }
 });
