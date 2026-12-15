@@ -327,6 +327,9 @@ class WorksheetContentSummaryTest extends TestCase
             'pic_metric completed' => 1,
         ];
 
+        $summaries = [];
+        $listTotals = [];
+
         foreach ($queries as $label => $query) {
             $list = $this->actingAs($this->user)
                 ->getJson(self::LIST_ENDPOINT.$query.'&per_page=1')
@@ -335,6 +338,9 @@ class WorksheetContentSummaryTest extends TestCase
             $summary = $this->actingAs($this->user)
                 ->getJson(self::SUMMARY_ENDPOINT.$query)
                 ->assertOk();
+
+            $listTotals[$label] = $list->json('meta.total');
+            $summaries[$label] = $summary->json('data');
 
             $this->assertSame(
                 $expectedTotals[$label],
@@ -352,6 +358,12 @@ class WorksheetContentSummaryTest extends TestCase
                 "date_basis mismatch for branch: {$label}",
             );
         }
+
+        $this->assertSame($listTotals['deadline overdue'], $summaries['default created_date']['overdue']);
+        $this->assertSame($listTotals['deadline none'], $summaries['default created_date']['no_deadline']);
+        $this->assertSame(0, $summaries['pic_metric completed']['overdue']);
+        $this->assertSame(0, $summaries['pic_metric completed']['no_deadline']);
+        $this->assertSame(1, $summaries['pic_metric completed']['posted']);
     }
 
     /**
