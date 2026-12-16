@@ -262,7 +262,9 @@ Route::middleware('auth')->group(function () {
     });
 
     Route::prefix('tasks')->name('api.tasks.')->group(function () {
-        Route::get('/meta', [TaskController::class, 'meta'])->name('meta');
+        Route::get('/meta', [TaskController::class, 'meta'])
+            ->can('viewAny', Task::class)
+            ->name('meta');
         Route::get('/monitoring', TaskMonitoringController::class)
             ->can('viewAny', Task::class)
             ->name('monitoring');

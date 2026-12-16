@@ -59,6 +59,10 @@ class TaskReviewService
                 ]);
             }
 
+            if ($decision === TaskReviewDecision::Approve && $locked->evidence_required && ! $locked->evidences()->exists()) {
+                throw ValidationException::withMessages(['decision' => 'Tugas ini wajib memiliki evidence sebelum disetujui.']);
+            }
+
             $note = $data['note'] ?? null;
             $cycle = $locked->reviews()->count() + 1;
             $review = $locked->reviews()->create([

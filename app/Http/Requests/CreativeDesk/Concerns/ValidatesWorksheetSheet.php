@@ -137,11 +137,12 @@ trait ValidatesWorksheetSheet
             return;
         }
 
+        // MySQL compares ids case-insensitively, so require the exact stored id.
         $exists = Option::query()
             ->where('id', (string) $value)
             ->where('key', $optionKey)
             ->where('archived', false)
-            ->exists();
+            ->value('id') === (string) $value;
 
         if (! $exists) {
             $validator->errors()->add($field, "{$label} tidak valid; pilih opsi aktif yang tersedia.");

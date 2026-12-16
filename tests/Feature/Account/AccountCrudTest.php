@@ -176,10 +176,81 @@ class AccountCrudTest extends TestCase
         $this->postJson('/api/accounts', $this->validPayload(['password' => 'short']))
             ->assertJsonValidationErrors('password');
 
+        $this->postJson('/api/accounts', $this->validPayload(['password' => '12345678']))
+            ->assertJsonValidationErrors(['password' => [
+                'Password harus berisi huruf besar dan huruf kecil.',
+                'Password harus berisi minimal satu simbol.',
+            ]]);
+
+        $this->postJson('/api/accounts', $this->validPayload(['password' => 'Secret1234']))
+            ->assertJsonValidationErrors(['password' => 'Password harus berisi minimal satu simbol.']);
+
         $this->postJson('/api/accounts', $this->validPayload(['role_id' => 999, 'division_id' => 999]))
             ->assertJsonValidationErrors(['role_id', 'division_id']);
 
         $this->assertDatabaseCount('accounts', 2);
+    }
+
+    public function test_weak_password_is_rejected_on_update(): void
+    {
+        $this->actingAs($this->manager)
+            ->patchJson("/api/accounts/{$this->employee->id}", ['password' => 'password'])
+            ->assertJsonValidationErrors('password');
+    }
+
+    public function test_session_of_a_deactivated_manager_ends_on_the_next_request(): void
+    {
+        $this->actingAs($this->manager);
+        $this->manager->forceFill(['is_active' => false])->save();
+
+        $this->postJson('/api/accounts', $this->validPayload())
+            ->assertForbidden()
+            ->assertJsonPath('message', 'Akun Anda nonaktif. Hubungi Admin.');
+
+        $this->assertGuest();
+        $this->assertDatabaseMissing('accounts', ['username' => 'new.employee']);
+    }
+
+    public function test_deactivating_an_account_ends_its_sessions_on_every_device(): void
+    {
+        config(['session.driver' => 'database']);
+        $laptop = $this->logInAsEmployee();
+        $phone = $this->logInAsEmployee();
+        $this->assertSame(2, DB::table('sessions')->where('user_id', $this->employee->id)->count());
+
+        $this->withCookie(config('session.cookie'), $phone)->getJson('/api/tasks/meta')->assertOk();
+
+        $this->employee->update(['is_active' => false]);
+        $this->employee->update(['is_active' => true]);
+
+        $this->assertDatabaseMissing('sessions', ['user_id' => $this->employee->id]);
+
+        foreach ([$laptop, $phone] as $session) {
+            $this->newDevice();
+            $this->withCookie(config('session.cookie'), $session)->getJson('/api/tasks/meta')->assertUnauthorized();
+            $this->newDevice();
+            $this->withCookie(config('session.cookie'), $session)->get('/dashboard')->assertRedirect(route('login'));
+        }
+    }
+
+    private function logInAsEmployee(): string
+    {
+        $this->newDevice();
+
+        return $this->postJson('/api/login', ['username' => 'employee', 'password' => 'Employee123!'])
+            ->assertOk()
+            ->getCookie(config('session.cookie'))
+            ->getValue();
+    }
+
+    /**
+     * Tests share one app, so drop the user and session data the previous request left in memory.
+     */
+    private function newDevice(): void
+    {
+        $this->app['auth']->forgetGuards();
+        $this->app['session']->forgetDrivers();
+        $this->app->forgetInstance('session.store');
     }
 
     public function test_manager_can_update_account_by_id(): void

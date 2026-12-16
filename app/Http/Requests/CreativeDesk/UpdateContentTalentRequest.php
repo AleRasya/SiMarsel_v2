@@ -41,7 +41,7 @@ class UpdateContentTalentRequest extends FormRequest
                     ->where('id', $talentId)
                     ->where('key', 'talentName')
                     ->where('archived', false)
-                    ->exists();
+                    ->value('id') === $talentId;
 
                 if (! $exists) {
                     $validator->errors()->add('talent_name', 'Talent tidak valid; pilih opsi Talent aktif yang tersedia.');
