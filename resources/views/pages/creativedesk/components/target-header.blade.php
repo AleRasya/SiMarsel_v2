@@ -14,7 +14,7 @@
                 aria-controls="target-tabpanel-{{ $tabKey }}"
                 :aria-selected="tab === @js($tabKey)"
                 :tabindex="tab === @js($tabKey) ? 0 : -1"
-                class="h-9 flex-1 rounded-full px-3 text-center text-xs font-bold whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 sm:flex-none"
+                class="h-11 flex-1 rounded-full sm:h-9 px-3 text-center text-xs font-bold whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 sm:flex-none"
                 :class="tab === @js($tabKey)
                     ? (darkMode ? 'bg-[#8FB0D6] text-[#151B22] focus-visible:outline-[#8FB0D6]' : 'bg-[#3D5A80] text-white focus-visible:outline-[#3D5A80]')
                     : (darkMode ? 'text-[#9AA6B2] hover:text-[#E8EDF2] focus-visible:outline-[#8FB0D6]' : 'text-[#556270] hover:text-[#17212B] focus-visible:outline-[#3D5A80]')"

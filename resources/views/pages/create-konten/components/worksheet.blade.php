@@ -94,7 +94,7 @@
                         role="tab"
                         :aria-selected="filters.type === tab.id"
                         @click="setTypeFilter(tab.id)"
-                        class="rounded-full px-3 py-1 text-xs font-semibold transition-colors"
+                        class="rounded-full px-3 py-1 text-xs font-semibold transition-colors max-[359px]:px-2"
                         :class="filters.type === tab.id
                             ? (darkMode ? 'bg-[#8FB0D6] text-[#151B22]' : 'bg-[#3D5A80] text-white')
                             : (darkMode ? 'text-[#9AA6B2] hover:text-[#E8EDF2]' : 'text-[#556270] hover:text-[#17212B]')"
@@ -116,63 +116,6 @@
                         ? 'border-field-line bg-field text-[#E8EDF2] placeholder:text-[#9AA6B2] focus:border-[#8FB0D6]'
                         : 'border-field-line bg-white text-[#17212B] placeholder:text-[#556270] focus:border-[#3D5A80]'"
                 />
-            </div>
-
-            {{-- Custom Popover: Apps --}}
-            <div class="relative" @click.outside="if (openMenu === 'app') openMenu = null">
-                <button
-                    type="button"
-                    @click="toggleMenu('app')"
-                    aria-label="Filter Apps"
-                    :aria-expanded="openMenu === 'app'"
-                    class="inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-all duration-150 active:scale-[0.98]"
-                    :class="openMenu === 'app'
-                        ? (darkMode ? 'border-[#8FB0D6] bg-[#1B2634] text-[#E8EDF2] ring-2 ring-[#8FB0D6]/20' : 'border-[#3D5A80] bg-white text-[#17212B] ring-2 ring-[#3D5A80]/15')
-                        : filters.app !== 'all'
-                            ? (darkMode ? 'border-[#344A64] bg-[#1B2938] text-[#8FB0D6]' : 'border-[#CBD8E8] bg-[#EFF4FA] text-[#3D5A80]')
-                            : (darkMode ? 'border-field-line bg-[#151B22] text-[#E8EDF2] hover:bg-[#1B232C]' : 'border-field-line bg-white text-[#17212B] hover:bg-[#F8FAFB]')"
-                >
-                    <span>Apps: <span x-text="appFilterLabel"></span></span>
-                    <svg class="size-3.5 transition-transform duration-150" :class="openMenu === 'app' ? 'rotate-180' : ''" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
-                </button>
-
-                <div
-                    x-show="openMenu === 'app'"
-                    x-cloak
-                    x-transition:enter="transition ease-[cubic-bezier(0.16,1,0.3,1)] duration-150 origin-top"
-                    x-transition:enter-start="opacity-0 scale-[0.96] -translate-y-1"
-                    x-transition:enter-end="opacity-100 scale-100 translate-y-0"
-                    x-transition:leave="transition ease-in duration-100 origin-top"
-                    x-transition:leave-start="opacity-100 scale-100 translate-y-0"
-                    x-transition:leave-end="opacity-0 scale-[0.96] -translate-y-1"
-                    class="absolute right-0 z-40 mt-2 w-48 rounded-xl border p-1.5 shadow-[0_12px_32px_rgba(23,33,43,0.14)]"
-                    :class="darkMode ? 'border-tile-line bg-[#151B22]' : 'border-tile-line bg-white'"
-                >
-                    <button
-                        type="button"
-                        @click="selectFilter('app', 'all')"
-                        class="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs font-medium transition-colors"
-                        :class="filters.app === 'all'
-                            ? (darkMode ? 'bg-[#1D2C3D] text-[#8FB0D6] font-semibold' : 'bg-[#EDF2F8] text-[#3D5A80] font-semibold')
-                            : (darkMode ? 'text-[#E8EDF2] hover:bg-[#1B232C]' : 'text-[#17212B] hover:bg-[#F5F7FA]')"
-                    >
-                        <span>Semua</span>
-                        <svg x-show="filters.app === 'all'" class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-                    </button>
-                    <template x-for="app in options.apps" :key="app.id">
-                        <button
-                            type="button"
-                            @click="selectFilter('app', app.id)"
-                            class="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs font-medium transition-colors"
-                            :class="filters.app === app.id
-                                ? (darkMode ? 'bg-[#1D2C3D] text-[#8FB0D6] font-semibold' : 'bg-[#EDF2F8] text-[#3D5A80] font-semibold')
-                                : (darkMode ? 'text-[#E8EDF2] hover:bg-[#1B232C]' : 'text-[#17212B] hover:bg-[#F5F7FA]')"
-                        >
-                            <span x-text="app.label"></span>
-                            <svg x-show="filters.app === app.id" class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-                        </button>
-                    </template>
-                </div>
             </div>
 
             {{-- Custom Popover: Periode WIB (FigCraft Bar Filter Style) --}}
@@ -265,24 +208,80 @@
             </div>
         </div>
 
-        {{-- Row 2: Secondary Custom Popover Filters + Reset --}}
-        <div class="flex flex-wrap items-center justify-between gap-2 max-sm:relative">
-            <div class="flex flex-wrap items-center gap-2">
+        {{-- Row 2: Apps and secondary filters in equal boxes + Reset --}}
+        <div class="grid grid-cols-2 items-center gap-2 max-sm:relative sm:grid-cols-3 xl:grid-cols-[repeat(5,minmax(0,1fr))_auto]">
+            {{-- Custom Popover: Apps --}}
+            <div class="sm:relative" @click.outside="if (openMenu === 'app') openMenu = null">
+                <button
+                    type="button"
+                    @click="toggleMenu('app')"
+                    aria-label="Filter Apps"
+                    :aria-expanded="openMenu === 'app'"
+                    class="inline-flex h-9 w-full items-center justify-between gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-all duration-150 active:scale-[0.98]"
+                    :class="openMenu === 'app'
+                        ? (darkMode ? 'border-[#8FB0D6] bg-[#1B2634] text-[#E8EDF2] ring-2 ring-[#8FB0D6]/20' : 'border-[#3D5A80] bg-white text-[#17212B] ring-2 ring-[#3D5A80]/15')
+                        : filters.app !== 'all'
+                            ? (darkMode ? 'border-[#344A64] bg-[#1B2938] text-[#8FB0D6]' : 'border-[#CBD8E8] bg-[#EFF4FA] text-[#3D5A80]')
+                            : (darkMode ? 'border-field-line bg-[#151B22] text-[#E8EDF2] hover:bg-[#1B232C]' : 'border-field-line bg-white text-[#17212B] hover:bg-[#F8FAFB]')"
+                >
+                    <span class="min-w-0 truncate">Apps: <strong class="font-semibold" x-text="appFilterLabel"></strong></span>
+                    <svg class="size-3.5 shrink-0 transition-transform duration-150" :class="openMenu === 'app' ? 'rotate-180' : ''" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                </button>
+
+                <div
+                    x-show="openMenu === 'app'"
+                    x-cloak
+                    x-transition:enter="transition ease-[cubic-bezier(0.16,1,0.3,1)] duration-150 origin-top-left"
+                    x-transition:enter-start="opacity-0 scale-[0.96] -translate-y-1"
+                    x-transition:enter-end="opacity-100 scale-100 translate-y-0"
+                    x-transition:leave="transition ease-in duration-100 origin-top"
+                    x-transition:leave-start="opacity-100 scale-100 translate-y-0"
+                    x-transition:leave-end="opacity-0 scale-[0.96] -translate-y-1"
+                    class="absolute left-0 z-40 mt-1.5 w-48 rounded-xl border p-1.5 shadow-[0_12px_32px_rgba(23,33,43,0.14)] max-sm:right-0 max-sm:w-auto"
+                    :class="darkMode ? 'border-tile-line bg-[#151B22]' : 'border-tile-line bg-white'"
+                >
+                    <button
+                        type="button"
+                        @click="selectFilter('app', 'all')"
+                        class="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs font-medium transition-colors"
+                        :class="filters.app === 'all'
+                            ? (darkMode ? 'bg-[#1D2C3D] text-[#8FB0D6] font-semibold' : 'bg-[#EDF2F8] text-[#3D5A80] font-semibold')
+                            : (darkMode ? 'text-[#E8EDF2] hover:bg-[#1B232C]' : 'text-[#17212B] hover:bg-[#F5F7FA]')"
+                    >
+                        <span>Semua</span>
+                        <svg x-show="filters.app === 'all'" class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                    </button>
+                    <template x-for="app in options.apps" :key="app.id">
+                        <button
+                            type="button"
+                            @click="selectFilter('app', app.id)"
+                            class="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs font-medium transition-colors"
+                            :class="filters.app === app.id
+                                ? (darkMode ? 'bg-[#1D2C3D] text-[#8FB0D6] font-semibold' : 'bg-[#EDF2F8] text-[#3D5A80] font-semibold')
+                                : (darkMode ? 'text-[#E8EDF2] hover:bg-[#1B232C]' : 'text-[#17212B] hover:bg-[#F5F7FA]')"
+                        >
+                            <span x-text="app.label"></span>
+                            <svg x-show="filters.app === app.id" class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                        </button>
+                    </template>
+                </div>
+            </div>
+
                 {{-- Status Produksi Popover --}}
-                <div class="relative" @click.outside="if (openMenu === 'status') openMenu = null">
+                <div class="sm:relative" @click.outside="if (openMenu === 'status') openMenu = null">
                     <button
                         type="button"
                         @click="toggleMenu('status')"
                         aria-label="Filter Status Produksi"
-                        class="inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-all duration-150 active:scale-[0.98]"
+                        class="inline-flex h-9 w-full items-center justify-between gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-all duration-150 active:scale-[0.98]"
                         :class="openMenu === 'status'
                             ? (darkMode ? 'border-[#8FB0D6] bg-[#1B2634] text-[#E8EDF2]' : 'border-[#3D5A80] bg-white text-[#17212B]')
                             : filters.productionStatus !== 'all'
                                 ? (darkMode ? 'border-[#344A64] bg-[#1B2938] text-[#8FB0D6]' : 'border-[#CBD8E8] bg-[#EFF4FA] text-[#3D5A80]')
                                 : (darkMode ? 'border-field-line bg-[#151B22] text-[#E8EDF2] hover:bg-[#1B232C]' : 'border-field-line bg-white text-[#17212B] hover:bg-[#F8FAFB]')"
                     >
-                        <span>Status Produksi: <strong class="font-semibold" x-text="statusFilterLabel"></strong></span>
-                        <svg class="size-3.5 transition-transform duration-150" :class="openMenu === 'status' ? 'rotate-180' : ''" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                        <span class="min-w-0 truncate">Status: <strong class="font-semibold" x-text="statusFilterLabel"></strong></span>
+                        <svg class="size-3.5 shrink-0 transition-transform duration-150" :class="openMenu === 'status' ? 'rotate-180' : ''" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
                     </button>
 
                     <div
@@ -294,7 +293,7 @@
                         x-transition:leave="transition ease-in duration-100 origin-top-left"
                         x-transition:leave-start="opacity-100 scale-100 translate-y-0"
                         x-transition:leave-end="opacity-0 scale-[0.96] -translate-y-1"
-                        class="absolute left-0 z-40 mt-1.5 w-52 rounded-xl border p-1.5 shadow-[0_12px_32px_rgba(23,33,43,0.14)]"
+                        class="absolute left-0 z-40 mt-1.5 w-52 rounded-xl border p-1.5 shadow-[0_12px_32px_rgba(23,33,43,0.14)] max-sm:right-0 max-sm:w-auto"
                         :class="darkMode ? 'border-tile-line bg-[#151B22]' : 'border-tile-line bg-white'"
                     >
                         <button
@@ -326,15 +325,15 @@
                         type="button"
                         @click="toggleMenu('editor')"
                         aria-label="Filter PIC Produksi"
-                        class="inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-all duration-150 active:scale-[0.98]"
+                        class="inline-flex h-9 w-full items-center justify-between gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-all duration-150 active:scale-[0.98]"
                         :class="openMenu === 'editor'
                             ? (darkMode ? 'border-[#8FB0D6] bg-[#1B2634] text-[#E8EDF2]' : 'border-[#3D5A80] bg-white text-[#17212B]')
                             : filters.editorId !== 'all'
                                 ? (darkMode ? 'border-[#344A64] bg-[#1B2938] text-[#8FB0D6]' : 'border-[#CBD8E8] bg-[#EFF4FA] text-[#3D5A80]')
                                 : (darkMode ? 'border-field-line bg-[#151B22] text-[#E8EDF2] hover:bg-[#1B232C]' : 'border-field-line bg-white text-[#17212B] hover:bg-[#F8FAFB]')"
                     >
-                        <span>PIC Produksi: <strong class="font-semibold" x-text="editorFilterLabel"></strong></span>
-                        <svg class="size-3.5 transition-transform duration-150" :class="openMenu === 'editor' ? 'rotate-180' : ''" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                        <span class="min-w-0 truncate">PIC: <strong class="font-semibold" x-text="editorFilterLabel"></strong></span>
+                        <svg class="size-3.5 shrink-0 transition-transform duration-150" :class="openMenu === 'editor' ? 'rotate-180' : ''" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
                     </button>
 
                     <div
@@ -346,7 +345,7 @@
                         x-transition:leave="transition ease-in duration-100 origin-top-left"
                         x-transition:leave-start="opacity-100 scale-100 translate-y-0"
                         x-transition:leave-end="opacity-0 scale-[0.96] -translate-y-1"
-                        class="absolute left-0 z-40 mt-1.5 w-56 rounded-xl border p-1.5 shadow-[0_12px_32px_rgba(23,33,43,0.14)] max-sm:right-0 max-sm:w-auto"
+                        class="absolute left-0 z-40 mt-1.5 w-56 rounded-xl border p-1.5 shadow-[0_12px_32px_rgba(23,33,43,0.14)] max-sm:right-0 max-sm:w-auto sm:max-xl:right-0 sm:max-xl:left-auto"
                         :class="darkMode ? 'border-tile-line bg-[#151B22]' : 'border-tile-line bg-white'"
                     >
                         <button
@@ -373,20 +372,20 @@
                 </div>
 
                 {{-- Divisi Popover --}}
-                <div class="relative" @click.outside="if (openMenu === 'division') openMenu = null">
+                <div class="sm:relative" @click.outside="if (openMenu === 'division') openMenu = null">
                     <button
                         type="button"
                         @click="toggleMenu('division')"
                         aria-label="Filter Divisi"
-                        class="inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-all duration-150 active:scale-[0.98]"
+                        class="inline-flex h-9 w-full items-center justify-between gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-all duration-150 active:scale-[0.98]"
                         :class="openMenu === 'division'
                             ? (darkMode ? 'border-[#8FB0D6] bg-[#1B2634] text-[#E8EDF2]' : 'border-[#3D5A80] bg-white text-[#17212B]')
                             : filters.divisionId !== 'all'
                                 ? (darkMode ? 'border-[#344A64] bg-[#1B2938] text-[#8FB0D6]' : 'border-[#CBD8E8] bg-[#EFF4FA] text-[#3D5A80]')
                                 : (darkMode ? 'border-field-line bg-[#151B22] text-[#E8EDF2] hover:bg-[#1B232C]' : 'border-field-line bg-white text-[#17212B] hover:bg-[#F8FAFB]')"
                     >
-                        <span>Divisi: <strong class="font-semibold" x-text="divisionFilterLabel"></strong></span>
-                        <svg class="size-3.5 transition-transform duration-150" :class="openMenu === 'division' ? 'rotate-180' : ''" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                        <span class="min-w-0 truncate">Divisi: <strong class="font-semibold" x-text="divisionFilterLabel"></strong></span>
+                        <svg class="size-3.5 shrink-0 transition-transform duration-150" :class="openMenu === 'division' ? 'rotate-180' : ''" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
                     </button>
 
                     <div
@@ -398,7 +397,7 @@
                         x-transition:leave="transition ease-in duration-100 origin-top-left"
                         x-transition:leave-start="opacity-100 scale-100 translate-y-0"
                         x-transition:leave-end="opacity-0 scale-[0.96] -translate-y-1"
-                        class="absolute left-0 z-40 mt-1.5 w-48 rounded-xl border p-1.5 shadow-[0_12px_32px_rgba(23,33,43,0.14)]"
+                        class="absolute left-0 z-40 mt-1.5 w-48 rounded-xl border p-1.5 shadow-[0_12px_32px_rgba(23,33,43,0.14)] max-sm:right-0 max-sm:w-auto"
                         :class="darkMode ? 'border-tile-line bg-[#151B22]' : 'border-tile-line bg-white'"
                     >
                         <button
@@ -425,32 +424,32 @@
                 </div>
 
                 {{-- Deadline Popover --}}
-                <div class="relative" @click.outside="if (openMenu === 'deadline') openMenu = null">
+                <div class="sm:relative" @click.outside="if (openMenu === 'deadline') openMenu = null">
                     <button
                         type="button"
                         @click="toggleMenu('deadline')"
                         aria-label="Filter Deadline"
-                        class="inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-all duration-150 active:scale-[0.98]"
+                        class="inline-flex h-9 w-full items-center justify-between gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-all duration-150 active:scale-[0.98]"
                         :class="openMenu === 'deadline'
                             ? (darkMode ? 'border-[#8FB0D6] bg-[#1B2634] text-[#E8EDF2]' : 'border-[#3D5A80] bg-white text-[#17212B]')
                             : filters.deadline !== 'all'
                                 ? (darkMode ? 'border-[#344A64] bg-[#1B2938] text-[#8FB0D6]' : 'border-[#CBD8E8] bg-[#EFF4FA] text-[#3D5A80]')
                                 : (darkMode ? 'border-field-line bg-[#151B22] text-[#E8EDF2] hover:bg-[#1B232C]' : 'border-field-line bg-white text-[#17212B] hover:bg-[#F8FAFB]')"
                     >
-                        <span>Deadline: <strong class="font-semibold" x-text="deadlineFilterLabel"></strong></span>
-                        <svg class="size-3.5 transition-transform duration-150" :class="openMenu === 'deadline' ? 'rotate-180' : ''" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                        <span class="min-w-0 truncate">Deadline: <strong class="font-semibold" x-text="deadlineFilterLabel"></strong></span>
+                        <svg class="size-3.5 shrink-0 transition-transform duration-150" :class="openMenu === 'deadline' ? 'rotate-180' : ''" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
                     </button>
 
                     <div
                         x-show="openMenu === 'deadline'"
                         x-cloak
-                        x-transition:enter="transition ease-[cubic-bezier(0.16,1,0.3,1)] duration-150 origin-top-left"
+                        x-transition:enter="transition ease-[cubic-bezier(0.16,1,0.3,1)] duration-150 origin-top-right"
                         x-transition:enter-start="opacity-0 scale-[0.96] -translate-y-1"
                         x-transition:enter-end="opacity-100 scale-100 translate-y-0"
-                        x-transition:leave="transition ease-in duration-100 origin-top-left"
+                        x-transition:leave="transition ease-in duration-100 origin-top-right"
                         x-transition:leave-start="opacity-100 scale-100 translate-y-0"
                         x-transition:leave-end="opacity-0 scale-[0.96] -translate-y-1"
-                        class="absolute left-0 z-40 mt-1.5 w-48 rounded-xl border p-1.5 shadow-[0_12px_32px_rgba(23,33,43,0.14)]"
+                        class="absolute right-0 max-sm:left-0 z-40 mt-1.5 w-48 rounded-xl border p-1.5 shadow-[0_12px_32px_rgba(23,33,43,0.14)] max-sm:right-0 max-sm:w-auto"
                         :class="darkMode ? 'border-tile-line bg-[#151B22]' : 'border-tile-line bg-white'"
                     >
                         <template x-for="dl in deadlineOptions" :key="dl.id">
@@ -466,20 +465,18 @@
                         </template>
                     </div>
                 </div>
-            </div>
 
             <button
                 type="button"
-                x-show="activeFilterCount > 0"
-                x-cloak
-                x-transition:enter="transition ease-out duration-150"
-                x-transition:enter-start="opacity-0 scale-95"
-                x-transition:enter-end="opacity-100 scale-100"
                 @click="resetFilters()"
-                class="text-xs font-semibold transition-colors"
-                :class="darkMode ? 'text-[#8FB0D6] hover:underline' : 'text-[#3D5A80] hover:underline'"
-                x-text="`Reset filter (${activeFilterCount})`"
-            ></button>
+                :disabled="activeFilterCount === 0"
+                aria-label="Reset filter"
+                class="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border px-4 text-xs font-semibold transition-all duration-150 active:scale-[0.98] disabled:cursor-default disabled:opacity-50 disabled:active:scale-100"
+                :class="darkMode ? 'border-[#5C2A36] bg-[#2A1A20] text-[#FF6B8E]' : 'border-[#F2C4CF] bg-[#FDECEF] text-[#B00D3C]'"
+            >
+                <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+                <span x-text="activeFilterCount > 0 ? `Reset (${activeFilterCount})` : 'Reset'"></span>
+            </button>
         </div>
 
         {{-- Filter dari Dashboard tanpa kontrol sendiri (antrean produksi, metrik kontribusi) dan parameter URL yang diabaikan --}}

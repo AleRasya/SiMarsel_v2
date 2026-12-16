@@ -43,7 +43,7 @@
             'emptyText' => 'Target kalender dan realisasi belum tercatat pada filter terpilih.',
         ])
 
-        <div class="grid gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,4fr)]">
+        <div class="grid gap-6 xl:grid-cols-[minmax(0,5fr)_minmax(0,4fr)]">
             @include('pages.creativedesk.components.panel', [
                 'key' => 'deadline',
                 'title' => 'Perlu ditindak sekarang',

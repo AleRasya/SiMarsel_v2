@@ -31,7 +31,10 @@ export function describeError(error) {
     }
 
     if (error.status === 422) {
-        return { kind: 'validation', message: errorMessage(error, 'Filter tidak valid.'), fields: validationErrors(error) };
+        // Laravel's `message` appends "(and N more errors)" in English; show the first field message instead.
+        const fields = validationErrors(error);
+
+        return { kind: 'validation', message: Object.values(fields)[0] ?? errorMessage(error, 'Filter tidak valid.'), fields };
     }
 
     if (error.status === 401 || error.status === 419) {

@@ -7,7 +7,7 @@
         <template x-for="group in groups" :key="group.key">
             <li :data-queue-group="group.key">
                 <a
-                    class="grid grid-cols-[4.5rem_minmax(0,1fr)_5.5rem] items-center gap-3 rounded-lg px-2 py-2.5 transition-colors"
+                    class="grid grid-cols-[4.5rem_minmax(0,1fr)_2.5rem] items-center gap-3 rounded-lg px-2 py-3 sm:grid-cols-[4.5rem_minmax(0,1fr)_5.5rem] sm:py-2.5 transition-colors"
                     :class="linkTo(group) ? (darkMode ? 'hover:ring-1 hover:ring-[#8FB0D6]/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8FB0D6]' : 'hover:ring-1 hover:ring-[#3D5A80]/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3D5A80]') : ''"
                     :href="linkTo(group)"
                     :aria-label="linkTo(group) && `${group.label}, ${group.count} konten, buka di Worksheet`"
@@ -17,7 +17,7 @@
                         :class="group.count === 0
                             ? (darkMode ? 'font-normal text-[#9AA6B2]' : 'font-normal text-[#556270]')
                             : (group.key === 'revision'
-                                ? (darkMode ? 'text-[#FF6B8E]' : 'text-[#CF0F47]')
+                                ? (darkMode ? 'text-[#FF6B8E]' : 'text-[#B00D3C]')
                                 : (darkMode ? 'text-[#E8EDF2]' : 'text-[#17212B]'))"
                         x-text="group.label"
                     ></span>
@@ -50,7 +50,7 @@
                     <span
                         class="text-right text-[13px] font-semibold tabular-nums"
                         :class="group.key === 'revision' && group.count > 0
-                            ? (darkMode ? 'text-[#FF6B8E]' : 'text-[#CF0F47]')
+                            ? (darkMode ? 'text-[#FF6B8E]' : 'text-[#B00D3C]')
                             : (group.count === 0
                                 ? (darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]')
                                 : (darkMode ? 'text-[#E8EDF2]' : 'text-[#17212B]'))"
