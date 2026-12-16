@@ -67,9 +67,178 @@ class WorksheetContentService
         ?string $picMetric = null,
         ?string $search = null,
     ): LengthAwarePaginator {
+        return $this->buildFilteredQuery($filter, $deadline, $queueGroup, $deadlinePeriod, $picMetric, $search)
+            ->withWorksheetRelations()
+            ->with(['pic.division', 'picDivision'])
+            ->orderByDesc('contents.created_date')
+            ->orderByDesc('contents.id')
+            ->paginate($perPage);
+    }
+
+    /**
+     * Aggregate summary counts across all filtered Worksheet rows using the same filter branches as list().
+     *
+     * @param  array{0: ?string, 1: ?string}  $deadlinePeriod
+     * @return array<string, mixed>
+     */
+    public function summarize(
+        CreativeDeskDashboardFilter $filter,
+        ?string $deadline = null,
+        ?string $queueGroup = null,
+        array $deadlinePeriod = [null, null],
+        ?string $picMetric = null,
+        ?string $search = null,
+    ): array {
+        [, $overdueTo] = $this->deadlineService->categoryRange('overdue');
+
+        $rows = $this->buildFilteredQuery($filter, $deadline, $queueGroup, $deadlinePeriod, $picMetric, $search)
+            ->toBase()
+            ->leftJoin('options as production_options', function ($join): void {
+                $join->on('production_options.id', '=', 'contents.production_status')
+                    ->where('production_options.key', '=', CreativeDeskDashboardFilter::OPTION_KEY_STATUS);
+            })
+            ->leftJoin('options as talent_options', function ($join): void {
+                $join->on('talent_options.id', '=', 'contents.talent_status')
+                    ->where('talent_options.key', '=', CreativeDeskDashboardFilter::OPTION_KEY_TALENT_STATUS);
+            })
+            ->selectRaw(
+                'contents.type, '
+                .'production_options.id as production_status_id, '
+                .'production_options.semantic as production_semantic, '
+                .'talent_options.id as talent_status_id, '
+                .'COUNT(*) as row_count, '
+                .'COALESCE(SUM(CASE WHEN contents.upload_date IS NOT NULL AND contents.upload_date <= ? THEN 1 ELSE 0 END), 0) as overdue_candidate_count, '
+                .'COALESCE(SUM(CASE WHEN contents.upload_date IS NULL THEN 1 ELSE 0 END), 0) as no_deadline_candidate_count',
+                [$overdueTo],
+            )
+            ->groupBy('contents.type', 'production_options.id', 'production_options.semantic', 'talent_options.id')
+            ->get();
+
+        $total = 0;
+        $byType = array_fill_keys(CreativeDeskDashboardFilter::CONTENT_TYPES, 0);
+        $productionCounts = [];
+        $talentCounts = [];
+        $talentUnassigned = 0;
+        $inProgress = 0;
+        $revision = 0;
+        $posted = 0;
+        $overdue = 0;
+        $noDeadline = 0;
+
+        foreach ($rows as $row) {
+            $count = (int) $row->row_count;
+            $type = (string) $row->type;
+            $productionStatusId = $row->production_status_id !== null ? (string) $row->production_status_id : null;
+            $semantic = $row->production_semantic !== null ? (string) $row->production_semantic : '';
+            $talentStatusId = $row->talent_status_id !== null ? (string) $row->talent_status_id : null;
+
+            $total += $count;
+
+            if (array_key_exists($type, $byType)) {
+                $byType[$type] += $count;
+            }
+
+            if ($productionStatusId !== null) {
+                $productionCounts[$productionStatusId] = ($productionCounts[$productionStatusId] ?? 0) + $count;
+            }
+
+            if ($talentStatusId === null) {
+                $talentUnassigned += $count;
+            } else {
+                $talentCounts[$talentStatusId] = ($talentCounts[$talentStatusId] ?? 0) + $count;
+            }
+
+            if ($semantic === 'Posted') {
+                $posted += $count;
+            } elseif ($semantic === 'Revision') {
+                $revision += $count;
+            } else {
+                $inProgress += $count;
+            }
+
+            if ($semantic !== 'Posted') {
+                $overdue += (int) $row->overdue_candidate_count;
+                $noDeadline += (int) $row->no_deadline_candidate_count;
+            }
+        }
+
+        $options = Option::query()
+            ->whereIn('key', [
+                CreativeDeskDashboardFilter::OPTION_KEY_STATUS,
+                CreativeDeskDashboardFilter::OPTION_KEY_TALENT_STATUS,
+            ])
+            ->orderBy('sort')
+            ->orderBy('id')
+            ->get(['id', 'key', 'label', 'semantic', 'archived']);
+
+        $byProductionStatus = [];
+        $byTalentStatus = [];
+
+        foreach ($options as $option) {
+            $id = (string) $option->id;
+            $isProduction = $option->key === CreativeDeskDashboardFilter::OPTION_KEY_STATUS;
+            $count = $isProduction ? ($productionCounts[$id] ?? 0) : ($talentCounts[$id] ?? 0);
+
+            if ($option->archived && $count === 0) {
+                continue;
+            }
+
+            $item = [
+                'id' => $id,
+                'label' => (string) $option->label,
+                'semantic' => (string) $option->semantic,
+                'count' => $count,
+            ];
+
+            if ($isProduction) {
+                $byProductionStatus[] = $item;
+            } else {
+                $byTalentStatus[] = $item;
+            }
+        }
+
+        return [
+            'total' => $total,
+            'by_type' => $byType,
+            'by_production_status' => $byProductionStatus,
+            'in_progress' => $inProgress,
+            'revision' => $revision,
+            'posted' => $posted,
+            'by_talent_status' => $byTalentStatus,
+            'talent_unassigned' => $talentUnassigned,
+            'overdue' => $overdue,
+            'no_deadline' => $noDeadline,
+        ];
+    }
+
+    /**
+     * Date column basis reported in Worksheet meta. Contents without a deadline keep created_date.
+     */
+    public function dateBasis(?string $deadline, ?string $queueGroup, ?string $picMetric): string
+    {
+        return match (true) {
+            $picMetric === 'assigned' => 'assignment_date',
+            ($deadline !== null && $deadline !== self::DEADLINE_NONE) || $queueGroup !== null || $picMetric === 'completed' => 'upload_date',
+            default => 'created_date',
+        };
+    }
+
+    /**
+     * Filtered base query shared by list() and summarize() without eager loading or ordering.
+     *
+     * @param  array{0: ?string, 1: ?string}  $deadlinePeriod
+     * @return Builder<Content>
+     */
+    private function buildFilteredQuery(
+        CreativeDeskDashboardFilter $filter,
+        ?string $deadline = null,
+        ?string $queueGroup = null,
+        array $deadlinePeriod = [null, null],
+        ?string $picMetric = null,
+        ?string $search = null,
+    ): Builder {
         $query = Content::query()
-            ->when($picMetric === null, fn (Builder $q) => $q->forWorksheet(), fn (Builder $q) => $q->withWorksheetRelations())
-            ->with(['pic.division', 'picDivision']);
+            ->when($picMetric === null, fn (Builder $q) => $q->where('contents.archived', false));
 
         if ($picMetric !== null) {
             $this->applyPicMetricLink($query, $filter, $picMetric);
@@ -84,7 +253,7 @@ class WorksheetContentService
             $this->applyCreatedDatePeriod($query, $filter);
         }
 
-        $query
+        return $query
             ->when($search !== null, fn (Builder $q) => $q->whereRaw(
                 "contents.title LIKE ? ESCAPE '!'",
                 ['%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $search).'%'],
@@ -94,11 +263,6 @@ class WorksheetContentService
             ->when($filter->statuses !== [], fn (Builder $q) => $q->whereIn('contents.production_status', $filter->statuses))
             ->when($filter->picIds !== [] && $picMetric !== 'assigned', fn (Builder $q) => $q->whereIn('contents.pic_account_id', $filter->picIds))
             ->when($filter->divisionIds !== [], fn (Builder $q) => $q->whereIn('contents.pic_division_id', $filter->divisionIds));
-
-        return $query
-            ->orderByDesc('contents.created_date')
-            ->orderByDesc('contents.id')
-            ->paginate($perPage);
     }
 
     /**

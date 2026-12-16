@@ -22,6 +22,10 @@ final class CreativeDeskDashboardFilter
 
     public const OPTION_KEY_STATUS = 'creative';
 
+    public const OPTION_KEY_TALENT = 'talentName';
+
+    public const OPTION_KEY_TALENT_STATUS = 'talent';
+
     public const KPI_TYPE_MARKETING = 'marketing';
 
     public const KPI_TYPE_CREATIVE = 'creative';
