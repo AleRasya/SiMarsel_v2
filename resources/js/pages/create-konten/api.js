@@ -465,6 +465,12 @@ export async function fetchWorksheetContents(query = {}) {
     };
 }
 
+/** Aggregates over every content of the filtered list (page and per_page are ignored by the backend). */
+export async function fetchWorksheetSummary(query = {}) {
+    const response = await http(`${BASE}/summary?${buildWorksheetQuery(query)}`);
+    return response?.data ?? null;
+}
+
 export async function fetchWorksheetContent(contentId) {
     const response = await http(`${BASE}/${encodeURIComponent(contentId)}`);
     return response?.data ?? null;
@@ -480,7 +486,7 @@ export async function updateWorksheetContent(contentId, payload) {
     return response?.data ?? null;
 }
 
-/** Master options for the Worksheet filters (Apps, Status Produksi, Divisi, PIC) from the shared Dashboard filter endpoint. */
+/** Master options for the Worksheet filters (Apps, Status Produksi, Divisi, PIC, Talent) from the shared Dashboard filter endpoint. */
 export async function fetchWorksheetFilterOptions() {
     const response = await http('/api/creative-desk/dashboard/filters');
     return response?.data ?? response ?? {};
@@ -503,6 +509,7 @@ export function mapWorksheetFilterOptions(data = {}) {
     const statuses = (Array.isArray(data.statuses) ? data.statuses : []).slice().sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0));
     const labelsOf = (list) => Object.fromEntries(list.map((item) => [item.id, item.label]));
     const activeStatuses = statuses.filter((st) => !st.archived);
+    const activeOptions = (list) => (Array.isArray(list) ? list : []).filter((item) => !item.archived).map(({ id, label }) => ({ id, label }));
 
     return {
         apps: apps.filter((app) => !app.archived).map(({ id, label }) => ({ id, label })),
@@ -512,6 +519,8 @@ export function mapWorksheetFilterOptions(data = {}) {
             stage: index + 1,
             semantic: statusUiSemantic(st.semantic, index),
         })),
+        talentNames: activeOptions(data.talents),
+        talentStatuses: activeOptions(data.talent_statuses),
         divisions: (Array.isArray(data.divisions) ? data.divisions : []).map(({ id, name }) => ({ id, name })),
         editors: (Array.isArray(data.pics) ? data.pics : []).map(normalizeEditorAccount).filter(Boolean),
         labels: { apps: labelsOf(apps), productionStatuses: labelsOf(statuses) },

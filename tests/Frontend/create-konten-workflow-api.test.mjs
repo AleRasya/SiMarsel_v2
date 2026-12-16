@@ -356,13 +356,14 @@ test('createKonten: Status Produksi uses the API, stamps today on Posted from Wo
     const today = getTodayWibDate();
 
     await vmState.updateContentProductionStatus(1, 'creative:3');
-    assert.deepEqual(state.reqs.at(-1).body, { production_status: 'creative:3' });
+    assert.deepEqual(state.reqs.findLast((r) => r.method === 'PATCH').body, { production_status: 'creative:3' });
     assert.equal(vmState.contents[0].production_status, 'creative:3');
     assert.equal(vmState.postedInfo.open, false);
+    assert.ok(state.reqs.at(-1).url.includes('/contents/summary?'), 'the summary follows a status change');
 
     // Posted from Worksheet needs no date input: today (WIB) is sent and an info popup opens.
     await vmState.updateContentProductionStatus(1, 'creative:7');
-    assert.deepEqual(state.reqs.at(-1).body, { production_status: 'creative:7', published_date: today });
+    assert.deepEqual(state.reqs.findLast((r) => r.method === 'PATCH').body, { production_status: 'creative:7', published_date: today });
     assert.equal(vmState.contents[0].production_status, 'creative:7');
     assert.equal(vmState.contents[0].published_date, today);
     assert.equal(vmState.postedInfo.open, true);

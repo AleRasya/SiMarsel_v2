@@ -6,6 +6,7 @@ import {
     fetchWorksheetContent,
     fetchWorksheetContents,
     fetchWorksheetFilterOptions,
+    fetchWorksheetSummary,
     mapWorksheetContent,
     mapWorksheetFilterOptions,
     mergeWorkflowState,
@@ -50,7 +51,12 @@ export function createKonten(initial = {}) {
     const periodNow = resolvePeriod('this_month');
 
     return {
-        options: structuredClone(INITIAL_OPTIONS),
+        // Apps, divisions, PIC accounts and Talent lists come from the backend only; the sample lists must never be offered.
+        options: { ...structuredClone(INITIAL_OPTIONS), apps: [], divisions: [], editors: [], editorCandidates: [], talentNames: [], talentStatuses: [] },
+        optionsError: false,
+        summaryData: null,
+        summaryError: false,
+        summaryRequestToken: 0,
         archivedLabels: { apps: {}, productionStatuses: {} },
         contents: seeded ? initial.contents : [],
         filters: defaultFilters(),
@@ -123,6 +129,12 @@ export function createKonten(initial = {}) {
         ],
 
         init() {
+            window.addEventListener('beforeunload', (event) => {
+                if (this.view === 'form' && this.formDirty) {
+                    event.preventDefault();
+                    event.returnValue = '';
+                }
+            });
             const savedTheme = window.localStorage?.getItem('simarsel.createKonten.theme');
             this.darkMode = savedTheme === 'dark';
             document.documentElement.setAttribute('data-ck-page', 'true');
@@ -465,36 +477,33 @@ export function createKonten(initial = {}) {
             this.loadContents();
         },
 
+        // Aggregates of every filtered content come from GET /contents/summary; nothing is counted from the loaded page.
         get summary() {
-            // Total comes from the backend; the breakdown counts the contents of the loaded page (no aggregate endpoint).
-            const list = this.contents;
-            const byType = { Video: 0, Carousel: 0, Singlepost: 0 };
-            let inProgress = 0;
-            let revision = 0;
-            let published = 0;
-            let overdue = 0;
-            let noDeadline = 0;
+            const data = this.summaryData;
+            return {
+                total: this.totalContents,
+                ready: Boolean(data),
+                byType: { Video: 0, Carousel: 0, Singlepost: 0, ...data?.by_type },
+                inProgress: data?.in_progress ?? 0,
+                revision: data?.revision ?? 0,
+                published: data?.posted ?? 0,
+                overdue: data?.overdue ?? 0,
+                noDeadline: data?.no_deadline ?? 0,
+            };
+        },
 
-            for (const item of list) {
-                if (byType[item.type] !== undefined) {
-                    byType[item.type] += 1;
-                }
-                if (item.production_status === POSTED_STATUS_ID) {
-                    published += 1;
-                } else if (this.productionStatusObj(item.production_status).semantic === 'danger') {
-                    revision += 1;
-                } else {
-                    inProgress += 1;
-                }
-                if (item.deadline_state === 'overdue') {
-                    overdue += 1;
-                }
-                if (!item.upload_date) {
-                    noDeadline += 1;
-                }
+        async loadSummary() {
+            const token = ++this.summaryRequestToken;
+            let data = null;
+            try {
+                data = await fetchWorksheetSummary(this.worksheetQuery);
+            } catch {
+                // The list stays usable; the strip says the details could not be loaded.
             }
-
-            return { total: this.totalContents, partial: this.totalContents > list.length, byType, inProgress, revision, published, overdue, noDeadline };
+            if (token === this.summaryRequestToken) {
+                this.summaryData = data;
+                this.summaryError = !data;
+            }
         },
 
         get filtersActive() {
@@ -556,6 +565,9 @@ export function createKonten(initial = {}) {
             const token = ++this.contentsRequestToken;
             if (!silent) {
                 this.uiState = 'loading';
+                // The figures of the previous filter must not show next to the new list.
+                this.summaryData = null;
+                this.summaryError = false;
                 if (this.syncUrlEnabled) {
                     this.syncUrl();
                 }
@@ -575,6 +587,7 @@ export function createKonten(initial = {}) {
                 this.lastPage = result.meta.lastPage;
                 this.listError = '';
                 this.uiState = 'success';
+                this.loadSummary();
             } catch (error) {
                 if (token !== this.contentsRequestToken) {
                     return;
@@ -596,11 +609,14 @@ export function createKonten(initial = {}) {
                     this.options.productionStatuses = mapped.productionStatuses;
                 }
                 this.options.divisions = mapped.divisions;
+                this.options.talentNames = mapped.talentNames;
+                this.options.talentStatuses = mapped.talentStatuses;
                 this.upsertEditorOptions(mapped.editors);
                 this.archivedLabels = mapped.labels;
+                this.optionsError = false;
                 return true;
             } catch {
-                // The fixture options keep the filters usable; the list request reports its own failure.
+                this.optionsError = true;
                 return false;
             }
         },
@@ -929,6 +945,9 @@ export function createKonten(initial = {}) {
                     fallback: 'Gagal memperbarui Status Produksi.',
                 },
             );
+            if (result.ok) {
+                this.loadSummary();
+            }
             if (result.ok && isPosted) {
                 this.openPostedInfo(contentId, result.data?.published_date ?? today);
             }
@@ -1213,22 +1232,6 @@ export function createKonten(initial = {}) {
                 published_date: 'Tanggal Tayang',
             };
             return labels[ev.field] ?? ev.field;
-        },
-
-        divisionBadgeClass(divisionName) {
-            if (divisionName === 'Creative') {
-                return this.darkMode
-                    ? 'bg-[#17293D] text-[#93C5FD] border-[#26415E]'
-                    : 'bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]';
-            }
-            if (divisionName === 'Marketing') {
-                return this.darkMode
-                    ? 'bg-[#122D2B] text-[#6EE7B7] border-[#1F4A46]'
-                    : 'bg-[#ECFDF5] text-[#047857] border-[#A7F3D0]';
-            }
-            return this.darkMode
-                ? 'bg-[#1E293B] text-[#94A3B8] border-[#334155]'
-                : 'bg-[#F1F5F9] text-[#475569] border-[#CBD5E1]';
         },
 
         switchFormType(type) {
