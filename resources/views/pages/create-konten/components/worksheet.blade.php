@@ -46,17 +46,17 @@
         <div>
             <p class="text-[11px]" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'" x-text="`Resume konten (${activePeriod.badge.replace(' WIB', '')})`">Resume konten</p>
             <p class="mt-0.5 text-sm font-bold tabular-nums" x-text="`${summary.total} konten`"></p>
-            <p x-show="summary.partial" x-cloak class="text-[10px]" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">Rincian tampil bila seluruh hasil muat di satu halaman</p>
+            <p x-show="summaryError" x-cloak role="alert" class="text-[10px]" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">Rincian ringkasan gagal dimuat</p>
         </div>
-        <div x-show="!summary.partial">
+        <div x-show="summary.ready">
             <p class="text-[11px]" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">Komposisi tipe</p>
             <p class="mt-0.5 text-xs font-semibold tabular-nums" x-text="`${summary.byType.Video} Video · ${summary.byType.Carousel} Carousel · ${summary.byType.Singlepost} Singlepost`"></p>
         </div>
-        <div x-show="!summary.partial">
+        <div x-show="summary.ready">
             <p class="text-[11px]" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">Status produksi</p>
             <p class="mt-0.5 text-xs font-semibold tabular-nums" x-text="`${summary.inProgress} diproses · ${summary.revision} revisi · ${summary.published} tayang`"></p>
         </div>
-        <div x-show="!summary.partial">
+        <div x-show="summary.ready">
             <p class="text-[11px]" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">Terlambat</p>
             <p
                 class="mt-0.5 text-sm font-bold tabular-nums"
@@ -64,7 +64,7 @@
                 x-text="`${summary.overdue} konten`"
             ></p>
         </div>
-        <div x-show="!summary.partial" class="col-span-2 flex items-center sm:col-span-1 sm:justify-end">
+        <div x-show="summary.ready" class="col-span-2 flex items-center sm:col-span-1 sm:justify-end">
             <p class="text-xs tabular-nums" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'" x-text="`${summary.noDeadline} konten belum ditetapkan deadline`"></p>
         </div>
     </section>
