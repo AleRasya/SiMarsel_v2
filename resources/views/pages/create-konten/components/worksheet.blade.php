@@ -77,11 +77,11 @@
     {{-- Filter Bar --}}
     <section
         aria-label="Filter Worksheet Create Konten"
-        class="relative space-y-3 rounded-xl border p-3.5"
+        class="space-y-3 rounded-xl border p-3.5"
         :class="darkMode ? 'border-tile-line bg-[#18212B]' : 'border-tile-line bg-[#F0F4F8]'"
     >
         {{-- Row 1: Segmented Type + Search + Apps + Period --}}
-        <div class="flex flex-wrap items-center gap-2.5">
+        <div class="flex flex-wrap items-center gap-2.5 max-sm:relative">
             <div
                 class="inline-flex rounded-full border p-1"
                 :class="darkMode ? 'border-tile-line bg-[#151B22]' : 'border-tile-line bg-white'"
@@ -119,8 +119,7 @@
             </div>
 
             {{-- Custom Popover: Periode WIB (FigCraft Bar Filter Style) --}}
-            {{-- Below xl the panel is positioned against the filter card, so a wrapped date button keeps it on screen. --}}
-            <div class="xl:relative" @click.outside="if (openMenu === 'period') openMenu = null">
+            <div class="sm:relative" @click.outside="if (openMenu === 'period') openMenu = null">
                 <button
                     type="button"
                     @click="toggleMenu('period')"
