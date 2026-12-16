@@ -92,6 +92,8 @@ class CreativeDeskDashboardFilterTest extends TestCase
                     'types',
                     'statuses',
                     'status_label',
+                    'talents',
+                    'talent_statuses',
                     'divisions',
                     'pics',
                     'defaults' => ['mode', 'timezone', 'month', 'date_from', 'date_to', 'start_at', 'end_at'],
@@ -206,6 +208,91 @@ class CreativeDeskDashboardFilterTest extends TestCase
             'start_at' => '2026-11-01T00:00:00+07:00',
             'end_at' => '2026-11-30T23:59:59+07:00',
         ], $data['defaults']);
+    }
+
+    public function test_master_filters_return_active_talents_and_talent_statuses_accepted_by_workflow_endpoints(): void
+    {
+        DB::table('options')->insert([
+            [
+                'id' => 'talentName:0',
+                'key' => 'talentName',
+                'label' => 'Talent Awal',
+                'semantic' => '',
+                'sort' => 0,
+                'archived' => false,
+                'category' => 'Talent Awal',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+            [
+                'id' => 'talentName:99',
+                'key' => 'talentName',
+                'label' => 'Talent Arsip',
+                'semantic' => '',
+                'sort' => 99,
+                'archived' => true,
+                'category' => 'Talent Arsip',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+            [
+                'id' => 'talent:99',
+                'key' => 'talent',
+                'label' => 'Status Talent Arsip',
+                'semantic' => 'Arsip',
+                'sort' => 99,
+                'archived' => true,
+                'category' => 'Status Talent Arsip',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+        ]);
+
+        $data = $this->actingAs($this->admin)
+            ->getJson('/api/creative-desk/dashboard/filters')
+            ->assertOk()
+            ->json('data');
+
+        $this->assertSame(['talentName:0', 'talentName:1', 'talentName:2'], array_column($data['talents'], 'id'));
+        $this->assertSame([
+            'id' => 'talentName:1',
+            'label' => 'Talent 1',
+            'sort' => 0,
+            'archived' => false,
+        ], $data['talents'][1]);
+        $this->assertNotContains('talentName:99', array_column($data['talents'], 'id'));
+
+        $this->assertSame(
+            ['talent:1', 'talent:2', 'talent:3', 'talent:4', 'talent:5'],
+            array_column($data['talent_statuses'], 'id'),
+        );
+        $this->assertSame([
+            'id' => 'talent:1',
+            'label' => 'Menunggu',
+            'semantic' => 'Menunggu',
+            'sort' => 0,
+            'archived' => false,
+        ], $data['talent_statuses'][0]);
+        $this->assertNotContains('talent:99', array_column($data['talent_statuses'], 'id'));
+
+        $contentId = $this->insertContent([
+            'title' => 'Konten uji dropdown talent',
+            'pic_account_id' => $this->employee->id,
+        ]);
+
+        $this->actingAs($this->employee)
+            ->patchJson("/api/creative-desk/contents/{$contentId}/talent", [
+                'talent_name' => $data['talents'][1]['id'],
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.talent_name', 'talentName:1');
+
+        $this->actingAs($this->employee)
+            ->patchJson("/api/creative-desk/contents/{$contentId}/talent-status", [
+                'talent_status' => $data['talent_statuses'][1]['id'],
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.talent_status', 'talent:2');
     }
 
     public function test_master_filters_return_divisions_and_pic_division_relations_when_present(): void

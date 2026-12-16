@@ -34,11 +34,13 @@ Mengembalikan seluruh opsi master untuk filter global Dashboard beserta periode 
 
 - `apps`: diambil dari `options` dengan `key = 'app'` dan `archived = false`, diurutkan berdasarkan `sort`, lalu `id`. Tidak membaca tabel `platforms`.
 - `types`: daftar tetap `["Video", "Carousel", "Singlepost"]`.
-- `statuses`: diambil dari `options` dengan `key = 'creative'` dan `archived = false`, diurutkan berdasarkan `sort`, lalu `id`. Field `status_label` berisi `"Status Produksi"` sebagai label UI untuk `contents.production_status`. Kolom workflow lain (`script`, `talent`, `qc`, `priority`) tidak masuk kontrak filter ini.
+- `statuses`: diambil dari `options` dengan `key = 'creative'` dan `archived = false`, diurutkan berdasarkan `sort`, lalu `id`. Field `status_label` berisi `"Status Produksi"` sebagai label UI untuk `contents.production_status`. Kolom workflow lain (`script`, `qc`, `priority`) tidak masuk kontrak filter ini.
+- `talents`: diambil dari `options` dengan `key = 'talentName'` dan `archived = false`, diurutkan berdasarkan `sort`, lalu `id` (`id`, `label`, `sort`, `archived`). Dipakai dropdown Talent di Worksheet untuk `PATCH /api/creative-desk/contents/{content}/talent`.
+- `talent_statuses`: diambil dari `options` dengan `key = 'talent'` dan `archived = false`, diurutkan berdasarkan `sort`, lalu `id` (`id`, `label`, `semantic`, `sort`, `archived`). Dipakai dropdown Status Talent di Worksheet untuk `PATCH /api/creative-desk/contents/{content}/talent-status`.
 - `divisions`: diambil dari `divisions` urut `id`. Jika tabel kosong, respons tetap **200 OK** dengan `"divisions": []`.
 - `pics`: diambil dari `accounts` (`accounts.is_active = true` atau akun nonaktif yang pernah tercatat di `contents.pic_account_id`), diurutkan berdasarkan `fullname`, lalu `id`. Tidak memfilter berdasarkan role. Field `division_id` dan `division` bernilai `null` jika akun tidak terikat divisi.
 - `defaults`: periode default bulan berjalan (tanggal 1 pukul `00:00:00` hingga hari terakhir bulan berjalan pukul `23:59:59`, `Asia/Jakarta`).
-- Opsi arsip (`options.archived = true`): tidak ditampilkan pada daftar master default `apps` dan `statuses`, tetapi ID opsi valid dengan `key` yang sesuai tetap diterima saat validasi parameter filter agar data historis tetap bisa disaring.
+- Opsi arsip (`options.archived = true`): tidak ditampilkan pada daftar master default `apps`, `statuses`, `talents`, dan `talent_statuses`, tetapi ID opsi valid dengan `key` yang sesuai tetap diterima saat validasi parameter filter agar data historis tetap bisa disaring.
 
 ### Contoh Request
 
@@ -86,6 +88,23 @@ Accept: application/json
             }
         ],
         "status_label": "Status Produksi",
+        "talents": [
+            {
+                "id": "talentName:1",
+                "label": "Talent 1",
+                "sort": 0,
+                "archived": false
+            }
+        ],
+        "talent_statuses": [
+            {
+                "id": "talent:1",
+                "label": "Menunggu",
+                "semantic": "Menunggu",
+                "sort": 0,
+                "archived": false
+            }
+        ],
         "divisions": [
             {
                 "id": 1,
@@ -142,6 +161,8 @@ Accept: application/json
         "types": ["Video", "Carousel", "Singlepost"],
         "statuses": [],
         "status_label": "Status Produksi",
+        "talents": [],
+        "talent_statuses": [],
         "divisions": [],
         "pics": [
             {

@@ -39,6 +39,25 @@ class CreativeDeskDashboardFilterService
                 ->values()
                 ->all(),
             'status_label' => CreativeDeskDashboardFilter::STATUS_UI_LABEL,
+            'talents' => $this->repository->talentOptions()
+                ->map(fn (object $option) => [
+                    'id' => (string) $option->id,
+                    'label' => (string) $option->label,
+                    'sort' => (int) $option->sort,
+                    'archived' => (bool) $option->archived,
+                ])
+                ->values()
+                ->all(),
+            'talent_statuses' => $this->repository->talentStatusOptions()
+                ->map(fn (object $option) => [
+                    'id' => (string) $option->id,
+                    'label' => (string) $option->label,
+                    'semantic' => (string) $option->semantic,
+                    'sort' => (int) $option->sort,
+                    'archived' => (bool) $option->archived,
+                ])
+                ->values()
+                ->all(),
             'divisions' => $this->repository->divisions()
                 ->map(fn (object $division) => [
                     'id' => (int) $division->id,

@@ -76,6 +76,38 @@ class CreativeDeskDashboardRepository
     }
 
     /**
+     * Active Talent options from options(key=talentName) for contents.talent_name.
+     *
+     * @return Collection<int, object>
+     */
+    public function talentOptions(): Collection
+    {
+        return DB::table('options')
+            ->select(['id', 'label', 'sort', 'archived'])
+            ->where('key', CreativeDeskDashboardFilter::OPTION_KEY_TALENT)
+            ->where('archived', false)
+            ->orderBy('sort')
+            ->orderBy('id')
+            ->get();
+    }
+
+    /**
+     * Active Status Talent options from options(key=talent) for contents.talent_status.
+     *
+     * @return Collection<int, object>
+     */
+    public function talentStatusOptions(): Collection
+    {
+        return DB::table('options')
+            ->select(['id', 'label', 'semantic', 'sort', 'archived'])
+            ->where('key', CreativeDeskDashboardFilter::OPTION_KEY_TALENT_STATUS)
+            ->where('archived', false)
+            ->orderBy('sort')
+            ->orderBy('id')
+            ->get();
+    }
+
+    /**
      * @return Collection<int, object>
      */
     public function divisions(): Collection
