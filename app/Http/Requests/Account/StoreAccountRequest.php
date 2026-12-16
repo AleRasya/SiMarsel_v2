@@ -6,6 +6,7 @@ use App\Models\Account;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Password;
 
 class StoreAccountRequest extends FormRequest
 {
@@ -27,7 +28,7 @@ class StoreAccountRequest extends FormRequest
         return [
             'fullname' => ['required', 'string', 'max:255'],
             'username' => ['required', 'string', 'regex:'.Account::USERNAME_FORMAT, Rule::unique('accounts', 'username')],
-            'password' => ['required', 'string', 'min:8', 'max:255'],
+            'password' => ['required', 'string', 'max:255', Password::min(8)->mixedCase()->numbers()->symbols()],
             'role_id' => ['required', 'integer', Rule::exists('roles', 'id')],
             'division_id' => ['nullable', 'integer', Rule::exists('divisions', 'id')],
         ];
@@ -48,6 +49,9 @@ class StoreAccountRequest extends FormRequest
             'max' => ':attribute maksimal :max karakter.',
             'unique' => ':attribute sudah digunakan.',
             'exists' => ':attribute tidak ditemukan.',
+            'password.mixed' => 'Password harus berisi huruf besar dan huruf kecil.',
+            'password.numbers' => 'Password harus berisi minimal satu angka.',
+            'password.symbols' => 'Password harus berisi minimal satu simbol.',
             'username.regex' => 'Username harus 4-25 karakter dan hanya boleh berisi huruf, angka, titik, atau underscore.',
         ];
     }

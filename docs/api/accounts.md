@@ -47,7 +47,7 @@ Mendaftarkan akun baru. Tidak ada fitur registrasi mandiri, jadi akun hanya bisa
 |---|---|---|
 | `fullname` | string | Wajib, maksimal 255 karakter |
 | `username` | string | Wajib, unik, 4-25 karakter, hanya huruf, angka, titik, dan underscore |
-| `password` | string | Wajib, 8-255 karakter |
+| `password` | string | Wajib, 8-255 karakter, berisi huruf besar, huruf kecil, angka, dan simbol |
 | `role_id` | integer | Wajib, harus ada di tabel `roles` |
 | `division_id` | integer / null | Opsional, harus ada di tabel `divisions` |
 
@@ -55,7 +55,7 @@ Mendaftarkan akun baru. Tidak ada fitur registrasi mandiri, jadi akun hanya bisa
 {
     "fullname": "Budi Santoso",
     "username": "budi",
-    "password": "Budi12345",
+    "password": "Budi-12345",
     "role_id": 2,
     "division_id": null
 }

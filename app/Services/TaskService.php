@@ -163,6 +163,7 @@ class TaskService
             $this->rejectLockedChanges($locked, $lockedFields);
             $this->applyCategoryReview($locked, $data);
             $this->applyCategoryEvidence($locked);
+            $statusDenial ??= $this->statusDenialUnderNewRules($editor, $locked);
 
             if (! $locked->isDirty()) {
                 return;
@@ -595,6 +596,22 @@ class TaskService
         }
 
         return $task->statusChangeDenialFor($editor, TaskStatus::from($status));
+    }
+
+    /**
+     * The same move judged with the review and evidence rules the edit sets, so one edit cannot change the category
+     * and skip them.
+     */
+    private function statusDenialUnderNewRules(Account $editor, Task $task): ?string
+    {
+        if (! $task->isDirty('status')) {
+            return null;
+        }
+
+        $before = clone $task;
+        $before->status = $task->getOriginal('status');
+
+        return $before->statusChangeDenialFor($editor, $task->status);
     }
 
     /**

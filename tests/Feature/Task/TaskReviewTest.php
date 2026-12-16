@@ -94,6 +94,18 @@ class TaskReviewTest extends TestCase
 
     // Approve
 
+    public function test_approve_is_rejected_while_required_evidence_is_missing(): void
+    {
+        $task = $this->task(TaskStatus::OnReview, ['evidence_required' => true]);
+
+        $this->actingAs($this->manager)
+            ->postJson($this->url($task), $this->approve())
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['decision' => 'Tugas ini wajib memiliki evidence sebelum disetujui.']);
+
+        $this->assertSame(TaskStatus::OnReview, $task->fresh()->status);
+    }
+
     public function test_manager_approves_a_task_in_qa(): void
     {
         $task = $this->task(TaskStatus::OnReview);

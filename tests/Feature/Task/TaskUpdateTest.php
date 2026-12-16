@@ -219,6 +219,18 @@ class TaskUpdateTest extends TestCase
             ->assertJsonPath('data.completed_at', now()->toIso8601ZuluString());
     }
 
+    public function test_a_category_that_requires_review_cannot_be_chosen_and_skipped_in_one_edit(): void
+    {
+        $task = $this->task(['category_id' => $this->unreviewed->id, 'requires_review' => false, 'status' => TaskStatus::InProgress]);
+
+        $this->actingAs($this->manager)
+            ->patchJson("/api/tasks/{$task->id}", ['version' => 1, 'category_id' => $this->reviewed->id, 'status' => 'done'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('status');
+
+        $this->assertSame(TaskStatus::InProgress, $task->fresh()->status);
+    }
+
     public function test_staff_cannot_update_a_task_assigned_to_someone_else(): void
     {
         foreach ([$this->otherStaff, $this->financeStaff] as $account) {

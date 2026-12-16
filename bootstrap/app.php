@@ -2,6 +2,9 @@
 
 use App\Exceptions\MarkazApiException;
 use App\Exceptions\MarkazManualDispatchException;
+use App\Http\Middleware\AddSecurityHeaders;
+use App\Http\Middleware\EnsureAccountIsActive;
+use App\Http\Middleware\RejectNullBytes;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
@@ -28,6 +31,9 @@ return Application::configure(basePath: dirname(__DIR__))
             StartSession::class,
             ValidateCsrfToken::class,
         ]);
+        $middleware->api(append: [EnsureAccountIsActive::class]);
+        $middleware->web(append: [EnsureAccountIsActive::class]);
+        $middleware->append([AddSecurityHeaders::class, RejectNullBytes::class]);
 
         $middleware->redirectGuestsTo(
             fn (Request $request) => $request->is('api/*') ? null : route('login'),

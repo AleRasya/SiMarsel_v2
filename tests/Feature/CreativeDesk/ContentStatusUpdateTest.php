@@ -580,6 +580,10 @@ class ContentStatusUpdateTest extends TestCase
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['production_status']);
 
+        $this->patchJson("/api/creative-desk/contents/{$content->id}/production-status", ['production_status' => 'CREATIVE:7', 'published_date' => '2026-12-03'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['production_status']);
+
         $this->patchJson("/api/creative-desk/contents/{$archivedContent->id}/production-status", ['production_status' => 'creative:2'])
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['content' => 'Konten sudah diarsipkan dan tidak dapat diubah.']);

@@ -3,8 +3,10 @@
 namespace App\Http\Requests\Task;
 
 use App\Rules\EvidenceFileMatchesContent;
+use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Http\UploadedFile;
 
 class StoreTaskEvidenceRequest extends FormRequest
 {
@@ -58,6 +60,12 @@ class StoreTaskEvidenceRequest extends FormRequest
                 'extensions:'.implode(',', self::MIMES),
                 'max:'.self::maxKilobytes(),
                 new EvidenceFileMatchesContent,
+                // task_evidences.file_name holds 255 characters; reject longer names instead of cutting them.
+                function (string $attribute, mixed $value, Closure $fail) {
+                    if ($value instanceof UploadedFile && mb_strlen($value->getClientOriginalName()) > 255) {
+                        $fail('Nama file maksimal 255 karakter.');
+                    }
+                },
             ],
             'url' => ['required_without:file', 'nullable', 'string', 'max:2048', 'url:http,https'],
             'note' => ['nullable', 'string', 'max:2000'],

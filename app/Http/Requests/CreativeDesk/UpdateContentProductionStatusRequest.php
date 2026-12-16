@@ -41,7 +41,8 @@ class UpdateContentProductionStatusRequest extends FormRequest
                     ->where('archived', false)
                     ->first();
 
-                if ($option === null) {
+                // MySQL compares ids case-insensitively, so require the exact stored id.
+                if ($option?->id !== $statusId) {
                     $validator->errors()->add('production_status', 'Status Produksi tidak valid; pilih opsi Status Produksi aktif yang tersedia.');
 
                     return;
