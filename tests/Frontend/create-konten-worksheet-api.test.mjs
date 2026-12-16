@@ -79,7 +79,7 @@ function apiItem(id, overrides = {}) {
 }
 
 function createBackend({ total = 25 } = {}) {
-    const state = { reqs: [], listFail: null, failCreate: null, failTalent: false, created: null };
+    const state = { reqs: [], summaryFail: null, summary: { total: 25, by_type: { Video: 20, Carousel: 3, Singlepost: 2 }, in_progress: 18, revision: 4, posted: 3, overdue: 6, no_deadline: 5 }, listFail: null, failCreate: null, failTalent: false, created: null };
     const fetchImpl = async (url, options = {}) => {
         const method = options.method ?? 'GET';
         const body = options.body ? JSON.parse(options.body) : null;
@@ -90,7 +90,13 @@ function createBackend({ total = 25 } = {}) {
                 apps: [{ id: 'app:1', label: 'Instagram', archived: false }, { id: 'app:9', label: 'Lama', archived: true }],
                 statuses: [{ id: 'creative:1', label: 'Script', semantic: 'Script', sort: 1 }, { id: 'creative:5', label: 'Revisi', semantic: 'Revision', sort: 2 }],
                 divisions: [{ id: 1, name: 'Creative' }], pics: [SARI],
+                talents: [{ id: 'talentName:7', label: 'Talent Baru', sort: 0, archived: false }],
+                talent_statuses: [{ id: 'talent:1', label: 'Menunggu', semantic: 'Menunggu', sort: 0, archived: false }],
             } });
+        }
+        if (url.startsWith('/api/creative-desk/contents/summary?')) {
+            if (state.summaryFail) return json(state.summaryFail, { message: 'Gagal' });
+            return json(200, { data: state.summary });
         }
         if (url.startsWith('/api/creative-desk/contents?')) {
             if (state.listFail) return json(state.listFail, { message: 'Gagal' });
@@ -342,6 +348,7 @@ test('createKonten create flow: POST, then Talent through dedicated endpoints, t
     await vm1.loadContents();
     vm1.options.editors = [{ id: 201, fullname: 'Sari', active: true, division_id: 1, division_name: 'Creative' }];
 
+    vm1.options.apps = [{ id: 'app:1', label: 'App 01' }];
     vm1.openCreate('Video');
     vm1.form.title = 'Konten Baru';
     vm1.form.editor_account_id = 201;
@@ -369,6 +376,7 @@ test('createKonten create flow: validation errors from the backend stay on the f
     await vm1.loadContents();
     vm1.options.editors = [{ id: 201, fullname: 'Sari', active: true, division_id: 1, division_name: 'Creative' }];
 
+    vm1.options.apps = [{ id: 'app:1', label: 'App 01' }];
     vm1.openCreate('Video');
     vm1.form.title = 'Judul';
     vm1.form.editor_account_id = 201;
@@ -709,6 +717,47 @@ test('deep-link: out-of-range calendar date (e.g. 2026-13-01) does not throw, sh
     assert.equal(vm1.uiState, 'success');
 });
 
+test('SAV-47: a new form has no Apps until the backend list provides one', () => {
+    const form = createEmptyForm('Video');
+    assert.equal(form.app, '');
+    assert.ok(validateContentForm(form).app);
+});
+
+test('SAV-51: the summary shows the backend aggregates of the whole filtered list, not of the loaded page', async () => {
+    const { state, fetchImpl } = createBackend({ total: 25 });
+    const { createKonten } = await loadCreateKontenModule(fetchImpl, deepLinkWindow('').extra);
+    const vm1 = createKonten();
+    vm1.selectFilter('app', 'app:1');
+    await flush();
+    const call = state.reqs.find((r) => r.url.startsWith('/api/creative-desk/contents/summary?'));
+    assert.match(decodeURIComponent(call.url), /apps\[\]=app:1/, 'the summary follows the list filters');
+    assert.equal(vm1.contents.length, 10);
+    assert.equal(vm1.summary.ready, true);
+    assert.deepEqual({ ...vm1.summary.byType }, { Video: 20, Carousel: 3, Singlepost: 2 });
+    assert.equal(vm1.summary.published, 3);
+    assert.equal(vm1.summary.overdue, 6);
+    assert.equal(vm1.summary.noDeadline, 5);
+
+    state.summaryFail = 500;
+    await vm1.loadContents();
+    await flush();
+    assert.equal(vm1.uiState, 'success', 'the list stays usable');
+    assert.equal(vm1.summary.ready, false);
+    assert.equal(vm1.summaryError, true);
+});
+
+test('SAV-39: Talent and Status Talent choices come from the backend, never from the sample lists', async () => {
+    const { fetchImpl } = createBackend();
+    const { createKonten } = await loadCreateKontenModule(fetchImpl);
+    const vm1 = createKonten();
+    assert.equal(vm1.options.talentNames.length, 0);
+    assert.equal(vm1.options.talentStatuses.length, 0);
+    await vm1.loadFilterOptions();
+    assert.equal(vm1.optionLabel('talentNames', 'talentName:7'), 'Talent Baru');
+    assert.equal(vm1.optionLabel('talentStatuses', 'talent:1'), 'Menunggu');
+    assert.equal(vm1.options.talentNames.length, 1);
+});
+
 test('deep-link: refreshing a current-month Deadline link sends the same request', async () => {
     const { dateFrom, dateTo } = resolvePeriod('this_month');
     for (const deadline of ['upcoming', 'due_today', 'overdue']) {
@@ -740,4 +789,10 @@ test('deep-link: clearing the Deadline of a link without a period shows the curr
     vm.selectFilter('deadline', 'all');
     await flush();
     assert.equal(vm.periodOpen, false);
+});
+
+test('SAV-47: a new form of any type preselects no Talent', () => {
+    for (const type of ['Video', 'Carousel', 'Singlepost']) {
+        assert.equal(createEmptyForm(type).talent_name, null, type);
+    }
 });

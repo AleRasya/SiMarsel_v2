@@ -74,7 +74,20 @@ Daftar, detail, Create, dan Update Worksheet membaca/menulis ke backend (`/api/c
 - **Create:** `POST /contents` (PIC Produksi wajib, divisi diambil dari PIC). Talent dan Status Talent yang dipilih dikirim setelahnya lewat `PATCH /talent` dan `/talent-status`; bila gagal, konten tetap tersimpan dan user diberi tahu.
 - **Update:** `PATCH /contents/{id}` hanya berisi field Worksheet yang berubah (judul, Apps, prioritas, catatan, sheet); PIC, Talent, Link, Deadline, dan Status tetap lewat endpoint khususnya. Nilai tersimpan diambil dari respons server.
 - **State:** loading, kosong, kosong karena filter, error (Muat Ulang), `422` per field di form, `401/403/5xx/jaringan` lewat `describeCreateKontenError`.
-- **Filter dari backend & keterbatasan:** semua filter Worksheet dikirim ke `GET /contents`, sehingga total, halaman, dan daftar berasal dari backend. Pencarian judul dikirim sebagai `search` (diproses setelah pengguna berhenti mengetik, kembali ke halaman 1). Filter Deadline *Terlambat*, *Hari ini*, *Mendekat (3 hari)*, dan *Belum ditetapkan* dikirim sebagai `deadline=overdue|due_today|upcoming|none`, memakai hitungan backend yang sama dengan panel Deadline Dashboard (konten belum `Posted`). `overdue` hanya mengirim `date_to` periode (terbuka ke belakang). Saat filter Deadline selain *Belum ditetapkan* aktif, periode menyaring `upload_date`, bukan `created_date`; *Belum ditetapkan* tidak punya `upload_date` sehingga periodenya tetap `created_date`. Keterbatasan yang tersisa: rincian ringkasan selain total dihitung dari halaman ini, dan filter *Tanpa Divisi* dihapus karena API tidak mendukungnya.
+- **Filter dari backend & keterbatasan:** semua filter Worksheet dikirim ke `GET /contents`, sehingga total, halaman, dan daftar berasal dari backend. Pencarian judul dikirim sebagai `search` (diproses setelah pengguna berhenti mengetik, kembali ke halaman 1). Filter Deadline *Terlambat*, *Hari ini*, *Mendekat (3 hari)*, dan *Belum ditetapkan* dikirim sebagai `deadline=overdue|due_today|upcoming|none`, memakai hitungan backend yang sama dengan panel Deadline Dashboard (konten belum `Posted`). `overdue` hanya mengirim `date_to` periode (terbuka ke belakang). Saat filter Deadline selain *Belum ditetapkan* aktif, periode menyaring `upload_date`, bukan `created_date`; *Belum ditetapkan* tidak punya `upload_date` sehingga periodenya tetap `created_date`. Keterbatasan yang tersisa: filter *Tanpa Divisi* dihapus karena API tidak mendukungnya.
+
+## 3b-1. Perbaikan hasil QA End-to-End (SAV-47)
+
+- **Data contoh:** Apps, Divisi, dan PIC hanya berasal dari backend (`fixtures.js` tidak lagi ditawarkan). Bila `/dashboard/filters` gagal, muncul pesan dengan tombol **Coba lagi**.
+- **Label tanpa pil berwarna:** divisi PIC dan status "Nonaktif" ditulis sebagai teks (`· Creative`, `· Nonaktif`); badge tipe di samping judul form dihapus. Keputusan mentor; menggantikan tampilan "badge divisi" di bawah.
+- **Ringkasan:** rincian (tipe, status, terlambat, tanpa deadline) berasal dari `GET /contents/summary` dengan filter yang sama dengan daftar, sehingga mencakup semua halaman. Bila gagal dimuat, daftar tetap tampil dan strip ringkasan menampilkan pesannya.
+- **Talent:** pilihan Talent dan Status Talent berasal dari `talents` dan `talent_statuses` pada `/dashboard/filters`. Talent yang sudah diarsipkan tidak ikut dikirim backend, sehingga namanya tidak bisa ditampilkan.
+- **Kelengkapan Video:** footage dihitung siap hanya bila setiap tahapan punya tautan.
+- **Form:** Back/refresh/tutup tab pada form berisi perubahan meminta konfirmasi browser; Escape menutup dialog konfirmasi.
+- **Tampilan:** popover periode tidak keluar layar, pemilih tipe selebar tombolnya, skeleton mengikuti bentuk halaman.
+- Apps tidak lagi terisi otomatis `app:1`. Bila daftar pilihan gagal dimuat, form menampilkan pesan dan "Coba lagi" tanpa menghapus isian, dan Apps wajib dipilih.
+- Ringkasan "belum ditetapkan deadline" tidak menghitung konten Posted, sama seperti filter `deadline=none` (dihitung backend).
+- Chip "Dari Dashboard" tampil sebagai teks biasa (bukan pil), dan konten baru tidak lagi memilih Talent secara otomatis.
 
 ## 3c. Deep-Link Dashboard ke Worksheet (SAV-46)
 
