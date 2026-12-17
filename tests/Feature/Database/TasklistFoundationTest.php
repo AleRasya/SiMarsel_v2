@@ -154,7 +154,7 @@ class TasklistFoundationTest extends TestCase
 
         foreach ([Role::EMPLOYEE, Role::FREELANCE] as $code) {
             $role = Role::where('code_role', $code)->first();
-            $this->assertTrue($role->hasPermission(Permission::TASK_VIEW_ALL), $code);
+            $this->assertSame($code !== Role::FREELANCE, $role->hasPermission(Permission::TASK_VIEW_ALL), $code);
             $this->assertTrue($role->hasPermission(Permission::TASK_CHANGE_STATUS), $code);
             $this->assertFalse($role->hasPermission(Permission::TASK_CREATE), $code);
             $this->assertFalse($role->hasPermission(Permission::TASK_REVIEW), $code);

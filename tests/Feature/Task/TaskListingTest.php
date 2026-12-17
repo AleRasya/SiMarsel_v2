@@ -385,7 +385,7 @@ class TaskListingTest extends TestCase
     {
         $expected = [
             Role::SUPERVISOR => ['SPV', ['task.assign', 'task.change_status', 'task.create', 'task.delete', 'task.review', 'task.update', 'task.view_all']],
-            Role::FREELANCE => ['FRL', ['task.change_status', 'task.update', 'task.view_all']],
+            Role::FREELANCE => ['FRL', ['task.change_status', 'task.update']],
             Role::EMPLOYEE => ['EMP', ['task.change_status', 'task.update', 'task.view_all']],
         ];
 
@@ -405,7 +405,7 @@ class TaskListingTest extends TestCase
                 ->assertJsonPath('data.role_code', $roleCode)
                 ->assertJsonPath('data.permissions', $permissions);
 
-            $this->assertTrue($account->hasPermission('task.view_all'));
+            $this->assertSame($code !== Role::FREELANCE, $account->hasPermission('task.view_all'));
             $this->assertSame($code === Role::SUPERVISOR, $account->hasPermission('task.assign'));
         }
     }

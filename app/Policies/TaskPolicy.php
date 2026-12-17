@@ -18,7 +18,8 @@ class TaskPolicy
     }
 
     /**
-     * Every active account sees the tasks of every division (global read); seeing grants no change.
+     * Active accounts with task.view_all see tasks of every division; others (such as Freelance) only see tasks
+     * where they are an active PIC. Seeing grants no change.
      */
     public function view(Account $user, Task $task): bool
     {

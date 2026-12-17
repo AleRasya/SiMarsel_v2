@@ -159,8 +159,9 @@ class Task extends Model
     }
 
     /**
-     * Limit tasks to what the account may see. Every active account whose role grants task.view_all sees the tasks
-     * of every division (TASK-19/TASK-12); seeing a task never grants changing it. An inactive account sees nothing.
+     * Limit tasks to what the account may see. Active accounts whose role grants task.view_all see the tasks
+     * of every division; accounts without task.view_all (such as Freelance) only see tasks where they are an
+     * active PIC. Seeing a task never grants changing it. An inactive account sees nothing.
      */
     public function scopeVisibleTo(Builder $query, Account $account): void
     {

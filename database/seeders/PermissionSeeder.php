@@ -27,7 +27,7 @@ class PermissionSeeder extends Seeder
         Role::MANAGER => '*',
         Role::SUPERVISOR => '*',
         Role::EMPLOYEE => [Permission::TASK_VIEW_ALL, Permission::TASK_UPDATE, Permission::TASK_CHANGE_STATUS],
-        Role::FREELANCE => [Permission::TASK_VIEW_ALL, Permission::TASK_UPDATE, Permission::TASK_CHANGE_STATUS],
+        Role::FREELANCE => [Permission::TASK_UPDATE, Permission::TASK_CHANGE_STATUS],
     ];
 
     /**

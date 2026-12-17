@@ -45,8 +45,8 @@ class TaskRepository
     }
 
     /**
-     * Tasks for monitoring. The "tasklist" scope is the account's own Tasklist visibility, so its numbers match
-     * the Board; the "report" scope covers every division, which every role may read but not edit.
+     * Tasks for monitoring, always scoped to what the account may see (every division for accounts with
+     * task.view_all, or only active PIC tasks for Freelance).
      *
      * The period is matched on the column named by date_basis (created_at or deadline). On the deadline basis a
      * task without a deadline falls outside any period; on the created_at basis every task has a date.
@@ -59,7 +59,7 @@ class TaskRepository
      */
     public function monitored(Account $account, string $scope, array $filters): Builder
     {
-        $query = Task::query()->when($scope === 'tasklist', fn (Builder $query) => $query->visibleTo($account));
+        $query = Task::query()->visibleTo($account);
         $column = $filters['date_basis'] === 'deadline' ? 'deadline' : 'created_at';
 
         return $this->filter($query, $filters)
