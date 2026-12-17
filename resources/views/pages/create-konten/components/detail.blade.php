@@ -73,7 +73,7 @@
                 </button>
                 <button
                     type="button"
-                    x-show="!selectedContent.archived"
+                    x-show="!selectedContent.archived && canEditAny(selectedContent)"
                     @click="openEdit(selectedContent)"
                     class="inline-flex h-9 items-center justify-center rounded-lg bg-[#3D5A80] px-4 text-sm font-medium text-white transition-colors hover:bg-[#324B6B]"
                 >
@@ -129,6 +129,15 @@
                         </span>
                     </div>
 
+                    <p
+                        x-show="!selectedContent.archived && !canEditAny(selectedContent)"
+                        x-cloak
+                        class="mb-4 rounded-xl border px-3.5 py-2.5 text-xs"
+                        :class="darkMode ? 'border-[#2B3746] bg-[#161E27] text-[#CBD5E1]' : 'border-[#C9D6E6] bg-[#E8EEF5] text-[#2F4766]'"
+                    >
+                        Akun ini hanya bisa melihat konten ini. Perubahan dilakukan oleh PIC yang ditugaskan, atau oleh Admin, Manager, dan Supervisor.
+                    </p>
+
                     {{-- Workflow Error State --}}
                     <div
                         x-show="workflowState === 'error' && workflowError"
@@ -149,6 +158,23 @@
                     </div>
 
                     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                        {{-- Tile 0: PIC Marketing (Skrip, Talent, Syuting, QC, Upload, Tayang); diubah lewat Edit Konten --}}
+                        <div class="rounded-xl border border-tile-line bg-tile p-3">
+                            <p class="text-[11px] text-tile-label">PIC Marketing</p>
+                            <p
+                                x-show="selectedContent.marketing_user_id"
+                                class="mt-1 text-sm font-medium"
+                                x-text="selectedContent.marketing_label"
+                            ></p>
+                            <p x-show="!selectedContent.marketing_user_id" class="mt-1">
+                                <span
+                                    class="rounded px-1.5 py-0.5 text-xs font-semibold"
+                                    :class="darkMode ? 'bg-[#3A2E12] text-[#F5D58A]' : 'bg-[#FEF3C7] text-[#92400E]'"
+                                >Belum ditugaskan</span>
+                            </p>
+                            <p class="mt-0.5 text-xs text-tile-sub">Skrip, Talent, Syuting, QC, Upload, Tayang</p>
+                        </div>
+
                         {{-- Tile 1: Editor Picker & Division (Versi A) --}}
                         <div class="relative rounded-xl border border-tile-line bg-tile p-3" @click.outside="if (openMenu === 'detail-editor') openMenu = null">
                             <div class="flex items-center justify-between gap-2">

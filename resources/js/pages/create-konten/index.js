@@ -14,6 +14,7 @@ import {
     updateContentProductionStatus,
     updateContentDeadline,
     updateContentEditor,
+    updateContentMarketingPic,
     updateContentResultLink,
     updateContentTalent,
     updateContentTalentStatus,
@@ -60,6 +61,10 @@ export function createKonten(initial = {}) {
         archivedLabels: { apps: {}, productionStatuses: {} },
         contents: seeded ? initial.contents : [],
         filters: defaultFilters(),
+        // 'mine' lists only contents where the account is PIC Marketing or PIC Produksi.
+        scope: 'all',
+        // Create content and assign PICs (GET /contents meta.can_manage); seeded test data has no backend to ask.
+        canManage: seeded,
         view: 'worksheet',
         uiState: seeded ? 'success' : 'loading',
         listError: '',
@@ -554,6 +559,7 @@ export function createKonten(initial = {}) {
             return {
                 filters: this.filters,
                 link: { queueGroup: this.queueGroup, picMetric: this.picMetric },
+                scope: this.scope,
                 period: month ? { month, dateTo } : { dateFrom, dateTo },
                 page: this.page,
                 perPage: this.perPage,
@@ -585,6 +591,7 @@ export function createKonten(initial = {}) {
                 this.contents = result.items;
                 this.totalContents = result.meta.total;
                 this.lastPage = result.meta.lastPage;
+                this.canManage = result.meta.canManage;
                 this.listError = '';
                 this.uiState = 'success';
                 this.loadSummary();
@@ -636,7 +643,57 @@ export function createKonten(initial = {}) {
             this.loadContents({ silent: true });
         },
 
+        setScope(scope) {
+            if (this.scope === scope) {
+                return;
+            }
+            this.scope = scope;
+            this.page = 1;
+            this.loadContents();
+        },
+
+        // Backend abilities of a content; seeded sample rows carry none and stay fully editable.
+        can(content, ability) {
+            if (!content) {
+                return false;
+            }
+            if (!content.abilities) {
+                return Boolean(content.is_fixture);
+            }
+            return content.abilities[ability] === true;
+        },
+
+        canEditAny(content) {
+            return ['manage', 'update', 'update_talent', 'update_result_link', 'change_production_status']
+                .some((ability) => this.can(content, ability));
+        },
+
+        canSetStatus(content, statusId) {
+            if (!this.can(content, 'change_production_status')) {
+                return false;
+            }
+            const targets = content.abilities?.production_status_targets;
+            if (!Array.isArray(targets)) {
+                return true;
+            }
+            const option = this.options.productionStatuses.find((st) => st.id === statusId);
+            return statusId === content.production_status || targets.includes(option?.status_semantic);
+        },
+
+        get editingContent() {
+            return this.form.mode === 'edit' ? (this.contents.find((item) => item.id === this.form.id) ?? null) : null;
+        },
+
+        get marketingCandidates() {
+            return (this.options.editorCandidates ?? []).filter(
+                (account) => String(account.division_code ?? '').trim().toUpperCase() === 'MKT' && account.active !== false,
+            );
+        },
+
         openCreate(type = 'Video') {
+            if (!this.canManage) {
+                return;
+            }
             this.form = createEmptyForm(type);
             this.form.app = this.options.apps[0]?.id ?? this.form.app;
             this.formErrors = {};
@@ -646,7 +703,7 @@ export function createKonten(initial = {}) {
         },
 
         openEdit(content) {
-            if (!content || content.archived) {
+            if (!content || content.archived || !this.canEditAny(content)) {
                 return;
             }
             this.form = contentToForm(content);
@@ -1463,6 +1520,8 @@ export function createKonten(initial = {}) {
                 if (this.isBackendContent(previous)) {
                     const nextPicId = this.form.editor_account_id ?? null;
                     const picChanged = nextPicId !== null && nextPicId !== (previous.editor_account_id ?? null);
+                    const nextMarketingId = this.form.marketing_user_id ?? null;
+                    const marketingChanged = nextMarketingId !== null && nextMarketingId !== (previous.marketing_user_id ?? null);
                     const nextTalent = this.form.talent_name || null;
                     const talentChanged = nextTalent !== (previous.talent_name || null);
                     const nextTalentStatus = this.form.talent_status || null;
@@ -1496,6 +1555,9 @@ export function createKonten(initial = {}) {
                             const divisionId = this.editorObj(nextPicId)?.division_id ?? null;
                             workflowData = await updateContentEditor(previous.id, { accountId: nextPicId, divisionId });
                         }
+                        if (marketingChanged) {
+                            workflowData = await updateContentMarketingPic(previous.id, nextMarketingId);
+                        }
                         if (talentChanged) {
                             workflowData = await updateContentTalent(previous.id, nextTalent);
                         }
@@ -1511,7 +1573,7 @@ export function createKonten(initial = {}) {
                     } catch (error) {
                         const info = describeCreateKontenError(error, 'Gagal menyimpan perubahan kontrol produksi. Silakan coba lagi.');
                         this.saving = false;
-                        const fieldKeys = ['editor_account_id', 'talent_name', 'talent_status', 'link', 'production_status', 'published_date', 'title', 'app', 'priority', 'notes', 'sheet'];
+                        const fieldKeys = ['editor_account_id', 'marketing_user_id', 'talent_name', 'talent_status', 'link', 'production_status', 'published_date', 'title', 'app', 'priority', 'notes', 'sheet'];
                         this.formErrors = {
                             ...this.formErrors,
                             ...Object.fromEntries(fieldKeys.filter((key) => info.fields[key]).map((key) => [key, info.fields[key]])),

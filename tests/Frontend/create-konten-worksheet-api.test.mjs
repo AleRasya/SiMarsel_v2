@@ -69,11 +69,15 @@ async function loadCreateKontenModule(fetchImpl, windowExtra = {}) {
 const json = (status, body) => ({ ok: status < 400, status, json: async () => body });
 const SARI = { id: 201, fullname: 'Sari Creative', username: 'sari', is_active: true, division_id: 1, division: { id: 1, name: 'Creative' } };
 
+// A Supervisor of Marketing: every action allowed (ContentPolicy).
+const FULL_ABILITIES = { manage: true, update: true, update_talent: true, update_result_link: true, change_production_status: true, production_status_targets: null };
+
 function apiItem(id, overrides = {}) {
     return {
         id, type: 'Video', type_no: id, app: 'app:1', title: `Konten ${id}`, priority: 'priority:2', created_date: '2026-12-01',
         upload_date: '2026-12-20', production_status: 'creative:2', talent_status: 'Menunggu', talent_name: null,
         pic_account_id: 201, pic_division_id: 1, link: null, link_at: null, notes: null, archived: false, sheet: { concept: 'x' },
+        marketing_user_id: 202, marketing_label: 'Nadia Marketing', abilities: FULL_ABILITIES,
         ...overrides,
     };
 }
@@ -103,7 +107,7 @@ function createBackend({ total = 25 } = {}) {
             const page = Number(new URL(url, 'http://x').searchParams.get('page'));
             const first = (page - 1) * 10 + 1;
             const count = Math.max(0, Math.min(10, total - first + 1));
-            return json(200, { data: Array.from({ length: count }, (_, i) => apiItem(first + i)), meta: { current_page: page, per_page: 10, total, last_page: Math.max(1, Math.ceil(total / 10)) } });
+            return json(200, { data: Array.from({ length: count }, (_, i) => apiItem(first + i)), meta: { current_page: page, per_page: 10, total, last_page: Math.max(1, Math.ceil(total / 10)), can_manage: true } });
         }
         if (url === '/api/creative-desk/contents' && method === 'POST') {
             if (state.failCreate) return json(422, state.failCreate);
@@ -352,6 +356,7 @@ test('createKonten create flow: POST, then Talent through dedicated endpoints, t
     vm1.openCreate('Video');
     vm1.form.title = 'Konten Baru';
     vm1.form.editor_account_id = 201;
+    vm1.form.marketing_user_id = 202;
     vm1.form.talent_name = 'talentName:2';
     vm1.form.talent_status = 'talent:3';
     state.reqs.length = 0;
@@ -380,6 +385,7 @@ test('createKonten create flow: validation errors from the backend stay on the f
     vm1.openCreate('Video');
     vm1.form.title = 'Judul';
     vm1.form.editor_account_id = 201;
+    vm1.form.marketing_user_id = 202;
     state.failCreate = { message: 'Invalid', errors: { title: ['Judul sudah dipakai.'], pic_account_id: ['PIC tidak valid.'] } };
     await vm1.submitForm();
     assert.equal(vm1.view, 'form');
@@ -795,4 +801,44 @@ test('SAV-47: a new form of any type preselects no Talent', () => {
     for (const type of ['Video', 'Carousel', 'Singlepost']) {
         assert.equal(createEmptyForm(type).talent_name, null, type);
     }
+});
+
+test('createKonten role access: Tugas Saya query, hidden create for non-managers, and status targets from abilities', async () => {
+    const { state, fetchImpl } = createBackend({ total: 3 });
+    const { createKonten } = await loadCreateKontenModule(fetchImpl);
+    const vm1 = createKonten();
+    await vm1.loadContents();
+    assert.equal(vm1.canManage, true);
+
+    vm1.setScope('mine');
+    await flush();
+    const listUrl = state.reqs.filter((r) => r.url.startsWith('/api/creative-desk/contents?')).at(-1).url;
+    assert.equal(new URL(listUrl, 'http://x').searchParams.get('scope'), 'my_tasks');
+    assert.equal(vm1.page, 1);
+
+    // A PIC Produksi on Editing: only Editing, Revision, and QC; no create, no edit of content fields.
+    vm1.options.productionStatuses = [
+        { id: 'creative:3', label: 'Editing', status_semantic: 'Editing' },
+        { id: 'creative:4', label: 'QC', status_semantic: 'QC' },
+        { id: 'creative:6', label: 'Ready', status_semantic: 'Ready' },
+    ];
+    const picRow = { ...vm1.contents[0], production_status: 'creative:3', abilities: {
+        manage: false, update: false, update_talent: false, update_result_link: true,
+        change_production_status: true, production_status_targets: ['Editing', 'Revision', 'QC'],
+    } };
+    assert.equal(vm1.canSetStatus(picRow, 'creative:4'), true);
+    assert.equal(vm1.canSetStatus(picRow, 'creative:6'), false);
+    assert.equal(vm1.can(picRow, 'update'), false);
+    assert.equal(vm1.canEditAny(picRow), true);
+
+    const readOnlyRow = { ...picRow, abilities: { manage: false, update: false, update_talent: false, update_result_link: false, change_production_status: false, production_status_targets: [] } };
+    assert.equal(vm1.canEditAny(readOnlyRow), false);
+    vm1.openEdit(readOnlyRow);
+    assert.equal(vm1.view, 'worksheet');
+    // Backend rows without abilities are read only; only seeded sample rows fall back to editable.
+    assert.equal(vm1.can({ ...picRow, abilities: null, is_fixture: false }, 'update'), false);
+
+    vm1.canManage = false;
+    vm1.openCreate('Video');
+    assert.equal(vm1.view, 'worksheet');
 });

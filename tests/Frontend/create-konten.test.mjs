@@ -45,6 +45,8 @@ test('validateContentForm rejects missing app, empty title, and malformed deadli
     form.title = 'Judul Valid';
     form.upload_date = '2026-12-01';
     form.editor_account_id = 201;
+    assert.match(validateContentForm(form).marketing_user_id, /PIC Marketing wajib/, 'Create requires a PIC Marketing');
+    form.marketing_user_id = 202;
     assert.deepEqual(validateContentForm(form), {});
 });
 
@@ -372,13 +374,13 @@ test('applyContentEdit rejects all changes on archived content even if form was 
     assert.equal(archivedResult.content.upload_date, archivedItem.upload_date);
 });
 
-test('worksheet template hides Edit button for archived content on both desktop table and mobile cards', () => {
+test('worksheet template hides Edit button for archived content and for accounts without any ability', () => {
     const worksheetMarkup = fs.readFileSync(
         new URL('../../resources/views/pages/create-konten/components/worksheet.blade.php', import.meta.url),
         'utf8',
     );
     const guardedEditMatches = worksheetMarkup.match(
-        /<template\s+x-if="!item\.archived">[\s\S]*?@click="openEdit\(item\)"[\s\S]*?<\/template>/g,
+        /<template\s+x-if="!item\.archived && canEditAny\(item\)">[\s\S]*?@click="openEdit\(item\)"[\s\S]*?<\/template>/g,
     );
     const totalEditCalls = worksheetMarkup.match(/@click="openEdit\(item\)"/g);
 
