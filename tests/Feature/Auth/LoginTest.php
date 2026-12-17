@@ -124,8 +124,14 @@ class LoginTest extends TestCase
             $this->postJson('/api/login', ['username' => 'admin', 'password' => 'wrong-password']);
         }
 
-        $this->postJson('/api/login', ['username' => 'admin', 'password' => 'Uji-Admin-1'])
-            ->assertTooManyRequests();
+        $response = $this->postJson('/api/login', ['username' => 'admin', 'password' => 'Uji-Admin-1'])
+            ->assertTooManyRequests()
+            ->assertHeader('Retry-After');
+
+        $this->assertMatchesRegularExpression(
+            '/^Terlalu banyak permintaan\. Coba lagi dalam \d+ detik\.$/',
+            (string) $response->json('message'),
+        );
     }
 
     public function test_authenticated_account_can_logout(): void

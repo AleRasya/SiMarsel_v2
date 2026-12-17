@@ -154,6 +154,7 @@ Menerima filter utama dan `date_basis`. Nilainya diambil dari baris daftar dalam
 | `403` | Akun nonaktif. |
 | `404` | ID tidak ada, atau baris lama tanpa identitas Markaz / `markaz_created_at`. |
 | `422` | Parameter daftar tidak valid; pesan ada di `errors.<field>`. |
+| `429` | Ekspor XLSX melebihi 5 permintaan/menit per akun (berbagi kuota antar endpoint ekspor XLSX); pesan `Terlalu banyak permintaan. Coba lagi dalam N detik.` + header `Retry-After`. |
 
 ## `GET /api/performance/transactions/export` (FIX-14-BE-02)
 

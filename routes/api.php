@@ -49,13 +49,15 @@ use Illuminate\Support\Facades\Route;
 Route::get('/csrf-cookie', fn () => response()->noContent())->name('api.csrf-cookie');
 
 Route::post('/login', [AuthController::class, 'login'])
-    ->middleware('throttle:5,1')
+    ->middleware('throttle:login')
     ->name('api.login');
 
 Route::middleware('auth')->group(function () {
     Route::prefix('markaz')->name('api.markaz.')->middleware('can:manage-markaz-integration')->group(function () {
         Route::get('/', [MarkazIntegrationController::class, 'index'])->name('index');
-        Route::post('/token', [MarkazIntegrationController::class, 'token'])->name('token');
+        Route::post('/token', [MarkazIntegrationController::class, 'token'])
+            ->middleware('throttle:markaz-token')
+            ->name('token');
         Route::post('/resync', [MarkazIntegrationController::class, 'resync'])->name('resync');
         Route::get('/requests', [MarkazIntegrationController::class, 'requests'])->name('requests');
         Route::get('/requests/{syncRequest}', [MarkazIntegrationController::class, 'requestDetails'])->name('requests.show');
@@ -146,6 +148,7 @@ Route::middleware('auth')->group(function () {
             ->name('store');
         Route::post('/bulk', [PromoCodeController::class, 'bulkStore'])
             ->can('create', PromoCode::class)
+            ->middleware('throttle:promo-bulk')
             ->name('bulk-store');
         Route::get('/{promoCode}', [PromoCodeController::class, 'show'])
             ->can('view', 'promoCode')
@@ -219,7 +222,9 @@ Route::middleware('auth')->group(function () {
         Route::get('/codes/usages', [PromoCodeSummaryController::class, 'usages'])->name('codes.usages');
         Route::get('/trend', PromoTrendController::class)->name('trend');
         Route::get('/top-codes', [PromoCodeSummaryController::class, 'top'])->name('top-codes');
-        Route::get('/export', PromoAnalysisExportController::class)->name('export');
+        Route::get('/export', PromoAnalysisExportController::class)
+            ->middleware('throttle:exports')
+            ->name('export');
     });
 
     Route::get('/performance/summary', PerformanceSummaryController::class)
@@ -243,8 +248,10 @@ Route::middleware('auth')->group(function () {
     Route::get('/performance/product-types', ProductTypeDistributionController::class)
         ->name('api.performance.product-types');
     Route::get('/performance/export', PerformanceExportController::class)
+        ->middleware('throttle:exports')
         ->name('api.performance.export');
     Route::get('/performance/export/dashboard', DashboardReportController::class)
+        ->middleware('throttle:exports')
         ->name('api.performance.export.dashboard');
 
     Route::prefix('performance/transactions')->name('api.performance.transactions.')->group(function () {
@@ -256,6 +263,7 @@ Route::middleware('auth')->group(function () {
             ->name('options');
         Route::get('/export', [TransactionController::class, 'export'])
             ->can('viewAny', Transaction::class)
+            ->middleware('throttle:exports')
             ->name('export');
         Route::get('/{transaction}', [TransactionController::class, 'show'])
             ->whereNumber('transaction')
@@ -316,6 +324,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/{task}/evidences', [TaskController::class, 'storeEvidence'])
             ->whereNumber('task')
             ->can('submitEvidence', 'task')
+            ->middleware('throttle:task-evidence')
             ->name('evidences.store');
         Route::delete('/{task}/evidences/{evidence}', [TaskController::class, 'destroyEvidence'])
             ->whereNumber(['task', 'evidence'])

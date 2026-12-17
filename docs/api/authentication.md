@@ -29,7 +29,7 @@ Mengisi cookie `XSRF-TOKEN` dan session. Dipakai oleh client di luar Blade sebel
 
 ### `POST /login`
 
-Dibatasi **5 percobaan per menit**.
+Dibatasi **5 percobaan per menit** per kombinasi username + IP (username tidak membedakan huruf besar/kecil dan spasi di tepi), serta **30 percobaan per menit** per IP. Akun atau IP lain tidak ikut terblokir.
 
 **Body**
 
@@ -91,7 +91,7 @@ Membutuhkan login. Session dihapus dan token CSRF diganti, jadi ambil token baru
 | 404 | Data tidak ditemukan | `Data tidak ditemukan.` |
 | 419 | Token CSRF tidak ada atau salah | `CSRF token mismatch.` |
 | 422 | Validasi gagal atau aturan bisnis dilanggar | Lihat `message` dan `errors` |
-| 429 | Terlalu banyak percobaan login | `Too Many Attempts.` |
+| 429 | Terlalu banyak permintaan (melebihi rate limit) | `Terlalu banyak permintaan. Coba lagi dalam N detik.` (header `Retry-After`) |
 
 Session berlaku 120 menit sejak aktivitas terakhir (`SESSION_LIFETIME`).
 
