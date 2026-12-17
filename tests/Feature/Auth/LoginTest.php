@@ -5,7 +5,9 @@ namespace Tests\Feature\Auth;
 use App\Models\Account;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Hash;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class LoginTest extends TestCase
@@ -142,5 +144,28 @@ class LoginTest extends TestCase
     {
         $this->postJson('/api/logout')->assertUnauthorized();
         $this->post('/api/logout')->assertUnauthorized();
+    }
+
+    #[DataProvider('greetingHours')]
+    public function test_login_page_greets_by_wib_hour(string $time, string $greeting): void
+    {
+        $this->travelTo(Carbon::parse($time, 'Asia/Jakarta'));
+
+        $this->get('/login')->assertOk()->assertSee('aria-label="'.$greeting.'"', false);
+    }
+
+    /** @return array<int, array{string, string}> */
+    public static function greetingHours(): array
+    {
+        return [
+            ['03:59', 'Selamat malam.'],
+            ['04:00', 'Selamat pagi.'],
+            ['10:59', 'Selamat pagi.'],
+            ['11:00', 'Selamat siang.'],
+            ['14:59', 'Selamat siang.'],
+            ['15:00', 'Selamat sore.'],
+            ['17:59', 'Selamat sore.'],
+            ['18:00', 'Selamat malam.'],
+        ];
     }
 }
