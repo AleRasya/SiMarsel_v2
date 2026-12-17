@@ -12,19 +12,21 @@
             </div>
         </div>
 
-        <div class="flex items-center gap-2">
-            <button
-                type="button"
-                @click="openCreate('Video')"
-                class="inline-flex h-9 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold transition-all duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2"
-                :class="darkMode
-                    ? 'bg-[#8FB0D6] text-[#151B22] hover:bg-[#A6C1E0] focus-visible:outline-[#8FB0D6]'
-                    : 'bg-[#3D5A80] text-white hover:bg-[#324B6B] focus-visible:outline-[#3D5A80]'"
-            >
-                <x-icon name="plus" class="size-4" />
-                Buat Konten
-            </button>
-        </div>
+        @can('create', \App\Models\Content::class)
+            <div class="flex items-center gap-2">
+                <button
+                    type="button"
+                    @click="openCreate('Video')"
+                    class="inline-flex h-9 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold transition-all duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2"
+                    :class="darkMode
+                        ? 'bg-[#8FB0D6] text-[#151B22] hover:bg-[#A6C1E0] focus-visible:outline-[#8FB0D6]'
+                        : 'bg-[#3D5A80] text-white hover:bg-[#324B6B] focus-visible:outline-[#3D5A80]'"
+                >
+                    <x-icon name="plus" class="size-4" />
+                    Buat Konten
+                </button>
+            </div>
+        @endcan
     </header>
 
         <div x-show="uiState === 'loading'" x-cloak aria-hidden="true" class="animate-pulse motion-reduce:animate-none grid grid-cols-2 gap-3 rounded-xl border border-tile-line p-3.5 sm:grid-cols-5">
@@ -581,15 +583,17 @@
             <p class="mt-1 text-xs" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">
                 Mulai buat konten Video, Carousel, atau Singlepost untuk periode ini
             </p>
-            <button
-                type="button"
-                @click="openCreate('Video')"
-                class="mt-4 inline-flex h-9 items-center gap-1.5 rounded-lg px-4 text-xs font-semibold"
-                :class="darkMode ? 'bg-[#8FB0D6] text-[#151B22]' : 'bg-[#3D5A80] text-white'"
-            >
-                <x-icon name="plus" class="size-3.5" />
-                Buat Konten
-            </button>
+            @can('create', \App\Models\Content::class)
+                <button
+                    type="button"
+                    @click="openCreate('Video')"
+                    class="mt-4 inline-flex h-9 items-center gap-1.5 rounded-lg px-4 text-xs font-semibold"
+                    :class="darkMode ? 'bg-[#8FB0D6] text-[#151B22]' : 'bg-[#3D5A80] text-white'"
+                >
+                    <x-icon name="plus" class="size-3.5" />
+                    Buat Konten
+                </button>
+            @endcan
         </div>
 
         {{-- Empty State: Filtered Result Empty --}}

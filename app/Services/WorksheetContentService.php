@@ -31,11 +31,9 @@ class WorksheetContentService
     ];
 
     /**
-     * Status Produksi semantics owned by PATCH /production-status because they set production_done_at, published_date, and KPI credit.
-     *
-     * @var list<string>
+     * Required Status Produksi semantic for newly created contents.
      */
-    private const STATUS_ENDPOINT_ONLY_SEMANTICS = ['Ready', 'Posted'];
+    private const INITIAL_PRODUCTION_STATUS_SEMANTIC = 'Script';
 
     private const TYPE_NO_ATTEMPTS = 3;
 
@@ -481,21 +479,21 @@ class WorksheetContentService
     }
 
     /**
-     * A new content may start at any Status Produksi except Ready/Posted, which belong to the status endpoint.
+     * A new content must start at Status Produksi semantic Script.
      */
-    private function assertInitialProductionStatusAllowed(string $productionStatus): ?string
+    private function assertInitialProductionStatusAllowed(string $productionStatus): string
     {
         $semantic = Option::query()
             ->where('key', 'creative')
             ->where('id', $productionStatus)
             ->value('semantic');
 
-        if (in_array((string) $semantic, self::STATUS_ENDPOINT_ONLY_SEMANTICS, true)) {
+        if ((string) $semantic !== self::INITIAL_PRODUCTION_STATUS_SEMANTIC) {
             throw ValidationException::withMessages([
-                'production_status' => ['Konten baru tidak dapat langsung berstatus Ready atau Posted; ubah lewat PATCH /api/creative-desk/contents/{content}/production-status.'],
+                'production_status' => ['Status Produksi awal konten baru harus Script.'],
             ]);
         }
 
-        return $semantic === null ? null : (string) $semantic;
+        return (string) $semantic;
     }
 }

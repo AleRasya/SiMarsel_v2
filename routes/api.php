@@ -37,6 +37,7 @@ use App\Http\Controllers\Promo\UnregisteredPromoCodeController;
 use App\Http\Controllers\Task\TaskController;
 use App\Http\Controllers\Task\TaskMonitoringController;
 use App\Models\Account;
+use App\Models\Content;
 use App\Models\Division;
 use App\Models\Funnel;
 use App\Models\PromoCode;
@@ -171,6 +172,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/contents/summary', [WorksheetContentController::class, 'summary'])
             ->name('contents.summary');
         Route::post('/contents', [WorksheetContentController::class, 'store'])
+            ->can('create', Content::class)
             ->name('contents.store');
         Route::get('/contents/{content}', [WorksheetContentController::class, 'show'])
             ->whereNumber('content')

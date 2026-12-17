@@ -645,11 +645,10 @@ class WorksheetContentTest extends TestCase
             ->assertJsonPath('data.production_start_date', '2026-12-22');
         $this->assertNull(Content::find($id)->script_ready_at);
 
-        // Created already past the Script stage (Execution): script_ready_at is stamped at creation (SAV-55 rule).
-        $past = $this->postJson(self::ENDPOINT, [...$base, 'production_status' => 'creative:2'])
-            ->assertCreated()
-            ->json('data.id');
-        $this->assertNotNull(Content::find($past)->script_ready_at);
+        // Creating with a non-Script initial status (Execution) is rejected with 422; script_ready_at is stamped via PATCH /production-status.
+        $this->postJson(self::ENDPOINT, [...$base, 'production_status' => 'creative:2'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['production_status']);
 
         $this->patchJson(self::ENDPOINT."/{$id}", ['production_start_date' => '20-12-2026'])
             ->assertUnprocessable()
@@ -674,7 +673,7 @@ class WorksheetContentTest extends TestCase
         $this->assertSame(0, Content::count());
     }
 
-    public function test_store_allows_any_logged_in_account_and_still_blocks_guests(): void
+    public function test_store_blocks_guests_and_non_eligible_divisions_while_allowing_marketing_and_creative(): void
     {
         $ops = Account::create([
             'role_id' => $this->user->role_id,
@@ -692,7 +691,8 @@ class WorksheetContentTest extends TestCase
         ];
 
         $this->postJson(self::ENDPOINT, $payload)->assertUnauthorized();
-        $this->actingAs($ops)->postJson(self::ENDPOINT, $payload)->assertCreated();
+        $this->actingAs($ops)->postJson(self::ENDPOINT, $payload)->assertForbidden();
+        $this->actingAs($this->user)->postJson(self::ENDPOINT, [...$payload, 'title' => 'Konten Marketing'])->assertCreated();
         $this->actingAs($this->picCreative)->postJson(self::ENDPOINT, [...$payload, 'title' => 'Konten Creative'])->assertCreated();
     }
 

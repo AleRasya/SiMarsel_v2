@@ -23,6 +23,32 @@ class ContentPolicy
     public const MARKETING_LOCKED_CURRENT_SEMANTICS = ['Ready', 'Posted'];
 
     /**
+     * Determine whether the actor may create new content in Creative Desk.
+     */
+    public function create(Account $user): Response
+    {
+        $user->loadMissing(['role', 'division']);
+
+        $denied = Response::deny('Hanya Admin, Manager, atau anggota divisi Marketing dan Creative (non-Freelance) yang dapat membuat konten.');
+
+        if (! $user->is_active || $user->role === null || $user->isFreelance()) {
+            return $denied;
+        }
+
+        if ($user->isAdmin() || $user->isManager()) {
+            return Response::allow();
+        }
+
+        $divisionCode = $user->division?->code_division;
+
+        if (CreativeDeskDashboardFilter::isMarketingDivision($divisionCode) || CreativeDeskDashboardFilter::isCreativeDivision($divisionCode)) {
+            return Response::allow();
+        }
+
+        return $denied;
+    }
+
+    /**
      * Determine whether the actor may change Status Produksi (production_status) or correct published_date.
      */
     public function changeProductionStatus(Account $actor, ?string $currentSemantic, ?string $targetSemantic): Response

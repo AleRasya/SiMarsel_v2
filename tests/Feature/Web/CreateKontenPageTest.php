@@ -3,6 +3,7 @@
 namespace Tests\Feature\Web;
 
 use App\Models\Account;
+use App\Models\Division;
 use App\Models\Role;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -81,6 +82,67 @@ class CreateKontenPageTest extends TestCase
                 2,
                 preg_match_all('/<template\s+x-if="!item\.archived">[\s\S]*?@click="openEdit\(item\)"[\s\S]*?<\/template>/', $html),
                 'Worksheet Edit buttons on desktop and mobile must be hidden for archived content.',
+            );
+        }
+    }
+
+    public function test_create_content_buttons_are_rendered_only_for_authorized_accounts(): void
+    {
+        $mkt = Division::firstOrCreate(['code_division' => 'MKT'], ['name' => 'Marketing']);
+        $crt = Division::firstOrCreate(['code_division' => 'CRT'], ['name' => 'Creative']);
+        $ops = Division::firstOrCreate(['code_division' => 'OPS'], ['name' => 'Operasional']);
+
+        $make = function (string $roleCode, ?Division $division, string $username): Account {
+            return Account::create([
+                'role_id' => Role::where('code_role', $roleCode)->value('id'),
+                'division_id' => $division?->id,
+                'fullname' => 'User '.$username,
+                'username' => $username,
+                'password' => 'Secret123!',
+                'is_active' => true,
+            ]);
+        };
+
+        $allowed = [
+            'admin' => $this->manager,
+            'manager' => $make(Role::MANAGER, null, 'mgr.page'),
+            'spv_mkt' => $make(Role::SUPERVISOR, $mkt, 'spv.mkt.page'),
+            'emp_mkt' => $make(Role::EMPLOYEE, $mkt, 'emp.mkt.page'),
+            'spv_crt' => $make(Role::SUPERVISOR, $crt, 'spv.crt.page'),
+            'emp_crt' => $make(Role::EMPLOYEE, $crt, 'emp.crt.page'),
+        ];
+
+        foreach ($allowed as $label => $account) {
+            $html = $this->actingAs($account)
+                ->get('/creative-desk/create-konten')
+                ->assertOk()
+                ->getContent();
+
+            $this->assertSame(
+                2,
+                substr_count($html, "@click=\"openCreate('Video')\""),
+                "{$label} should see both Buat Konten buttons (header and empty state).",
+            );
+        }
+
+        $denied = [
+            'emp_no_div' => $this->employee,
+            'emp_ops' => $make(Role::EMPLOYEE, $ops, 'emp.ops.page'),
+            'spv_ops' => $make(Role::SUPERVISOR, $ops, 'spv.ops.page'),
+            'frl_mkt' => $make(Role::FREELANCE, $mkt, 'frl.mkt.page'),
+            'frl_crt' => $make(Role::FREELANCE, $crt, 'frl.crt.page'),
+        ];
+
+        foreach ($denied as $label => $account) {
+            $html = $this->actingAs($account)
+                ->get('/creative-desk/create-konten')
+                ->assertOk()
+                ->getContent();
+
+            $this->assertSame(
+                0,
+                substr_count($html, "@click=\"openCreate('Video')\""),
+                "{$label} must not see any Buat Konten button.",
             );
         }
     }
