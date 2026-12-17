@@ -22,10 +22,11 @@ class TransactionPolicy
     }
 
     /**
-     * Customer email and phone, returned only by the detail.
+     * Customer email and phone, returned only by the detail and searchable only when allowed.
+     * Freelance accounts cannot view or search by customer contacts.
      */
-    public function viewContact(Account $user, Transaction $transaction): bool
+    public function viewContact(Account $user, ?Transaction $transaction = null): bool
     {
-        return $user->is_active;
+        return $user->is_active && ! $user->isFreelance();
     }
 }

@@ -386,6 +386,103 @@ class TransactionListTest extends TestCase
         $this->list(['platforms' => ['unknown']])->assertUnprocessable()->assertJsonValidationErrors('platforms.0');
     }
 
+    public function test_view_contact_policy_denies_freelance_and_allows_other_active_roles_for_class_and_instance(): void
+    {
+        $transaction = $this->trx('POL-1');
+        $freelance = $this->account(Role::FREELANCE);
+
+        $this->assertFalse($freelance->can('viewContact', Transaction::class));
+        $this->assertFalse($freelance->can('viewContact', $transaction));
+
+        foreach ([Role::ADMIN, Role::MANAGER, Role::SUPERVISOR, Role::EMPLOYEE] as $role) {
+            $account = $role === Role::ADMIN ? $this->manager : $this->account($role);
+            $this->assertTrue($account->can('viewContact', Transaction::class), $role);
+            $this->assertTrue($account->can('viewContact', $transaction), $role);
+        }
+    }
+
+    public function test_freelance_detail_hides_customer_email_and_phone_including_group_buyer_and_members(): void
+    {
+        $buyer = $this->trx('GRP-BUYER', [
+            'markaz_transaction_id' => 9101,
+            'customer_name' => 'Rina Pembeli',
+            'customer_email' => 'rina.buyer@example.test',
+            'customer_phone' => '081234567890',
+        ]);
+        $member = $this->trx('GRP-MEMBER', [
+            'markaz_transaction_id' => 9102,
+            'markaz_ref_id' => 9101,
+            'customer_name' => 'Budi Anggota',
+            'customer_email' => 'budi.member@example.test',
+            'customer_phone' => '089876543210',
+        ]);
+
+        $freelance = $this->account(Role::FREELANCE);
+
+        $buyerResponse = $this->actingAs($freelance)->getJson(self::URL.'/'.$buyer->id)->assertOk();
+        $this->assertArrayNotHasKey('email', $buyerResponse->json('data.customer'));
+        $this->assertArrayNotHasKey('phone', $buyerResponse->json('data.customer'));
+        $this->assertArrayNotHasKey('email', $buyerResponse->json('data.group.members.0.customer'));
+        $this->assertArrayNotHasKey('phone', $buyerResponse->json('data.group.members.0.customer'));
+        $this->assertStringNotContainsString('rina.buyer@example.test', $buyerResponse->getContent());
+        $this->assertStringNotContainsString('081234567890', $buyerResponse->getContent());
+        $this->assertStringNotContainsString('budi.member@example.test', $buyerResponse->getContent());
+        $this->assertStringNotContainsString('089876543210', $buyerResponse->getContent());
+
+        $memberResponse = $this->actingAs($freelance)->getJson(self::URL.'/'.$member->id)->assertOk();
+        $this->assertArrayNotHasKey('email', $memberResponse->json('data.customer'));
+        $this->assertArrayNotHasKey('phone', $memberResponse->json('data.customer'));
+        $this->assertArrayNotHasKey('email', $memberResponse->json('data.group.buyer.customer'));
+        $this->assertArrayNotHasKey('phone', $memberResponse->json('data.group.buyer.customer'));
+
+        foreach ([Role::ADMIN, Role::MANAGER, Role::SUPERVISOR, Role::EMPLOYEE] as $role) {
+            $account = $role === Role::ADMIN ? $this->manager : $this->account($role);
+            $this->actingAs($account)->getJson(self::URL.'/'.$buyer->id)
+                ->assertOk()
+                ->assertJsonPath('data.customer.email', 'rina.buyer@example.test')
+                ->assertJsonPath('data.customer.phone', '081234567890')
+                ->assertJsonPath('data.group.members.0.customer.email', 'budi.member@example.test')
+                ->assertJsonPath('data.group.members.0.customer.phone', '089876543210');
+        }
+    }
+
+    public function test_freelance_cannot_search_by_customer_email_or_phone_but_can_search_by_other_fields(): void
+    {
+        $this->trx('TRX-UNIK-404', [
+            'customer_name' => 'Siti Rahayu',
+            'customer_email' => 'siti.rahasia@example.test',
+            'customer_phone' => '081299887766',
+        ]);
+
+        $freelance = $this->account(Role::FREELANCE);
+
+        foreach (['siti.rahasia@example.test', 'rahasia@example', '081299887766', '998877'] as $contactTerm) {
+            $this->actingAs($freelance)
+                ->getJson(self::URL.'?'.http_build_query([...self::NOVEMBER, 'search' => $contactTerm]))
+                ->assertOk()
+                ->assertJsonCount(0, 'data');
+        }
+
+        foreach (['TRX-UNIK-404', 'Siti Rahayu'] as $allowedTerm) {
+            $this->actingAs($freelance)
+                ->getJson(self::URL.'?'.http_build_query([...self::NOVEMBER, 'search' => $allowedTerm]))
+                ->assertOk()
+                ->assertJsonCount(1, 'data')
+                ->assertJsonPath('data.0.trx_id', 'TRX-UNIK-404');
+        }
+
+        foreach ([Role::ADMIN, Role::MANAGER, Role::SUPERVISOR, Role::EMPLOYEE] as $role) {
+            $account = $role === Role::ADMIN ? $this->manager : $this->account($role);
+            foreach (['siti.rahasia@example.test', '998877'] as $contactTerm) {
+                $this->actingAs($account)
+                    ->getJson(self::URL.'?'.http_build_query([...self::NOVEMBER, 'search' => $contactTerm]))
+                    ->assertOk()
+                    ->assertJsonCount(1, 'data')
+                    ->assertJsonPath('data.0.trx_id', 'TRX-UNIK-404');
+            }
+        }
+    }
+
     /**
      * @param  array<string, mixed>  $query
      */

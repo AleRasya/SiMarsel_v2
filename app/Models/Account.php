@@ -145,6 +145,11 @@ class Account extends Authenticatable
         return $this->role?->code_role === Role::SUPERVISOR;
     }
 
+    public function isFreelance(): bool
+    {
+        return $this->role?->code_role === Role::FREELANCE;
+    }
+
     /**
      * Whether the account's role grants the permission (see Permission). A permission only says what the role may do
      * in general; division, PIC, status, and field rules are still checked separately.
