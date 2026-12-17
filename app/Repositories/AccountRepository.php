@@ -126,4 +126,16 @@ class AccountRepository
     {
         $account->delete();
     }
+
+    /**
+     * End database sessions belonging to the account, optionally keeping one active session id.
+     */
+    public function deleteSessions(Account $account, ?string $exceptSessionId = null): void
+    {
+        // shortcut: only the database session driver stores user_id; revisit if SESSION_DRIVER changes.
+        DB::table(config('session.table'))
+            ->where('user_id', $account->id)
+            ->when($exceptSessionId !== null, fn ($query) => $query->where('id', '!=', $exceptSessionId))
+            ->delete();
+    }
 }

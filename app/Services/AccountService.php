@@ -12,6 +12,7 @@ use App\Models\AccountRoleChange;
 use App\Repositories\AccountRepository;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 
 class AccountService
 {
@@ -49,12 +50,15 @@ class AccountService
      * @throws CannotChangeOwnRoleException
      * @throws LastActiveAdminException
      */
-    public function update(Account $account, array $data, Account $actor): Account
+    public function update(Account $account, array $data, Account $actor, ?string $currentSessionId = null): Account
     {
-        return DB::transaction(function () use ($account, $data, $actor) {
+        return DB::transaction(function () use ($account, $data, $actor, $currentSessionId) {
             $adminRole = $this->accountRepository->lockAdminRole();
             $account = $this->accountRepository->lockForUpdate($account);
             $oldRoleId = $account->role_id;
+            $passwordChanged = array_key_exists('password', $data)
+                && is_string($data['password'])
+                && ! Hash::check($data['password'], $account->password);
 
             if ($account->is($actor) && array_key_exists('role_id', $data) && (int) $data['role_id'] !== (int) $oldRoleId) {
                 throw new CannotChangeOwnRoleException;
@@ -72,11 +76,16 @@ class AccountService
             }
 
             $account = $this->accountRepository->update($account, $data);
+            $roleChanged = (int) $account->role_id !== (int) $oldRoleId;
 
             // A role change takes effect on the next request, since permissions are read from the role; task history
             // is left as it is.
-            if ((int) $account->role_id !== (int) $oldRoleId) {
+            if ($roleChanged) {
                 $this->recordRoleChange($account, $oldRoleId, $actor);
+            }
+
+            if ($passwordChanged || $roleChanged) {
+                $this->accountRepository->deleteSessions($account, $account->is($actor) ? $currentSessionId : null);
             }
 
             return $account;
