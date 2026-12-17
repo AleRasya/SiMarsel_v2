@@ -38,6 +38,7 @@ class WorksheetContentIndexRequest extends CreativeDeskDashboardFilterRequest
             'search' => ['nullable', 'string', 'max:'.self::SEARCH_MAX_LENGTH],
             'queue_group' => ['nullable', 'string', Rule::in(array_keys(CreativeDeskDashboardProductionQueueService::GROUP_SEMANTICS))],
             'pic_metric' => ['nullable', 'string', Rule::in(self::PIC_METRICS)],
+            'scope' => ['nullable', 'string', Rule::in(['all', 'my_tasks'])],
             'per_page' => ['nullable', 'integer', 'between:1,'.self::MAX_PER_PAGE],
             'page' => ['nullable', 'integer', 'min:1'],
         ];
@@ -83,6 +84,14 @@ class WorksheetContentIndexRequest extends CreativeDeskDashboardFilterRequest
         $value = trim((string) $this->validated('search'));
 
         return $value !== '' ? $value : null;
+    }
+
+    /**
+     * my_tasks: contents where the account is the PIC Marketing or the PIC Produksi.
+     */
+    public function assigneeId(): ?int
+    {
+        return $this->validated('scope') === 'my_tasks' ? (int) $this->user()->id : null;
     }
 
     public function queueGroup(): ?string

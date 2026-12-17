@@ -46,8 +46,9 @@ class ContentProductionCreditKpiTest extends TestCase
         $this->creativeDivision = Division::create(['code_division' => Division::CODE_CREATIVE, 'name' => 'Creative']);
         $this->otherDivision = Division::create(['code_division' => 'OPS', 'name' => 'Operations']);
 
+        // Supervisor: moves every stage and reassigns PICs, as the credit scenarios need.
         $this->marketingActor = Account::create([
-            'role_id' => $employeeRoleId,
+            'role_id' => (int) Role::where('code_role', Role::SUPERVISOR)->value('id'),
             'division_id' => $this->marketingDivision->id,
             'fullname' => 'Nadia Marketing',
             'username' => 'nadia.mkt',

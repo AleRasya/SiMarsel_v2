@@ -4,6 +4,7 @@ namespace App\Http\Resources;
 
 use App\Models\Content;
 use App\Models\Option;
+use App\Policies\ContentPolicy;
 use App\Support\CreativeDeskDashboardFilter;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -43,6 +44,13 @@ class WorksheetContentResource extends JsonResource
             'notes' => $this->notes,
             'sheet' => $this->sheet,
             'marketing_user_id' => $this->marketing_user_id,
+            'marketing_user' => $this->marketingUser !== null ? [
+                'id' => $this->marketingUser->id,
+                'fullname' => $this->marketingUser->fullname,
+                'username' => $this->marketingUser->username,
+                'is_active' => (bool) $this->marketingUser->is_active,
+            ] : null,
+            'marketing_label' => $this->marketingUser?->fullname ?? 'Belum ditugaskan',
             'pic_division_id' => $this->pic_division_id,
             'pic_division' => $this->picDivision !== null ? [
                 'id' => $this->picDivision->id,
@@ -74,6 +82,9 @@ class WorksheetContentResource extends JsonResource
             'revision' => (int) $this->revision,
             'created_at' => $this->created_at?->toIso8601String(),
             'updated_at' => $this->updated_at?->toIso8601String(),
+            'abilities' => $request->user() !== null
+                ? (new ContentPolicy)->abilities($request->user(), $this->resource)
+                : [],
         ];
     }
 

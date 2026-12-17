@@ -112,6 +112,42 @@ class ContentWorkflowService
     }
 
     /**
+     * PIC Marketing: an active account of the Marketing division.
+     */
+    public function isEligibleMarketingPicAccount(?Account $account): bool
+    {
+        return $account !== null
+            && $account->is_active
+            && CreativeDeskDashboardFilter::isMarketingDivision($account->division?->code_division);
+    }
+
+    public function assignMarketingPic(Content $content, int $marketingUserId, Account $actor): Content
+    {
+        return DB::transaction(function () use ($content, $marketingUserId, $actor): Content {
+            $locked = Content::query()->lockForUpdate()->findOrFail($content->id);
+            $this->assertNotArchived($locked);
+
+            $previousId = $locked->marketing_user_id === null ? null : (int) $locked->marketing_user_id;
+
+            if ($previousId !== $marketingUserId) {
+                $locked->forceFill(['marketing_user_id' => $marketingUserId])->save();
+
+                ContentEvent::create([
+                    'content_id' => $locked->id,
+                    'user_id' => $actor->id,
+                    'field' => 'marketing_user_id',
+                    'from_value' => $previousId === null ? null : (string) $previousId,
+                    'to_value' => (string) $marketingUserId,
+                    'reason' => null,
+                    'at' => now(),
+                ]);
+            }
+
+            return $this->loadWorkflowRelations($locked->fresh());
+        });
+    }
+
+    /**
      * Log a PIC change in events; the PIC contribution counts assignments from these rows.
      */
     public function recordPicAssignment(Content $content, ?int $fromPicId, ?int $toPicId, Account $actor): void
@@ -258,6 +294,7 @@ class ContentWorkflowService
 
             $authorization = $this->contentPolicy->changeProductionStatus(
                 $actor,
+                $locked,
                 $currentSemantic !== '' ? $currentSemantic : null,
                 $semantic !== '' ? $semantic : null,
             );
@@ -395,6 +432,7 @@ class ContentWorkflowService
     private function loadWorkflowRelations(Content $content): Content
     {
         $content->load([
+            'marketingUser',
             'pic.division',
             'picDivision',
             'publisher',

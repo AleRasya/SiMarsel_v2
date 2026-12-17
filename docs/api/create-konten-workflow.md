@@ -2,7 +2,7 @@
 
 Kontrak backend untuk pengelolaan kandidat PIC Produksi, assignment PIC Produksi, informasi Talent, Link Hasil (`SAV-12` / `SAV-39`), pengisian/perubahan deadline dan History (`SAV-13` / `SAV-43`), serta master status baru dan pembaruan Status Produksi / Status Talent (`SAV-12` / `SAV-55`) pada modul Create Konten.
 
-Seluruh endpoint berada di bawah middleware `auth` existing SiMarsel (**wajib login**, tanpa penambahan role atau permission baru). Aturan sesi dan CSRF mengikuti [authentication.md](authentication.md).
+Seluruh endpoint berada di bawah middleware `auth` existing SiMarsel (**wajib login**, memakai role akun yang sudah ada tanpa role atau tabel permission baru). Endpoint baca terbuka untuk semua akun login; endpoint tulis mengikuti hak akses per role, divisi, dan penugasan di [create-konten-worksheet.md](create-konten-worksheet.md#hak-akses-creativedesk). Aturan sesi dan CSRF mengikuti [authentication.md](authentication.md).
 
 ## 1. Hasil Audit Layer Aplikasi Existing (Technical Note 1)
 
@@ -58,6 +58,7 @@ Audit sebelum implementasi pada `routes/api.php`, `app/Http/Controllers/Creative
 | `GET` | `/api/creative-desk/pic-candidates` | `api.creative-desk.pic-candidates` | Daftar kandidat PIC Produksi aktif divisi Marketing atau Creative |
 | `GET` | `/api/creative-desk/contents/{content}/workflow` | `api.creative-desk.contents.workflow.show` | Detail PIC Produksi (termasuk historis nonaktif), Talent, Link Hasil, Status Produksi, dan riwayat assignment |
 | `PATCH` | `/api/creative-desk/contents/{content}/pic` | `api.creative-desk.contents.pic.update` | Assign atau ganti PIC Produksi konten + catat riwayat di `events` |
+| `PATCH` | `/api/creative-desk/contents/{content}/marketing-pic` | `api.creative-desk.contents.marketing-pic.update` | Tetapkan atau ganti PIC Marketing (`contents.marketing_user_id`) + catat event `marketing_user_id` |
 | `PATCH` | `/api/creative-desk/contents/{content}/talent` | `api.creative-desk.contents.talent.update` | Isi, ubah, atau kosongkan Talent (`options.key = 'talentName'`) |
 | `PATCH` | `/api/creative-desk/contents/{content}/result-link` | `api.creative-desk.contents.result-link.update` | Isi atau ubah satu Link Hasil (`contents.link`, `contents.link_at`) tanpa mengubah field lain |
 | `PATCH` | `/api/creative-desk/contents/{content}/deadline` | `api.creative-desk.contents.deadline.update` | Isi atau ubah deadline (`contents.upload_date`) + wajib alasan saat ubah + catat event `upload_date` |
@@ -209,6 +210,14 @@ Mengembalikan status workflow konten saat ini, termasuk PIC Produksi historis ya
 - Efek transaksi (`DB::transaction()` + `lockForUpdate()`): memperbarui `contents.pic_division_id` dan `contents.pic_account_id`. Event `field = 'pic_account_id'` hanya dicatat bila `pic_account_id` berubah (perubahan `pic_division_id` saja tidak mencatat event).
 - Response `200 OK`: format sama dengan `ContentWorkflowResource` (termasuk `pic_division_id`, `pic_division`, `pic_account_id`, dan `pic_label`).
 
+### 4.3b `PATCH /api/creative-desk/contents/{content}/marketing-pic`
+
+- Hak akses: Admin, Manager, atau Supervisor divisi Marketing/Creative (`403` untuk akun lain).
+- Request body: `{"marketing_user_id": 15}`.
+- Validasi (`UpdateContentMarketingPicRequest`): wajib, integer `>= 1`, akun aktif dari divisi Marketing (`code_division = 'MKT'`); selain itu `422` (`"PIC Marketing harus akun aktif dari divisi Marketing."`). Konten arsip ditolak `422`.
+- Efek: mengubah `contents.marketing_user_id` dan mencatat `events` (`field = 'marketing_user_id'`) bila nilainya berubah. Tidak menyentuh PIC Produksi maupun kredit KPI Dashboard.
+- Response `200 OK`: format `ContentWorkflowResource`, termasuk `marketing_user_id`, `marketing_user`, `marketing_label` (`"Belum ditugaskan"` bila kosong), dan `abilities`.
+
 ### 4.4 `PATCH /api/creative-desk/contents/{content}/talent`
 
 - Request body: `{"talent_name": "talentName:1"}` atau `{"talent_name": null}`
@@ -240,15 +249,14 @@ Mengembalikan status workflow konten saat ini, termasuk PIC Produksi historis ya
   - Target non-`Posted`: `{"production_status": "creative:6"}` (`published_date` dilarang disertakan).
   - Target `Posted` (`creative:7`): `{"production_status": "creative:7", "published_date": "2026-12-07"}` (`published_date` wajib, format `YYYY-MM-DD`, `<= hari ini` timezone `Asia/Jakarta`).
 - Validasi (`UpdateContentProductionStatusRequest`): `production_status` wajib ada di `options` (`key = 'creative'`, `archived = false`). Jika target adalah `Posted` (`creative:7`), `published_date` wajib valid `YYYY-MM-DD` dan tidak boleh melebihi tanggal hari ini WIB (masa depan ditolak `422`); backend tidak mengisi default tanggal otomatis. Jika target bukan `Posted`, menyertakan `published_date` (meski `null` atau sama) ditolak `422`. Konten `archived = true` ditolak `422`.
-- Kewenangan per Peran/Divisi (`App\Policies\ContentPolicy::changeProductionStatus()`, dievaluasi dari `options.semantic` pada baris terkunci dan target, berlaku juga untuk koreksi `published_date` saat status sudah `Posted`):
+- Kewenangan per penugasan (`App\Policies\ContentPolicy::changeProductionStatus()`, dievaluasi dari `options.semantic` status saat ini pada baris terkunci, berlaku juga untuk koreksi `published_date` saat status sudah `Posted`):
 
-| Peran / Divisi Aktor | Status Saat Ini | Target Status yang Diizinkan | Respons Jika Melanggar (`403 Forbidden`) |
+| Aktor | Status Saat Ini | Target Status yang Diizinkan | Respons Jika Melanggar (`403 Forbidden`) |
 |---|---|---|---|
-| `Admin` (`ADM`) atau `Manager` (`MGR`), divisi apa pun atau tanpa divisi | Semua | Semua (`Script..Posted`, termasuk koreksi `published_date`) | - |
-| Divisi Marketing (`code_division = 'MKT'`, semua role) | Semua | Semua (`Script..Posted`, termasuk koreksi `published_date`) | - |
-| Divisi Creative (`code_division = 'CRT'`, termasuk `Supervisor` / `SPV`) | `Script`, `Execution`, `Editing`, `QC`, `Revision` | Hanya `Script`, `Execution`, `Editing`, `QC` | `"Anda tidak berwenang mengubah Status Produksi ke <Semantic>."` saat target `Revision`, `Ready`, atau `Posted` |
-| Divisi Creative (`code_division = 'CRT'`, termasuk `Supervisor` / `SPV`) | `Ready` atau `Posted` | Tidak diizinkan mengubah | `"Konten berstatus Ready atau Posted hanya dapat diubah oleh Marketing."` |
-| Divisi lain atau tanpa divisi (bukan `Admin`/`Manager`) | Semua | Tidak diizinkan mengubah | `"Hanya divisi Creative atau Marketing yang dapat mengubah Status Produksi."` |
+| `Admin` (`ADM`) atau `Manager` (`MGR`) divisi apa pun, atau `Supervisor` (`SPV`) divisi Marketing/Creative | Semua | Semua | - |
+| PIC Marketing (`contents.marketing_user_id`, akun divisi `MKT`) | `Script`, `Execution`, `QC`, `Ready`, `Posted` | Semua | - |
+| PIC Produksi (`contents.pic_account_id`, akun divisi `MKT` atau `CRT`) | `Editing`, `Revision` | `Editing`, `Revision`, `QC` | `"PIC Produksi hanya dapat mengubah Status Produksi ke Editing, Revision, atau QC."` |
+| Akun lain, atau PIC di luar tahapnya | Semua | Tidak diizinkan mengubah | `"Tahap ini bukan penugasan Anda; hanya PIC tahap ini yang dapat mengubah Status Produksi."` |
 
 - Urutan eksekusi: validasi request (`422`) -> `lockForUpdate()` -> `assertNotArchived()` (`422`) -> cek kewenangan (`403`) -> simpan dan catat `events`. Permintaan yang ditolak `403` atau `422` tidak mengubah data maupun menambah event.
 - Efek (dalam satu `DB::transaction()` + `lockForUpdate()`):
@@ -268,10 +276,7 @@ Mengembalikan status workflow konten saat ini, termasuk PIC Produksi historis ya
 ## 5. Error Response
 
 - `401 Unauthorized`: guest mengakses endpoint tanpa sesi login (`{"message": "Silakan login terlebih dahulu."}`).
-- `403 Forbidden`: pada `PATCH /production-status`, aktor tidak berwenang mengubah Status Produksi:
-  - Divisi lain atau tanpa divisi (bukan `Admin`/`Manager`): `"Hanya divisi Creative atau Marketing yang dapat mengubah Status Produksi."`
-  - Divisi Creative (`CRT` / `'Creative'`) mengubah konten yang sedang `Ready` atau `Posted`: `"Konten berstatus Ready atau Posted hanya dapat diubah oleh Marketing."`
-  - Divisi Creative (`CRT` / `'Creative'`) menetapkan target di luar `Script`, `Execution`, `Editing`, `QC` (misalnya `Revision`, `Ready`, atau `Posted`): `"Anda tidak berwenang mengubah Status Produksi ke <Semantic>."`
+- `403 Forbidden`: aktor tidak punya hak akses untuk tindakan tersebut (lihat [Hak akses CreativeDesk](create-konten-worksheet.md#hak-akses-creativedesk)). Pada `PATCH /production-status` pesannya mengikuti tabel 4.7; pada `PATCH /pic`, `/marketing-pic`, dan `/deadline` pesannya `"Hanya Admin, Manager, atau Supervisor Marketing/Creative yang dapat melakukan tindakan ini."`; pada `PATCH /talent`, `/talent-status`, dan `/result-link` pesannya `"Anda hanya memiliki akses lihat pada konten ini."`.
 - `404 Not Found`: `{content}` tidak ditemukan (`{"message": "Data tidak ditemukan."}`).
 - `419 Page Expired`: request `PATCH` tanpa header/token CSRF yang valid.
 - `422 Unprocessable Entity`: konten berstatus `archived = true` (`"Konten sudah diarsipkan dan tidak dapat diubah."`); field `pic_division_id`, `pic_account_id`, atau `talent_status` tidak disertakan, bernilai kosong/spasi/tab, atau request non-JSON berujung `null`; `pic_division_id` / `?division_id` tidak ditemukan atau bukan divisi Marketing/Creative; `pic_division_id` atau `pic_account_id` bernilai `null`, atau akun tidak berasal dari `pic_division_id`; akun PIC Produksi tidak ditemukan/nonaktif/bukan divisi Marketing atau Creative; `talent_name` bukan opsi aktif `key = 'talentName'`; `production_status` bukan opsi aktif `key = 'creative'`; saat target `Posted`, `published_date` kosong/format bukan `YYYY-MM-DD`/melebihi hari ini WIB; pada target non-`Posted`, `published_date` ikut dikirim; `talent_status` bukan opsi aktif `key = 'talent'` atau dikirim pada konten non-`Video`; `link` bukan URL `http`/`https` yang valid; `upload_date` tidak diisi/`null`/bukan format `YYYY-MM-DD`; atau `reason` kosong/hanya spasi saat mengubah deadline yang sudah terisi.

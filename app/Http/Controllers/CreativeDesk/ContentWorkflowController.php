@@ -5,6 +5,7 @@ namespace App\Http\Controllers\CreativeDesk;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\CreativeDesk\PicCandidatesRequest;
 use App\Http\Requests\CreativeDesk\UpdateContentDeadlineRequest;
+use App\Http\Requests\CreativeDesk\UpdateContentMarketingPicRequest;
 use App\Http\Requests\CreativeDesk\UpdateContentPicRequest;
 use App\Http\Requests\CreativeDesk\UpdateContentProductionStatusRequest;
 use App\Http\Requests\CreativeDesk\UpdateContentResultLinkRequest;
@@ -42,6 +43,17 @@ class ContentWorkflowController extends Controller
             $content,
             (int) $request->validated('pic_division_id'),
             (int) $request->validated('pic_account_id'),
+            $request->user(),
+        );
+
+        return ContentWorkflowResource::make($updated);
+    }
+
+    public function updateMarketingPic(UpdateContentMarketingPicRequest $request, Content $content): ContentWorkflowResource
+    {
+        $updated = $this->workflowService->assignMarketingPic(
+            $content,
+            (int) $request->validated('marketing_user_id'),
             $request->user(),
         );
 
