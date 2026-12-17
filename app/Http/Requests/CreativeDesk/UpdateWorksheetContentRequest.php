@@ -85,6 +85,7 @@ class UpdateWorksheetContentRequest extends FormRequest
 
                 if ($this->exists('sheet')) {
                     $this->validateSheetKeysForType($validator, $content?->type);
+                    $this->validateStageFootageUrls($validator, $content);
                 }
             },
         ];

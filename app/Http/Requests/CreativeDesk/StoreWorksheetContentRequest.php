@@ -82,6 +82,7 @@ class StoreWorksheetContentRequest extends FormRequest
 
                 $this->validatePic($validator, $workflowService);
                 $this->validateSheetKeysForType($validator, $type);
+                $this->validateStageFootageUrls($validator);
             },
         ];
     }

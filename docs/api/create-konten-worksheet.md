@@ -61,7 +61,7 @@ Audit sebelum implementasi pada backend dan UI Worksheet FE di upstream:
 | `notes` | Opsional string/null max 10000 | Sama | Sama | Schema nullable + `state.js` |
 | `sheet` | Opsional object: `concept`, `stages[]`, `caption_tiktok`, `caption_instagram` | Opsional object: `theme`, `slides[]`, `caption_instagram` | Opsional object: `reference`, `visual_hook`, `image_direction`, `body_cta`, `caption_instagram` | `resources/js/pages/create-konten/state.js` |
 
-Key `sheet` milik tipe lain ditolak dengan HTTP `422`.
+Key `sheet` milik tipe lain ditolak dengan HTTP `422`. Pada `sheet.stages.*.footage_url`, nilai non-kosong harus berupa URL `http://` atau `https://` yang valid; saat Update, tautan lama tanpa awalan tersebut tetap diizinkan hanya selama tidak diubah dan bukan skema berbahaya (`javascript:`/`data:`/`vbscript:`).
 
 ## 5. Contoh Request & Response
 
@@ -195,7 +195,7 @@ Response: `200 OK` dengan `WorksheetContentDetailResource` terbaru; field di lua
 - `403 Forbidden`: akun tidak berhak membuat konten (di luar Admin, Manager, divisi Marketing/Creative, atau role Freelance).
 - `404 Not Found`: `{content}` tidak ditemukan.
 - `419 Page Expired`: request tulis tanpa token CSRF valid.
-- `422 Unprocessable Entity`: validasi filter/pagination gagal; field wajib kosong; opsi `app`/status/prioritas tidak aktif atau salah `key`; `type` tidak dikenal atau dicoba diubah saat update; `type_no` duplikat pada tipe sama; `talent_status` bukan opsi aktif `options.key = 'talent'`; key `sheet` tidak sesuai tipe konten; field milik endpoint workflow lain disertakan; `production_status` awal bukan ber-semantic `Script`; `production_start_date` tidak berformat `YYYY-MM-DD`; atau konten berstatus `archived = true` (`"Konten sudah diarsipkan dan tidak dapat diubah."`).
+- `422 Unprocessable Entity`: validasi filter/pagination gagal; field wajib kosong; opsi `app`/status/prioritas tidak aktif atau salah `key`; `type` tidak dikenal atau dicoba diubah saat update; `type_no` duplikat pada tipe sama; `talent_status` bukan opsi aktif `options.key = 'talent'`; key `sheet` tidak sesuai tipe konten; `sheet.stages.*.footage_url` bukan URL `http://`/`https://` valid (selain tautan lama non-berbahaya yang tidak diubah saat Update); field milik endpoint workflow lain disertakan; `production_status` awal bukan ber-semantic `Script`; `production_start_date` tidak berformat `YYYY-MM-DD`; atau konten berstatus `archived = true` (`"Konten sudah diarsipkan dan tidak dapat diubah."`).
 
 ## 7. Skenario Pengujian (`tests/Feature/CreativeDesk/WorksheetContentTest.php`)
 

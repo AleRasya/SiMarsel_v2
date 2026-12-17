@@ -42,8 +42,8 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
         $middleware->api(append: [EnsureAccountIsActive::class]);
         $middleware->web(append: [EnsureAccountIsActive::class]);
-        $middleware->append([AddSecurityHeaders::class, RejectNullBytes::class]);
-        // Run auth, active-account check, and policy authorization before throttling so 401/403 do not consume quota.
+        $middleware->prepend([AddSecurityHeaders::class, RejectNullBytes::class]);
+        // Run active-account check before model binding, authorization, and throttling; run auth/policy before throttling.
         $middleware->priority([
             HandlePrecognitiveRequests::class,
             EncryptCookies::class,
@@ -52,8 +52,8 @@ return Application::configure(basePath: dirname(__DIR__))
             ShareErrorsFromSession::class,
             AuthenticatesRequests::class,
             AuthenticatesSessions::class,
-            SubstituteBindings::class,
             EnsureAccountIsActive::class,
+            SubstituteBindings::class,
             Authorize::class,
             ThrottleRequests::class,
             ThrottleRequestsWithRedis::class,
