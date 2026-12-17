@@ -38,7 +38,7 @@ class PageAccessTest extends TestCase
     {
         $this->actingAs($this->manager)->get('/dashboard')
             ->assertOk()
-            ->assertSeeInOrder(['Analitik', 'Dashboard', 'Pekerjaan', 'Tasklist', 'Penjualan &amp; Pemasaran', 'Manajemen Promo', 'CreativeDesk', 'Sistem', 'Keluar'], false)
+            ->assertSeeInOrder(['Analitik', 'Dashboard', 'Manajemen Promo', 'Pekerjaan', 'Tasklist', 'CreativeDesk', 'Sistem', 'Keluar'], false)
             ->assertSee('x-dialog="open && !desktop"', false)
             ->assertSeeInOrder(['id="sidebar-dialog"', 'x-dialog="open && !desktop"', 'x-show="open"', 'id="sidebar"', '</aside>', '<main'], false)
             ->assertSee(':inert="!desktop && !open"', false)

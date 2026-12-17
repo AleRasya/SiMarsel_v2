@@ -501,7 +501,8 @@ class PromoPageTest extends TestCase
         foreach ([$this->manager, $this->employee] as $account) {
             $this->actingAs($account)
                 ->get(route('promo.index'))
-                ->assertSeeInOrder(['Penjualan &amp; Pemasaran', 'Manajemen Promo'], false)
+                ->assertSeeInOrder(['Analitik', 'Manajemen Promo', 'Pekerjaan'], false)
+                ->assertDontSee('Penjualan &amp; Pemasaran', false)
                 ->assertSee('href="'.route('promo.index').'"', false)
                 ->assertSee('aria-current="page"', false);
         }

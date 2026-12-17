@@ -24,12 +24,10 @@ class Sidebar extends Component
         $this->sections = [
             'Analitik' => [
                 $this->link('Dashboard', 'chart', 'dashboard'),
+                $this->link('Manajemen Promo', 'ticket', 'promo.index', ['viewAny', PromoCode::class]),
             ],
             'Pekerjaan' => [
                 $this->link('Tasklist', 'checklist', 'tasks.index'),
-            ],
-            'Penjualan & Pemasaran' => [
-                $this->link('Manajemen Promo', 'ticket', 'promo.index', ['viewAny', PromoCode::class]),
             ],
             'CreativeDesk' => [
                 $this->link('Dashboard', 'grid', 'creative-desk.dashboard'),
