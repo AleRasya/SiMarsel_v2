@@ -776,4 +776,32 @@ class CreativeDeskTargetManagementTest extends TestCase
         );
         $this->assertNotContains($this->operationsDivision->id, $divisionIds);
     }
+
+    public function test_targets_reject_case_variants_and_display_labels_for_app_option_id(): void
+    {
+        $this->actingAs($this->creativeSupervisor);
+
+        foreach (['APP:1', 'App:1', 'JadiASN', 'creative:1'] as $invalidApp) {
+            $this->putJson(self::SHARED_ENDPOINT, [
+                'app' => $invalidApp,
+                'type' => 'Video',
+                'date' => '2026-12-10',
+                'amount' => 10,
+                'divisions' => [],
+            ])
+                ->assertUnprocessable()
+                ->assertJsonValidationErrors(['app' => 'Apps target tidak ditemukan.']);
+
+            $this->putJson(self::INDIVIDUAL_ENDPOINT, [
+                'account_id' => $this->creativeStaff->id,
+                'kpi_type' => 'creative',
+                'app' => $invalidApp,
+                'type' => 'Video',
+                'work_date' => '2026-12-10',
+                'amount' => 10,
+            ])
+                ->assertUnprocessable()
+                ->assertJsonValidationErrors(['app' => 'Apps target tidak ditemukan.']);
+        }
+    }
 }

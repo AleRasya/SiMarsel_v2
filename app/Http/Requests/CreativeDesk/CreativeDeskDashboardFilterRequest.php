@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\CreativeDesk;
 
+use App\Rules\ExactOptionExists;
 use App\Support\CreativeDeskDashboardFilter;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -37,7 +38,7 @@ class CreativeDeskDashboardFilterRequest extends FormRequest
                 'required',
                 'string',
                 'distinct',
-                Rule::exists('options', 'id')->where('key', CreativeDeskDashboardFilter::OPTION_KEY_APP),
+                new ExactOptionExists(CreativeDeskDashboardFilter::OPTION_KEY_APP, 'Apps tidak ditemukan.'),
             ],
             'types' => ['nullable', 'array'],
             'types.*' => ['bail', 'required', 'string', 'distinct', Rule::in(CreativeDeskDashboardFilter::CONTENT_TYPES)],
@@ -47,7 +48,7 @@ class CreativeDeskDashboardFilterRequest extends FormRequest
                 'required',
                 'string',
                 'distinct',
-                Rule::exists('options', 'id')->where('key', CreativeDeskDashboardFilter::OPTION_KEY_STATUS),
+                new ExactOptionExists(CreativeDeskDashboardFilter::OPTION_KEY_STATUS, CreativeDeskDashboardFilter::STATUS_UI_LABEL.' tidak ditemukan.'),
             ],
             'division_ids' => ['nullable', 'array'],
             'division_ids.*' => ['bail', 'required', 'integer', 'distinct', Rule::exists('divisions', 'id')],
