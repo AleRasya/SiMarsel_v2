@@ -3,6 +3,7 @@
 namespace App\Repositories;
 
 use App\Models\Account;
+use App\Models\Role;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -83,6 +84,24 @@ class AccountRepository
     public function create(array $data): Account
     {
         return Account::create($data)->load(['role', 'division']);
+    }
+
+    /**
+     * Lock the Admin role row to serialize operations that may remove an active Admin.
+     */
+    public function lockAdminRole(): ?Role
+    {
+        return Role::query()->where('code_role', Role::ADMIN)->lockForUpdate()->first();
+    }
+
+    public function hasOtherActiveAdmin(Account $account, int $adminRoleId): bool
+    {
+        return Account::query()
+            ->where('role_id', $adminRoleId)
+            ->where('is_active', true)
+            ->whereKeyNot($account->id)
+            ->lockForUpdate()
+            ->exists();
     }
 
     /**

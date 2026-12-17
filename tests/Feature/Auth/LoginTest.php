@@ -26,7 +26,7 @@ class LoginTest extends TestCase
         $account = Account::where('username', 'admin')->first();
 
         $this->assertNotNull($account);
-        $this->assertSame('MGR', $account->role->code_role);
+        $this->assertSame('ADM', $account->role->code_role);
         $this->assertNull($account->division_id);
         $this->assertTrue(Hash::check('Uji-Admin-1', $account->password));
     }
@@ -65,7 +65,7 @@ class LoginTest extends TestCase
                 'data' => [
                     'fullname' => 'Admin',
                     'username' => 'admin',
-                    'role' => ['code_role' => 'MGR', 'name' => 'Manager'],
+                    'role' => ['code_role' => 'ADM', 'name' => 'Admin'],
                     'division' => null,
                 ],
             ])

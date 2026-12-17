@@ -29,7 +29,12 @@ class AccountCrudTest extends TestCase
 
         $this->seed(DatabaseSeeder::class);
 
-        $this->manager = Account::where('username', 'admin')->first();
+        $this->manager = Account::create([
+            'role_id' => Role::where('code_role', Role::MANAGER)->value('id'),
+            'fullname' => 'Existing Manager',
+            'username' => 'manager',
+            'password' => 'Manager123!',
+        ]);
         $this->employeeRole = Role::where('code_role', Role::EMPLOYEE)->first();
         $this->employee = Account::create([
             'role_id' => $this->employeeRole->id,
@@ -95,9 +100,10 @@ class AccountCrudTest extends TestCase
         $this->actingAs($this->employee)
             ->getJson('/api/accounts')
             ->assertOk()
-            ->assertJsonCount(2, 'data')
+            ->assertJsonCount(3, 'data')
             ->assertJsonPath('data.0.username', 'admin')
-            ->assertJsonPath('data.1.username', 'employee');
+            ->assertJsonPath('data.1.username', 'manager')
+            ->assertJsonPath('data.2.username', 'employee');
     }
 
     public function test_employee_cannot_create_update_or_delete_accounts(): void
@@ -111,7 +117,7 @@ class AccountCrudTest extends TestCase
         $this->patchJson("/api/accounts/{$this->employee->id}", ['fullname' => 'X'])->assertForbidden();
         $this->deleteJson("/api/accounts/{$this->manager->id}")->assertForbidden()->assertExactJson($forbidden);
 
-        $this->assertDatabaseCount('accounts', 2);
+        $this->assertDatabaseCount('accounts', 3);
         $this->assertDatabaseHas('accounts', ['id' => $this->manager->id, 'fullname' => $this->manager->fullname]);
     }
 
@@ -120,10 +126,12 @@ class AccountCrudTest extends TestCase
         $this->actingAs($this->manager)
             ->getJson('/api/accounts')
             ->assertOk()
-            ->assertJsonCount(2, 'data')
+            ->assertJsonCount(3, 'data')
             ->assertJsonPath('data.0.username', 'admin')
-            ->assertJsonPath('data.0.role.code_role', Role::MANAGER)
-            ->assertJsonPath('data.1.username', 'employee')
+            ->assertJsonPath('data.0.role.code_role', Role::ADMIN)
+            ->assertJsonPath('data.1.username', 'manager')
+            ->assertJsonPath('data.1.role.code_role', Role::MANAGER)
+            ->assertJsonPath('data.2.username', 'employee')
             ->assertJsonMissingPath('data.0.password');
     }
 
@@ -188,7 +196,7 @@ class AccountCrudTest extends TestCase
         $this->postJson('/api/accounts', $this->validPayload(['role_id' => 999, 'division_id' => 999]))
             ->assertJsonValidationErrors(['role_id', 'division_id']);
 
-        $this->assertDatabaseCount('accounts', 2);
+        $this->assertDatabaseCount('accounts', 3);
     }
 
     public function test_weak_password_is_rejected_on_update(): void

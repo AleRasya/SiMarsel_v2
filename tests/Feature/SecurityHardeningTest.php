@@ -60,7 +60,7 @@ class SecurityHardeningTest extends TestCase
     public function test_reseeding_keeps_the_existing_admin_account(): void
     {
         $admin = Account::where('username', 'admin')->firstOrFail();
-        $role = Role::where('code_role', '!=', 'MGR')->firstOrFail();
+        $role = Role::where('code_role', '!=', Role::ADMIN)->firstOrFail();
         $division = Division::create(['code_division' => 'HR', 'name' => 'Human Resource']);
         $admin->update(['password' => 'Rotasi-Admin-2', 'role_id' => $role->id, 'division_id' => $division->id]);
 

@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import vm from 'node:vm';
 
-async function fixture(http = async () => ({ data: [] })) {
+async function fixture(http = async () => ({ data: [] }), sessionUser = { id: 1, role: { code_role: 'MGR' } }) {
     let factory;
     const context = vm.createContext({});
     const mocks = {
@@ -16,8 +16,8 @@ async function fixture(http = async () => ({ data: [] })) {
         for (const [key, value] of Object.entries(mocks[specifier])) this.setExport(key, value);
     }, { context }));
     await module.evaluate();
-    return Object.assign(factory([{ id: 1, code_role: 'MGR' }, { id: 2, code_role: 'EMP' }], [], true), {
-        $store: { session: { user: { id: 1 } } },
+    return Object.assign(factory([{ id: 1, code_role: 'ADM' }, { id: 2, code_role: 'MGR' }, { id: 3, code_role: 'EMP' }], [], true), {
+        $store: { session: { user: sessionUser } },
         $nextTick: (callback) => callback(),
     });
 }
@@ -165,4 +165,31 @@ test('successful saves bypass discard confirmation and update global role counts
     assert.equal(page.accountSummary.total, 2);
     assert.equal(page.accountSummary.roleCounts.MGR, 2);
     assert.equal(page.accountSummary.roleCounts.EMP, 0);
+});
+
+test('manager cannot edit or delete admin accounts and cannot assign admin role, while admin can', async () => {
+    const adminUser = { id: 10, fullname: 'Admin', username: 'admin', role: { code_role: 'ADM' }, division: null };
+    const otherAdmin = { id: 11, fullname: 'Admin 2', username: 'admin2', role: { code_role: 'ADM' }, division: null };
+
+    const managerPage = await fixture(undefined, { id: 1, role: { code_role: 'MGR' } });
+    managerPage.users = [adminUser, ...users];
+
+    assert.deepEqual(managerPage.assignableRoles.map((r) => r.code_role), ['MGR', 'EMP']);
+    assert.equal(managerPage.accountSummary.roleCounts.ADM, 1);
+    assert.equal(managerPage.canEdit(adminUser), false);
+    assert.equal(managerPage.canDelete(adminUser), false);
+    assert.equal(managerPage.canEdit(users[1]), true);
+    assert.equal(managerPage.canDelete(users[1]), true);
+
+    managerPage.openEdit(adminUser);
+    assert.equal(managerPage.modal, null);
+    managerPage.openDelete(adminUser);
+    assert.equal(managerPage.modal, null);
+
+    const adminPage = await fixture(undefined, { id: 10, role: { code_role: 'ADM' } });
+    assert.deepEqual(adminPage.assignableRoles.map((r) => r.code_role), ['ADM', 'MGR', 'EMP']);
+    assert.equal(adminPage.canEdit(adminUser), true);
+    assert.equal(adminPage.canDelete(adminUser), false);
+    assert.equal(adminPage.canEdit(otherAdmin), true);
+    assert.equal(adminPage.canDelete(otherAdmin), true);
 });

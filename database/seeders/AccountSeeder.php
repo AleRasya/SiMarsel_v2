@@ -18,7 +18,7 @@ class AccountSeeder extends Seeder
         Account::firstOrCreate(
             ['username' => 'admin'],
             fn () => [
-                'role_id' => Role::where('code_role', 'MGR')->value('id'),
+                'role_id' => Role::where('code_role', Role::ADMIN)->value('id'),
                 'division_id' => null,
                 'fullname' => 'Admin',
                 'password' => env('SEED_ADMIN_PASSWORD') ?: throw new RuntimeException('Isi SEED_ADMIN_PASSWORD sebelum menjalankan seeder.'),
