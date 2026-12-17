@@ -6,7 +6,7 @@ use App\Models\Account;
 use App\Models\PromoSource;
 
 /**
- * Sources are managed by the Sales/Marketing users of the promo module: every logged-in account.
+ * Every logged-in account may read promo sources; only active Admin, Manager, Supervisor, and Employee accounts may manage them.
  */
 class PromoSourcePolicy
 {
@@ -22,16 +22,16 @@ class PromoSourcePolicy
 
     public function create(Account $user): bool
     {
-        return true;
+        return $user->canManagePromo();
     }
 
     public function update(Account $user, PromoSource $promoSource): bool
     {
-        return true;
+        return $user->canManagePromo();
     }
 
     public function delete(Account $user, PromoSource $promoSource): bool
     {
-        return true;
+        return $user->canManagePromo();
     }
 }

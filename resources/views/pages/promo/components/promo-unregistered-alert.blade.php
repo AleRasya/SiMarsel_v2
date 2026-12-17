@@ -18,7 +18,7 @@
                         <h2 id="unregistered-title" class="text-base font-semibold text-ink">Kode transaksi belum terdaftar</h2>
                         <span class="rounded-md bg-amber-100 px-2 py-0.5 text-xs font-semibold tabular-nums text-amber-900" x-text="pendingTotal + ' perlu ditinjau'" aria-live="polite"></span>
                     </div>
-                    <p class="mt-1 text-sm text-muted">Ada kode pada transaksi yang belum terdaftar pada sistem. Silakan daftarkan kode tersebut agar dapat dianalisis.</p>
+                    <p class="mt-1 text-sm text-muted">Ada kode pada transaksi yang belum terdaftar pada sistem.@if ($canManage) Silakan daftarkan kode tersebut agar dapat dianalisis.@endif</p>
 </p>
                 </div>
             </div>
@@ -52,7 +52,9 @@
             <header class="flex shrink-0 items-start justify-between gap-3 border-b border-line p-5">
                 <div class="min-w-0">
                     <h2 id="unregistered-review-title" class="text-lg font-semibold text-ink">Tinjau kode transaksi</h2>
-                    <p class="mt-1 text-sm text-muted">Daftarkan kode sesuai platform asal transaksi.</p>
+                    @if ($canManage)
+                        <p class="mt-1 text-sm text-muted">Daftarkan kode sesuai platform asal transaksi.</p>
+                    @endif
                 </div>
                 <button type="button" @click="closeReview()" class="inline-flex size-11 shrink-0 items-center justify-center rounded-lg border border-line text-ink hover:bg-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" aria-label="Tutup tinjauan">
                     <x-icon name="close" class="size-5" />
@@ -111,7 +113,9 @@
                                         </div>
                                     </dl>
                                 </div>
-                                <button type="button" class="inline-flex min-h-11 w-full shrink-0 items-center justify-center rounded-lg border border-line bg-white px-4 text-sm font-semibold text-ink hover:bg-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:w-auto" :aria-label="'Daftarkan kode ' + item.code + ' ' + item.platform.name" @click="register(item)">Daftarkan</button>
+                                @if ($canManage)
+                                    <button type="button" class="inline-flex min-h-11 w-full shrink-0 items-center justify-center rounded-lg border border-line bg-white px-4 text-sm font-semibold text-ink hover:bg-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:w-auto" :aria-label="'Daftarkan kode ' + item.code + ' ' + item.platform.name" @click="register(item)">Daftarkan</button>
+                                @endif
                             </div>
                         </li>
                     </template>
