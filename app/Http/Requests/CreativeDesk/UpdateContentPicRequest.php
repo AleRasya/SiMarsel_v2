@@ -3,16 +3,19 @@
 namespace App\Http\Requests\CreativeDesk;
 
 use App\Models\Account;
+use App\Models\Content;
 use App\Models\Division;
 use App\Services\ContentWorkflowService;
+use Illuminate\Auth\Access\Response;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Validator;
 
 class UpdateContentPicRequest extends FormRequest
 {
-    public function authorize(): bool
+    public function authorize(): Response
     {
-        return $this->user() !== null;
+        return Gate::inspect('manage', Content::class);
     }
 
     /**

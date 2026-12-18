@@ -3,14 +3,16 @@
 namespace App\Http\Requests\CreativeDesk;
 
 use App\Models\Option;
+use Illuminate\Auth\Access\Response;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Validator;
 
 class UpdateContentTalentStatusRequest extends FormRequest
 {
-    public function authorize(): bool
+    public function authorize(): Response
     {
-        return $this->user() !== null;
+        return Gate::inspect('update', $this->route('content'));
     }
 
     /**

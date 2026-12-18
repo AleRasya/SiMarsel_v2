@@ -13,6 +13,7 @@ use App\Services\WorksheetContentService;
 use App\Support\CreativeDeskDashboardFilter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Support\Facades\Gate;
 
 class WorksheetContentController extends Controller
 {
@@ -25,7 +26,7 @@ class WorksheetContentController extends Controller
         $queueGroup = $request->queueGroup();
         $picMetric = $request->picMetric();
         $search = $request->search();
-        $paginator = $this->worksheetService->list($filter, $request->perPage(), $deadline, $queueGroup, $request->deadlinePeriod(), $picMetric, $search);
+        $paginator = $this->worksheetService->list($filter, $request->perPage(), $deadline, $queueGroup, $request->deadlinePeriod(), $picMetric, $search, $request->assigneeId());
 
         return WorksheetContentResource::collection($paginator)->additional([
             'meta' => $this->worksheetMeta($filter, $deadline, $queueGroup, $picMetric, $search),
@@ -41,7 +42,7 @@ class WorksheetContentController extends Controller
         $search = $request->search();
 
         return response()->json([
-            'data' => $this->worksheetService->summarize($filter, $deadline, $queueGroup, $request->deadlinePeriod(), $picMetric, $search),
+            'data' => $this->worksheetService->summarize($filter, $deadline, $queueGroup, $request->deadlinePeriod(), $picMetric, $search, $request->assigneeId()),
             'meta' => $this->worksheetMeta($filter, $deadline, $queueGroup, $picMetric, $search),
         ]);
     }
@@ -63,6 +64,8 @@ class WorksheetContentController extends Controller
             'queue_group' => $queueGroup,
             'pic_metric' => $picMetric,
             'search' => $search,
+            // Create content and assign PICs; per-content actions come in each row's abilities.
+            'can_manage' => Gate::allows('manage', Content::class),
         ];
     }
 
@@ -84,7 +87,7 @@ class WorksheetContentController extends Controller
 
     public function update(UpdateWorksheetContentRequest $request, Content $content): WorksheetContentDetailResource
     {
-        $updated = $this->worksheetService->update($content, $request->validated());
+        $updated = $this->worksheetService->update($content, $request->validated(), $request->user());
 
         return WorksheetContentDetailResource::make($updated);
     }

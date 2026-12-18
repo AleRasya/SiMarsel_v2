@@ -280,14 +280,14 @@ class CreativeDeskDashboardFilterTest extends TestCase
             'pic_account_id' => $this->employee->id,
         ]);
 
-        $this->actingAs($this->employee)
+        $this->actingAs($this->admin)
             ->patchJson("/api/creative-desk/contents/{$contentId}/talent", [
                 'talent_name' => $data['talents'][1]['id'],
             ])
             ->assertOk()
             ->assertJsonPath('data.talent_name', 'talentName:1');
 
-        $this->actingAs($this->employee)
+        $this->actingAs($this->admin)
             ->patchJson("/api/creative-desk/contents/{$contentId}/talent-status", [
                 'talent_status' => $data['talent_statuses'][1]['id'],
             ])

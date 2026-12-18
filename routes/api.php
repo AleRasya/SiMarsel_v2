@@ -186,6 +186,9 @@ Route::middleware('auth')->group(function () {
         Route::patch('/contents/{content}/pic', [ContentWorkflowController::class, 'updatePic'])
             ->whereNumber('content')
             ->name('contents.pic.update');
+        Route::patch('/contents/{content}/marketing-pic', [ContentWorkflowController::class, 'updateMarketingPic'])
+            ->whereNumber('content')
+            ->name('contents.marketing-pic.update');
         Route::patch('/contents/{content}/talent', [ContentWorkflowController::class, 'updateTalent'])
             ->whereNumber('content')
             ->name('contents.talent.update');

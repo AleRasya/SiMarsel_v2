@@ -90,6 +90,7 @@ export function normalizeEditorAccount(raw) {
         active: typeof raw.is_active === 'boolean' ? raw.is_active : true,
         division_id: raw.division_id ?? raw.division?.id ?? null,
         division_name: raw.division?.name ?? null,
+        division_code: raw.division?.code_division ?? null,
     };
 }
 
@@ -191,6 +192,11 @@ export function mergeWorkflowState(
         pic_division_id: 'pic_division_id' in workflowData
             ? toNullableNumber(workflowData.pic_division_id)
             : (mergedDeadline.pic_division_id ?? null),
+        marketing_user_id: 'marketing_user_id' in workflowData
+            ? toNullableNumber(workflowData.marketing_user_id)
+            : (mergedDeadline.marketing_user_id ?? null),
+        marketing_label: workflowData.marketing_label ?? mergedDeadline.marketing_label ?? null,
+        abilities: workflowData.abilities ?? mergedDeadline.abilities ?? null,
         talent_name: 'talent_name' in workflowData ? (workflowData.talent_name ?? null) : mergedDeadline.talent_name,
         talent_status: 'talent_status' in workflowData ? (workflowData.talent_status ?? null) : mergedDeadline.talent_status,
         link: nextLink,
@@ -222,6 +228,14 @@ export async function updateContentEditor(contentId, { accountId, divisionId }) 
             pic_division_id: Number(divisionId),
             pic_account_id: Number(accountId),
         },
+    });
+    return response?.data ?? null;
+}
+
+export async function updateContentMarketingPic(contentId, accountId) {
+    const response = await http(`${BASE}/${encodeURIComponent(contentId)}/marketing-pic`, {
+        method: 'PATCH',
+        body: { marketing_user_id: Number(accountId) },
     });
     return response?.data ?? null;
 }
@@ -312,6 +326,9 @@ export function describeCreateKontenError(error, fallback = 'Terjadi kesalahan s
         if (picError) {
             fields.editor_account_id = picError;
         }
+        if (rawFields.marketing_user_id) {
+            fields.marketing_user_id = rawFields.marketing_user_id;
+        }
         for (const key of ['talent_name', 'talent_status', 'link', 'production_status', 'published_date', 'title', 'app', 'priority', 'notes', 'type', 'type_no']) {
             if (rawFields[key]) {
                 fields[key] = rawFields[key];
@@ -388,6 +405,10 @@ export function mapWorksheetContent(item, referenceDate = getTodayWibDate()) {
         talent_name: item.talent_name ?? null,
         editor_account_id: toNullableNumber(item.pic_account_id),
         pic_division_id: toNullableNumber(item.pic_division_id),
+        marketing_user_id: toNullableNumber(item.marketing_user_id),
+        marketing_label: item.marketing_label ?? null,
+        // What the logged-in account may do on this content (ContentPolicy); the endpoints enforce the same rules.
+        abilities: item.abilities ?? null,
         link: item.link ?? null,
         link_at: item.link_at ? formatWibTimestamp(item.link_at) : null,
         notes: item.notes ?? null,
@@ -405,7 +426,7 @@ export function mapWorksheetContent(item, referenceDate = getTodayWibDate()) {
  * Query string for GET /contents following the shared SAV-3 / SAV-16 filter contract.
  * `period` is { month } or { dateFrom, dateTo }; filter values of 'all' are not sent.
  */
-export function buildWorksheetQuery({ filters = {}, period = {}, link = {}, page = 1, perPage = 10 } = {}) {
+export function buildWorksheetQuery({ filters = {}, period = {}, link = {}, scope = 'all', page = 1, perPage = 10 } = {}) {
     const params = new URLSearchParams();
     const deadline = DEADLINE_QUERY[filters.deadline];
     if (deadline) {
@@ -444,6 +465,9 @@ export function buildWorksheetQuery({ filters = {}, period = {}, link = {}, page
     if (search !== '') {
         params.set('search', search);
     }
+    if (scope === 'mine') {
+        params.set('scope', 'my_tasks');
+    }
     params.set('page', String(page));
     params.set('per_page', String(perPage));
     return params.toString();
@@ -461,6 +485,7 @@ export async function fetchWorksheetContents(query = {}) {
             perPage,
             total,
             lastPage: Number(meta.last_page) || Math.max(1, Math.ceil(total / perPage)),
+            canManage: meta.can_manage === true,
         },
     };
 }
@@ -518,6 +543,8 @@ export function mapWorksheetFilterOptions(data = {}) {
             label: st.label,
             stage: index + 1,
             semantic: statusUiSemantic(st.semantic, index),
+            // Backend semantic, matched against abilities.production_status_targets.
+            status_semantic: st.semantic ?? null,
         })),
         talentNames: activeOptions(data.talents),
         talentStatuses: activeOptions(data.talent_statuses),

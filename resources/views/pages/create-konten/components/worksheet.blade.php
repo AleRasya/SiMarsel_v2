@@ -15,6 +15,7 @@
         <div class="flex items-center gap-2">
             <button
                 type="button"
+                x-show="canManage"
                 @click="openCreate('Video')"
                 class="inline-flex h-9 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold transition-all duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2"
                 :class="darkMode
@@ -99,6 +100,26 @@
                             ? (darkMode ? 'bg-[#8FB0D6] text-[#151B22]' : 'bg-[#3D5A80] text-white')
                             : (darkMode ? 'text-[#9AA6B2] hover:text-[#E8EDF2]' : 'text-[#556270] hover:text-[#17212B]')"
                         x-text="tab.label"
+                    ></button>
+                </template>
+            </div>
+
+            <div
+                class="inline-flex rounded-full border p-1"
+                :class="darkMode ? 'border-tile-line bg-[#151B22]' : 'border-tile-line bg-white'"
+                role="group"
+                aria-label="Cakupan daftar konten"
+            >
+                <template x-for="opt in [{ id: 'all', label: 'Semua' }, { id: 'mine', label: 'Tugas Saya' }]" :key="opt.id">
+                    <button
+                        type="button"
+                        :aria-pressed="scope === opt.id"
+                        @click="setScope(opt.id)"
+                        class="rounded-full px-3 py-1 text-xs font-semibold transition-colors max-[359px]:px-2"
+                        :class="scope === opt.id
+                            ? (darkMode ? 'bg-[#8FB0D6] text-[#151B22]' : 'bg-[#3D5A80] text-white')
+                            : (darkMode ? 'text-[#9AA6B2] hover:text-[#E8EDF2]' : 'text-[#556270] hover:text-[#17212B]')"
+                        x-text="opt.label"
                     ></button>
                 </template>
             </div>
@@ -571,7 +592,7 @@
     <div x-show="uiState === 'success'">
         {{-- Empty State: No Content at All --}}
         <div
-            x-show="contents.length === 0 && !worksheetFiltered"
+            x-show="contents.length === 0 && !worksheetFiltered && scope === 'all'"
             x-cloak
             data-state="empty"
             class="rounded-xl border px-6 py-12 text-center"
@@ -583,6 +604,7 @@
             </p>
             <button
                 type="button"
+                x-show="canManage"
                 @click="openCreate('Video')"
                 class="mt-4 inline-flex h-9 items-center gap-1.5 rounded-lg px-4 text-xs font-semibold"
                 :class="darkMode ? 'bg-[#8FB0D6] text-[#151B22]' : 'bg-[#3D5A80] text-white'"
@@ -592,9 +614,31 @@
             </button>
         </div>
 
+        {{-- Empty State: Tugas Saya without assigned contents --}}
+        <div
+            x-show="filteredContents.length === 0 && scope === 'mine'"
+            x-cloak
+            data-state="empty-mine"
+            class="rounded-xl border px-6 py-10 text-center"
+            :class="darkMode ? 'border-tile-line bg-[#151B22]' : 'border-tile-line bg-white'"
+        >
+            <p class="text-sm font-semibold">Belum ada konten yang ditugaskan ke akun ini</p>
+            <p class="mt-1 text-xs" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">
+                Daftar ini hanya memuat konten tempat akun ini menjadi PIC Marketing atau PIC Produksi, sesuai periode dan filter aktif
+            </p>
+            <button
+                type="button"
+                @click="setScope('all')"
+                class="mt-3 text-xs font-semibold"
+                :class="darkMode ? 'text-[#8FB0D6] hover:underline' : 'text-[#3D5A80] hover:underline'"
+            >
+                Lihat Semua Konten
+            </button>
+        </div>
+
         {{-- Empty State: Filtered Result Empty --}}
         <div
-            x-show="filteredContents.length === 0 && (contents.length > 0 || worksheetFiltered)"
+            x-show="filteredContents.length === 0 && (contents.length > 0 || worksheetFiltered) && scope === 'all'"
             x-cloak
             data-state="empty-filter"
             class="rounded-xl border px-6 py-10 text-center"
@@ -631,7 +675,7 @@
                             <th class="px-3 py-3">Deadline</th>
                             <th class="px-3 py-3">Status Produksi</th>
                             <th class="px-3 py-3">Status Talent</th>
-                            <th class="px-3 py-3">PIC Produksi &amp; Divisi</th>
+                            <th class="px-3 py-3">PIC Produksi &amp; PIC Marketing</th>
                             <th class="px-3 py-3">Talent</th>
                             <th class="px-3 py-3">Link Hasil</th>
                             <th class="px-4 py-3 text-right">Aksi</th>
@@ -680,7 +724,7 @@
                                     class="px-3 py-3 whitespace-nowrap"
                                     @click.stop
                                 >
-                                    <template x-if="!item.archived">
+                                    <template x-if="!item.archived && can(item, 'change_production_status')">
                                         <div>
                                             <button
                                                 type="button"
@@ -719,7 +763,7 @@
                                         </div>
                                     </template>
 
-                                    <template x-if="item.archived">
+                                    <template x-if="item.archived || !can(item, 'change_production_status')">
                                         <div>
                                             <p
                                                 class="font-semibold"
@@ -762,6 +806,20 @@
                                             ? `${editorObj(item.editor_account_id)?.division_name ?? 'Tanpa Divisi'} · Nonaktif`
                                             : (editorObj(item.editor_account_id)?.division_name ?? 'Tanpa Divisi')"
                                     ></p>
+                                    <p class="mt-1 text-xs text-tile-sub">
+                                        Mkt:
+                                        <span
+                                            x-show="item.marketing_user_id"
+                                            class="font-medium"
+                                            :class="darkMode ? 'text-[#E8EDF2]' : 'text-[#17212B]'"
+                                            x-text="item.marketing_label"
+                                        ></span>
+                                        <span
+                                            x-show="!item.marketing_user_id"
+                                            class="rounded px-1.5 py-0.5 font-semibold"
+                                            :class="darkMode ? 'bg-[#3A2E12] text-[#F5D58A]' : 'bg-[#FEF3C7] text-[#92400E]'"
+                                        >Belum ditugaskan</span>
+                                    </p>
                                 </td>
 
                                 <td class="px-3 py-3 whitespace-nowrap" x-text="optionLabel('talentNames', item.talent_name)"></td>
@@ -785,7 +843,7 @@
                                 </td>
 
                                 <td class="px-4 py-3 text-right whitespace-nowrap" @click.stop>
-                                    <template x-if="!item.archived">
+                                    <template x-if="!item.archived && canEditAny(item)">
                                         <button
                                             type="button"
                                             @click="openEdit(item)"
@@ -854,7 +912,7 @@
                 aria-label="Pilih Status Produksi"
             >
                 <div class="space-y-0.5">
-                    <template x-for="st in options.productionStatuses" :key="st.id">
+                    <template x-for="st in options.productionStatuses.filter((st) => canSetStatus(activeTableStatusContent, st.id))" :key="st.id">
                         <button
                             type="button"
                             role="option"
@@ -900,7 +958,7 @@
                             @click.stop
                             @click.outside="if (openMenu === 'ws-m-status-' + item.id) openMenu = null"
                         >
-                            <template x-if="!item.archived">
+                            <template x-if="!item.archived && can(item, 'change_production_status')">
                                 <div>
                                     <button
                                         type="button"
@@ -935,7 +993,7 @@
                                         aria-label="Pilih Status Produksi"
                                     >
                                         <div class="space-y-0.5">
-                                            <template x-for="st in options.productionStatuses" :key="st.id">
+                                            <template x-for="st in options.productionStatuses.filter((st) => canSetStatus(item, st.id))" :key="st.id">
                                                 <button
                                                     type="button"
                                                     role="option"
@@ -967,7 +1025,7 @@
                                 </div>
                             </template>
 
-                            <template x-if="item.archived">
+                            <template x-if="item.archived || !can(item, 'change_production_status')">
                                 <span
                                     class="font-bold"
                                     :class="productionStatusObj(item.production_status).semantic === 'danger' || item.deadline_state === 'overdue'
@@ -987,6 +1045,20 @@
                             <span x-show="editorObj(item.editor_account_id)" x-text="`· ${editorObj(item.editor_account_id)?.division_name ?? 'Tanpa Divisi'}`"></span>
                             <span x-show="editorObj(item.editor_account_id)?.active === false" class="text-[#DC2626]">· Nonaktif</span>
                         </div>
+                        <p>
+                            PIC Marketing:
+                            <strong
+                                x-show="item.marketing_user_id"
+                                class="font-semibold"
+                                :class="darkMode ? 'text-[#E8EDF2]' : 'text-[#17212B]'"
+                                x-text="item.marketing_label"
+                            ></strong>
+                            <span
+                                x-show="!item.marketing_user_id"
+                                class="rounded px-1.5 py-0.5 font-semibold"
+                                :class="darkMode ? 'bg-[#3A2E12] text-[#F5D58A]' : 'bg-[#FEF3C7] text-[#92400E]'"
+                            >Belum ditugaskan</span>
+                        </p>
                         <p x-text="`Talent: ${optionLabel('talentNames', item.talent_name)} · Deadline: ${item.upload_date ?? 'Belum ditetapkan'}`"></p>
                     </div>
 
@@ -999,7 +1071,7 @@
                         <template x-if="!item.link">
                             <span :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">Link Hasil: Belum ada</span>
                         </template>
-                        <template x-if="!item.archived">
+                        <template x-if="!item.archived && canEditAny(item)">
                             <button type="button" @click="openEdit(item)" class="font-semibold" :class="darkMode ? 'text-[#E8EDF2]' : 'text-[#17212B]'">
                                 Edit
                             </button>

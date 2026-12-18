@@ -39,8 +39,9 @@ class ContentDeadlineTest extends TestCase
         $this->staffRoleId = (int) Role::where('code_role', Role::EMPLOYEE)->value('id');
         $this->marketingDivision = Division::create(['code_division' => 'MKT', 'name' => 'Marketing']);
 
+        // Deadline changes are limited to Admin, Manager, and Supervisor.
         $this->actor = Account::create([
-            'role_id' => $this->staffRoleId,
+            'role_id' => (int) Role::where('code_role', Role::ADMIN)->value('id'),
             'division_id' => $this->marketingDivision->id,
             'fullname' => 'Rina Coordinator',
             'username' => 'rina.coord',

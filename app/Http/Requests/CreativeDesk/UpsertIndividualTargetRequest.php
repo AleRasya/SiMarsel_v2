@@ -2,32 +2,20 @@
 
 namespace App\Http\Requests\CreativeDesk;
 
+use App\Models\Content;
 use App\Support\CreativeDeskDashboardFilter;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 
 class UpsertIndividualTargetRequest extends FormRequest
 {
     public function authorize(): Response
     {
-        $actor = $this->user();
-
-        if ($actor === null) {
-            return Response::deny('Silakan login terlebih dahulu.');
-        }
-
-        $actor->loadMissing(['role', 'division']);
-
-        $isEligibleDivision = $actor->division !== null
-            && (CreativeDeskDashboardFilter::isMarketingDivision($actor->division->code_division)
-                || CreativeDeskDashboardFilter::isCreativeDivision($actor->division->code_division));
-
-        if (! $actor->isSupervisor() || ! $isEligibleDivision) {
-            return Response::deny('Hanya Supervisor divisi Creative atau Marketing yang dapat mengatur target individu.');
-        }
-
-        return Response::allow();
+        return Gate::allows('manage', Content::class)
+            ? Response::allow()
+            : Response::deny('Hanya Admin, Manager, atau Supervisor divisi Creative atau Marketing yang dapat mengatur target individu.');
     }
 
     /**
