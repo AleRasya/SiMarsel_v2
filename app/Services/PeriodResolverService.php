@@ -95,9 +95,79 @@ class PeriodResolverService
     private function activeWindow(PeriodSelection $selection, CarbonImmutable $from, CarbonImmutable $to): PeriodWindow
     {
         $periodEnd = $to->addDay();
-        $completeUntil = $this->combinedCutoff($selection, $from, $to);
-        $availability = DataAvailability::forCoverage($completeUntil, $from, $periodEnd);
-        $endAt = $availability === DataAvailability::Partial ? $completeUntil : $periodEnd;
+        $daily = $this->coverage->dailyCoverage($selection->platforms, $selection->dataset, $from, $to);
+        $platforms = array_keys($daily);
+
+        $days = 0;
+        $completeDays = 0;
+        $anyCoverage = false;
+        $gaps = [];
+        $platformLatest = array_fill_keys($platforms, null);
+
+        for ($day = $from; $day->lte($to); $day = $day->addDay()) {
+            $days++;
+            $nextDay = $day->addDay();
+            $date = $day->toDateString();
+            $dayCutoffs = [];
+            $missing = [];
+            $dayHasData = false;
+
+            foreach ($platforms as $slug) {
+                $cutoffs = $daily[$slug][$date] ?? [];
+                $latest = array_reduce($cutoffs, fn (?CarbonImmutable $carry, CarbonImmutable $cutoff) => $carry?->max($cutoff) ?? $cutoff);
+
+                if ($latest !== null) {
+                    $dayHasData = true;
+                    $platformLatest[$slug] = $platformLatest[$slug]?->max($latest) ?? $latest;
+                    $dayCutoffs[$slug] = $latest;
+                }
+
+                if ($latest === null || $latest->lt($nextDay)) {
+                    $missing[] = $slug;
+                }
+            }
+
+            $isFull = $platforms !== [] && $missing === [];
+            $anyCoverage = $anyCoverage || $dayHasData;
+
+            if ($isFull) {
+                $completeDays++;
+
+                continue;
+            }
+
+            $latestDay = $dayCutoffs === [] ? null : max($dayCutoffs);
+            $gaps[] = [
+                'date' => $date,
+                'availability' => $dayHasData ? DataAvailability::Partial->value : DataAvailability::Unavailable->value,
+                'platforms' => $missing,
+                'cutoff_at' => $latestDay?->toIso8601String(),
+            ];
+        }
+
+        $availability = match (true) {
+            ! $anyCoverage || $platforms === [] => DataAvailability::Unavailable,
+            $gaps === [] => DataAvailability::Complete,
+            default => DataAvailability::Partial,
+        };
+
+        $completeUntil = null;
+
+        if ($availability !== DataAvailability::Unavailable && ! in_array(null, $platformLatest, true)) {
+            $completeUntil = array_reduce($platformLatest, fn (?CarbonImmutable $carry, CarbonImmutable $cutoff) => $carry?->min($cutoff) ?? $cutoff);
+        }
+
+        $endAt = $availability === DataAvailability::Partial && $completeUntil !== null ? $completeUntil : $periodEnd;
+
+        $coverage = [
+            'complete_days' => $completeDays,
+            'days' => $days,
+            'gaps' => $gaps,
+        ];
+
+        $cutoffAt = $availability === DataAvailability::Partial && $completeUntil === null
+            ? null
+            : ($availability === DataAvailability::Unavailable ? null : $endAt);
 
         return new PeriodWindow(
             $from,
@@ -105,8 +175,9 @@ class PeriodResolverService
             $from,
             $endAt,
             $availability,
-            $availability === DataAvailability::Unavailable ? null : $endAt,
+            $cutoffAt,
             $availability === DataAvailability::Unavailable ? null : PeriodStateBasis::Latest,
+            $coverage,
         );
     }
 

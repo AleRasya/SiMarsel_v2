@@ -55,4 +55,29 @@ class InMemoryPeriodCoverage implements PeriodCoverageSource
 
         return $cutoffs;
     }
+
+    public function dailyCoverage(array $platforms, string $dataset, CarbonImmutable $dateFrom, CarbonImmutable $dateTo): array
+    {
+        $coverage = array_fill_keys($platforms === [] ? $this->knownPlatforms : $platforms, []);
+
+        foreach ($this->records as $record) {
+            if (! array_key_exists($record['platform'], $coverage) || ! $record['is_complete'] || $record['dataset'] !== $dataset) {
+                continue;
+            }
+
+            $cutoff = CarbonImmutable::parse($record['cutoff_at'])->setTimezone(TransactionRecord::TIMEZONE);
+            $from = CarbonImmutable::parse($record['date_from'], TransactionRecord::TIMEZONE)->startOfDay();
+            $to = CarbonImmutable::parse($record['date_to'], TransactionRecord::TIMEZONE)->startOfDay();
+
+            for ($day = $from; $day->lte($to); $day = $day->addDay()) {
+                if ($day->lt($dateFrom->startOfDay()) || $day->gt($dateTo->startOfDay()) || $cutoff->lte($day)) {
+                    continue;
+                }
+
+                $coverage[$record['platform']][$day->toDateString()][] = $cutoff;
+            }
+        }
+
+        return $coverage;
+    }
 }

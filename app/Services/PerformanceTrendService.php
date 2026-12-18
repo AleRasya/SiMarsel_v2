@@ -57,7 +57,7 @@ class PerformanceTrendService
 
         $activeBuckets = TrendBuckets::windows($active->dateFrom, $activeEnd, $granularity);
         $activeRecords = $this->records($platformIds, $active->dateFrom, $activeEnd);
-        $activeSides = $this->latestSides($activeRecords, $activeBuckets, $platformIds, $active->cutoffAt, $granularity);
+        $activeSides = $this->latestSides($activeRecords, $activeBuckets, $platformIds, $active->cutoffAt, $granularity, null, true);
 
         $comparisonSides = $comparison === null
             ? array_fill(0, count($activeBuckets), null)
@@ -79,7 +79,7 @@ class PerformanceTrendService
             'series' => self::salesSeries(),
             'is_empty' => $activeRecords === [],
             'message' => $activeRecords === [] ? 'Data tidak tersedia untuk filter yang dipilih.' : null,
-            'totals' => $this->latestValues($activeRecords, $platformIds, $active->dateFrom, $activeEnd, $active->cutoffAt),
+            'totals' => $this->latestValues($activeRecords, $platformIds, $active->dateFrom, $activeEnd, $active->cutoffAt, $active->availability, true),
             'buckets' => array_map(fn (int $index) => [
                 'index' => $index,
                 'active' => $activeSides[$index],
@@ -302,13 +302,13 @@ class PerformanceTrendService
      * @param  list<int>  $platformIds
      * @return list<array<string, mixed>|null>
      */
-    private function latestSides(array $records, array $buckets, array $platformIds, ?CarbonImmutable $completeUntil, TrendPeriod $granularity): array
+    private function latestSides(array $records, array $buckets, array $platformIds, ?CarbonImmutable $completeUntil, TrendPeriod $granularity, ?DataAvailability $availability = null, bool $ignoreCutoff = false): array
     {
         $partitions = $this->partition($records, $buckets, $granularity);
 
         return array_map(fn (int $index) => $buckets[$index] === null ? null : $this->side(
             $buckets[$index],
-            $this->latestValues($partitions[$index] ?? [], $platformIds, $buckets[$index]['start'], $buckets[$index]['end'], $completeUntil),
+            $this->latestValues($partitions[$index] ?? [], $platformIds, $buckets[$index]['start'], $buckets[$index]['end'], $completeUntil, $availability, $ignoreCutoff),
             'latest',
         ), array_keys($buckets));
     }
@@ -393,7 +393,7 @@ class PerformanceTrendService
      * @param  list<int>  $platformIds
      * @return array{availability: string, as_of: string|null, values: array<string, int|float>|null}
      */
-    private function latestValues(array $records, array $platformIds, CarbonImmutable $startAt, CarbonImmutable $endAt, ?CarbonImmutable $completeUntil): array
+    private function latestValues(array $records, array $platformIds, CarbonImmutable $startAt, CarbonImmutable $endAt, ?CarbonImmutable $completeUntil, ?DataAvailability $availability = null, bool $ignoreCutoff = false): array
     {
         if ($platformIds === []) {
             return $this->unavailableValues();
@@ -401,7 +401,7 @@ class PerformanceTrendService
 
         $aggregate = fn (TransactionDateBasis $basis) => $this->aggregations->aggregate(
             $records,
-            AggregationFilter::forWindow($platformIds, $startAt, $endAt, $basis, $completeUntil),
+            AggregationFilter::forWindow($platformIds, $startAt, $endAt, $basis, $completeUntil, $availability, $ignoreCutoff),
         );
         $paid = $aggregate(TransactionDateBasis::Paid);
 

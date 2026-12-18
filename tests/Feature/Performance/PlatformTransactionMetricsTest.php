@@ -418,7 +418,7 @@ class PlatformTransactionMetricsTest extends TestCase
             $this->transaction($this->platformA, '2026-11-08 09:00:00', '2026-11-08 09:10:00', 1000);
         }
 
-        // After the cutoff: must not count in the ratio, the revenue, or the contribution.
+        // After the cutoff: the active side reads the latest stored state, so it counts here.
         for ($i = 0; $i < 10; $i++) {
             $this->transaction($this->platformA, '2026-11-08 15:00:00', '2026-11-08 15:10:00', 1000);
         }
@@ -436,15 +436,15 @@ class PlatformTransactionMetricsTest extends TestCase
         $a = $metrics['platforms'][0];
         $b = $metrics['platforms'][1];
 
-        $this->assertSame(65, $a['success_payments']);
-        $this->assertSame(65000.0, $a['revenue']);
-        $this->assertSame(65.0, $a['contribution_percentage']);
+        $this->assertSame(75, $a['success_payments']);
+        $this->assertSame(75000.0, $a['revenue']);
+        $this->assertSame(68.18, $a['contribution_percentage']);
         $this->assertSame(200, $a['downloaders']);
-        $this->assertSame(32.5, $a['success_per_downloader_percentage']);
+        $this->assertSame(37.5, $a['success_per_downloader_percentage']);
 
         // Platform B has transactions before the cutoff but no Downloader row: the ratio stays empty.
         $this->assertSame(35000.0, $b['revenue']);
-        $this->assertSame(35.0, $b['contribution_percentage']);
+        $this->assertSame(31.82, $b['contribution_percentage']);
         $this->assertNull($b['downloaders']);
         $this->assertNull($b['success_per_downloader_percentage']);
     }

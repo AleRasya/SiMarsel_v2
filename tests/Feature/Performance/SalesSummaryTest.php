@@ -137,7 +137,7 @@ class SalesSummaryTest extends TestCase
         $summary = $this->summary('platforms[]=app-a&preset=this_month');
         $revenue = $this->metrics($summary)['revenue'];
 
-        $this->assertSame(175000.0, (float) $revenue['active']['value']);
+        $this->assertSame(1174000.0, (float) $revenue['active']['value']);
         $this->assertSame('partial', $revenue['active']['availability']);
         $this->assertSame('2026-03-31T09:00:00+07:00', $revenue['active']['as_of']);
         $this->assertSame(80000.0, (float) $revenue['comparison']['value']);
@@ -147,7 +147,7 @@ class SalesSummaryTest extends TestCase
         $this->assertSame(80000.0, (float) $revenue['change']['comparison_value']);
         $this->assertSame(25.0, (float) $revenue['change']['value']);
 
-        $this->assertSame(3, $this->metrics($summary)['total_checkouts']['active']['value']);
+        $this->assertSame(4, $this->metrics($summary)['total_checkouts']['active']['value']);
         $this->assertSame(1, $this->metrics($summary)['total_checkouts']['change']['active_value']);
     }
 
@@ -346,6 +346,55 @@ class SalesSummaryTest extends TestCase
         $this->assertEquals(130000, $this->getJson(self::URL.'?'.$range)->json('data.kpis.total_revenue.value'));
         $this->assertEquals(130000, $this->getJson('/api/performance/payment-methods?'.$range)->json('data.totals.revenue'));
         $this->assertEquals(130000, array_sum($this->getJson('/api/performance/trend?metric=revenue&period=daily&'.$range)->json('data.datasets.0.data')));
+    }
+
+    public function test_daily_snapshots_cover_a_custom_range_without_a_range_snapshot(): void
+    {
+        foreach (['2026-11-08', '2026-11-09', '2026-11-10'] as $day) {
+            $this->coverage($this->platformA, $day, $day, '2026-11-11 00:00:00');
+        }
+
+        $this->transaction($this->platformA, '2026-11-08 09:00:00', '2026-11-08 09:10:00', 100000);
+        $this->transaction($this->platformA, '2026-11-09 09:00:00', '2026-11-09 09:10:00', 200000);
+        $this->transaction($this->platformA, '2026-11-10 09:00:00', '2026-11-10 09:10:00', 300000);
+
+        $response = $this->actingAs($this->manager)
+            ->getJson(self::URL.'?platforms[]=app-a&preset=date_range&date_from=2026-11-08&date_to=2026-11-10')
+            ->assertOk()
+            ->json('data');
+        $revenue = array_column($response['sales_summary']['metrics'], null, 'key')['revenue'];
+
+        $this->assertSame('complete', $response['filter']['period']['active']['availability']);
+        $this->assertSame(3, $response['filter']['period']['active']['coverage']['complete_days']);
+        $this->assertSame([], $response['filter']['period']['active']['coverage']['gaps']);
+        $this->assertSame(600000.0, (float) $revenue['active']['value']);
+    }
+
+    public function test_a_day_without_a_snapshot_is_reported_and_the_latest_stored_data_still_shows(): void
+    {
+        foreach (['2026-11-08', '2026-11-10'] as $day) {
+            $this->coverage($this->platformA, $day, $day, '2026-11-11 00:00:00');
+        }
+
+        $this->transaction($this->platformA, '2026-11-08 09:00:00', '2026-11-08 09:10:00', 100000);
+        $this->transaction($this->platformA, '2026-11-09 09:00:00', '2026-11-09 09:10:00', 200000);
+        $this->transaction($this->platformA, '2026-11-10 09:00:00', '2026-11-10 09:10:00', 300000);
+
+        $response = $this->actingAs($this->manager)
+            ->getJson(self::URL.'?platforms[]=app-a&preset=date_range&date_from=2026-11-08&date_to=2026-11-10')
+            ->assertOk()
+            ->json('data');
+        $revenue = array_column($response['sales_summary']['metrics'], null, 'key')['revenue'];
+        $active = $response['filter']['period']['active'];
+
+        $this->assertSame('partial', $active['availability']);
+        $this->assertSame(2, $active['coverage']['complete_days']);
+        $this->assertSame([['date' => '2026-11-09', 'availability' => 'unavailable']], array_map(
+            fn (array $gap) => ['date' => $gap['date'], 'availability' => $gap['availability']],
+            $active['coverage']['gaps'],
+        ));
+        $this->assertSame('partial', $revenue['active']['availability']);
+        $this->assertSame(600000.0, (float) $revenue['active']['value']);
     }
 
     public function test_the_legacy_filter_has_no_sales_summary(): void

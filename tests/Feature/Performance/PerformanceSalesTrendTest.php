@@ -138,7 +138,7 @@ class PerformanceSalesTrendTest extends TestCase
 
         $this->assertSame('partial', $trend['totals']['availability']);
         $this->assertSame('2026-11-11T14:00:00+07:00', $trend['totals']['as_of']);
-        $this->assertEquals(150000.0, $trend['totals']['values']['revenue']);
+        $this->assertEquals(1149000.0, $trend['totals']['values']['revenue']);
     }
 
     public function test_ac02_the_equivalent_hour_comparison_reads_recorded_snapshots_and_leaves_missing_points_empty(): void

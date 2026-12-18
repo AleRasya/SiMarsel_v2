@@ -71,7 +71,7 @@ class TransactionCompositionService
     public function statusDistribution(ResolvedPeriod $period): array
     {
         $platformIds = $this->dashboardTransactions->platformIds($period->platforms);
-        $active = $this->statusSide($platformIds, $period->active);
+        $active = $this->statusSide($platformIds, $period->active, true);
         $comparison = $period->comparison === null ? null : $this->statusSide($platformIds, $period->comparison);
 
         $item = fn (string $key, string $label) => [
@@ -110,7 +110,7 @@ class TransactionCompositionService
     public function productTypeDistribution(ResolvedPeriod $period, string $metric = self::METRIC_SUCCESS_PAYMENTS): array
     {
         $platformIds = $this->dashboardTransactions->platformIds($period->platforms);
-        $active = $this->typeSide($platformIds, $period->active, $metric);
+        $active = $this->typeSide($platformIds, $period->active, $metric, true);
         $comparison = $period->comparison === null ? null : $this->typeSide($platformIds, $period->comparison, $metric);
 
         $groups = [
@@ -170,15 +170,15 @@ class TransactionCompositionService
      * @param  list<int>  $platformIds
      * @return array<string, mixed>
      */
-    private function statusSide(array $platformIds, PeriodWindow $window): array
+    private function statusSide(array $platformIds, PeriodWindow $window, bool $latest = false): array
     {
-        $side = $this->side($platformIds, $window);
+        $side = $this->side($platformIds, $window, $latest);
 
         if ($side['records'] === null) {
             return [...$side, 'totals' => ['total_checkouts' => null, 'purchase_attempts' => null, 'claim_checkouts' => null], 'values' => null];
         }
 
-        $records = $this->aggregations->scopedRecords($side['records'], $this->filter($platformIds, $window, TransactionDateBasis::Created));
+        $records = $this->aggregations->scopedRecords($side['records'], $this->filter($platformIds, $window, TransactionDateBasis::Created, $latest));
         $counts = [];
 
         foreach ([...array_map($this->statusKey(...), self::STATUS_ORDER), self::UNKNOWN_STATUS] as $key) {
@@ -221,17 +221,17 @@ class TransactionCompositionService
      * @param  list<int>  $platformIds
      * @return array<string, mixed>
      */
-    private function typeSide(array $platformIds, PeriodWindow $window, string $metric): array
+    private function typeSide(array $platformIds, PeriodWindow $window, string $metric, bool $latest = false): array
     {
-        $side = $this->side($platformIds, $window);
+        $side = $this->side($platformIds, $window, $latest);
         $nullTotals = ['success_payments' => null, 'revenue' => null, 'value' => null, 'success_purchases' => null, 'purchase_attempts' => null, 'unknown_status_count' => null];
 
         if ($side['records'] === null) {
             return [...$side, 'metric' => $metric, 'totals' => $nullTotals, 'groups' => [], 'values' => null];
         }
 
-        $created = $this->filter($platformIds, $window, TransactionDateBasis::Created);
-        $paid = $this->filter($platformIds, $window, TransactionDateBasis::Paid);
+        $created = $this->filter($platformIds, $window, TransactionDateBasis::Created, $latest);
+        $paid = $this->filter($platformIds, $window, TransactionDateBasis::Paid, $latest);
         $groups = $partitions = [];
 
         foreach ($side['records'] as $record) {
@@ -323,7 +323,7 @@ class TransactionCompositionService
      * @param  list<int>  $platformIds
      * @return array{window: PeriodWindow, availability: string, as_of: string|null, source: string|null, records: list<TransactionRecord>|null}
      */
-    private function side(array $platformIds, PeriodWindow $window): array
+    private function side(array $platformIds, PeriodWindow $window, bool $latest = false): array
     {
         $unavailable = fn (?string $source) => [
             'window' => $window,
@@ -341,7 +341,7 @@ class TransactionCompositionService
             return $unavailable(null);
         }
 
-        $filter = $this->filter($platformIds, $window, TransactionDateBasis::Created);
+        $filter = $this->filter($platformIds, $window, TransactionDateBasis::Created, $latest);
 
         if ($filter->availability() === DataAvailability::Unavailable) {
             return $unavailable(null);
@@ -378,9 +378,17 @@ class TransactionCompositionService
     /**
      * @param  list<int>  $platformIds
      */
-    private function filter(array $platformIds, PeriodWindow $window, TransactionDateBasis $basis): AggregationFilter
+    private function filter(array $platformIds, PeriodWindow $window, TransactionDateBasis $basis, bool $latest = false): AggregationFilter
     {
-        return AggregationFilter::forWindow($platformIds, $window->dateFrom, $window->dateTo->addDay(), $basis, $window->cutoffAt);
+        return AggregationFilter::forWindow(
+            $platformIds,
+            $window->dateFrom,
+            $window->dateTo->addDay(),
+            $basis,
+            $window->cutoffAt,
+            $latest ? $window->availability : null,
+            $latest,
+        );
     }
 
     /**

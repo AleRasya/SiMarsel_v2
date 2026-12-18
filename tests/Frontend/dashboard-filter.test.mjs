@@ -366,6 +366,34 @@ test('FE AC-04: period labels come from the response, never from the browser clo
     assert.doesNotMatch(source, /Date\.now|new Date\(\)/);
 });
 
+test('BUG-02: the active coverage label names Lengkap, Data sebagian, or Belum tersedia, and partial days explain the gap', () => {
+    const base = resolved.resolvedPresetPeriods.last_7_days;
+
+    assert.equal(plain(period.describePeriod(base)).coverage, 'Lengkap');
+
+    const partial = plain(period.describePeriod({
+        ...base,
+        active: {
+            ...base.active,
+            availability: 'partial',
+            coverage: {
+                complete_days: 6,
+                days: 7,
+                gaps: [{ date: '2026-11-11', availability: 'unavailable', platforms: ['app-b'], cutoff_at: null }],
+            },
+        },
+    }));
+    assert.equal(partial.coverage, 'Data sebagian');
+    assert.equal(partial.coverageNote, 'Belum tercakup: 11 Nov 2026 (app-b).');
+
+    const unavailable = plain(period.describePeriod({
+        ...base,
+        active: { ...base.active, availability: 'unavailable', cutoff_at: null },
+    }));
+    assert.equal(unavailable.coverage, 'Belum tersedia');
+    assert.equal(unavailable.coverageNote, '');
+});
+
 test('a failed or rejected request is told in text', () => {
     const failed = mount();
     failed.filter.receivePeriod({ query: failed.filter.filterQuery, error: { status: 500, data: {} } });

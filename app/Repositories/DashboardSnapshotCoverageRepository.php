@@ -44,4 +44,41 @@ class DashboardSnapshotCoverageRepository implements PeriodCoverageSource
 
         return $cutoffs;
     }
+
+    public function dailyCoverage(array $platforms, string $dataset, CarbonImmutable $dateFrom, CarbonImmutable $dateTo): array
+    {
+        $slugs = Platform::query()
+            ->when($platforms !== [], fn ($query) => $query->whereIn('slug', $platforms))
+            ->pluck('slug', 'id');
+
+        $coverage = $slugs->mapWithKeys(fn (string $slug) => [$slug => []])->all();
+
+        if ($slugs->isEmpty() || ! Schema::hasTable(self::TABLE)) {
+            return $coverage;
+        }
+
+        $records = DB::table(self::TABLE)
+            ->whereIn('platform_id', $slugs->keys())
+            ->where('dataset', $dataset)
+            ->where('is_complete', true)
+            ->whereDate('date_from', '<=', $dateTo->toDateString())
+            ->whereDate('date_to', '>=', $dateFrom->toDateString())
+            ->get(['platform_id', 'date_from', 'date_to', 'cutoff_at']);
+
+        foreach ($records as $record) {
+            $slug = $slugs[$record->platform_id];
+            $cutoff = CarbonImmutable::parse($record->cutoff_at, TransactionRecord::TIMEZONE)
+                ->setTimezone(TransactionRecord::TIMEZONE);
+            $from = CarbonImmutable::parse($record->date_from, TransactionRecord::TIMEZONE)->startOfDay()->max($dateFrom->startOfDay());
+            $to = CarbonImmutable::parse($record->date_to, TransactionRecord::TIMEZONE)->startOfDay()->min($dateTo->startOfDay());
+
+            for ($day = $from; $day->lte($to); $day = $day->addDay()) {
+                if ($cutoff->gt($day)) {
+                    $coverage[$slug][$day->toDateString()][] = $cutoff;
+                }
+            }
+        }
+
+        return $coverage;
+    }
 }

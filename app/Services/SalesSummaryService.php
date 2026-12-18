@@ -84,7 +84,7 @@ class SalesSummaryService
     {
         $platformIds = $this->dashboardTransactions->platformIds($period->platforms);
         $activeRecords = $this->records($platformIds, $period->active);
-        $active = $this->latestSide($activeRecords, $platformIds, $period->active);
+        $active = $this->latestSide($activeRecords, $platformIds, $period->active, true);
 
         $comparisonRecords = [];
         $comparison = null;
@@ -269,7 +269,7 @@ class SalesSummaryService
             default => null,
         };
 
-        return [$this->rangeValues($activeRecords, $platformIds, $basis->activeRanges, $period->active), $comparisonValues];
+        return [$this->rangeValues($activeRecords, $platformIds, $basis->activeRanges, $period->active, true), $comparisonValues];
     }
 
     /**
@@ -287,7 +287,7 @@ class SalesSummaryService
      * @param  list<int>  $platformIds
      * @return array{availability: string, as_of: string|null, source: string|null, values: array<string, mixed>|null}
      */
-    private function latestSide(array $records, array $platformIds, PeriodWindow $window): array
+    private function latestSide(array $records, array $platformIds, PeriodWindow $window, bool $latest = false): array
     {
         if ($platformIds === [] || $window->availability === DataAvailability::Unavailable) {
             return $this->unavailable(null);
@@ -295,7 +295,15 @@ class SalesSummaryService
 
         $aggregate = fn (TransactionDateBasis $basis) => $this->aggregations->aggregate(
             $records,
-            AggregationFilter::forWindow($platformIds, $window->dateFrom, $window->dateTo->addDay(), $basis, $window->cutoffAt),
+            AggregationFilter::forWindow(
+                $platformIds,
+                $window->dateFrom,
+                $window->dateTo->addDay(),
+                $basis,
+                $window->cutoffAt,
+                $latest ? $window->availability : null,
+                $latest,
+            ),
         );
         $paid = $aggregate(TransactionDateBasis::Paid);
 
@@ -349,10 +357,18 @@ class SalesSummaryService
      * @param  list<array{0: CarbonImmutable, 1: CarbonImmutable}>  $ranges
      * @return array<string, mixed>|null
      */
-    private function rangeValues(array $records, array $platformIds, array $ranges, PeriodWindow $window): ?array
+    private function rangeValues(array $records, array $platformIds, array $ranges, PeriodWindow $window, bool $latest = false): ?array
     {
         $aggregate = fn (TransactionDateBasis $basis) => $this->aggregations->aggregateWindows($records, array_map(
-            fn (array $range) => AggregationFilter::forWindow($platformIds, $range[0], $range[1], $basis, $window->cutoffAt),
+            fn (array $range) => AggregationFilter::forWindow(
+                $platformIds,
+                $range[0],
+                $range[1],
+                $basis,
+                $window->cutoffAt,
+                $latest ? $window->availability : null,
+                $latest,
+            ),
             $ranges,
         ));
 

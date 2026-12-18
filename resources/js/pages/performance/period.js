@@ -10,6 +10,12 @@ const RECORD_BASIS = Object.freeze({
     latest: 'keadaan terbaru',
 });
 
+const COVERAGE_LABELS = Object.freeze({
+    complete: 'Lengkap',
+    partial: 'Data sebagian',
+    unavailable: 'Belum tersedia',
+});
+
 const wibParts = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Asia/Jakarta',
     year: 'numeric',
@@ -63,6 +69,19 @@ export function formatComparisonRecord(comparison) {
 const days = (count) => `${count} hari`;
 const ranges = (list) => list.map(formatPeriodRange).join(', ');
 
+/** Dates and platforms that keep the active period partial, or an empty string when it is complete. */
+function coverageNoteOf(active) {
+    const gaps = active?.coverage?.gaps ?? [];
+
+    if (active?.availability === 'unavailable' || gaps.length === 0) return '';
+
+    return `Belum tercakup: ${gaps.map((gap) => {
+        const platforms = gap.platforms?.length ? ` (${gap.platforms.join(', ')})` : '';
+
+        return `${formatWibDate(gap.date)}${platforms}`;
+    }).join(', ')}.`;
+}
+
 /**
  * Everything the period panel shows. `change` is set only when the change uses a trimmed equivalent part;
  * `durations` only when the custom comparison is not as long as the active range.
@@ -76,6 +95,8 @@ export function describePeriod(period) {
         active: formatPeriodRange(active),
         provisional,
         provisionalLabel: provisional ? PROVISIONAL : '',
+        coverage: COVERAGE_LABELS[active?.availability] ?? '',
+        coverageNote: coverageNoteOf(active),
         comparison: formatPeriodRange(comparison),
         completeUntil: isUnavailable(active) || !active.cutoff_at ? UNAVAILABLE : formatWibDateTime(active.cutoff_at),
         snapshot: formatComparisonRecord(comparison),

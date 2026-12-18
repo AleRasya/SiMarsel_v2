@@ -242,7 +242,7 @@ class TransactionAggregationService
     private function inScope(array $records, AggregationFilter $filter): array
     {
         $start = $filter->periodStart();
-        $cutoff = $filter->cutoff();
+        $cutoff = $filter->countedUntil();
 
         return array_values(array_filter($records, function (TransactionRecord $record) use ($filter, $start, $cutoff) {
             if (! in_array($record->platformId, $filter->platformIds, true)) {

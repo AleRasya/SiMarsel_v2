@@ -143,6 +143,10 @@ Baris anggota paket grup (`markaz_ref_id` terisi) tidak pernah menambah angka ma
 
 `comparison` bernilai `null` jika periode aktif tidak punya tanggal setara.
 
+#### Cakupan harian periode aktif
+
+`filter.period.active.coverage` membaca snapshot harian per platform dan tanggal, bukan satu snapshot yang rentangnya sama persis dengan filter. Bentuknya `{ complete_days, days, gaps }`; setiap `gaps` berisi `{ date, availability, platforms, cutoff_at }`. `availability` periode aktif menjadi `complete` hanya jika seluruh hari dan platform terpilih tercakup, `partial` jika sebagian hari, platform, atau cycle hari berjalan yang tercakup, dan `unavailable` jika tidak ada cakupan sama sekali. Saat `partial`, nilai aktif tetap dihitung dari data terbaru yang tersimpan sampai akhir rentang; `cutoff_at` hanya informasi cycle terakhir yang terverifikasi.
+
 Untuk `downloaders`, pembanding 0 tetap `value: 0` dengan `availability: complete`, sedangkan pembanding tanpa total harian bernilai `value: null` dengan `availability: unavailable`. Pada keduanya `active.value` tetap tampil dan `change.value` bernilai `null`.
 
 #### Perubahan (`change`)

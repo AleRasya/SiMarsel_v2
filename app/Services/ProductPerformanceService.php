@@ -124,7 +124,7 @@ class ProductPerformanceService
         $window = $period->active;
         $platformIds = $this->dashboardTransactions->platformIds($period->platforms);
         $unavailable = $platformIds === [] || $window->availability === DataAvailability::Unavailable;
-        $filter = fn (TransactionDateBasis $basis) => AggregationFilter::forWindow($platformIds, $window->dateFrom, $window->dateTo->addDay(), $basis, $window->cutoffAt);
+        $filter = fn (TransactionDateBasis $basis) => AggregationFilter::forWindow($platformIds, $window->dateFrom, $window->dateTo->addDay(), $basis, $window->cutoffAt, $window->availability, true);
         $availability = $unavailable ? DataAvailability::Unavailable : $filter(TransactionDateBasis::Created)->availability();
 
         $base = [

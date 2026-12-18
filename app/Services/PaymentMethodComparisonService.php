@@ -82,20 +82,20 @@ class PaymentMethodComparisonService
             }
         }
 
-        $active = $this->sideValues($activeGroups, $keys, $platformIds, $period->active);
+        $active = $this->sideValues($activeGroups, $keys, $platformIds, $period->active, true);
         $comparison = $comparisonMessage === null
             ? ($snapshotValues ?? $this->sideValues($comparisonGroups, $keys, $platformIds, $period->comparison))
             : null;
         [$activeChange, $comparisonChange] = $snapshotValues !== null
             ? [
                 $period->changeBasis?->isTrimmed
-                    ? $this->rangeValues($activeGroups, $keys, $platformIds, $period->changeBasis->activeRanges, $period->active)
+                    ? $this->rangeValues($activeGroups, $keys, $platformIds, $period->changeBasis->activeRanges, $period->active, true)
                     : $active,
                 $comparison,
             ]
             : $this->changeValues($period, $platformIds, $activeGroups, $comparisonGroups, $keys, $active, $comparison);
 
-        $activeAvailability = $this->availability($platformIds, $period->active);
+        $activeAvailability = $this->availability($platformIds, $period->active, true);
         $isEmpty = $active !== null && ! $this->hasActivity($active);
         $labels = $this->labels([...$activeRows, ...$comparisonRows]);
         foreach ($this->recordedLabels($platformIds, $period->comparison) as $key => $label) {
@@ -370,13 +370,13 @@ class PaymentMethodComparisonService
      * @param  list<int>  $platformIds
      * @return array<string, array<string, mixed>>|null
      */
-    private function sideValues(array $groups, array $keys, array $platformIds, PeriodWindow $window): ?array
+    private function sideValues(array $groups, array $keys, array $platformIds, PeriodWindow $window, bool $latest = false): ?array
     {
         if ($platformIds === [] || $window->availability === DataAvailability::Unavailable) {
             return null;
         }
 
-        $filter = fn (TransactionDateBasis $basis) => AggregationFilter::forWindow($platformIds, $window->dateFrom, $window->dateTo->addDay(), $basis, $window->cutoffAt);
+        $filter = fn (TransactionDateBasis $basis) => AggregationFilter::forWindow($platformIds, $window->dateFrom, $window->dateTo->addDay(), $basis, $window->cutoffAt, $latest ? $window->availability : null, $latest);
         $values = [];
 
         foreach ($keys as $key) {
@@ -415,7 +415,7 @@ class PaymentMethodComparisonService
         }
 
         return [
-            $this->rangeValues($activeGroups, $keys, $platformIds, $basis->activeRanges, $period->active),
+            $this->rangeValues($activeGroups, $keys, $platformIds, $basis->activeRanges, $period->active, true),
             $this->rangeValues($comparisonGroups, $keys, $platformIds, $basis->comparisonRanges, $period->comparison),
         ];
     }
@@ -429,10 +429,10 @@ class PaymentMethodComparisonService
      * @param  list<array{0: CarbonImmutable, 1: CarbonImmutable}>  $ranges
      * @return array<string, array<string, mixed>>|null
      */
-    private function rangeValues(array $groups, array $keys, array $platformIds, array $ranges, PeriodWindow $window): ?array
+    private function rangeValues(array $groups, array $keys, array $platformIds, array $ranges, PeriodWindow $window, bool $latest = false): ?array
     {
         $filters = fn (TransactionDateBasis $basis) => array_map(
-            fn (array $range) => AggregationFilter::forWindow($platformIds, $range[0], $range[1], $basis, $window->cutoffAt),
+            fn (array $range) => AggregationFilter::forWindow($platformIds, $range[0], $range[1], $basis, $window->cutoffAt, $latest ? $window->availability : null, $latest),
             $ranges,
         );
         $values = [];
@@ -511,13 +511,13 @@ class PaymentMethodComparisonService
      * @param  list<int>  $platformIds
      * @return array{availability: string, as_of: string|null}
      */
-    private function availability(array $platformIds, PeriodWindow $window): array
+    private function availability(array $platformIds, PeriodWindow $window, bool $latest = false): array
     {
         if ($platformIds === []) {
             return ['availability' => DataAvailability::Unavailable->value, 'as_of' => null];
         }
 
-        $filter = AggregationFilter::forWindow($platformIds, $window->dateFrom, $window->dateTo->addDay(), TransactionDateBasis::Created, $window->cutoffAt);
+        $filter = AggregationFilter::forWindow($platformIds, $window->dateFrom, $window->dateTo->addDay(), TransactionDateBasis::Created, $window->cutoffAt, $latest ? $window->availability : null, $latest);
 
         return ['availability' => $filter->availability()->value, 'as_of' => $filter->cutoff()?->toIso8601String()];
     }
