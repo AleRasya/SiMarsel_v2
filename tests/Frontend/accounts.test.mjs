@@ -166,3 +166,28 @@ test('successful saves bypass discard confirmation and update global role counts
     assert.equal(page.accountSummary.roleCounts.MGR, 2);
     assert.equal(page.accountSummary.roleCounts.EMP, 0);
 });
+
+test('status filter combines with search, keeps overall totals, and follows saved changes', async () => {
+    const rows = Array.from({ length: 11 }, (_, i) => ({ id: i + 1, fullname: `User ${i + 1}`, username: `user${i + 1}`, is_active: i !== 10, role: { code_role: 'EMP' }, division: null }));
+    const page = await fixture(async () => ({ data: { ...rows[10], is_active: true } }));
+    page.users = rows;
+    const counts = () => [page.accountSummary.total, page.accountSummary.active, page.accountSummary.inactive];
+
+    assert.deepEqual(counts(), [11, 10, 1]);
+    page.filterStatus = 'inactive';
+    assert.equal(page.filteredUsers.length, 1);
+    page.search = 'user2';
+    assert.equal(page.filteredUsers.length, 0);
+    page.search = '';
+    page.filterStatus = 'active';
+    assert.equal(page.filteredUsers.length, 10);
+    assert.deepEqual(counts(), [11, 10, 1]);
+
+    page.openEdit({ ...rows[10] });
+    await page.submitEdit();
+    assert.equal(page.filteredUsers.length, 11);
+    assert.deepEqual(counts(), [11, 11, 0]);
+
+    page.resetFilters();
+    assert.equal(page.filterStatus, '');
+});
