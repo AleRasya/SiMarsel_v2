@@ -11,13 +11,14 @@
     class="min-w-0"
 >
         <section class="{{ $card }} mt-6 overflow-hidden" aria-label="Ringkasan Akun" :aria-busy="loading">
-            <div class="flex flex-wrap items-center gap-x-5 gap-y-2 bg-soft px-5 py-5 sm:px-6">
-                <div class="min-w-0 flex-1">
-                    <h2 id="account-total-title" class="text-lg font-semibold text-navy">Total Akun</h2>
-                    <p class="mt-1 text-sm text-muted">Seluruh akun terdaftar.</p>
-                </div>
-                <p aria-labelledby="account-total-title" class="text-4xl font-bold text-navy tabular-nums" :class="loadError && 'text-base!'" x-text="loading ? '—' : loadError ? 'Tidak tersedia' : accountSummary.total">—</p>
-            </div>
+            <dl class="grid grid-cols-3 divide-x divide-line bg-soft py-5">
+                @foreach (['total' => 'Total Akun', 'active' => 'Aktif', 'inactive' => 'Nonaktif'] as $key => $label)
+                    <div class="min-w-0 px-5 sm:px-6">
+                        <dt class="text-sm font-semibold text-navy">{{ $label }}</dt>
+                        <dd class="mt-1 text-3xl font-bold text-navy tabular-nums" :class="loadError && 'text-base!'" x-text="loading ? '—' : loadError ? 'Tidak tersedia' : accountSummary.{{ $key }}">—</dd>
+                    </div>
+                @endforeach
+            </dl>
             <div class="border-t border-line px-5 py-4 sm:px-6">
                 <h3 class="mb-3 text-sm font-semibold text-ink">Rincian berdasarkan role</h3>
                 <dl class="grid grid-cols-2 gap-x-8 gap-y-4 sm:grid-cols-3 xl:grid-cols-5">

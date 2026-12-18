@@ -20,12 +20,13 @@ Semua endpoint di halaman ini **wajib login**. Aturan header, CSRF, dan kode err
     "id": 2,
     "fullname": "Budi Santoso",
     "username": "budi",
+    "is_active": true,
     "role": { "code_role": "EMP", "name": "Employee" },
     "division": { "code_division": "IT", "name": "Information Tech" }
 }
 ```
 
-`division` bernilai `null` jika akun tidak punya divisi. Password tidak pernah dikembalikan.
+`division` bernilai `null` jika akun tidak punya divisi. `is_active` (boolean) adalah status akun yang tersimpan; akun nonaktif bernilai `false`. Password tidak pernah dikembalikan.
 
 ## `GET /api/accounts`
 

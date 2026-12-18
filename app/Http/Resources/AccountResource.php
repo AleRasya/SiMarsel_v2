@@ -18,6 +18,7 @@ class AccountResource extends JsonResource
             'id' => $this->id,
             'fullname' => $this->fullname,
             'username' => $this->username,
+            'is_active' => (bool) $this->is_active,
             'role' => [
                 'code_role' => $this->role->code_role,
                 'name' => $this->role->name,

@@ -9,6 +9,7 @@ use App\Repositories\DashboardSnapshotCoverageRepository;
 use App\Support\Period\PeriodCoverageSource;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
@@ -36,7 +37,7 @@ class AppServiceProvider extends ServiceProvider
         View::composer('layouts.app', function ($view) {
             $account = Auth::user()?->loadMissing(['role', 'division']);
 
-            $view->with('currentUser', $account ? AccountResource::make($account)->resolve() : null);
+            $view->with('currentUser', $account ? Arr::except(AccountResource::make($account)->resolve(), 'is_active') : null);
         });
 
         $this->configureRateLimiting();
