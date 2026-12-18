@@ -2,7 +2,7 @@
 
 Menyediakan total KPI performa untuk periode dan platform yang dipilih, beserta perbandingannya dengan periode sebelumnya. Semua rumus dihitung di backend, sehingga frontend cukup menampilkan nilainya.
 
-Wajib login. Semua role (Manager dan Employee) boleh mengakses. Aturan header dan kode error umum ada di [authentication.md](authentication.md).
+Wajib login. Semua role boleh mengakses. Aturan header dan kode error umum ada di [authentication.md](authentication.md).
 
 ## `GET /api/performance/summary`
 

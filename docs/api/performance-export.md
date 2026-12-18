@@ -2,7 +2,7 @@
 
 Mengunduh data Ringkasan Performa sesuai filter yang sedang aktif, dalam bentuk Excel. Angkanya diambil dari service yang sama dengan dashboard, jadi selalu sama dengan yang tampil di layar.
 
-Wajib login. Semua role (Manager dan Employee) boleh mengakses. Aturan header dan kode error umum ada di [authentication.md](authentication.md).
+Wajib login. Semua role boleh mengakses. Aturan header dan kode error umum ada di [authentication.md](authentication.md).
 
 ## `GET /api/performance/export`
 
