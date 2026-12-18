@@ -2,8 +2,8 @@ import Chart from 'chart.js/auto';
 import { formatAxis, formatValue } from '../../format';
 
 const COLORS = {
-    primary: '#047857',
-    primarySoft: '#4b8b78',
+    primary: '#3d5a80',
+    primarySoft: '#8fa6c4',
     navy: '#0f2340',
     ink: '#1e293b',
     label: '#6b7685',
