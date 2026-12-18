@@ -30,6 +30,9 @@
         </svg>
     </label>
 
+    <x-dropdown id="account-filter-status" model="filterStatus" options="statusOptions" label="Filter Status"
+        class="w-full sm:w-44 sm:shrink-0 [&>button]:h-11 [&>button]:border-label [&>button]:bg-surface" />
+
     <p x-show="!loading && !loadError" class="text-xs text-muted sm:ml-auto" aria-live="polite">
         Menampilkan <span class="font-semibold text-ink" x-text="filteredUsers.length"></span>
         dari <span x-text="users.length"></span> akun

@@ -134,7 +134,7 @@ class PageAccessTest extends TestCase
             ->assertSee('openEdit(user)', false)
             ->assertSee('id="edit-user-title"', false);
 
-        $this->assertStringNotContainsString('>Status</th>', Str::between($response->getContent(), 'id="panel-accounts"', 'id="panel-divisions"'));
+        $this->assertStringContainsString('>Status</th>', Str::between($response->getContent(), 'id="panel-accounts"', 'id="panel-divisions"'));
     }
 
     public function test_sidebar_has_one_organization_management_link_for_manager(): void
@@ -185,7 +185,7 @@ class PageAccessTest extends TestCase
             ->assertDontSee('id="edit-user-title"', false)
             ->assertDontSee('id="delete-user-title"', false);
 
-        $this->assertStringNotContainsString('>Status</th>', Str::between($response->getContent(), 'id="panel-accounts"', 'id="panel-divisions"'));
+        $this->assertStringContainsString('>Status</th>', Str::between($response->getContent(), 'id="panel-accounts"', 'id="panel-divisions"'));
         $this->assertStringNotContainsString('>Aksi</th>', Str::between($response->getContent(), 'id="panel-accounts"', 'id="panel-divisions"'));
     }
 
