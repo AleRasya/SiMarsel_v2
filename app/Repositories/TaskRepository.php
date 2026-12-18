@@ -170,15 +170,17 @@ class TaskRepository
     }
 
     /**
-     * Tasks of every division whose dates fall in the period, for the shared schedule. Not scoped to the
-     * account: the schedule shows other divisions' tasks, and what an item reveals is decided per item.
-     * A task with only a start date or only a deadline counts as that one day; one without either is left out.
+     * Tasks visible to the account whose dates fall in the period, for the Timeline schedule. Roles with
+     * task.view_all see every division; accounts without it (such as Freelance) only see tasks where they are
+     * an active PIC. A task with only a start date or only a deadline counts as that one day; one without
+     * either is left out.
      *
      * @return Collection<int, Task>
      */
-    public function scheduled(CarbonInterface $from, CarbonInterface $to, ?string $division): Collection
+    public function scheduled(Account $account, CarbonInterface $from, CarbonInterface $to, ?string $division): Collection
     {
         return Task::query()
+            ->visibleTo($account)
             ->with('division')
             ->whereRaw('coalesce(start_date, deadline) <= ?', [$to->copy()->endOfDay()->toDateTimeString()])
             ->whereRaw('coalesce(deadline, start_date) >= ?', [$from->copy()->startOfDay()->toDateTimeString()])

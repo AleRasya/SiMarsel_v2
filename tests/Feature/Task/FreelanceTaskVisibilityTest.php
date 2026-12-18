@@ -4,6 +4,7 @@ namespace Tests\Feature\Task;
 
 use App\Enums\TaskStatus;
 use App\Models\Account;
+use App\Models\CalendarEvent;
 use App\Models\Division;
 use App\Models\Permission;
 use App\Models\Role;
@@ -207,6 +208,42 @@ class FreelanceTaskVisibilityTest extends TestCase
         $this->getJson("/api/tasks/{$this->taskA->id}/comments")->assertForbidden();
         $this->get("/api/tasks/{$this->taskA->id}/evidences/{$evidenceA->id}/download")->assertForbidden();
         $this->get("/api/tasks/{$this->taskA->id}/evidences/{$evidenceA->id}/preview")->assertForbidden();
+    }
+
+    public function test_freelance_timeline_schedule_is_scoped_to_active_pic_tasks_while_preserving_agendas_and_other_roles(): void
+    {
+        $period = '/api/tasks/schedule?from=2026-12-18&to=2026-12-25';
+        $sharedEvent = CalendarEvent::factory()->create(['start_at' => '2026-12-20', 'end_at' => null, 'division_id' => null]);
+        $financeInternal = CalendarEvent::factory()->internalTo($this->finance)->create(['start_at' => '2026-12-21', 'end_at' => null]);
+
+        // Freelance 1 only sees Task A + shared agenda (Task B and Task C hidden, including under division filter)
+        $this->actingAs($this->freelance1);
+        $data = $this->getJson($period)->assertOk()->json('data');
+        $this->assertSame([$this->taskA->id], collect($data)->where('type', 'task')->pluck('id')->values()->all());
+        $this->assertSame([$sharedEvent->id], collect($data)->where('type', 'event')->pluck('id')->values()->all());
+
+        $finFiltered = $this->getJson($period.'&division=FIN')->assertOk()->json('data');
+        $this->assertSame([], collect($finFiltered)->where('type', 'task')->pluck('id')->values()->all());
+        $this->assertSame([$sharedEvent->id], collect($finFiltered)->where('type', 'event')->pluck('id')->values()->all());
+        $this->assertNotContains($financeInternal->id, collect($finFiltered)->where('type', 'event')->pluck('id')->all());
+
+        // Employee, Supervisor, Manager, and Admin still see all divisions' tasks on the Timeline
+        foreach ([$this->employee, $this->supervisor, $this->manager, $this->admin] as $account) {
+            $roleSchedule = $this->actingAs($account)->getJson($period)->assertOk()->json('data');
+            $this->assertEqualsCanonicalizing(
+                [$this->taskA->id, $this->taskB->id, $this->taskC->id],
+                collect($roleSchedule)->where('type', 'task')->pluck('id')->all(),
+            );
+        }
+
+        // Releasing F1 as PIC removes Task A from Freelance Timeline immediately while keeping agendas
+        $this->taskA->activeAssignments()
+            ->where('account_id', $this->freelance1->id)
+            ->update(['unassigned_at' => now(), 'unassigned_by' => $this->admin->id]);
+
+        $afterRelease = $this->actingAs($this->freelance1)->getJson($period)->assertOk()->json('data');
+        $this->assertSame([], collect($afterRelease)->where('type', 'task')->pluck('id')->values()->all());
+        $this->assertSame([$sharedEvent->id], collect($afterRelease)->where('type', 'event')->pluck('id')->values()->all());
     }
 
     public function test_employee_supervisor_manager_and_admin_still_see_all_tasks_and_monitoring_counts(): void
