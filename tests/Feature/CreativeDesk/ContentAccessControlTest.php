@@ -155,7 +155,8 @@ class ContentAccessControlTest extends TestCase
 
         $this->actingAs($this->crtPic)->patchJson($this->url('/result-link'), ['link' => 'https://drive.google.com/b'])->assertOk();
         $this->actingAs($this->crtPic)->patchJson($this->url(), ['title' => 'Judul lain'])->assertForbidden();
-        $this->actingAs($this->crtPic)->patchJson($this->url('/talent'), ['talent_name' => 'talentName:1'])->assertForbidden();
+        $this->actingAs($this->crtPic)->patchJson($this->url('/talent'), ['talent_name' => 'talentName:1'])->assertOk();
+        $this->actingAs($this->crtPic)->patchJson($this->url('/talent-status'), ['talent_status' => 'talent:2'])->assertOk();
 
         foreach ([$this->otherMkt, $this->freelance, $this->opsStaff] as $readOnly) {
             $this->actingAs($readOnly)->patchJson($this->url(), ['title' => 'X'])->assertForbidden();
@@ -173,24 +174,24 @@ class ContentAccessControlTest extends TestCase
     {
         $abilities = fn (Account $actor) => $this->actingAs($actor)->getJson($this->url())->assertOk()->json('data.abilities');
 
-        $flags = fn (bool $manage, bool $update, bool $link, bool $status, ?array $targets) => [
+        $flags = fn (bool $manage, bool $update, bool $assigned, bool $link) => [
             'manage' => $manage,
             'update' => $update,
-            'update_talent' => $update,
+            'update_talent' => $assigned,
             'update_result_link' => $link,
-            'change_production_status' => $status,
-            'production_status_targets' => $targets,
+            'change_production_status' => $assigned,
+            'production_status_targets' => $assigned ? null : [],
         ];
 
-        // Script stage: the PIC Marketing moves it; the PIC Produksi waits for Editing.
-        $this->assertSame($flags(true, true, true, true, null), $abilities($this->supervisor));
-        $this->assertSame($flags(false, true, false, true, null), $abilities($this->mktPic));
-        $this->assertSame($flags(false, false, true, false, []), $abilities($this->crtPic));
-        $this->assertSame($flags(false, false, false, false, []), $abilities($this->opsStaff));
-
-        $this->content->forceFill(['production_status' => 'creative:3'])->save();
-        $this->assertSame($flags(false, true, false, false, []), $abilities($this->mktPic));
-        $this->assertSame($flags(false, false, true, true, ['Editing', 'Revision', 'QC']), $abilities($this->crtPic));
+        // Both assigned PICs change Talent and every status, whatever the current stage.
+        foreach (['creative:1', 'creative:3', 'creative:6'] as $status) {
+            Content::whereKey($this->content->id)->update(['production_status' => $status]);
+            $this->assertSame($flags(true, true, true, true), $abilities($this->supervisor));
+            $this->assertSame($flags(false, true, true, false), $abilities($this->mktPic));
+            $this->assertSame($flags(false, false, true, true), $abilities($this->crtPic));
+            $this->assertSame($flags(false, false, false, false), $abilities($this->otherMkt));
+            $this->assertSame($flags(false, false, false, false), $abilities($this->opsStaff));
+        }
 
         $this->actingAs($this->supervisor)->getJson('/api/creative-desk/contents')->assertJsonPath('meta.can_manage', true);
         $this->actingAs($this->mktPic)->getJson('/api/creative-desk/contents')->assertJsonPath('meta.can_manage', false);

@@ -284,20 +284,12 @@ class ContentWorkflowService
             $previousStatus = $locked->production_status;
             $previousPublishedDate = $locked->published_date?->toDateString();
 
-            $semantics = Option::query()
+            $semantic = (string) Option::query()
                 ->where('key', 'creative')
-                ->whereIn('id', array_values(array_filter([$previousStatus, $productionStatusOptionId])))
-                ->pluck('semantic', 'id');
+                ->whereKey($productionStatusOptionId)
+                ->value('semantic');
 
-            $currentSemantic = $previousStatus !== null ? (string) ($semantics[$previousStatus] ?? '') : '';
-            $semantic = (string) ($semantics[$productionStatusOptionId] ?? '');
-
-            $authorization = $this->contentPolicy->changeProductionStatus(
-                $actor,
-                $locked,
-                $currentSemantic !== '' ? $currentSemantic : null,
-                $semantic !== '' ? $semantic : null,
-            );
+            $authorization = $this->contentPolicy->changeProductionStatus($actor, $locked);
 
             if ($authorization->denied()) {
                 throw new AuthorizationException($authorization->message());

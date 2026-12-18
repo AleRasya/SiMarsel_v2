@@ -9,31 +9,17 @@ use Illuminate\Auth\Access\Response;
 
 /**
  * CreativeDesk access. Every logged-in account may read. Admin, Manager, and a Supervisor of Marketing or Creative
- * manage every content. Staff and Freelance may only work the stage they are assigned to: the PIC Marketing
- * (marketing_user_id) owns Script, Execution, QC, Ready, Posted, and Talent; the PIC Produksi (pic_account_id) owns
- * Editing and Revision and hands the content back to QC. Everyone else is read only.
+ * manage every content and the CreativeDesk targets. Staff and Freelance work only on content they are assigned to,
+ * as PIC Marketing (marketing_user_id) or PIC Produksi (pic_account_id): both change Talent and every Status Produksi,
+ * the PIC Marketing edits the content, the PIC Produksi the result link. Everyone else is read only.
  */
 class ContentPolicy
 {
-    /**
-     * Status Produksi semantics owned by the PIC Produksi; every other stage belongs to the PIC Marketing.
-     *
-     * @var list<string>
-     */
-    public const PIC_STAGE_SEMANTICS = ['Editing', 'Revision'];
-
-    /**
-     * Where the PIC Produksi may move the content from their own stages.
-     *
-     * @var list<string>
-     */
-    public const PIC_TARGET_SEMANTICS = ['Editing', 'Revision', 'QC'];
-
     private const READ_ONLY_MESSAGE = 'Anda hanya memiliki akses lihat pada konten ini.';
 
     /**
-     * Create content, assign PICs, change the deadline: Admin and Manager from any division, or a Supervisor of
-     * Marketing or Creative.
+     * Create content, assign PICs, change the deadline, manage targets: Admin and Manager from any division, or a
+     * Supervisor of Marketing or Creative.
      */
     public function manage(Account $actor): Response
     {
@@ -53,11 +39,13 @@ class ContentPolicy
     }
 
     /**
-     * Talent name and Talent status belong to the PIC Marketing.
+     * Talent name and Talent status: managers or either assigned PIC.
      */
     public function updateTalent(Account $actor, Content $content): Response
     {
-        return $this->update($actor, $content);
+        return $this->worksOn($actor, $content)
+            ? Response::allow()
+            : Response::deny(self::READ_ONLY_MESSAGE);
     }
 
     /**
@@ -71,52 +59,33 @@ class ContentPolicy
     }
 
     /**
-     * Status Produksi and published_date: the owner of the current stage moves the content on.
+     * Status Produksi and published_date: managers or either assigned PIC, to any status; the workflow rules stay in
+     * the service.
      */
-    public function changeProductionStatus(Account $actor, Content $content, ?string $currentSemantic, ?string $targetSemantic): Response
+    public function changeProductionStatus(Account $actor, Content $content): Response
     {
-        if ($this->managesEverything($actor)) {
-            return Response::allow();
-        }
-
-        $onPicStage = in_array((string) $currentSemantic, self::PIC_STAGE_SEMANTICS, true);
-
-        if (! $onPicStage && $this->isMarketingPic($actor, $content)) {
-            return Response::allow();
-        }
-
-        if ($onPicStage && $this->isProductionPic($actor, $content)) {
-            return in_array((string) $targetSemantic, self::PIC_TARGET_SEMANTICS, true)
-                ? Response::allow()
-                : Response::deny('PIC Produksi hanya dapat mengubah Status Produksi ke Editing, Revision, atau QC.');
-        }
-
-        return Response::deny('Tahap ini bukan penugasan Anda; hanya PIC tahap ini yang dapat mengubah Status Produksi.');
+        return $this->worksOn($actor, $content)
+            ? Response::allow()
+            : Response::deny('Hanya PIC yang ditugaskan, Admin, Manager, atau Supervisor yang dapat mengubah Status Produksi.');
     }
 
     /**
      * Action flags for the UI; the endpoints check the same rules. production_status_targets lists the Status
-     * Produksi semantics the actor may pick now: null for every status, [] for none.
+     * Produksi semantics the actor may pick: null for every status, [] for none.
      *
      * @return array<string, bool|list<string>|null>
      */
     public function abilities(Account $actor, Content $content): array
     {
-        $current = $content->productionStatusOption?->semantic;
-        $targets = match (true) {
-            $this->managesEverything($actor) => null,
-            ! in_array((string) $current, self::PIC_STAGE_SEMANTICS, true) && $this->isMarketingPic($actor, $content) => null,
-            in_array((string) $current, self::PIC_STAGE_SEMANTICS, true) && $this->isProductionPic($actor, $content) => self::PIC_TARGET_SEMANTICS,
-            default => [],
-        };
+        $changesStatus = $this->changeProductionStatus($actor, $content)->allowed();
 
         return [
             'manage' => $this->managesEverything($actor),
             'update' => $this->update($actor, $content)->allowed(),
             'update_talent' => $this->updateTalent($actor, $content)->allowed(),
             'update_result_link' => $this->updateResultLink($actor, $content)->allowed(),
-            'change_production_status' => $targets !== [],
-            'production_status_targets' => $targets,
+            'change_production_status' => $changesStatus,
+            'production_status_targets' => $changesStatus ? null : [],
         ];
     }
 
@@ -129,6 +98,13 @@ class ContentPolicy
         }
 
         return $actor->isSupervisor() && $this->inCreativeDeskDivision($actor);
+    }
+
+    private function worksOn(Account $actor, Content $content): bool
+    {
+        return $this->managesEverything($actor)
+            || $this->isMarketingPic($actor, $content)
+            || $this->isProductionPic($actor, $content);
     }
 
     private function isMarketingPic(Account $actor, Content $content): bool

@@ -1027,57 +1027,34 @@ class ContentStatusUpdateTest extends TestCase
         );
     }
 
-    public function test_pic_marketing_owns_script_shooting_qc_ready_and_posted_stages(): void
+    public function test_both_assigned_pics_set_every_status_including_ready_and_posted(): void
     {
-        $pic = $this->staff('mkt.a', $this->marketingDivision);
-        $content = Content::factory()->create(['production_status' => 'creative:1', 'marketing_user_id' => $pic->id]);
-
-        foreach (['creative:2', 'creative:3'] as $status) {
-            $this->patchStatus($pic, $content, $status)->assertOk()->assertJsonPath('data.production_status', $status);
-        }
-
-        // On Editing the content belongs to the PIC Produksi, so the PIC Marketing waits for QC.
-        $this->patchStatus($pic, $content, 'creative:4')
-            ->assertForbidden()
-            ->assertExactJson(['message' => 'Tahap ini bukan penugasan Anda; hanya PIC tahap ini yang dapat mengubah Status Produksi.']);
-
-        Content::whereKey($content->id)->update(['production_status' => 'creative:4']);
-        $this->patchStatus($pic, $content, 'creative:5')->assertOk();
-
-        Content::whereKey($content->id)->update(['production_status' => 'creative:4']);
-        $this->patchStatus($pic, $content, 'creative:6')->assertOk();
-        $this->patchStatus($pic, $content, 'creative:7', '2026-12-03')
-            ->assertOk()
-            ->assertJsonPath('data.published_by.id', $pic->id);
-    }
-
-    public function test_pic_produksi_works_editing_and_revision_and_hands_back_to_qc_only(): void
-    {
-        $creative = $this->creativePic;
-        $editing = Content::factory()->create(['production_status' => 'creative:3', 'pic_account_id' => $creative->id]);
-        $revision = Content::factory()->create(['production_status' => 'creative:5', 'pic_account_id' => $creative->id]);
-
-        $this->patchStatus($creative, $editing, 'creative:4')->assertOk()->assertJsonPath('data.production_status', 'creative:4');
-        $this->patchStatus($creative, $revision, 'creative:4')->assertOk();
-
-        // Back on QC the PIC Marketing decides; the PIC Produksi is read only again.
-        $this->patchStatus($creative, $editing, 'creative:6')->assertForbidden();
-
-        Content::whereKey($editing->id)->update(['production_status' => 'creative:3']);
-        foreach (['creative:1', 'creative:2', 'creative:6'] as $status) {
-            $this->patchStatus($creative, $editing, $status)
-                ->assertForbidden()
-                ->assertExactJson(['message' => 'PIC Produksi hanya dapat mengubah Status Produksi ke Editing, Revision, atau QC.']);
-        }
-        $this->patchStatus($creative, $editing, 'creative:7', '2026-12-03')->assertForbidden();
-
-        $this->assertSame('creative:3', $editing->fresh()->production_status);
-        $this->assertNull($editing->fresh()->published_date);
-
-        // A Marketing account assigned as PIC Produksi (two Marketing PICs) has the same Editing rights.
+        $mktA = $this->staff('mkt.a', $this->marketingDivision);
         $mktB = $this->staff('mkt.b', $this->marketingDivision);
-        $second = Content::factory()->create(['production_status' => 'creative:3', 'pic_account_id' => $mktB->id]);
-        $this->patchStatus($mktB, $second, 'creative:4')->assertOk();
+
+        // PIC Marketing, PIC Produksi from Creative, and a second Marketing account as PIC Produksi.
+        foreach ([
+            [$mktA, ['marketing_user_id' => $mktA->id]],
+            [$this->creativePic, ['pic_account_id' => $this->creativePic->id]],
+            [$mktB, ['marketing_user_id' => $mktA->id, 'pic_account_id' => $mktB->id]],
+        ] as [$pic, $assignment]) {
+            $content = Content::factory()->create(['production_status' => 'creative:1'] + $assignment);
+
+            foreach (['creative:2', 'creative:3', 'creative:4', 'creative:5', 'creative:4', 'creative:6'] as $status) {
+                $this->patchStatus($pic, $content, $status)->assertOk()->assertJsonPath('data.production_status', $status);
+            }
+
+            // Posted keeps its published date rule.
+            $this->patchStatus($pic, $content, 'creative:7')->assertUnprocessable()->assertJsonValidationErrors(['published_date']);
+            $this->patchStatus($pic, $content, 'creative:7', '2026-12-03')
+                ->assertOk()
+                ->assertJsonPath('data.published_by.id', $pic->id);
+
+            $this->assertSame(
+                $pic->id,
+                (int) ContentEvent::where('content_id', $content->id)->where('field', 'production_status')->latest('id')->value('user_id'),
+            );
+        }
     }
 
     public function test_unassigned_staff_and_other_divisions_are_read_only(): void
@@ -1098,10 +1075,14 @@ class ContentStatusUpdateTest extends TestCase
             'pic_account_id' => $this->creativePic->id,
         ]);
 
-        foreach ([$otherMarketing, $this->creativePic, $this->employee, $this->unassignedEmployee, $opsSupervisor] as $actor) {
-            $this->patchStatus($actor, $content, 'creative:2')
-                ->assertForbidden()
-                ->assertExactJson(['message' => 'Tahap ini bukan penugasan Anda; hanya PIC tahap ini yang dapat mengubah Status Produksi.']);
+        $otherCreative = $this->staff('crt.other', $this->creativeDivision);
+
+        foreach ([$otherMarketing, $otherCreative, $this->employee, $this->unassignedEmployee, $opsSupervisor] as $actor) {
+            foreach (['creative:2', 'creative:6'] as $status) {
+                $this->patchStatus($actor, $content, $status)
+                    ->assertForbidden()
+                    ->assertExactJson(['message' => 'Hanya PIC yang ditugaskan, Admin, Manager, atau Supervisor yang dapat mengubah Status Produksi.']);
+            }
         }
 
         // An account of another division keeps no right even when it is stored as a PIC.

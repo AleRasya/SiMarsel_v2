@@ -249,14 +249,13 @@ Mengembalikan status workflow konten saat ini, termasuk PIC Produksi historis ya
   - Target non-`Posted`: `{"production_status": "creative:6"}` (`published_date` dilarang disertakan).
   - Target `Posted` (`creative:7`): `{"production_status": "creative:7", "published_date": "2026-12-07"}` (`published_date` wajib, format `YYYY-MM-DD`, `<= hari ini` timezone `Asia/Jakarta`).
 - Validasi (`UpdateContentProductionStatusRequest`): `production_status` wajib ada di `options` (`key = 'creative'`, `archived = false`). Jika target adalah `Posted` (`creative:7`), `published_date` wajib valid `YYYY-MM-DD` dan tidak boleh melebihi tanggal hari ini WIB (masa depan ditolak `422`); backend tidak mengisi default tanggal otomatis. Jika target bukan `Posted`, menyertakan `published_date` (meski `null` atau sama) ditolak `422`. Konten `archived = true` ditolak `422`.
-- Kewenangan per penugasan (`App\Policies\ContentPolicy::changeProductionStatus()`, dievaluasi dari `options.semantic` status saat ini pada baris terkunci, berlaku juga untuk koreksi `published_date` saat status sudah `Posted`):
+- Kewenangan per penugasan (`App\Policies\ContentPolicy::changeProductionStatus()`, dicek pada baris terkunci, berlaku juga untuk koreksi `published_date` saat status sudah `Posted`). Alur status tetap mengikuti validasi di atas; yang diatur di sini hanya siapa yang boleh mengubah:
 
-| Aktor | Status Saat Ini | Target Status yang Diizinkan | Respons Jika Melanggar (`403 Forbidden`) |
-|---|---|---|---|
-| `Admin` (`ADM`) atau `Manager` (`MGR`) divisi apa pun, atau `Supervisor` (`SPV`) divisi Marketing/Creative | Semua | Semua | - |
-| PIC Marketing (`contents.marketing_user_id`, akun divisi `MKT`) | `Script`, `Execution`, `QC`, `Ready`, `Posted` | Semua | - |
-| PIC Produksi (`contents.pic_account_id`, akun divisi `MKT` atau `CRT`) | `Editing`, `Revision` | `Editing`, `Revision`, `QC` | `"PIC Produksi hanya dapat mengubah Status Produksi ke Editing, Revision, atau QC."` |
-| Akun lain, atau PIC di luar tahapnya | Semua | Tidak diizinkan mengubah | `"Tahap ini bukan penugasan Anda; hanya PIC tahap ini yang dapat mengubah Status Produksi."` |
+| Aktor | Target Status yang Diizinkan | Respons Jika Ditolak (`403 Forbidden`) |
+|---|---|---|
+| `Admin` (`ADM`) atau `Manager` (`MGR`) divisi apa pun, atau `Supervisor` (`SPV`) divisi Marketing/Creative | Semua, termasuk `Ready` dan `Posted` | - |
+| PIC Marketing (`contents.marketing_user_id`, akun divisi `MKT`) atau PIC Produksi (`contents.pic_account_id`, akun divisi `MKT`/`CRT`) | Semua, termasuk `Ready` dan `Posted` | - |
+| Akun lain (Staff/Freelance yang tidak ditugaskan, divisi lain) | Tidak diizinkan mengubah | `"Hanya PIC yang ditugaskan, Admin, Manager, atau Supervisor yang dapat mengubah Status Produksi."` |
 
 - Urutan eksekusi: validasi request (`422`) -> `lockForUpdate()` -> `assertNotArchived()` (`422`) -> cek kewenangan (`403`) -> simpan dan catat `events`. Permintaan yang ditolak `403` atau `422` tidak mengubah data maupun menambah event.
 - Efek (dalam satu `DB::transaction()` + `lockForUpdate()`):
