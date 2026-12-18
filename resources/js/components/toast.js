@@ -40,7 +40,14 @@ export function showToast({ title, text = '', duration = 3500, type = 'success' 
         body.appendChild(textEl);
     }
 
-    toast.append(icon, body);
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.className = 'toast-close';
+    close.setAttribute('aria-label', 'Tutup notifikasi');
+    close.textContent = '×';
+    close.addEventListener('click', () => toast.remove());
+
+    toast.append(icon, body, close);
     getStack().appendChild(toast);
 
     if (duration > 0) {

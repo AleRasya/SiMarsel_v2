@@ -2,9 +2,9 @@ import Chart from 'chart.js/auto';
 import { formatAxis, formatValue } from '../../format';
 
 const COLORS = {
-    primary: '#047857',
-    primarySoft: '#4b8b78',
+    primary: '#3d5a80',
     navy: '#0f2340',
+    muted: '#94a3b8',
     ink: '#1e293b',
     label: '#6b7685',
     line: '#e3e6ea',
@@ -15,9 +15,9 @@ const COLORS = {
  * right axis; promo revenue and the total sales overlay share the currency axis so they can be compared.
  */
 export const TREND_SERIES = [
-    { key: 'promo_transactions', format: 'number', type: 'bar', axis: 'count', color: COLORS.primarySoft },
-    { key: 'promo_revenue', format: 'currency', type: 'line', axis: 'revenue', color: COLORS.primary },
-    { key: 'total_sales', format: 'currency', type: 'line', axis: 'revenue', color: COLORS.navy, dashed: true },
+    { key: 'promo_transactions', format: 'number', type: 'bar', axis: 'count', color: COLORS.primary },
+    { key: 'promo_revenue', format: 'currency', type: 'line', axis: 'revenue', color: COLORS.navy },
+    { key: 'total_sales', format: 'currency', type: 'line', axis: 'revenue', color: COLORS.muted, dashed: true },
 ];
 
 Chart.defaults.font.family = "'Instrument Sans', ui-sans-serif, system-ui, sans-serif";
