@@ -33,7 +33,7 @@ KPI pembayaran hanya memakai transaksi dengan status laporan `Success`. Status l
 
 | Key | KPI | Sumber | Rumus |
 |---|---|---|---|
-| `total_revenue` | Total Revenue | `transactions` | Jumlah `nominal` |
+| `total_revenue` | Total Revenue (Omzet) | `transactions` | Jumlah `net_nominal` baris pembeli utama (Omzet, sama dengan `revenue` di Ringkasan Sales). Klaim kupon dan anggota grup menambah 0, tetapi tetap dihitung di `total_transactions` |
 | `total_transactions` | Total Transaksi | `transactions` | Jumlah transaksi |
 | `total_downloaders` | Total Downloader | `downloaders` | Jumlah `total`. Dengan `preset`, dibaca dari agregasi Downloader bersama (lihat catatan di bawah) |
 | `unique_users` | Pembeli Unik | `transactions` | Jumlah pasangan `(platform_id, markaz_customer_id)` yang berbeda. Email tidak dipakai sebagai identifier. Transaksi tanpa `markaz_customer_id` tidak dihitung. |
@@ -252,7 +252,7 @@ Rumusnya sama dengan Ringkasan Performa, tapi dihitung terpisah untuk setiap per
 
 | `metric` | Label | `unit` | Nilai per periode |
 |---|---|---|---|
-| `revenue` | Revenue | `currency` | Jumlah `nominal` transaksi `Success` |
+| `revenue` | Revenue | `currency` | Omzet transaksi `Success`, aturan sama dengan `total_revenue` |
 | `transactions` | Transactions | `count` | Jumlah transaksi `Success` |
 | `downloaders` | Downloader | `count` | Jumlah `downloaders.total` |
 | `conversion` | Conversion | `percent` | Transaksi `Success` ÷ downloader × 100. `null` jika periode itu tidak punya downloader. |

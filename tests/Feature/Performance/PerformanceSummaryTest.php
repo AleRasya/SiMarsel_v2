@@ -49,6 +49,7 @@ class PerformanceSummaryTest extends TestCase
             'customer_email' => $email,
             'markaz_customer_id' => $customerId,
             'nominal' => $nominal,
+            'net_nominal' => $nominal,
             'product_type' => $type,
             'source_status' => $status->value,
         ]);

@@ -24,7 +24,7 @@ Hanya transaksi dengan status laporan `Success` yang dihitung. Status laporan me
 |---|---|
 | `name` | Nama metode pembayaran seperti tersimpan di transaksi (tanpa spasi di awal atau akhir) |
 | `transactions` | Jumlah transaksi |
-| `revenue` | Jumlah `nominal` |
+| `revenue` | Omzet: jumlah `net_nominal` baris pembeli utama, klaim kupon dan anggota grup menambah 0 (aturan sama dengan `total_revenue`) |
 | `transaction_percentage` | `transactions` ÷ total transaksi × 100, dibulatkan 2 desimal. `0` jika total = 0. |
 | `revenue_percentage` | `revenue` ÷ total revenue × 100, dibulatkan 2 desimal. `0` jika total = 0. Ini **Persentase Kontribusi** di pie chart. |
 

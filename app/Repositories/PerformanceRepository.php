@@ -22,7 +22,8 @@ class PerformanceRepository
         .'COALESCE(SUM(CASE WHEN product_type = ? THEN 1 ELSE 0 END), 0) as repeat_orders';
 
     /**
-     * Revenue, transaction count, and the number of first purchases and renewals in one query.
+     * Omzet (Transaction::REVENUE_EXPRESSION), transaction count, and the number of first purchases and renewals in one query.
+     * The counts still include every Success row; only the revenue follows the Ringkasan Sales rules.
      *
      * @return array{revenue: float, transactions: int, new_users: int, repeat_orders: int}
      */
@@ -31,7 +32,7 @@ class PerformanceRepository
         $totals = $this->successfulTransactions($filter)
             ->toBase()
             ->selectRaw(
-                'COALESCE(SUM(nominal), 0) as revenue, COUNT(*) as transactions, '.self::PRODUCT_TYPE_COUNTS,
+                'COALESCE(SUM('.Transaction::REVENUE_EXPRESSION.'), 0) as revenue, COUNT(*) as transactions, '.self::PRODUCT_TYPE_COUNTS,
                 [Transaction::TYPE_FIRST, Transaction::TYPE_RENEWAL],
             )
             ->first();
@@ -69,7 +70,7 @@ class PerformanceRepository
         return $this->successfulTransactions($filter)
             ->toBase()
             ->selectRaw(
-                'DATE(paid_date) as day, SUM(nominal) as revenue, COUNT(*) as transactions, '.self::PRODUCT_TYPE_COUNTS,
+                'DATE(paid_date) as day, SUM('.Transaction::REVENUE_EXPRESSION.') as revenue, COUNT(*) as transactions, '.self::PRODUCT_TYPE_COUNTS,
                 [Transaction::TYPE_FIRST, Transaction::TYPE_RENEWAL],
             )
             ->groupByRaw('DATE(paid_date)')

@@ -42,6 +42,7 @@ class PerformanceExportTest extends TestCase
                 'paid_time' => $time,
                 'payment_method' => $method,
                 'nominal' => $nominal,
+                'net_nominal' => $nominal,
                 'markaz_customer_id' => $customerId,
                 'product_type' => Transaction::TYPE_FIRST,
             ]);

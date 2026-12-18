@@ -39,6 +39,7 @@ class PaymentMethodDistributionTest extends TestCase
             'paid_date' => $date,
             'payment_method' => $method,
             'nominal' => $nominal,
+            'net_nominal' => $nominal,
             'source_status' => $status->value,
         ]);
     }
