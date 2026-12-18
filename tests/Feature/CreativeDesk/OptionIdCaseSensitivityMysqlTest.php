@@ -161,6 +161,7 @@ class OptionIdCaseSensitivityMysqlTest extends TestCase
             'title' => 'Konten Case MySQL',
             'app' => 'app:1',
             'type' => 'Video',
+            'marketing_user_id' => $this->supervisorMarketing->id,
             'pic_division_id' => $this->creativeDivision->id,
             'pic_account_id' => $this->staffCreative->id,
             'priority' => 'priority:1',
