@@ -69,7 +69,7 @@
                     <span x-text="statusSummary"></span>
                     <x-icon name="chevron-down" class="size-4 text-label" />
                 </button>
-                <div id="transaction-status-options" x-show="open" x-cloak class="absolute left-0 z-20 mt-1 w-60 rounded-lg border border-line bg-white p-1.5 shadow-lg" role="group" aria-label="Status">
+                <div id="transaction-status-options" x-show="open" x-cloak class="absolute left-0 z-20 mt-1 w-60 rounded-xl border border-line bg-surface p-1.5 shadow-lg" role="group" aria-label="Status">
                     <button
                         type="button"
                         class="mb-1 w-full rounded-md px-2.5 py-2 text-left text-sm font-semibold text-ink hover:bg-soft focus-visible:outline-2 focus-visible:outline-primary"

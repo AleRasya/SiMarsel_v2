@@ -42,7 +42,7 @@
 
                 <footer class="mx-auto mt-12 max-w-7xl border-t border-line pt-6 text-center">
                     <span class="text-xs font-medium text-label">
-                        @yield('footer_name', 'Dasbor Analitik Pemasaran & Penjualan')
+                        SiMarsel - Platform pengelolaan berbagai proses dan aktivitas marsel.
                     </span>
                 </footer>
             </main>
