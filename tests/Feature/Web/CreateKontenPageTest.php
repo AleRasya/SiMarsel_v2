@@ -80,8 +80,8 @@ class CreateKontenPageTest extends TestCase
 
             $this->assertSame(
                 2,
-                preg_match_all('/<template\s+x-if="!item\.archived">[\s\S]*?@click="openEdit\(item\)"[\s\S]*?<\/template>/', $html),
-                'Worksheet Edit buttons on desktop and mobile must be hidden for archived content.',
+                preg_match_all('/<template\s+x-if="!item\.archived && canEditAny\(item\)">[\s\S]*?@click="openEdit\(item\)"[\s\S]*?<\/template>/', $html),
+                'Worksheet Edit buttons on desktop and mobile must be hidden for archived content and accounts without edit rights.',
             );
         }
     }
@@ -107,9 +107,7 @@ class CreateKontenPageTest extends TestCase
             'admin' => $this->manager,
             'manager' => $make(Role::MANAGER, null, 'mgr.page'),
             'spv_mkt' => $make(Role::SUPERVISOR, $mkt, 'spv.mkt.page'),
-            'emp_mkt' => $make(Role::EMPLOYEE, $mkt, 'emp.mkt.page'),
             'spv_crt' => $make(Role::SUPERVISOR, $crt, 'spv.crt.page'),
-            'emp_crt' => $make(Role::EMPLOYEE, $crt, 'emp.crt.page'),
         ];
 
         foreach ($allowed as $label => $account) {
@@ -127,6 +125,8 @@ class CreateKontenPageTest extends TestCase
 
         $denied = [
             'emp_no_div' => $this->employee,
+            'emp_mkt' => $make(Role::EMPLOYEE, $mkt, 'emp.mkt.page'),
+            'emp_crt' => $make(Role::EMPLOYEE, $crt, 'emp.crt.page'),
             'emp_ops' => $make(Role::EMPLOYEE, $ops, 'emp.ops.page'),
             'spv_ops' => $make(Role::SUPERVISOR, $ops, 'spv.ops.page'),
             'frl_mkt' => $make(Role::FREELANCE, $mkt, 'frl.mkt.page'),

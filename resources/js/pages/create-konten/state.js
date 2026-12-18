@@ -29,6 +29,7 @@ export function createEmptyForm(type = 'Video') {
         original_upload_date: null,
         deadline_reason: '',
         editor_account_id: null,
+        marketing_user_id: null,
         production_status: 'creative:1',
         original_production_status: null,
         published_date: '',
@@ -109,6 +110,7 @@ export function contentToForm(content) {
     form.original_upload_date = content.upload_date ?? null;
     form.deadline_reason = '';
     form.editor_account_id = content.editor_account_id ?? null;
+    form.marketing_user_id = content.marketing_user_id ?? null;
     form.production_status = content.production_status ?? 'creative:1';
     form.original_production_status = form.production_status;
     form.published_date = content.published_date ?? '';
@@ -165,6 +167,10 @@ export function validateContentForm(form) {
 
     if (form.mode === 'create' && (form.editor_account_id === null || form.editor_account_id === undefined)) {
         errors.editor_account_id = 'PIC Produksi wajib dipilih.';
+    }
+
+    if (form.mode === 'create' && (form.marketing_user_id === null || form.marketing_user_id === undefined)) {
+        errors.marketing_user_id = 'PIC Marketing wajib dipilih.';
     }
 
     if (form.mode === 'edit') {
@@ -257,6 +263,7 @@ export function buildCreatePayload(form, picDivisionId) {
         notes: String(form.notes ?? '').trim() || null,
         pic_division_id: picDivisionId,
         pic_account_id: form.editor_account_id,
+        marketing_user_id: form.marketing_user_id,
         sheet: buildSheet(form),
     };
     if (form.upload_date) {

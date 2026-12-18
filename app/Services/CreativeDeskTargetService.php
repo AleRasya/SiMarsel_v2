@@ -145,15 +145,18 @@ class CreativeDeskTargetService
         $targetIsCreative = $targetAccount->division !== null
             && CreativeDeskDashboardFilter::isCreativeDivision($targetAccount->division->code_division);
 
-        if (! $actor->isSupervisor() || (! $actorIsMarketing && ! $actorIsCreative)) {
-            throw new AuthorizationException('Hanya Supervisor divisi Creative atau Marketing yang dapat mengatur target individu.');
-        }
+        if ($actor->isAdmin() || $actor->isManager()) {
+            $kpiMatchesTarget = ($kpiType === CreativeDeskDashboardFilter::KPI_TYPE_MARKETING && $targetIsMarketing)
+                || ($kpiType === CreativeDeskDashboardFilter::KPI_TYPE_CREATIVE && $targetIsCreative);
 
-        if ($actorIsMarketing && ($kpiType !== CreativeDeskDashboardFilter::KPI_TYPE_MARKETING || ! $targetIsMarketing)) {
+            if (! $kpiMatchesTarget) {
+                throw new AuthorizationException('Target individu hanya untuk staff Marketing dengan kpi_type marketing atau staff Creative dengan kpi_type creative.');
+            }
+        } elseif (! $actor->isSupervisor() || (! $actorIsMarketing && ! $actorIsCreative)) {
+            throw new AuthorizationException('Hanya Admin, Manager, atau Supervisor divisi Creative atau Marketing yang dapat mengatur target individu.');
+        } elseif ($actorIsMarketing && ($kpiType !== CreativeDeskDashboardFilter::KPI_TYPE_MARKETING || ! $targetIsMarketing)) {
             throw new AuthorizationException('Supervisor Marketing hanya dapat mengatur target individu untuk staff divisi Marketing dengan kpi_type marketing.');
-        }
-
-        if ($actorIsCreative && ($kpiType !== CreativeDeskDashboardFilter::KPI_TYPE_CREATIVE || ! $targetIsCreative)) {
+        } elseif ($actorIsCreative && ($kpiType !== CreativeDeskDashboardFilter::KPI_TYPE_CREATIVE || ! $targetIsCreative)) {
             throw new AuthorizationException('Supervisor Creative hanya dapat mengatur target individu untuk staff divisi Creative dengan kpi_type creative.');
         }
 

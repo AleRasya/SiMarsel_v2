@@ -20,6 +20,7 @@ const {
     mergeWorkflowState,
     updateContentProductionStatus,
     updateContentEditor,
+    updateContentMarketingPic,
     updateContentResultLink,
     updateContentTalent,
     updateContentTalentStatus,
@@ -30,7 +31,9 @@ const { getTodayWibDate, validateContentForm, contentToForm, validatePublishedDa
 
 const { INITIAL_CONTENTS } = await import('../../resources/js/pages/create-konten/fixtures.js');
 // createKonten() loads from the backend; these tests start from the fixture rows instead.
-const seededContents = () => ({ contents: INITIAL_CONTENTS.map((item) => ({ ...structuredClone(item), is_fixture: true })) });
+// Abilities of a Supervisor of Marketing, so rows switched to backend content (is_fixture = false) stay editable.
+const FULL_ABILITIES = { manage: true, update: true, update_talent: true, update_result_link: true, change_production_status: true, production_status_targets: null };
+const seededContents = () => ({ contents: INITIAL_CONTENTS.map((item) => ({ ...structuredClone(item), is_fixture: true, abilities: FULL_ABILITIES })) });
 
 async function loadCreateKontenModule(fetchImpl) {
     const root = new URL('../../resources/js/pages/create-konten/', import.meta.url);
@@ -87,7 +90,8 @@ const json = (status, body) => ({ ok: status < 400, status, json: async () => bo
 // Fake backend: keeps one content record and answers like ContentWorkflowResource.
 function createFakeBackend() {
     const state = {
-        record: { id: 1, pic_account_id: null, pic_division_id: null, pic: null, talent_name: 'talentName:1', talent_status: 'talent:1', production_status: 'creative:4', published_date: null, published_by: null },
+        // Supervisor of Marketing: every action allowed (ContentPolicy abilities).
+        record: { id: 1, abilities: { manage: true, update: true, update_talent: true, update_result_link: true, change_production_status: true, production_status_targets: null }, pic_account_id: null, pic_division_id: null, pic: null, talent_name: 'talentName:1', talent_status: 'talent:1', production_status: 'creative:4', published_date: null, published_by: null },
         candidateMode: 'success',
         failWith: null,
         reqs: [],
@@ -145,7 +149,9 @@ test('fetchEditorCandidates reads /pic-candidates and keeps the backend list unf
         active: true,
         division_id: 1,
         division_name: 'Creative',
+        division_code: null,
     });
+    assert.equal(candidates[1].division_code, 'MKT');
 
     nextReply = async () => json(200, { data: [] });
     assert.deepEqual(await fetchEditorCandidates(), []);
@@ -184,6 +190,12 @@ test('PATCH helpers send the SAV-55 endpoints and payloads', async () => {
 
     await updateContentTalentStatus(7, '');
     assert.equal(calls[7].options.body, '{"talent_status":null}');
+
+    calls.length = 0;
+    await updateContentMarketingPic(7, '15');
+    assert.equal(calls[0].url, '/api/creative-desk/contents/7/marketing-pic');
+    assert.equal(calls[0].options.method, 'PATCH');
+    assert.deepEqual(JSON.parse(calls[0].options.body), { marketing_user_id: 15 });
 });
 
 test('mergeWorkflowState maps pic, talent status, published info, and backend histories without touching deadline history', () => {

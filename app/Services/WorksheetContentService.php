@@ -64,8 +64,9 @@ class WorksheetContentService
         array $deadlinePeriod = [null, null],
         ?string $picMetric = null,
         ?string $search = null,
+        ?int $assigneeId = null,
     ): LengthAwarePaginator {
-        return $this->buildFilteredQuery($filter, $deadline, $queueGroup, $deadlinePeriod, $picMetric, $search)
+        return $this->buildFilteredQuery($filter, $deadline, $queueGroup, $deadlinePeriod, $picMetric, $search, $assigneeId)
             ->withWorksheetRelations()
             ->with(['pic.division', 'picDivision'])
             ->orderByDesc('contents.created_date')
@@ -86,10 +87,11 @@ class WorksheetContentService
         array $deadlinePeriod = [null, null],
         ?string $picMetric = null,
         ?string $search = null,
+        ?int $assigneeId = null,
     ): array {
         [, $overdueTo] = $this->deadlineService->categoryRange('overdue');
 
-        $rows = $this->buildFilteredQuery($filter, $deadline, $queueGroup, $deadlinePeriod, $picMetric, $search)
+        $rows = $this->buildFilteredQuery($filter, $deadline, $queueGroup, $deadlinePeriod, $picMetric, $search, $assigneeId)
             ->toBase()
             ->leftJoin('options as production_options', function ($join): void {
                 $join->on('production_options.id', '=', 'contents.production_status')
@@ -234,6 +236,7 @@ class WorksheetContentService
         array $deadlinePeriod = [null, null],
         ?string $picMetric = null,
         ?string $search = null,
+        ?int $assigneeId = null,
     ): Builder {
         $query = Content::query()
             ->when($picMetric === null, fn (Builder $q) => $q->where('contents.archived', false));
@@ -252,6 +255,9 @@ class WorksheetContentService
         }
 
         return $query
+            ->when($assigneeId !== null, fn (Builder $q) => $q->where(fn (Builder $mine) => $mine
+                ->where('contents.marketing_user_id', $assigneeId)
+                ->orWhere('contents.pic_account_id', $assigneeId)))
             ->when($search !== null, fn (Builder $q) => $q->whereRaw(
                 "contents.title LIKE ? ESCAPE '!'",
                 ['%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $search).'%'],
@@ -403,6 +409,7 @@ class WorksheetContentService
             'production_status' => $productionStatus,
             'pic_account_id' => (int) $data['pic_account_id'],
             'pic_division_id' => (int) $data['pic_division_id'],
+            'marketing_user_id' => (int) $data['marketing_user_id'],
             'talent_status' => $data['talent_status'] ?? null,
             'priority' => $data['priority'] ?? 'priority:1',
             'notes' => array_key_exists('notes', $data) ? $data['notes'] : null,
@@ -453,9 +460,9 @@ class WorksheetContentService
      *
      * @param  array<string, mixed>  $data
      */
-    public function update(Content $content, array $data): Content
+    public function update(Content $content, array $data, Account $actor): Content
     {
-        return DB::transaction(function () use ($content, $data): Content {
+        return DB::transaction(function () use ($content, $data, $actor): Content {
             $locked = Content::query()->lockForUpdate()->findOrFail($content->id);
 
             if ($locked->archived) {
@@ -463,6 +470,8 @@ class WorksheetContentService
                     'content' => ['Konten sudah diarsipkan dan tidak dapat diubah.'],
                 ]);
             }
+
+            $this->workflowService->assertWorksOn($actor, $locked);
 
             $updates = array_intersect_key($data, array_flip(self::UPDATABLE_FIELDS));
 

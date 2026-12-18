@@ -269,7 +269,7 @@ class CreativeDeskTargetManagementTest extends TestCase
 
     public function test_non_supervisors_and_other_division_supervisors_receive_403_for_shared_target(): void
     {
-        // (d) Regular staff, Admin, Manager, Operations SPV, null-division SPV receive 403; guest receives 401.
+        // (d) Regular staff, Operations SPV, null-division SPV receive 403; guest receives 401.
         $payload = [
             'app' => 'app:1',
             'type' => 'Video',
@@ -283,15 +283,13 @@ class CreativeDeskTargetManagementTest extends TestCase
         foreach ([
             $this->creativeStaff,
             $this->marketingStaff,
-            $this->admin,
-            $this->manager,
             $this->operationsSupervisor,
             $this->noDivisionSupervisor,
         ] as $actor) {
             $this->actingAs($actor)
                 ->putJson(self::SHARED_ENDPOINT, $payload)
                 ->assertForbidden()
-                ->assertJsonPath('message', 'Hanya Supervisor divisi Creative atau Marketing yang dapat mengatur target bersama.');
+                ->assertJsonPath('message', 'Hanya Admin, Manager, atau Supervisor divisi Creative atau Marketing yang dapat mengatur target bersama.');
         }
     }
 
@@ -394,8 +392,8 @@ class CreativeDeskTargetManagementTest extends TestCase
             ])
             ->assertForbidden();
 
-        // Regular staff, Admin, Manager, Operations SPV -> 403.
-        foreach ([$this->marketingStaff, $this->admin, $this->manager, $this->operationsSupervisor] as $actor) {
+        // Regular staff and Operations SPV -> 403.
+        foreach ([$this->marketingStaff, $this->operationsSupervisor] as $actor) {
             $this->actingAs($actor)
                 ->putJson(self::INDIVIDUAL_ENDPOINT, [
                     'account_id' => $this->marketingStaff->id,
@@ -407,6 +405,41 @@ class CreativeDeskTargetManagementTest extends TestCase
                 ])
                 ->assertForbidden();
         }
+    }
+
+    public function test_admin_and_manager_manage_shared_and_individual_targets_for_both_divisions(): void
+    {
+        foreach ([$this->admin, $this->manager] as $i => $actor) {
+            $this->actingAs($actor)
+                ->putJson(self::SHARED_ENDPOINT, [
+                    'app' => 'app:1',
+                    'type' => 'Video',
+                    'date' => '2026-12-10',
+                    'amount' => 50 + $i,
+                    'divisions' => [
+                        ['division_id' => $this->creativeDivision->id, 'amount' => 30],
+                        ['division_id' => $this->marketingDivision->id, 'amount' => 20 + $i],
+                    ],
+                ])
+                ->assertOk()
+                ->assertJsonPath('data.amount', 50 + $i);
+
+            // The Manager sits in Marketing and still sets a Creative target.
+            $this->actingAs($actor)
+                ->putJson(self::INDIVIDUAL_ENDPOINT, $this->individualPayload($this->creativeStaff, 'creative', 7 + $i))
+                ->assertOk();
+            $this->actingAs($actor)
+                ->putJson(self::INDIVIDUAL_ENDPOINT, $this->individualPayload($this->marketingStaff, 'marketing', 9 + $i))
+                ->assertOk();
+
+            $this->actingAs($actor)
+                ->putJson(self::INDIVIDUAL_ENDPOINT, $this->individualPayload($this->creativeStaff, 'marketing', 1))
+                ->assertForbidden();
+        }
+
+        $this->assertDatabaseHas('calendar_plan_divisions', ['division_id' => $this->marketingDivision->id, 'amount' => 21]);
+        $this->assertDatabaseHas('kpis', ['user_id' => $this->creativeStaff->id, 'kpi_type' => 'creative', 'amount' => 8]);
+        $this->assertDatabaseHas('kpis', ['user_id' => $this->marketingStaff->id, 'kpi_type' => 'marketing', 'amount' => 10]);
     }
 
     public function test_individual_target_ignores_client_upload_date_and_uses_slot_date(): void
@@ -754,7 +787,7 @@ class CreativeDeskTargetManagementTest extends TestCase
                 ],
             ])
             ->assertForbidden()
-            ->assertJsonPath('message', 'Hanya Supervisor divisi Creative atau Marketing yang dapat mengatur target bersama.');
+            ->assertJsonPath('message', 'Hanya Admin, Manager, atau Supervisor divisi Creative atau Marketing yang dapat mengatur target bersama.');
     }
 
     public function test_kpi_dashboard_divisions_only_includes_crt_and_mkt_codes_ignoring_display_name(): void

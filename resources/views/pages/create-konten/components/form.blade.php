@@ -70,12 +70,41 @@
                 </div>
 
                 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    {{-- Tile 0: PIC Marketing (Admin, Manager, Supervisor mengganti lewat PATCH /marketing-pic) --}}
+                    <div class="rounded-xl border bg-tile p-3" :class="formErrors.marketing_user_id ? 'border-[#DC2626]' : 'border-tile-line'">
+                        <label for="ck-edit-marketing-pic" class="text-[11px] text-tile-label">PIC Marketing</label>
+                        <select
+                            x-show="can(editingContent, 'manage')"
+                            id="ck-edit-marketing-pic"
+                            @change="form.marketing_user_id = Number($event.target.value) || null; delete formErrors.marketing_user_id; formDirty = true"
+                            class="mt-1.5 h-8 w-full rounded-lg border px-2.5 text-xs outline-none transition-colors focus:border-[#3D5A80]"
+                            :class="darkMode ? 'border-field-line bg-field text-[#E8EDF2]' : 'border-field-line bg-white text-[#17212B]'"
+                        >
+                            <option value="" :selected="form.marketing_user_id === null" disabled>Belum ditugaskan</option>
+                            {{-- The saved PIC may be inactive and missing from the candidates; keep showing who it is. --}}
+                            <option
+                                x-show="form.marketing_user_id !== null && !marketingCandidates.some((mk) => mk.id === form.marketing_user_id)"
+                                :value="form.marketing_user_id ?? ''"
+                                :selected="form.marketing_user_id !== null && !marketingCandidates.some((mk) => mk.id === form.marketing_user_id)"
+                                disabled
+                                x-text="`${editingContent?.marketing_label ?? 'PIC Marketing'} (nonaktif)`"
+                            ></option>
+                            <template x-for="mk in marketingCandidates" :key="mk.id">
+                                <option :value="mk.id" :selected="form.marketing_user_id === mk.id" x-text="mk.fullname"></option>
+                            </template>
+                        </select>
+                        <p x-show="!can(editingContent, 'manage')" class="mt-1 text-sm font-medium" x-text="editingContent?.marketing_label ?? 'Belum ditugaskan'"></p>
+                        <p x-show="formErrors.marketing_user_id" class="mt-1 text-xs text-[#DC2626]" x-text="formErrors.marketing_user_id"></p>
+                        <p class="mt-0.5 text-xs text-tile-sub">Skrip, Talent, Syuting, QC, Upload, Tayang</p>
+                    </div>
+
                     {{-- Tile 1: Editor & Divisi --}}
                     <div class="relative rounded-xl border border-tile-line bg-tile p-3" @click.outside="if (openMenu === 'form-editor') openMenu = null">
                         <div class="flex items-center justify-between gap-2">
                             <p class="text-[11px] text-tile-label">PIC Produksi &amp; Divisi</p>
                             <button
                                 type="button"
+                                x-show="can(editingContent, 'manage')"
                                 @click="toggleMenu('form-editor')"
                                 :aria-expanded="openMenu === 'form-editor'"
                                 aria-haspopup="listbox"
@@ -170,6 +199,7 @@
                             <button
                                 id="ck-edit-deadline-input"
                                 type="button"
+                                x-show="can(editingContent, 'manage')"
                                 @click="openDeadlinePicker('form-edit-deadline')"
                                 :aria-expanded="openMenu === 'form-edit-deadline'"
                                 aria-haspopup="dialog"
@@ -265,6 +295,7 @@
                             <p class="text-[11px] text-tile-label">Status Produksi</p>
                             <button
                                 type="button"
+                                x-show="can(editingContent, 'change_production_status')"
                                 @click="toggleMenu('form-production-status')"
                                 :aria-expanded="openMenu === 'form-production-status'"
                                 aria-haspopup="listbox"
@@ -298,11 +329,12 @@
                             <button
                                 id="ck-edit-published-date"
                                 type="button"
+                                :disabled="!can(editingContent, 'change_production_status')"
                                 @click="openPublishedDatePicker()"
                                 :aria-expanded="openMenu === 'form-published-date'"
                                 aria-haspopup="dialog"
                                 aria-label="Pilih tanggal tayang"
-                                class="flex h-9 w-full items-center justify-between gap-2 rounded-lg border px-2.5 text-left text-[13px] transition-colors focus:border-[#3D5A80] focus:outline-none"
+                                class="flex h-9 w-full items-center justify-between gap-2 rounded-lg border px-2.5 text-left text-[13px] transition-colors focus:border-[#3D5A80] focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
                                 :class="[
                                     darkMode ? 'border-field-line bg-field text-[#E8EDF2]' : 'border-field-line bg-field text-[#17212B]',
                                     openMenu === 'form-published-date' ? 'border-[#3D5A80]' : '',
@@ -406,7 +438,7 @@
                             aria-label="Daftar Status Produksi"
                         >
                             <div class="space-y-0.5">
-                                <template x-for="st in options.productionStatuses" :key="st.id">
+                                <template x-for="st in options.productionStatuses.filter((st) => canSetStatus(editingContent, st.id))" :key="st.id">
                                     <button
                                         type="button"
                                         role="option"
@@ -443,6 +475,7 @@
                             <p class="text-[11px] text-tile-label">Talent (Model / On-Camera)</p>
                             <button
                                 type="button"
+                                x-show="can(editingContent, 'update_talent')"
                                 @click="toggleMenu('form-edit-talent')"
                                 :aria-expanded="openMenu === 'form-edit-talent'"
                                 aria-haspopup="listbox"
@@ -560,10 +593,11 @@
                         <input
                             id="ck-edit-link-input"
                             type="url"
+                            :disabled="!can(editingContent, 'update_result_link')"
                             x-model="form.link"
                             @input="delete formErrors.link; formDirty = true"
                             placeholder="https://drive.google.com/..."
-                            class="mt-1.5 h-8 w-full rounded-lg border px-2.5 text-xs outline-none transition-colors focus:border-[#3D5A80]"
+                            class="mt-1.5 h-8 w-full rounded-lg border px-2.5 text-xs outline-none transition-colors focus:border-[#3D5A80] disabled:cursor-not-allowed disabled:opacity-60"
                             :class="[
                                 darkMode ? 'border-field-line bg-[#141B23] text-[#E8EDF2] placeholder:text-[#64748B]' : 'border-field-line bg-white text-[#17212B] placeholder:text-[#94A3B8]',
                                 formErrors.link ? 'border-[#DC2626]' : ''
@@ -612,6 +646,19 @@
                 </div>
             </section>
 
+            {{-- Judul, catatan, naskah, footage, catatan editing, Link Hasil: PIC yang ditugaskan atau atasan (abilities.update); Apps dan Prioritas: abilities.manage --}}
+            <p
+                x-show="form.mode === 'edit' && !can(editingContent, 'update')"
+                x-cloak
+                class="rounded-xl border px-3.5 py-2.5 text-xs"
+                :class="darkMode ? 'border-[#2B3746] bg-[#161E27] text-[#CBD5E1]' : 'border-[#C9D6E6] bg-[#E8EEF5] text-[#2F4766]'"
+            >
+                Isi konten hanya bisa diubah oleh PIC Marketing atau PIC Produksi yang ditugaskan, Admin, Manager, atau Supervisor. Apps dan prioritas hanya oleh Admin, Manager, atau Supervisor.
+            </p>
+            <fieldset
+                class="contents [&_:disabled]:cursor-not-allowed [&_:is(input,textarea,select,button):disabled]:opacity-60"
+                :disabled="form.mode === 'edit' && !can(editingContent, 'update')"
+            >
             {{-- Section 1: Tipe & Metadata Dasar --}}
             <section
                 class="rounded-2xl border p-5"
@@ -667,6 +714,7 @@
                         </label>
                         <button
                             type="button"
+                            :disabled="form.mode === 'edit' && !can(editingContent, 'manage')"
                             @click="toggleMenu('form-app')"
                             :aria-expanded="openMenu === 'form-app'"
                             aria-haspopup="listbox"
@@ -730,6 +778,7 @@
                         </label>
                         <button
                             type="button"
+                            :disabled="form.mode === 'edit' && !can(editingContent, 'manage')"
                             @click="toggleMenu('form-priority')"
                             :aria-expanded="openMenu === 'form-priority'"
                             aria-haspopup="listbox"
@@ -822,6 +871,31 @@
                         </select>
                         <p x-show="formErrors.editor_account_id" class="mt-1 text-xs text-[#DC2626]" x-text="formErrors.editor_account_id"></p>
                         <p x-show="!formErrors.editor_account_id && editorCandidatesError" class="mt-1 text-xs text-[#DC2626]" x-text="editorCandidatesError"></p>
+                    </div>
+
+                    {{-- PIC Marketing (Create Mode; wajib, hanya akun divisi Marketing) --}}
+                    <div x-show="form.mode === 'create'" x-cloak class="sm:col-span-2">
+                        <label for="form-create-marketing-pic" class="mb-1.5 block text-xs font-medium" :class="darkMode ? 'text-[#CBD5E1]' : 'text-[#334155]'">
+                            PIC Marketing <span class="text-[#DC2626]">*</span>
+                        </label>
+                        <select
+                            id="form-create-marketing-pic"
+                            data-field="create-marketing-pic"
+                            @change="selectFormField('marketing_user_id', Number($event.target.value) || null); delete formErrors.marketing_user_id"
+                            :disabled="editorCandidatesLoading"
+                            class="h-10 w-full rounded-lg border px-3 text-sm focus:border-[#3D5A80] focus:outline-none"
+                            :class="[
+                                darkMode ? 'border-field-line bg-field text-[#E8EDF2]' : 'border-field-line bg-field text-[#17212B]',
+                                formErrors.marketing_user_id ? 'border-[#DC2626]' : ''
+                            ]"
+                        >
+                            <option value="" :selected="form.marketing_user_id === null" x-text="editorCandidatesLoading ? 'Memuat kandidat PIC...' : 'Pilih PIC Marketing'"></option>
+                            <template x-for="mk in marketingCandidates" :key="mk.id">
+                                <option :value="mk.id" :selected="form.marketing_user_id === mk.id" x-text="mk.fullname"></option>
+                            </template>
+                        </select>
+                        <p x-show="formErrors.marketing_user_id" class="mt-1 text-xs text-[#DC2626]" x-text="formErrors.marketing_user_id"></p>
+                        <p x-show="!formErrors.marketing_user_id" class="mt-1 text-xs text-tile-sub">Mengerjakan Skrip, Talent, Syuting, QC, Upload, dan Tayang. PIC Produksi mengerjakan Editing dan Revisi.</p>
                     </div>
 
                     {{-- Deadline (Animated Mini Calendar Popover matching Worksheet - Create Mode only; Edit Mode uses top Production Controls) --}}
@@ -1505,6 +1579,7 @@
                 </section>
             </div>
 
+            </fieldset>
         </div>
 
         {{-- Right Sticky Rail: Resume Konten (Sesudah) --}}
@@ -1643,7 +1718,7 @@
             :class="darkMode ? 'border-tile-line bg-[#141B23]' : 'border-tile-line bg-white'"
         >
             <p class="text-xs" :class="darkMode ? 'text-[#94A3B8]' : 'text-[#64748B]'">
-                Pastikan kolom wajib Apps, Judul konten, dan PIC Produksi sudah terisi sebelum menyimpan.
+                Pastikan kolom wajib Apps, Judul konten, PIC Produksi, dan PIC Marketing sudah terisi sebelum menyimpan.
             </p>
             <div class="flex items-center justify-end gap-2">
                 <button

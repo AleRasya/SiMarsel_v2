@@ -4,11 +4,14 @@ namespace App\Http\Requests\CreativeDesk;
 
 use App\Http\Requests\CreativeDesk\Concerns\ValidatesWorksheetSheet;
 use App\Models\Account;
+use App\Models\Content;
 use App\Models\Division;
 use App\Services\ContentWorkflowService;
 use App\Support\CreativeDeskDashboardFilter;
+use Illuminate\Auth\Access\Response;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
@@ -16,9 +19,9 @@ class StoreWorksheetContentRequest extends FormRequest
 {
     use ValidatesWorksheetSheet;
 
-    public function authorize(): bool
+    public function authorize(): Response
     {
-        return true;
+        return Gate::inspect('manage', Content::class);
     }
 
     /**
@@ -44,6 +47,7 @@ class StoreWorksheetContentRequest extends FormRequest
             'production_status' => ['nullable', 'string', 'max:64'],
             'pic_division_id' => ['required', 'integer', 'min:1'],
             'pic_account_id' => ['required', 'integer', 'min:1'],
+            'marketing_user_id' => ['required', 'integer', 'min:1'],
             'upload_date' => ['nullable', 'string', 'regex:/^\d{4}-\d{2}-\d{2}$/', 'date_format:Y-m-d'],
             'talent_status' => ['nullable', 'string', 'max:64'],
             'priority' => ['nullable', 'string', 'max:64'],
@@ -81,6 +85,7 @@ class StoreWorksheetContentRequest extends FormRequest
                 }
 
                 $this->validatePic($validator, $workflowService);
+                $this->validateMarketingPic($validator, $workflowService);
                 $this->validateSheetKeysForType($validator, $type);
                 $this->validateStageFootageUrls($validator);
             },
@@ -110,6 +115,9 @@ class StoreWorksheetContentRequest extends FormRequest
             'pic_account_id.required' => 'PIC Produksi wajib dipilih.',
             'pic_account_id.integer' => 'ID PIC Produksi tidak valid.',
             'pic_account_id.min' => 'ID PIC Produksi tidak valid.',
+            'marketing_user_id.required' => 'PIC Marketing wajib dipilih.',
+            'marketing_user_id.integer' => 'ID PIC Marketing tidak valid.',
+            'marketing_user_id.min' => 'ID PIC Marketing tidak valid.',
             'upload_date.regex' => 'Deadline harus berformat YYYY-MM-DD.',
             'upload_date.date_format' => 'Deadline harus berformat YYYY-MM-DD.',
             'sheet.array' => 'Struktur sheet harus berupa objek JSON yang valid.',
@@ -148,6 +156,19 @@ class StoreWorksheetContentRequest extends FormRequest
             $errors->add('pic_account_id', 'Akun PIC Produksi harus berasal dari divisi Marketing atau Creative.');
         } elseif ($division !== null && ! $errors->has('pic_division_id') && $account->division_id !== $division->id) {
             $errors->add('pic_account_id', 'PIC Produksi harus berasal dari divisi yang dipilih.');
+        }
+    }
+
+    private function validateMarketingPic(Validator $validator, ContentWorkflowService $workflowService): void
+    {
+        if ($validator->errors()->has('marketing_user_id')) {
+            return;
+        }
+
+        $account = Account::query()->with('division')->find((int) $this->input('marketing_user_id'));
+
+        if (! $workflowService->isEligibleMarketingPicAccount($account)) {
+            $validator->errors()->add('marketing_user_id', 'PIC Marketing harus akun aktif dari divisi Marketing.');
         }
     }
 }

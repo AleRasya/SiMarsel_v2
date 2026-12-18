@@ -24,6 +24,8 @@ class ContentCreationAuthorizationTest extends TestCase
 
     private Division $ops;
 
+    private Account $picMarketing;
+
     private Account $picCreative;
 
     protected function setUp(): void
@@ -39,6 +41,7 @@ class ContentCreationAuthorizationTest extends TestCase
         $this->creative = Division::create(['code_division' => 'CRT', 'name' => 'Creative']);
         $this->ops = Division::create(['code_division' => 'OPS', 'name' => 'Operasional']);
 
+        $this->picMarketing = $this->makeAccount(Role::EMPLOYEE, $this->marketing, 'pic.mkt');
         $this->picCreative = $this->makeAccount(Role::EMPLOYEE, $this->creative, 'pic.crt');
     }
 
@@ -63,6 +66,7 @@ class ContentCreationAuthorizationTest extends TestCase
             'title' => 'Konten Uji',
             'app' => 'app:1',
             'type' => 'Video',
+            'marketing_user_id' => $this->picMarketing->id,
             'pic_division_id' => $this->creative->id,
             'pic_account_id' => $this->picCreative->id,
             ...$extra,
@@ -77,9 +81,7 @@ class ContentCreationAuthorizationTest extends TestCase
             'manager_no_div' => $this->makeAccount(Role::MANAGER, null, 'mgr.nodiv'),
             'manager_ops' => $this->makeAccount(Role::MANAGER, $this->ops, 'mgr.ops'),
             'spv_mkt' => $this->makeAccount(Role::SUPERVISOR, $this->marketing, 'spv.mkt'),
-            'emp_mkt' => $this->makeAccount(Role::EMPLOYEE, $this->marketing, 'emp.mkt'),
             'spv_crt' => $this->makeAccount(Role::SUPERVISOR, $this->creative, 'spv.crt'),
-            'emp_crt' => $this->makeAccount(Role::EMPLOYEE, $this->creative, 'emp.crt'),
         ];
 
         foreach ($allowed as $label => $account) {
@@ -96,6 +98,8 @@ class ContentCreationAuthorizationTest extends TestCase
     {
         $denied = [
             'spv_ops' => $this->makeAccount(Role::SUPERVISOR, $this->ops, 'spv.ops'),
+            'emp_mkt' => $this->makeAccount(Role::EMPLOYEE, $this->marketing, 'emp.mkt'),
+            'emp_crt' => $this->makeAccount(Role::EMPLOYEE, $this->creative, 'emp.crt'),
             'emp_ops' => $this->makeAccount(Role::EMPLOYEE, $this->ops, 'emp.ops'),
             'spv_no_div' => $this->makeAccount(Role::SUPERVISOR, null, 'spv.nodiv'),
             'emp_no_div' => $this->makeAccount(Role::EMPLOYEE, null, 'emp.nodiv'),
@@ -103,7 +107,7 @@ class ContentCreationAuthorizationTest extends TestCase
             'frl_crt' => $this->makeAccount(Role::FREELANCE, $this->creative, 'frl.crt'),
             'frl_no_div' => $this->makeAccount(Role::FREELANCE, null, 'frl.nodiv'),
             'inactive_admin' => $this->makeAccount(Role::ADMIN, null, 'adm.inactive', false),
-            'inactive_emp_mkt' => $this->makeAccount(Role::EMPLOYEE, $this->marketing, 'emp.mkt.inactive', false),
+            'inactive_spv_mkt' => $this->makeAccount(Role::SUPERVISOR, $this->marketing, 'spv.mkt.inactive', false),
         ];
 
         foreach ($denied as $label => $account) {
@@ -127,12 +131,23 @@ class ContentCreationAuthorizationTest extends TestCase
             ->postJson(self::ENDPOINT, $this->basePayload(['title' => 'Ditolak null role']))
             ->assertForbidden();
 
-        $this->assertSame(0, Content::count());
+        // Direct policy checks fail closed when an assigned or managing account is inactive.
+        $inactivePic = $this->makeAccount(Role::EMPLOYEE, $this->marketing, 'pic.mkt.inactive', false);
+        $content = Content::factory()->create([
+            'marketing_user_id' => $inactivePic->id,
+            'pic_account_id' => $this->picCreative->id,
+            'pic_division_id' => $this->creative->id,
+        ]);
+        $this->assertFalse($inactivePic->can('update', $content));
+        $this->assertFalse($denied['inactive_admin']->can('manage', Content::class));
+        $this->assertFalse($denied['inactive_spv_mkt']->can('update', $content));
+
+        $this->assertSame(1, Content::count());
     }
 
     public function test_initial_production_status_must_have_script_semantic(): void
     {
-        $actor = $this->makeAccount(Role::EMPLOYEE, $this->marketing, 'emp.mkt.status');
+        $actor = $this->makeAccount(Role::SUPERVISOR, $this->marketing, 'spv.mkt.status');
 
         // Explicit Script succeeds.
         $this->actingAs($actor)
@@ -161,7 +176,7 @@ class ContentCreationAuthorizationTest extends TestCase
 
     public function test_initial_script_status_check_relies_on_semantic_not_hardcoded_id_or_label(): void
     {
-        $actor = $this->makeAccount(Role::EMPLOYEE, $this->marketing, 'emp.mkt.semantic');
+        $actor = $this->makeAccount(Role::SUPERVISOR, $this->marketing, 'spv.mkt.semantic');
 
         Option::where('id', 'creative:1')->update(['archived' => true]);
         Option::where('id', 'creative:2')->update(['semantic' => 'Script', 'label' => 'Naskah Awal']);
@@ -184,12 +199,13 @@ class ContentCreationAuthorizationTest extends TestCase
 
     public function test_status_transitions_remain_unlocked_and_worksheet_reads_unchanged(): void
     {
+        $supervisor = $this->makeAccount(Role::SUPERVISOR, $this->marketing, 'spv.mkt.flow');
         $marketing = $this->makeAccount(Role::EMPLOYEE, $this->marketing, 'emp.mkt.flow');
         $ops = $this->makeAccount(Role::EMPLOYEE, $this->ops, 'emp.ops.read');
         $freelance = $this->makeAccount(Role::FREELANCE, $this->marketing, 'frl.mkt.read');
 
-        $id = $this->actingAs($marketing)
-            ->postJson(self::ENDPOINT, $this->basePayload(['title' => 'Alur Bebas']))
+        $id = $this->actingAs($supervisor)
+            ->postJson(self::ENDPOINT, $this->basePayload(['title' => 'Alur Bebas', 'marketing_user_id' => $marketing->id]))
             ->assertCreated()
             ->json('data.id');
 

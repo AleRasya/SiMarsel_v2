@@ -175,7 +175,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/contents/summary', [WorksheetContentController::class, 'summary'])
             ->name('contents.summary');
         Route::post('/contents', [WorksheetContentController::class, 'store'])
-            ->can('create', Content::class)
+            ->can('manage', Content::class)
             ->name('contents.store');
         Route::get('/contents/{content}', [WorksheetContentController::class, 'show'])
             ->whereNumber('content')
@@ -191,6 +191,9 @@ Route::middleware('auth')->group(function () {
         Route::patch('/contents/{content}/pic', [ContentWorkflowController::class, 'updatePic'])
             ->whereNumber('content')
             ->name('contents.pic.update');
+        Route::patch('/contents/{content}/marketing-pic', [ContentWorkflowController::class, 'updateMarketingPic'])
+            ->whereNumber('content')
+            ->name('contents.marketing-pic.update');
         Route::patch('/contents/{content}/talent', [ContentWorkflowController::class, 'updateTalent'])
             ->whereNumber('content')
             ->name('contents.talent.update');

@@ -2,7 +2,23 @@
 
 Kontrak backend untuk operasi Read daftar konten, Read detail konten, Create konten, dan Update konten pada Worksheet Create Konten (`SAV-11` / `SAV-51`).
 
-Seluruh endpoint berada di bawah grup `creative-desk` dan middleware `auth` existing SiMarsel (**wajib login**). Pembuatan konten (`POST /api/creative-desk/contents`) dibatasi melalui `ContentPolicy::create` hanya untuk Admin, Manager, serta anggota non-Freelance divisi Marketing (`MKT`) dan Creative (`CRT`); akun di luar daftar dan seluruh akun Freelance mendapat `403 Forbidden`. Aturan sesi dan CSRF mengikuti [authentication.md](authentication.md).
+Seluruh endpoint berada di bawah grup `creative-desk` dan middleware `auth` existing SiMarsel (**wajib login**). Semua akun login boleh membaca; Create dan Update mengikuti [Hak akses CreativeDesk](#hak-akses-creativedesk). Aturan sesi dan CSRF mengikuti [authentication.md](authentication.md).
+
+## Hak akses CreativeDesk
+
+Memakai role akun yang sudah ada (`roles.code_role`) dan divisi akun (`code_division`), tanpa tabel role baru. Aturan ada di `App\Policies\ContentPolicy` dan ditegakkan di Form Request tiap endpoint tulis (`403` bila ditolak, `401` untuk guest).
+
+| Aktor | Baca (Worksheet, Detail, Dashboard) | Create, PIC, PIC Marketing, Deadline, Apps, prioritas, tanggal buat, nomor konten, tanggal mulai produksi, Target | Isi konten (judul, catatan, naskah, Link Footage, Catatan Editing), Link Hasil, Talent | Status Produksi |
+|---|---|---|---|---|
+| Admin, Manager (divisi apa pun), Supervisor Marketing/Creative | Ya | Ya | Ya | Semua status |
+| PIC Marketing (`contents.marketing_user_id`) atau PIC Produksi (`contents.pic_account_id`, Marketing atau Creative) | Ya | Tidak | Ya | Semua status |
+| Akun lain (Staff/Freelance tanpa penugasan, divisi lain) | Ya | Tidak | Tidak | Tidak |
+
+- PIC hanya dihitung bila akunnya berada di divisi Marketing (PIC Marketing) atau Marketing/Creative (PIC Produksi).
+- Konten lama dengan `marketing_user_id` kosong tampil `"Belum ditugaskan"`. Sampai PIC Marketing ditetapkan lewat `PATCH /marketing-pic`, konten itu dikerjakan oleh PIC Produksi-nya atau Admin, Manager, dan Supervisor.
+- Izin berbasis penugasan dicek dua kali: di Form Request, lalu lagi di service setelah `lockForUpdate()` (`ContentWorkflowService::assertWorksOn()`), pada `PATCH /contents/{content}`, `/talent`, `/talent-status`, `/result-link`, dan `/production-status`. Jika penugasan berpindah sebelum perubahan tersimpan, PIC lama ditolak `403` (`"Anda hanya memiliki akses lihat pada konten ini."`) tanpa mengubah data maupun menambah event.
+- Setiap konten di response list, detail, dan workflow membawa `abilities` untuk akun login: `manage`, `update`, `update_talent`, `update_result_link`, `change_production_status`, dan `production_status_targets` (`null` = semua status, `[]` = tidak ada). `GET /contents` dan `/summary` juga mengirim `meta.can_manage`. Frontend memakai nilai ini untuk menampilkan tombol; backend tetap menolak tindakan di luar hak.
+- `GET /contents` dan `/summary` menerima `scope=my_tasks` untuk konten tempat akun login menjadi PIC Marketing atau PIC Produksi (`scope=all` atau tanpa `scope` = semua konten).
 
 ## 1. Hasil Audit Existing & Sumber Aturan Validasi (Technical Note 1)
 
@@ -20,13 +36,14 @@ Audit sebelum implementasi pada backend dan UI Worksheet FE di upstream:
    - **Pencarian judul dan deadline kosong (Worksheet):** `search` (opsional, maksimal 100 karakter, spasi di tepi dibuang, kosong = tanpa pencarian) memfilter `contents.title` yang memuat teks tersebut tanpa membedakan huruf besar kecil; `%` dan `_` dicari apa adanya. `deadline=none` menampilkan konten aktif yang belum `Posted` dan belum punya `upload_date`; karena tidak punya `upload_date`, periodenya tetap `created_date` (`meta.date_basis = created_date`). Keduanya bisa digabung dengan filter lain dan menjadi bagian dari `meta.total`; `meta.search` mengembalikan teks yang dipakai.
    - **Tautan Dashboard (`SAV-33`):** `deadline` (`upcoming`, `due_today`, `overdue`) memfilter `contents.upload_date` pada rentang kategori `CreativeDeskDashboardDeadlineService::categoryRange()` yang dipersempit `date_from`/`date_to` bila dikirim, hanya konten belum `Posted` (`CreativeDeskDashboardRepository::applyNotPostedStatus()`); `deadline=overdue` boleh hanya dengan `date_to`. `queue_group` (`script`, `editing`, `qc`, `revision`, `upload`) memakai pengelompokan Antrean produksi (`CreativeDeskDashboardProductionQueueService::GROUP_SEMANTICS`) dengan periode `upload_date` dan fallback `created_date`. Keduanya tidak boleh dikirim bersamaan (`422`). Filter dimensi global tetap berlaku. `pic_metric` (`assigned` | `completed`, kontrak `SAV-29`/#212) menerapkan aturan metrik di `docs/creative-desk-worksheet-deeplink.md`: `assigned` mencocokkan event penugasan PIC dalam periode tanpa memfilter PIC saat ini, `completed` mencocokkan konten Posted berdasarkan `upload_date`, keduanya termasuk konten arsip, dan `pic_metric` tidak boleh digabung `deadline` (termasuk `deadline=none`) atau `queue_group` (`422`).
 3. **Field milik endpoint workflow lain:** ditolak dengan `422` disertai pesan yang menunjuk endpoint yang benar agar aturan bisnis `SAV-12`, `SAV-13`, dan `SAV-55` tidak terlewati atau terduplikasi:
-   - Create (`POST /contents`): menolak `published_date`, `talent_name`, `link`, `link_at`. Create justru **menerima** `pic_division_id` + `pic_account_id` (wajib) dan `upload_date` (opsional), lihat poin 4.
+   - Create (`POST /contents`): menolak `published_date`, `talent_name`, `link`, `link_at`. Create justru **menerima** `pic_division_id` + `pic_account_id` + `marketing_user_id` (wajib) dan `upload_date` (opsional), lihat poin 4.
    - Update (`PATCH`/`PUT /contents/{content}`): menolak `pic_account_id`, `pic_division_id`, `published_date`, `talent_name`, `link`, `link_at`, `upload_date`, `production_status`, `talent_status`, serta `type` (immutable).
    - **PIC hanya dapat diubah lewat `PATCH /contents/{content}/pic`**, sehingga penguncian PIC dan divisi PIC selama `Posted` (`ContentWorkflowService::assertPicChangeAllowed()`) berlaku juga untuk Edit Konten.
 4. **Status awal dan PIC saat Create (tanpa hardcode ID/label):**
    - `production_status` (Status Produksi) opsional; bila kosong diisi opsi aktif `options.key = 'creative'` ber-semantic `Script` (Skrip). `talent_status` (Status Talent) opsional untuk semua tipe (`Video`, `Carousel`, `Singlepost`); bila kosong tetap `null` (tidak ada nilai awal otomatis), dan bila dikirim harus opsi aktif `options.key = 'talent'`. Bila master tidak punya opsi tersebut, Create ditolak `422`.
    - `production_status` awal harus ber-semantic `Script`; mengirim status selain `Script` (`Execution`, `Editing`, `QC`, `Revision`, `Ready`, `Posted`) ditolak `422` pada `production_status`. Perpindahan status setelah konten dibuat tetap dilakukan lewat `PATCH /production-status` tanpa mengunci urutan.
-   - Hanya Admin, Manager, dan anggota aktif non-Freelance divisi Marketing (`MKT`) atau Creative (`CRT`) yang boleh membuat konten; akun lain (termasuk divisi lain seperti `OPS` dan Freelance pada divisi Marketing/Creative) ditolak `403`.
+   - Create hanya untuk Admin, Manager, atau Supervisor Marketing/Creative (`403` untuk akun lain).
+   - **PIC Marketing wajib saat Create.** `marketing_user_id` harus akun aktif divisi Marketing (`422`: `"PIC Marketing harus akun aktif dari divisi Marketing."`).
    - **PIC wajib saat Create.** `pic_division_id` dan `pic_account_id` divalidasi sama dengan `PATCH /pic`: divisi Marketing atau Creative, akun aktif, dan akun berasal dari divisi yang dipilih. Event `pic_account_id` (`from_value = null`) ditulis lewat `ContentWorkflowService::recordPicAssignment()` di transaksi yang sama, sehingga konten baru masuk riwayat penugasan.
    - **`upload_date` (deadline awal) opsional.** Bila diisi (`YYYY-MM-DD`), disimpan lewat `ContentWorkflowService::updateDeadline()` di transaksi yang sama sebagai penetapan deadline pertama (event `upload_date`, `from_value = null`, tanpa alasan). Perubahan berikutnya tetap lewat `PATCH /deadline`.
    - Create memanggil `ContentWorkflowService::syncScriptReadyAt()` dengan semantic Status Produksi awal (`Script`), sehingga `script_ready_at` selalu kosong saat Create dan baru terisi saat konten berpindah keluar dari `Script` lewat `PATCH /production-status` (aturan SAV-55).
@@ -67,7 +84,7 @@ Key `sheet` milik tipe lain ditolak dengan HTTP `422`. Pada `sheet.stages.*.foot
 
 ### 5.1 `GET /api/creative-desk/contents`
 
-Query parameter: `month=2026-12` (atau `date_from=2026-12-01&date_to=2026-12-31`), `apps[]=app:1`, `types[]=Video`, `statuses[]=creative:1`, `pic_ids[]=2`, `division_ids[]=1`, `search=promo` (pencarian judul), `per_page=15`, `page=1`. Tautan Dashboard: `deadline=overdue&date_to=2026-12-06` atau `queue_group=qc&date_from=2026-12-01&date_to=2026-12-31` (salah satu saja).
+Query parameter: `month=2026-12` (atau `date_from=2026-12-01&date_to=2026-12-31`), `apps[]=app:1`, `types[]=Video`, `statuses[]=creative:1`, `pic_ids[]=2`, `division_ids[]=1`, `search=promo` (pencarian judul), `scope=my_tasks` (hanya konten tempat akun login menjadi PIC), `per_page=15`, `page=1`. Tautan Dashboard: `deadline=overdue&date_to=2026-12-06` atau `queue_group=qc&date_from=2026-12-01&date_to=2026-12-31` (salah satu saja).
 
 Response `200 OK`:
 ```json
@@ -192,7 +209,7 @@ Response: `200 OK` dengan `WorksheetContentDetailResource` terbaru; field di lua
 ## 6. Error Response
 
 - `401 Unauthorized`: guest tanpa sesi login.
-- `403 Forbidden`: akun tidak berhak membuat konten (di luar Admin, Manager, divisi Marketing/Creative, atau role Freelance).
+- `403 Forbidden`: Create oleh akun selain Admin, Manager, atau Supervisor Marketing/Creative; Update oleh akun selain mereka dan PIC Marketing konten (`"Anda hanya memiliki akses lihat pada konten ini."`); Update `app`, `priority`, `created_date`, `type_no`, atau `production_start_date` oleh akun selain Admin, Manager, atau Supervisor (`UpdateWorksheetContentRequest::MANAGER_ONLY_FIELDS`).
 - `404 Not Found`: `{content}` tidak ditemukan.
 - `419 Page Expired`: request tulis tanpa token CSRF valid.
 - `422 Unprocessable Entity`: validasi filter/pagination gagal; field wajib kosong; opsi `app`/status/prioritas tidak aktif atau salah `key`; `type` tidak dikenal atau dicoba diubah saat update; `type_no` duplikat pada tipe sama; `talent_status` bukan opsi aktif `options.key = 'talent'`; key `sheet` tidak sesuai tipe konten; `sheet.stages.*.footage_url` bukan URL `http://`/`https://` valid (selain tautan lama non-berbahaya yang tidak diubah saat Update); field milik endpoint workflow lain disertakan; `production_status` awal bukan ber-semantic `Script`; `production_start_date` tidak berformat `YYYY-MM-DD`; atau konten berstatus `archived = true` (`"Konten sudah diarsipkan dan tidak dapat diubah."`).
@@ -206,7 +223,7 @@ Response: `200 OK` dengan `WorksheetContentDetailResource` terbaru; field di lua
 - Update parsial (`PATCH`/`PUT`), immutability `type`, penolakan field milik endpoint workflow lain, dan proteksi konten arsip (`422` tanpa mengubah DB).
 - Edit Konten tidak dapat mengubah PIC; `PATCH /pic` menolak perubahan PIC saat `Posted` dan data PIC tetap.
 - `production_start_date` pada Create/Update beserta `script_due_date`/`script_late`, serta `script_ready_at` tetap kosong saat Create (karena konten baru harus mulai di tahap `Script`).
-- Create menolak semua status awal selain `Script` (`422`), mengizinkan Admin, Manager, serta anggota non-Freelance divisi Marketing dan Creative (`201`), dan menolak akun divisi lain (termasuk `OPS`) maupun Freelance pada divisi Marketing/Creative (`403`).
+- Create menolak semua status awal selain `Script` (`422`); Create hanya untuk Admin, Manager, atau Supervisor Marketing/Creative (Staff, Freelance, dan Supervisor divisi lain `403`), dan wajib `marketing_user_id` akun Marketing aktif. Skenario hak akses per role ada di `tests/Feature/CreativeDesk/ContentAccessControlTest.php` dan `tests/Feature/CreativeDesk/ContentCreationAuthorizationTest.php`.
 - Status awal otomatis (Status Produksi = Skrip, Status Talent tetap kosong), PIC wajib dengan validasi sama seperti `PATCH /pic` plus event penugasan, deadline awal opsional dengan event `upload_date`, dan `type_no` otomatis per tipe.
 - Nomor otomatis yang bentrok pada Create bersamaan diulang sampai 3 kali lalu `422` pada `type_no` (bukan error server); nomor pilihan klien yang bentrok langsung `422`.
 - Daftar menerima `search` (judul), `deadline=none` (belum punya deadline), tautan Dashboard `deadline` (`upcoming`, `due_today`, `overdue` termasuk hanya `date_to`) dan `queue_group`, hasilnya sama dengan angka indikator Dashboard dan menolak kombinasi keduanya (`422`).
