@@ -20,11 +20,13 @@ function initLoginForm() {
     const username = form.querySelector('#username');
     const password = form.querySelector('#password');
     const usernameError = form.querySelector('#username-error');
+    const passwordError = form.querySelector('#password-error');
     const toggle = form.querySelector('#toggle-password');
     const button = form.querySelector('#login-button');
     const alertBox = document.getElementById('login-alert');
 
     let usernameTouched = false;
+    let passwordTouched = false;
     let submitting = false;
 
     const showAlert = (message) => {
@@ -48,6 +50,17 @@ function initLoginForm() {
         username.setAttribute('aria-invalid', showError ? 'true' : 'false');
 
         return error === '';
+    };
+
+    const renderPasswordState = () => {
+        const showError = passwordTouched && password.value === '';
+
+        passwordError.textContent = showError ? 'Password wajib diisi.' : '';
+        passwordError.hidden = !showError;
+        password.classList.toggle('is-invalid', showError);
+        password.setAttribute('aria-invalid', showError ? 'true' : 'false');
+
+        return password.value !== '';
     };
 
     const updateButtonState = () => {
@@ -77,8 +90,17 @@ function initLoginForm() {
     });
 
     password.addEventListener('input', () => {
+        if (password.value !== '') passwordTouched = true;
         hideAlert();
+        renderPasswordState();
         updateButtonState();
+    });
+
+    password.addEventListener('blur', (event) => {
+        // Pindah ke tombol mata bukan berarti selesai mengisi.
+        if (event.relatedTarget === toggle) return;
+        passwordTouched = true;
+        renderPasswordState();
     });
 
     toggle.addEventListener('click', () => {
@@ -93,7 +115,10 @@ function initLoginForm() {
         event.preventDefault();
 
         usernameTouched = true;
-        if (!renderUsernameState() || password.value === '' || submitting) return;
+        passwordTouched = true;
+        const usernameOk = renderUsernameState();
+        const passwordOk = renderPasswordState();
+        if (!usernameOk || !passwordOk || submitting) return;
 
         hideAlert();
         setLoading(true);
@@ -123,4 +148,34 @@ function initLoginForm() {
     updateButtonState();
 }
 
+// Sapaan diketik, ditahan, dihapus, lalu diulang. Sengaja tetap bergerak walau animasi perangkat mati.
+function initGreeting() {
+    const chars = document.querySelectorAll('.auth-greeting .auth-char');
+    if (!chars.length) return;
+
+    let shown = 0;
+    let step = 1;
+
+    const tick = () => {
+        shown += step;
+        chars.forEach((char, index) => {
+            char.classList.toggle('is-on', index < shown);
+            char.classList.toggle('is-caret', index === shown - 1);
+        });
+
+        let delay = step > 0 ? 110 : 55;
+        if (shown === chars.length) {
+            step = -1;
+            delay = 2500;
+        } else if (shown === 0) {
+            step = 1;
+            delay = 500;
+        }
+        setTimeout(tick, delay);
+    };
+
+    setTimeout(tick, 350);
+}
+
 document.addEventListener('DOMContentLoaded', initLoginForm);
+document.addEventListener('DOMContentLoaded', initGreeting);
