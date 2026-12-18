@@ -127,6 +127,21 @@ class AccountCrudTest extends TestCase
             ->assertJsonMissingPath('data.0.password');
     }
 
+    public function test_account_list_and_update_report_active_status(): void
+    {
+        $this->employee->update(['is_active' => false]);
+
+        $this->actingAs($this->manager)
+            ->getJson('/api/accounts')
+            ->assertOk()
+            ->assertJsonPath('data.0.is_active', true)
+            ->assertJsonPath('data.1.is_active', false);
+
+        $this->patchJson("/api/accounts/{$this->employee->id}", ['fullname' => 'Renamed'])
+            ->assertOk()
+            ->assertJsonPath('data.is_active', false);
+    }
+
     public function test_manager_can_register_new_account(): void
     {
         $division = Division::create(['code_division' => 'IT', 'name' => 'Information Tech']);

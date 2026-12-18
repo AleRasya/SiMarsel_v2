@@ -24,6 +24,12 @@ Alpine.data('accountSettings', (roles = [], divisions = [], canManage = false, i
     saving: false,
 
     filterDivision: '',
+    filterStatus: '',
+    statusOptions: [
+        { value: '', label: 'Semua Status' },
+        { value: 'active', label: 'Aktif' },
+        { value: 'inactive', label: 'Nonaktif' },
+    ],
     search: '',
 
     modal: null,
@@ -53,6 +59,7 @@ Alpine.data('accountSettings', (roles = [], divisions = [], canManage = false, i
         const keyword = this.search.trim().toLowerCase();
 
         return this.users.filter((user) => {
+            if (this.filterStatus && user.is_active !== (this.filterStatus === 'active')) return false;
             if (this.filterDivision === '__unassigned__') {
                 if (user.division) return false;
             } else if (this.filterDivision && user.division?.code_division !== this.filterDivision) return false;
@@ -70,7 +77,9 @@ Alpine.data('accountSettings', (roles = [], divisions = [], canManage = false, i
             if (role) roleCounts[role] = (roleCounts[role] ?? 0) + 1;
         });
 
-        return { total: this.users.length, roleCounts };
+        const active = this.users.filter((user) => user.is_active).length;
+
+        return { total: this.users.length, active, inactive: this.users.length - active, roleCounts };
     },
 
     async fetchUsers() {
@@ -101,6 +110,7 @@ Alpine.data('accountSettings', (roles = [], divisions = [], canManage = false, i
     },
 
     resetFilters() {
+        this.filterStatus = '';
         this.filterDivision = '';
         this.search = '';
     },
