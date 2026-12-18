@@ -14,6 +14,10 @@ export default function promoTabs(id, keys, urlParam = null) {
 
             this.tab = key;
 
+            if (typeof window !== 'undefined' && typeof CustomEvent === 'function' && typeof window.dispatchEvent === 'function') {
+                window.dispatchEvent(new CustomEvent('promo-tab-changed', { detail: { id, tab: key } }));
+            }
+
             if (!urlParam) return;
 
             const url = new URL(window.location.href);
