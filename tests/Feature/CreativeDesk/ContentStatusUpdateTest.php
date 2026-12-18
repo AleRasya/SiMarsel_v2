@@ -14,6 +14,7 @@ use Database\Seeders\DivisionSeeder;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Testing\TestResponse;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -80,8 +81,9 @@ class ContentStatusUpdateTest extends TestCase
             'is_active' => true,
         ]);
 
+        // Supervisor of Marketing: manages every stage, so the workflow tests below run without stage ownership.
         $this->marketing = Account::create([
-            'role_id' => $employeeRoleId,
+            'role_id' => $supervisorRoleId,
             'division_id' => $this->marketingDivision->id,
             'fullname' => 'Nadia Marketing',
             'username' => 'nadia.mkt',
@@ -259,17 +261,17 @@ class ContentStatusUpdateTest extends TestCase
         $url = "/api/creative-desk/contents/{$content->id}/production-status";
 
         $this->travelTo(CarbonImmutable::create(2026, 12, 8, 9, 0, 0, 'Asia/Jakarta'));
-        $this->actingAs($this->creativePic)->patchJson($url, ['production_status' => 'creative:2'])->assertOk();
+        $this->actingAs($this->marketing)->patchJson($url, ['production_status' => 'creative:2'])->assertOk();
         $first = $content->fresh()->script_ready_at;
         $this->assertNotNull($first);
 
         // Moving between later stages keeps the first timestamp.
         $this->travelTo(CarbonImmutable::create(2026, 12, 9, 9, 0, 0, 'Asia/Jakarta'));
-        $this->actingAs($this->creativePic)->patchJson($url, ['production_status' => 'creative:3'])->assertOk();
+        $this->actingAs($this->marketing)->patchJson($url, ['production_status' => 'creative:3'])->assertOk();
         $this->assertTrue($first->equalTo($content->fresh()->script_ready_at));
 
         // Returning to Script clears it.
-        $this->actingAs($this->creativePic)->patchJson($url, ['production_status' => 'creative:1'])->assertOk();
+        $this->actingAs($this->marketing)->patchJson($url, ['production_status' => 'creative:1'])->assertOk();
         $this->assertNull($content->fresh()->script_ready_at);
     }
 
@@ -283,8 +285,8 @@ class ContentStatusUpdateTest extends TestCase
             'upload_date' => '2026-12-15',
         ]);
 
-        // Creative division updates Script -> QC freely without altering unrelated fields.
-        $this->actingAs($this->creativePic)
+        // A manager moves Script -> QC freely without altering unrelated fields.
+        $this->actingAs($this->marketing)
             ->patchJson("/api/creative-desk/contents/{$content->id}/production-status", [
                 'production_status' => 'creative:4',
             ])
@@ -298,11 +300,11 @@ class ContentStatusUpdateTest extends TestCase
             ->assertJsonPath('data.production_status_history.0.field', 'production_status')
             ->assertJsonPath('data.production_status_history.0.from_value', 'creative:1')
             ->assertJsonPath('data.production_status_history.0.to_value', 'creative:4')
-            ->assertJsonPath('data.production_status_history.0.user_id', $this->creativePic->id)
-            ->assertJsonPath('data.production_status_history.0.actor_fullname', 'Dimas Creative');
+            ->assertJsonPath('data.production_status_history.0.user_id', $this->marketing->id)
+            ->assertJsonPath('data.production_status_history.0.actor_fullname', 'Nadia Marketing');
 
         // Sending the same status is a no-op and does not add a duplicate event.
-        $this->actingAs($this->creativePic)
+        $this->actingAs($this->marketing)
             ->patchJson("/api/creative-desk/contents/{$content->id}/production-status", [
                 'production_status' => 'creative:4',
             ])
@@ -326,7 +328,7 @@ class ContentStatusUpdateTest extends TestCase
             ->assertJsonPath('data.production_status_history.0.user_id', $this->marketing->id);
 
         // assignment_history and deadline_history remain isolated.
-        $workflow = $this->actingAs($this->employee)
+        $workflow = $this->actingAs($this->marketing)
             ->getJson("/api/creative-desk/contents/{$content->id}/workflow")
             ->assertOk()
             ->json('data');
@@ -350,7 +352,7 @@ class ContentStatusUpdateTest extends TestCase
         ]);
 
         // Move to Editing: production_done_at stays null, not counted in Creative KPI.
-        $this->actingAs($this->creativePic)
+        $this->actingAs($this->marketing)
             ->patchJson("/api/creative-desk/contents/{$content->id}/production-status", [
                 'production_status' => 'creative:3',
             ])
@@ -554,7 +556,7 @@ class ContentStatusUpdateTest extends TestCase
         $content = Content::factory()->create(['production_status' => 'creative:1']);
         $archivedContent = Content::factory()->archived()->create(['production_status' => 'creative:1']);
 
-        $this->actingAs($this->employee);
+        $this->actingAs($this->marketing);
 
         $this->patchJson("/api/creative-desk/contents/{$content->id}/production-status", [])
             ->assertUnprocessable()
@@ -601,7 +603,7 @@ class ContentStatusUpdateTest extends TestCase
             'production_status' => 'creative:1',
         ]);
 
-        $this->actingAs($this->employee);
+        $this->actingAs($this->marketing);
 
         foreach ([
             'talent:1' => 'Menunggu',
@@ -653,7 +655,7 @@ class ContentStatusUpdateTest extends TestCase
         $singlepost = Content::factory()->create(['type' => 'Singlepost', 'talent_status' => null]);
         $archivedVideo = Content::factory()->archived()->create(['type' => 'Video', 'talent_status' => 'talent:1']);
 
-        $this->actingAs($this->employee);
+        $this->actingAs($this->marketing);
 
         // Status Talent applies to every content type: Carousel and Singlepost can be set and cleared.
         $this->patchJson("/api/creative-desk/contents/{$carousel->id}/talent-status", ['talent_status' => 'talent:1'])
@@ -718,7 +720,7 @@ class ContentStatusUpdateTest extends TestCase
             'published_date' => null,
         ]);
 
-        $this->actingAs($this->creativePic);
+        $this->actingAs($this->marketing);
 
         // Starts in Script.
         $this->getJson('/api/creative-desk/dashboard/production-queue?month=2026-12')
@@ -1002,354 +1004,160 @@ class ContentStatusUpdateTest extends TestCase
         $this->assertSame(0, ContentEvent::where('content_id', $content->id)->count());
     }
 
-    public function test_creative_employee_can_update_within_production_and_resubmit_from_revision_to_qc(): void
+    /**
+     * Staff account in a division, for the stage ownership tests.
+     */
+    private function staff(string $username, ?Division $division): Account
     {
-        // (a) Creative (EMP) from Editing (creative:3) -> QC (creative:4): 200.
+        return Account::create([
+            'role_id' => Role::where('code_role', Role::EMPLOYEE)->value('id'),
+            'division_id' => $division?->id,
+            'fullname' => ucfirst($username),
+            'username' => $username,
+            'password' => 'Secret123!',
+            'is_active' => true,
+        ]);
+    }
+
+    private function patchStatus(Account $actor, Content $content, string $status, ?string $publishedDate = null): TestResponse
+    {
+        return $this->actingAs($actor)->patchJson(
+            "/api/creative-desk/contents/{$content->id}/production-status",
+            array_filter(['production_status' => $status, 'published_date' => $publishedDate]),
+        );
+    }
+
+    public function test_both_assigned_pics_set_every_status_including_ready_and_posted(): void
+    {
+        $mktA = $this->staff('mkt.a', $this->marketingDivision);
+        $mktB = $this->staff('mkt.b', $this->marketingDivision);
+
+        // PIC Marketing, PIC Produksi from Creative, and a second Marketing account as PIC Produksi.
+        foreach ([
+            [$mktA, ['marketing_user_id' => $mktA->id]],
+            [$this->creativePic, ['pic_account_id' => $this->creativePic->id]],
+            [$mktB, ['marketing_user_id' => $mktA->id, 'pic_account_id' => $mktB->id]],
+        ] as [$pic, $assignment]) {
+            $content = Content::factory()->create(['production_status' => 'creative:1'] + $assignment);
+
+            foreach (['creative:2', 'creative:3', 'creative:4', 'creative:5', 'creative:4', 'creative:6'] as $status) {
+                $this->patchStatus($pic, $content, $status)->assertOk()->assertJsonPath('data.production_status', $status);
+            }
+
+            // Posted keeps its published date rule.
+            $this->patchStatus($pic, $content, 'creative:7')->assertUnprocessable()->assertJsonValidationErrors(['published_date']);
+            $this->patchStatus($pic, $content, 'creative:7', '2026-12-03')
+                ->assertOk()
+                ->assertJsonPath('data.published_by.id', $pic->id);
+
+            $this->assertSame(
+                $pic->id,
+                (int) ContentEvent::where('content_id', $content->id)->where('field', 'production_status')->latest('id')->value('user_id'),
+            );
+        }
+    }
+
+    public function test_unassigned_staff_and_other_divisions_are_read_only(): void
+    {
+        $assignedPic = $this->staff('mkt.a', $this->marketingDivision);
+        $otherMarketing = $this->staff('mkt.other', $this->marketingDivision);
+        $opsSupervisor = Account::create([
+            'role_id' => Role::where('code_role', Role::SUPERVISOR)->value('id'),
+            'division_id' => $this->otherDivision->id,
+            'fullname' => 'Ops Supervisor',
+            'username' => 'ops.spv',
+            'password' => 'Secret123!',
+            'is_active' => true,
+        ]);
         $content = Content::factory()->create([
-            'production_status' => 'creative:3',
-            'production_done_at' => null,
+            'production_status' => 'creative:1',
+            'marketing_user_id' => $assignedPic->id,
+            'pic_account_id' => $this->creativePic->id,
         ]);
 
-        $this->actingAs($this->creativePic)
-            ->patchJson("/api/creative-desk/contents/{$content->id}/production-status", [
-                'production_status' => 'creative:4',
-            ])
-            ->assertOk()
-            ->assertJsonPath('data.production_status', 'creative:4');
+        $otherCreative = $this->staff('crt.other', $this->creativeDivision);
 
-        $this->assertSame('creative:4', $content->fresh()->production_status);
+        foreach ([$otherMarketing, $otherCreative, $this->employee, $this->unassignedEmployee, $opsSupervisor] as $actor) {
+            foreach (['creative:2', 'creative:6'] as $status) {
+                $this->patchStatus($actor, $content, $status)
+                    ->assertForbidden()
+                    ->assertExactJson(['message' => 'Hanya PIC yang ditugaskan, Admin, Manager, atau Supervisor yang dapat mengubah Status Produksi.']);
+            }
+        }
 
-        // (c) Creative (EMP) from Revision (creative:5) -> QC (creative:4): 200.
-        $revisionContent = Content::factory()->create([
-            'production_status' => 'creative:5',
-            'production_done_at' => null,
-        ]);
+        // An account of another division keeps no right even when it is stored as a PIC.
+        $opsPic = $this->staff('ops.pic', $this->otherDivision);
+        $content->forceFill(['marketing_user_id' => $opsPic->id])->save();
+        $this->patchStatus($opsPic, $content, 'creative:2')->assertForbidden();
 
-        $this->actingAs($this->creativePic)
-            ->patchJson("/api/creative-desk/contents/{$revisionContent->id}/production-status", [
-                'production_status' => 'creative:4',
-            ])
-            ->assertOk()
-            ->assertJsonPath('data.production_status', 'creative:4');
-
-        $this->assertSame('creative:4', $revisionContent->fresh()->production_status);
-        $this->assertSame(1, ContentEvent::where('content_id', $revisionContent->id)->where('field', 'production_status')->count());
-    }
-
-    public function test_creative_cannot_assign_revision_ready_or_posted_or_edit_ready_and_posted_content(): void
-    {
-        // (b) Creative from QC -> Revision / Ready / Posted: each returns 403 without mutating data or events.
-        $qcContent = Content::factory()->create([
-            'production_status' => 'creative:4',
-            'production_done_at' => null,
-            'published_date' => null,
-            'published_by' => null,
-        ]);
-
-        $this->actingAs($this->creativePic)
-            ->patchJson("/api/creative-desk/contents/{$qcContent->id}/production-status", [
-                'production_status' => 'creative:5',
-            ])
-            ->assertForbidden()
-            ->assertExactJson(['message' => 'Anda tidak berwenang mengubah Status Produksi ke Revision.']);
-
-        $this->actingAs($this->creativePic)
-            ->patchJson("/api/creative-desk/contents/{$qcContent->id}/production-status", [
-                'production_status' => 'creative:6',
-            ])
-            ->assertForbidden()
-            ->assertExactJson(['message' => 'Anda tidak berwenang mengubah Status Produksi ke Ready.']);
-
-        $this->actingAs($this->creativePic)
-            ->patchJson("/api/creative-desk/contents/{$qcContent->id}/production-status", [
-                'production_status' => 'creative:7',
-                'published_date' => '2026-12-03',
-            ])
-            ->assertForbidden()
-            ->assertExactJson(['message' => 'Anda tidak berwenang mengubah Status Produksi ke Posted.']);
-
-        $freshQc = $qcContent->fresh();
-        $this->assertSame('creative:4', $freshQc->production_status);
-        $this->assertNull($freshQc->production_done_at);
-        $this->assertNull($freshQc->published_date);
-        $this->assertNull($freshQc->published_by);
-        $this->assertSame(0, ContentEvent::where('content_id', $qcContent->id)->count());
-
-        // (d) Creative modifying content currently in Ready (creative:6) or Posted (creative:7) -> 403.
-        $readyContent = Content::factory()->create([
-            'production_status' => 'creative:6',
-            'production_done_at' => '2026-12-03 09:00:00',
-        ]);
-
-        $this->actingAs($this->creativePic)
-            ->patchJson("/api/creative-desk/contents/{$readyContent->id}/production-status", [
-                'production_status' => 'creative:3',
-            ])
-            ->assertForbidden()
-            ->assertExactJson(['message' => 'Konten berstatus Ready atau Posted hanya dapat diubah oleh Marketing.']);
-
-        $this->assertSame('creative:6', $readyContent->fresh()->production_status);
-        $this->assertSame(0, ContentEvent::where('content_id', $readyContent->id)->count());
-
-        $postedContent = Content::factory()->create([
-            'production_status' => 'creative:7',
-            'production_done_at' => '2026-12-03 09:00:00',
-            'published_date' => '2026-12-03',
-            'published_by' => $this->marketing->id,
-        ]);
-
-        $this->actingAs($this->creativePic)
-            ->patchJson("/api/creative-desk/contents/{$postedContent->id}/production-status", [
-                'production_status' => 'creative:3',
-            ])
-            ->assertForbidden()
-            ->assertExactJson(['message' => 'Konten berstatus Ready atau Posted hanya dapat diubah oleh Marketing.']);
-
-        // Creative cannot correct published_date on Posted content either.
-        $this->actingAs($this->creativePic)
-            ->patchJson("/api/creative-desk/contents/{$postedContent->id}/production-status", [
-                'production_status' => 'creative:7',
-                'published_date' => '2026-12-02',
-            ])
-            ->assertForbidden()
-            ->assertExactJson(['message' => 'Konten berstatus Ready atau Posted hanya dapat diubah oleh Marketing.']);
-
-        $this->assertSame('creative:7', $postedContent->fresh()->production_status);
-        $this->assertSame('2026-12-03', $postedContent->fresh()->published_date?->toDateString());
-        $this->assertSame(0, ContentEvent::where('content_id', $postedContent->id)->count());
-    }
-
-    public function test_creative_supervisor_follows_creative_restrictions(): void
-    {
-        // (e) Supervisor Creative (SPV + CREATIVE) follows Creative rules: Editing -> QC allowed, QC -> Ready returns 403.
-        $content = Content::factory()->create(['production_status' => 'creative:3']);
-
-        $this->actingAs($this->creativeSupervisor)
-            ->patchJson("/api/creative-desk/contents/{$content->id}/production-status", [
-                'production_status' => 'creative:4',
-            ])
-            ->assertOk()
-            ->assertJsonPath('data.production_status', 'creative:4');
-
-        $this->actingAs($this->creativeSupervisor)
-            ->patchJson("/api/creative-desk/contents/{$content->id}/production-status", [
-                'production_status' => 'creative:6',
-            ])
-            ->assertForbidden()
-            ->assertExactJson(['message' => 'Anda tidak berwenang mengubah Status Produksi ke Ready.']);
-
-        $this->assertSame('creative:4', $content->fresh()->production_status);
-    }
-
-    public function test_marketing_admin_and_other_division_manager_can_set_any_status(): void
-    {
-        // (f) Marketing (EMP + MARKETING) -> Revision, Ready, Posted (with published_date): 200 each.
-        $content = Content::factory()->create(['production_status' => 'creative:4']);
-
-        $this->actingAs($this->marketing)
-            ->patchJson("/api/creative-desk/contents/{$content->id}/production-status", [
-                'production_status' => 'creative:5',
-            ])
-            ->assertOk()
-            ->assertJsonPath('data.production_status', 'creative:5');
-
-        $this->actingAs($this->marketing)
-            ->patchJson("/api/creative-desk/contents/{$content->id}/production-status", [
-                'production_status' => 'creative:6',
-            ])
-            ->assertOk()
-            ->assertJsonPath('data.production_status', 'creative:6');
-
-        $this->actingAs($this->marketing)
-            ->patchJson("/api/creative-desk/contents/{$content->id}/production-status", [
-                'production_status' => 'creative:7',
-                'published_date' => '2026-12-03',
-            ])
-            ->assertOk()
-            ->assertJsonPath('data.production_status', 'creative:7')
-            ->assertJsonPath('data.published_date', '2026-12-03');
-
-        // (g) Admin without division and Manager in another division -> Posted: 200 each.
-        $adminContent = Content::factory()->create(['production_status' => 'creative:3']);
-        $this->actingAs($this->admin)
-            ->patchJson("/api/creative-desk/contents/{$adminContent->id}/production-status", [
-                'production_status' => 'creative:7',
-                'published_date' => '2026-12-03',
-            ])
-            ->assertOk()
-            ->assertJsonPath('data.production_status', 'creative:7');
-
-        $managerContent = Content::factory()->create(['production_status' => 'creative:3']);
-        $this->actingAs($this->otherManager)
-            ->patchJson("/api/creative-desk/contents/{$managerContent->id}/production-status", [
-                'production_status' => 'creative:7',
-                'published_date' => '2026-12-03',
-            ])
-            ->assertOk()
-            ->assertJsonPath('data.production_status', 'creative:7');
-    }
-
-    public function test_other_division_and_unassigned_employees_are_forbidden(): void
-    {
-        // (h) Other division (EMP + OPS) and unassigned (EMP + division_id=null): 403 with unchanged data/events.
-        $content = Content::factory()->create(['production_status' => 'creative:1']);
-
-        $this->actingAs($this->employee)
-            ->patchJson("/api/creative-desk/contents/{$content->id}/production-status", [
-                'production_status' => 'creative:2',
-            ])
-            ->assertForbidden()
-            ->assertExactJson(['message' => 'Hanya divisi Creative atau Marketing yang dapat mengubah Status Produksi.']);
-
-        $this->actingAs($this->unassignedEmployee)
-            ->patchJson("/api/creative-desk/contents/{$content->id}/production-status", [
-                'production_status' => 'creative:2',
-            ])
-            ->assertForbidden()
-            ->assertExactJson(['message' => 'Hanya divisi Creative atau Marketing yang dapat mengubah Status Produksi.']);
-
+        $this->actingAs($this->employee)->getJson("/api/creative-desk/contents/{$content->id}")->assertOk();
         $this->assertSame('creative:1', $content->fresh()->production_status);
         $this->assertSame(0, ContentEvent::where('content_id', $content->id)->count());
     }
 
+    public function test_content_without_pic_marketing_waits_for_a_manager(): void
+    {
+        $pic = $this->staff('mkt.a', $this->marketingDivision);
+        $content = Content::factory()->create(['production_status' => 'creative:1', 'marketing_user_id' => null]);
+
+        $this->patchStatus($pic, $content, 'creative:2')->assertForbidden();
+        $this->actingAs($this->admin)
+            ->getJson("/api/creative-desk/contents/{$content->id}/workflow")
+            ->assertOk()
+            ->assertJsonPath('data.marketing_label', 'Belum ditugaskan');
+    }
+
+    public function test_admin_manager_and_marketing_or_creative_supervisor_manage_every_stage(): void
+    {
+        foreach ([$this->admin, $this->otherManager, $this->marketing, $this->creativeSupervisor] as $actor) {
+            $content = Content::factory()->create(['production_status' => 'creative:3']);
+
+            $this->patchStatus($actor, $content, 'creative:7', '2026-12-03')
+                ->assertOk()
+                ->assertJsonPath('data.production_status', 'creative:7');
+        }
+    }
+
     public function test_archived_content_returns_422_before_authorization_and_policy_uses_semantic(): void
     {
-        // (i) Archived Ready content + Creative -> 422 (assertNotArchived runs before authorization), not 403.
-        $archivedReady = Content::factory()->archived()->create(['production_status' => 'creative:6']);
+        $archived = Content::factory()->archived()->create(['production_status' => 'creative:6']);
 
-        $this->actingAs($this->creativePic)
-            ->patchJson("/api/creative-desk/contents/{$archivedReady->id}/production-status", [
-                'production_status' => 'creative:3',
-            ])
+        $this->patchStatus($this->creativePic, $archived, 'creative:3')
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['content' => 'Konten sudah diarsipkan dan tidak dapat diubah.']);
 
-        // (j) Authority reads options.semantic, not label: rename creative:6 label in options and verify rules still hold.
-        Option::where('id', 'creative:6')->update(['label' => 'Tahap Khusus Kustom']);
-
-        $editingContent = Content::factory()->create(['production_status' => 'creative:3']);
-        $this->actingAs($this->creativePic)
-            ->patchJson("/api/creative-desk/contents/{$editingContent->id}/production-status", [
-                'production_status' => 'creative:6',
-            ])
-            ->assertForbidden()
-            ->assertExactJson(['message' => 'Anda tidak berwenang mengubah Status Produksi ke Ready.']);
-
-        $readyContent = Content::factory()->create(['production_status' => 'creative:6']);
-        $this->actingAs($this->creativePic)
-            ->patchJson("/api/creative-desk/contents/{$readyContent->id}/production-status", [
-                'production_status' => 'creative:3',
-            ])
-            ->assertForbidden()
-            ->assertExactJson(['message' => 'Konten berstatus Ready atau Posted hanya dapat diubah oleh Marketing.']);
+        // Stage ownership reads options.semantic, not the label.
+        Option::where('id', 'creative:3')->update(['label' => 'Tahap Khusus Kustom']);
+        $editing = Content::factory()->create(['production_status' => 'creative:3', 'pic_account_id' => $this->creativePic->id]);
+        $this->patchStatus($this->creativePic, $editing, 'creative:4')->assertOk();
     }
 
-    public function test_ops_division_named_marketing_cannot_set_ready_status(): void
+    public function test_division_code_decides_authority_not_division_name(): void
     {
-        // (a) Account in OPS division with display name 'Marketing' receives 403 when setting Ready.
-        $this->marketingDivision->update(['name' => 'Marketing Utama']);
-        $this->otherDivision->update(['name' => 'Marketing']);
-
-        $content = Content::factory()->create([
-            'production_status' => 'creative:4',
-            'production_done_at' => null,
-        ]);
-
-        $this->actingAs($this->employee)
-            ->patchJson("/api/creative-desk/contents/{$content->id}/production-status", [
-                'production_status' => 'creative:6',
-            ])
-            ->assertForbidden()
-            ->assertExactJson(['message' => 'Hanya divisi Creative atau Marketing yang dapat mengubah Status Produksi.']);
-
-        $this->assertSame('creative:4', $content->fresh()->production_status);
-        $this->assertSame(0, ContentEvent::where('content_id', $content->id)->count());
-    }
-
-    public function test_ops_division_named_creative_cannot_set_qc_status(): void
-    {
-        // (b) Account in OPS division with display name 'Creative' receives 403 when setting QC.
-        $this->creativeDivision->update(['name' => 'Creative Utama']);
-        $this->otherDivision->update(['name' => 'Creative']);
-
-        $content = Content::factory()->create(['production_status' => 'creative:3']);
-
-        $this->actingAs($this->employee)
-            ->patchJson("/api/creative-desk/contents/{$content->id}/production-status", [
-                'production_status' => 'creative:4',
-            ])
-            ->assertForbidden()
-            ->assertExactJson(['message' => 'Hanya divisi Creative atau Marketing yang dapat mengubah Status Produksi.']);
-
-        $this->assertSame('creative:3', $content->fresh()->production_status);
-        $this->assertSame(0, ContentEvent::where('content_id', $content->id)->count());
-    }
-
-    public function test_crt_division_named_marketing_remains_restricted_as_creative(): void
-    {
-        // (c) Account in CRT division with display name 'Marketing' is still treated as Creative: Ready -> 403, QC -> 200.
-        $this->marketingDivision->update(['name' => 'Marketing Utama']);
-        $this->creativeDivision->update(['name' => 'Marketing']);
-
-        $content = Content::factory()->create(['production_status' => 'creative:3']);
-
-        $this->actingAs($this->creativePic)
-            ->patchJson("/api/creative-desk/contents/{$content->id}/production-status", [
-                'production_status' => 'creative:6',
-            ])
-            ->assertForbidden()
-            ->assertExactJson(['message' => 'Anda tidak berwenang mengubah Status Produksi ke Ready.']);
-
-        $this->actingAs($this->creativePic)
-            ->patchJson("/api/creative-desk/contents/{$content->id}/production-status", [
-                'production_status' => 'creative:4',
-            ])
-            ->assertOk()
-            ->assertJsonPath('data.production_status', 'creative:4');
-    }
-
-    public function test_mkt_division_named_operasional_retains_marketing_authority(): void
-    {
-        // (d) Account in MKT division with display name 'Operasional' still has Marketing authority -> Ready 200.
         $this->marketingDivision->update(['name' => 'Operasional']);
+        $this->otherDivision->update(['name' => 'Marketing']);
+        $mkt = $this->staff('mkt.a', $this->marketingDivision);
+        $ops = $this->staff('ops.a', $this->otherDivision);
 
-        $content = Content::factory()->create(['production_status' => 'creative:4']);
+        $content = Content::factory()->create(['production_status' => 'creative:4', 'marketing_user_id' => $mkt->id]);
+        $this->patchStatus($mkt, $content, 'creative:6')->assertOk();
 
-        $this->actingAs($this->marketing)
-            ->patchJson("/api/creative-desk/contents/{$content->id}/production-status", [
-                'production_status' => 'creative:6',
-            ])
-            ->assertOk()
-            ->assertJsonPath('data.production_status', 'creative:6');
+        Content::whereKey($content->id)->update(['marketing_user_id' => $ops->id, 'production_status' => 'creative:4']);
+        $this->patchStatus($ops, $content, 'creative:6')->assertForbidden();
     }
 
     public function test_lowercase_and_whitespace_padded_division_codes_are_recognized(): void
     {
-        // (e) Padded lowercase division codes (' mkt ', ' crt ') are normalized by trim+upper.
         $this->marketingDivision->update(['code_division' => ' mkt ']);
         $this->creativeDivision->update(['code_division' => ' crt ']);
+        $mkt = $this->staff('mkt.a', $this->marketingDivision);
 
-        $qcContent = Content::factory()->create(['production_status' => 'creative:4']);
-        $this->actingAs($this->marketing)
-            ->patchJson("/api/creative-desk/contents/{$qcContent->id}/production-status", [
-                'production_status' => 'creative:6',
-            ])
-            ->assertOk()
-            ->assertJsonPath('data.production_status', 'creative:6');
+        $qc = Content::factory()->create(['production_status' => 'creative:4', 'marketing_user_id' => $mkt->id]);
+        $this->patchStatus($mkt, $qc, 'creative:6')->assertOk();
 
-        $editingContent = Content::factory()->create(['production_status' => 'creative:3']);
-        $this->actingAs($this->creativePic)
-            ->patchJson("/api/creative-desk/contents/{$editingContent->id}/production-status", [
-                'production_status' => 'creative:4',
-            ])
-            ->assertOk()
-            ->assertJsonPath('data.production_status', 'creative:4');
-
-        $this->actingAs($this->creativePic)
-            ->patchJson("/api/creative-desk/contents/{$editingContent->id}/production-status", [
-                'production_status' => 'creative:6',
-            ])
-            ->assertForbidden();
+        $editing = Content::factory()->create(['production_status' => 'creative:3', 'pic_account_id' => $this->creativePic->id]);
+        $this->patchStatus($this->creativePic, $editing, 'creative:4')->assertOk();
+        $this->patchStatus($this->creativeSupervisor, $editing, 'creative:6')->assertOk();
     }
 
     public function test_division_seeder_is_idempotent_with_creative_and_marketing_codes(): void

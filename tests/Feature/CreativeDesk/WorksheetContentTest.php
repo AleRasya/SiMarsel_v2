@@ -46,8 +46,9 @@ class WorksheetContentTest extends TestCase
         $this->creativeDivision = Division::create(['code_division' => 'CRT', 'name' => 'Creative']);
         $this->marketingDivision = Division::create(['code_division' => 'MKT', 'name' => 'Marketing']);
 
+        // Supervisor of Marketing: may create and edit every content.
         $this->user = Account::create([
-            'role_id' => $employeeRoleId,
+            'role_id' => Role::where('code_role', Role::SUPERVISOR)->value('id'),
             'division_id' => $this->marketingDivision->id,
             'fullname' => 'Nadia Marketing',
             'username' => 'nadia.mkt',
@@ -82,6 +83,7 @@ class WorksheetContentTest extends TestCase
         return [
             'pic_division_id' => $this->creativeDivision->id,
             'pic_account_id' => $this->picCreative->id,
+            'marketing_user_id' => $this->picMarketing->id,
         ];
     }
 
@@ -674,13 +676,13 @@ class WorksheetContentTest extends TestCase
         $this->assertSame(0, Content::count());
     }
 
-    public function test_store_allows_any_logged_in_account_and_still_blocks_guests(): void
+    public function test_store_is_limited_to_admin_manager_and_marketing_or_creative_supervisor(): void
     {
         $ops = Account::create([
             'role_id' => $this->user->role_id,
             'division_id' => Division::create(['code_division' => 'OPS', 'name' => 'Operasional'])->id,
-            'fullname' => 'Ops Staff',
-            'username' => 'ops.staff',
+            'fullname' => 'Ops Supervisor',
+            'username' => 'ops.spv',
             'password' => 'Secret123!',
             'is_active' => true,
         ]);
@@ -692,8 +694,29 @@ class WorksheetContentTest extends TestCase
         ];
 
         $this->postJson(self::ENDPOINT, $payload)->assertUnauthorized();
-        $this->actingAs($ops)->postJson(self::ENDPOINT, $payload)->assertCreated();
-        $this->actingAs($this->picCreative)->postJson(self::ENDPOINT, [...$payload, 'title' => 'Konten Creative'])->assertCreated();
+        $this->actingAs($ops)->postJson(self::ENDPOINT, $payload)->assertForbidden();
+        $this->actingAs($this->picCreative)->postJson(self::ENDPOINT, $payload)->assertForbidden();
+        $this->actingAs($this->picMarketing)->postJson(self::ENDPOINT, $payload)->assertForbidden();
+        $this->assertSame(0, Content::count());
+
+        $this->actingAs($this->user)->postJson(self::ENDPOINT, $payload)->assertCreated();
+    }
+
+    public function test_store_requires_an_active_marketing_account_as_pic_marketing(): void
+    {
+        $this->actingAs($this->user);
+        $payload = ['title' => 'Konten PIC Marketing', 'app' => 'app:1', 'type' => 'Carousel', ...$this->picPayload()];
+        unset($payload['marketing_user_id']);
+
+        $this->postJson(self::ENDPOINT, $payload)->assertUnprocessable()->assertJsonValidationErrors('marketing_user_id');
+        $this->postJson(self::ENDPOINT, [...$payload, 'marketing_user_id' => $this->picCreative->id])
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.marketing_user_id.0', 'PIC Marketing harus akun aktif dari divisi Marketing.');
+
+        $this->postJson(self::ENDPOINT, [...$payload, 'marketing_user_id' => $this->picMarketing->id])
+            ->assertCreated()
+            ->assertJsonPath('data.marketing_user_id', $this->picMarketing->id)
+            ->assertJsonPath('data.marketing_label', 'Raka Marketing');
     }
 
     public function test_store_defaults_production_status_by_master_semantic_leaves_status_talent_empty_and_blocks_ready_and_posted(): void

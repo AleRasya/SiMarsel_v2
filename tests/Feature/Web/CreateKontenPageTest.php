@@ -79,8 +79,8 @@ class CreateKontenPageTest extends TestCase
 
             $this->assertSame(
                 2,
-                preg_match_all('/<template\s+x-if="!item\.archived">[\s\S]*?@click="openEdit\(item\)"[\s\S]*?<\/template>/', $html),
-                'Worksheet Edit buttons on desktop and mobile must be hidden for archived content.',
+                preg_match_all('/<template\s+x-if="!item\.archived && canEditAny\(item\)">[\s\S]*?@click="openEdit\(item\)"[\s\S]*?<\/template>/', $html),
+                'Worksheet Edit buttons on desktop and mobile must be hidden for archived content and accounts without edit rights.',
             );
         }
     }

@@ -4,6 +4,7 @@ namespace App\Http\Resources;
 
 use App\Models\Content;
 use App\Models\ContentEvent;
+use App\Policies\ContentPolicy;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -21,6 +22,17 @@ class ContentWorkflowResource extends JsonResource
             'id' => $this->id,
             'title' => $this->title,
             'archived' => (bool) $this->archived,
+            'marketing_user_id' => $this->marketing_user_id,
+            'marketing_user' => $this->marketingUser !== null ? [
+                'id' => $this->marketingUser->id,
+                'fullname' => $this->marketingUser->fullname,
+                'username' => $this->marketingUser->username,
+                'is_active' => (bool) $this->marketingUser->is_active,
+            ] : null,
+            'marketing_label' => $this->marketingUser?->fullname ?? 'Belum ditugaskan',
+            'abilities' => $request->user() !== null
+                ? (new ContentPolicy)->abilities($request->user(), $this->resource)
+                : [],
             'pic_division_id' => $this->pic_division_id,
             'pic_division' => $this->picDivision !== null ? [
                 'id' => $this->picDivision->id,

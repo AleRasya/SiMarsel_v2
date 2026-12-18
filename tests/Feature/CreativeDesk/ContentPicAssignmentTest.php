@@ -55,6 +55,8 @@ class ContentPicAssignmentTest extends TestCase
         $this->financeDivision = Division::create(['code_division' => 'FIN', 'name' => 'Finance']);
 
         $this->actor = $this->createAccount('Rina Coordinator', 'rina.coord', $this->marketingDivision->id, true);
+        // PIC assignment is limited to Admin, Manager, and Supervisor.
+        $this->actor->update(['role_id' => (int) Role::where('code_role', Role::SUPERVISOR)->value('id')]);
         $this->marketingPic = $this->createAccount('Nadia Marketing', 'nadia.mkt', $this->marketingDivision->id, true);
         $this->creativePic = $this->createAccount('Dimas Creative', 'dimas.crt', $this->creativeDivision->id, true);
         $this->inactiveCreativePic = $this->createAccount('Budi Former', 'budi.former', $this->creativeDivision->id, false);
