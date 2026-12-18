@@ -646,14 +646,14 @@
                 </div>
             </section>
 
-            {{-- Judul, catatan, naskah: Admin, Manager, Supervisor, atau PIC Marketing (abilities.update); Apps dan Prioritas: abilities.manage --}}
+            {{-- Judul, catatan, naskah, footage, catatan editing, Link Hasil: PIC yang ditugaskan atau atasan (abilities.update); Apps dan Prioritas: abilities.manage --}}
             <p
                 x-show="form.mode === 'edit' && !can(editingContent, 'update')"
                 x-cloak
                 class="rounded-xl border px-3.5 py-2.5 text-xs"
                 :class="darkMode ? 'border-[#2B3746] bg-[#161E27] text-[#CBD5E1]' : 'border-[#C9D6E6] bg-[#E8EEF5] text-[#2F4766]'"
             >
-                Judul, catatan, dan naskah hanya bisa diubah oleh PIC Marketing, Admin, Manager, atau Supervisor. Apps dan prioritas hanya oleh Admin, Manager, atau Supervisor.
+                Isi konten hanya bisa diubah oleh PIC Marketing atau PIC Produksi yang ditugaskan, Admin, Manager, atau Supervisor. Apps dan prioritas hanya oleh Admin, Manager, atau Supervisor.
             </p>
             <fieldset
                 class="contents [&_:disabled]:cursor-not-allowed [&_:is(input,textarea,select,button):disabled]:opacity-60"

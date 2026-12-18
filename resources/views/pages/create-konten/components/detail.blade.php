@@ -158,7 +158,7 @@
                     </div>
 
                     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                        {{-- Tile 0: PIC Marketing (Skrip, Talent, Syuting, QC, Upload, Tayang); diubah lewat Edit Konten --}}
+                        {{-- Tile 0: PIC Marketing; diganti Admin, Manager, atau Supervisor lewat Edit Konten --}}
                         <div class="rounded-xl border border-tile-line bg-tile p-3">
                             <p class="text-[11px] text-tile-label">PIC Marketing</p>
                             <p

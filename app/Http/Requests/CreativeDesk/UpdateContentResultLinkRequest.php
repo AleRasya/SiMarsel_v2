@@ -10,7 +10,7 @@ class UpdateContentResultLinkRequest extends FormRequest
 {
     public function authorize(): Response
     {
-        return Gate::inspect('updateResultLink', $this->route('content'));
+        return Gate::inspect('update', $this->route('content'));
     }
 
     protected function prepareForValidation(): void

@@ -16,7 +16,7 @@ class UpdateWorksheetContentRequest extends FormRequest
     use ValidatesWorksheetSheet;
 
     /**
-     * Fields only Admin, Manager, and Supervisor may change; the PIC Marketing edits title, notes, and sheet.
+     * Fields only Admin, Manager, and Supervisor may change; the assigned PICs edit title, notes, and sheet.
      */
     public const MANAGER_ONLY_FIELDS = ['app', 'priority', 'created_date', 'type_no', 'production_start_date'];
 

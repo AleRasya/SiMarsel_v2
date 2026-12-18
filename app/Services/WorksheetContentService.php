@@ -462,9 +462,9 @@ class WorksheetContentService
      *
      * @param  array<string, mixed>  $data
      */
-    public function update(Content $content, array $data): Content
+    public function update(Content $content, array $data, Account $actor): Content
     {
-        return DB::transaction(function () use ($content, $data): Content {
+        return DB::transaction(function () use ($content, $data, $actor): Content {
             $locked = Content::query()->lockForUpdate()->findOrFail($content->id);
 
             if ($locked->archived) {
@@ -472,6 +472,8 @@ class WorksheetContentService
                     'content' => ['Konten sudah diarsipkan dan tidak dapat diubah.'],
                 ]);
             }
+
+            $this->workflowService->assertWorksOn($actor, $locked);
 
             $updates = array_intersect_key($data, array_flip(self::UPDATABLE_FIELDS));
 

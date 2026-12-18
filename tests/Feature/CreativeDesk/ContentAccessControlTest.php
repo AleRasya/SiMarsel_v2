@@ -7,15 +7,18 @@ use App\Models\Content;
 use App\Models\ContentEvent;
 use App\Models\Division;
 use App\Models\Role;
+use App\Services\ContentWorkflowService;
+use App\Services\WorksheetContentService;
 use Carbon\CarbonImmutable;
 use Database\Seeders\CreativeDeskOptionSeeder;
 use Database\Seeders\RoleSeeder;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 /**
  * CreativeDesk role access: every logged-in account reads; Admin, Manager, and a Marketing/Creative Supervisor
- * manage; Staff and Freelance only work their own stage; everyone else is read only.
+ * manage; the assigned PIC Marketing and PIC Produksi work on their content; everyone else is read only.
  */
 class ContentAccessControlTest extends TestCase
 {
@@ -139,58 +142,120 @@ class ContentAccessControlTest extends TestCase
         $this->assertSame($this->supervisor->id, $event->user_id);
     }
 
-    public function test_pic_marketing_edits_content_and_talent_and_pic_produksi_edits_the_result_link(): void
+    public function test_both_assigned_pics_edit_the_same_content_work_and_others_stay_read_only(): void
     {
-        $this->actingAs($this->mktPic)->patchJson($this->url(), ['title' => 'Judul baru', 'notes' => 'Catatan'])->assertOk();
-        foreach (['app' => 'app:1', 'priority' => 'priority:1', 'created_date' => '2026-12-01', 'type_no' => 99, 'production_start_date' => '2026-12-20'] as $field => $value) {
-            $this->actingAs($this->mktPic)->patchJson($this->url(), [$field => $value])->assertForbidden();
+        foreach ([$this->mktPic, $this->crtPic] as $i => $pic) {
+            $sheet = ['stages' => [[
+                'id' => 'stage-1',
+                'label' => 'Hook',
+                'script' => "Naskah {$i}",
+                'footage_mode' => 'link',
+                'footage_url' => "https://drive.google.com/file/d/footage-{$i}",
+                'editing_note' => "Catatan editing {$i}",
+            ]]];
+
+            $this->actingAs($pic)
+                ->patchJson($this->url(), ['title' => "Judul {$i}", 'notes' => "Catatan {$i}", 'sheet' => $sheet])
+                ->assertOk()
+                ->assertJsonPath('data.title', "Judul {$i}")
+                ->assertJsonPath('data.sheet.stages.0.footage_url', "https://drive.google.com/file/d/footage-{$i}")
+                ->assertJsonPath('data.sheet.stages.0.editing_note', "Catatan editing {$i}");
+            $this->actingAs($pic)->patchJson($this->url('/result-link'), ['link' => "https://drive.google.com/hasil-{$i}"])->assertOk();
+            $this->actingAs($pic)->patchJson($this->url('/talent'), ['talent_name' => 'talentName:1'])->assertOk();
+            $this->actingAs($pic)->patchJson($this->url('/talent-status'), ['talent_status' => 'talent:2'])->assertOk();
+
+            // PIC, deadline, and the planning fields stay with the managers.
+            foreach (['app' => 'app:1', 'priority' => 'priority:1', 'created_date' => '2026-12-01', 'type_no' => 99, 'production_start_date' => '2026-12-20'] as $field => $value) {
+                $this->actingAs($pic)->patchJson($this->url(), [$field => $value])->assertForbidden();
+            }
+            $this->actingAs($pic)->patchJson($this->url('/deadline'), ['upload_date' => '2026-12-28'])->assertForbidden();
         }
         $this->actingAs($this->supervisor)->patchJson($this->url(), ['priority' => 'priority:1'])->assertOk();
-        $this->actingAs($this->mktPic)->patchJson($this->url('/talent'), ['talent_name' => 'talentName:1'])->assertOk();
-        $this->actingAs($this->mktPic)->patchJson($this->url('/talent-status'), ['talent_status' => 'talent:2'])->assertOk();
-        $this->actingAs($this->mktPic)
-            ->patchJson($this->url('/result-link'), ['link' => 'https://drive.google.com/a'])
-            ->assertForbidden()
-            ->assertExactJson(['message' => 'Anda hanya memiliki akses lihat pada konten ini.']);
-
-        $this->actingAs($this->crtPic)->patchJson($this->url('/result-link'), ['link' => 'https://drive.google.com/b'])->assertOk();
-        $this->actingAs($this->crtPic)->patchJson($this->url(), ['title' => 'Judul lain'])->assertForbidden();
-        $this->actingAs($this->crtPic)->patchJson($this->url('/talent'), ['talent_name' => 'talentName:1'])->assertOk();
-        $this->actingAs($this->crtPic)->patchJson($this->url('/talent-status'), ['talent_status' => 'talent:2'])->assertOk();
 
         foreach ([$this->otherMkt, $this->freelance, $this->opsStaff] as $readOnly) {
-            $this->actingAs($readOnly)->patchJson($this->url(), ['title' => 'X'])->assertForbidden();
+            $this->actingAs($readOnly)
+                ->patchJson($this->url(), ['title' => 'X'])
+                ->assertForbidden()
+                ->assertExactJson(['message' => 'Anda hanya memiliki akses lihat pada konten ini.']);
+            $this->actingAs($readOnly)->patchJson($this->url(), ['sheet' => ['stages' => []]])->assertForbidden();
             $this->actingAs($readOnly)->patchJson($this->url('/talent-status'), ['talent_status' => null])->assertForbidden();
             $this->actingAs($readOnly)->patchJson($this->url('/result-link'), ['link' => 'https://drive.google.com/c'])->assertForbidden();
         }
 
         $fresh = $this->content->fresh();
-        $this->assertSame('Judul baru', $fresh->title);
-        $this->assertSame('https://drive.google.com/b', $fresh->link);
+        $this->assertSame('Judul 1', $fresh->title);
+        $this->assertSame('https://drive.google.com/hasil-1', $fresh->link);
         $this->assertSame('talent:2', $fresh->talent_status);
+    }
+
+    public function test_a_pic_reassigned_before_the_save_is_rejected_on_the_locked_row(): void
+    {
+        $bima = $this->account('bima', Role::EMPLOYEE, $this->marketing);
+        $workflow = app(ContentWorkflowService::class);
+        $worksheet = app(WorksheetContentService::class);
+
+        // Ayu (PIC Marketing) passed the request check on a copy read before the reassignment to Bima.
+        $stale = Content::findOrFail($this->content->id);
+        Content::whereKey($this->content->id)->update(['marketing_user_id' => $bima->id]);
+        $ayu = $this->mktPic;
+
+        $this->expectRejected(fn () => $worksheet->update($stale, ['title' => 'Judul Ayu'], $ayu));
+        $this->expectRejected(fn () => $workflow->updateTalent($stale, 'talentName:1', $ayu));
+        $this->expectRejected(fn () => $workflow->updateTalentStatus($stale, 'talent:2', $ayu));
+        $this->expectRejected(fn () => $workflow->updateResultLink($stale, 'https://drive.google.com/ayu', $ayu));
+
+        try {
+            $workflow->updateProductionStatus($stale, 'creative:2', $ayu);
+            $this->fail('A reassigned PIC must not change the status.');
+        } catch (AuthorizationException) {
+        }
+
+        // The same holds for the PIC Produksi.
+        Content::whereKey($this->content->id)->update(['pic_account_id' => $bima->id]);
+        $this->expectRejected(fn () => $workflow->updateResultLink($stale, 'https://drive.google.com/crt', $this->crtPic));
+
+        $fresh = $this->content->fresh();
+        $this->assertSame($this->content->title, $fresh->title);
+        $this->assertNull($fresh->link);
+        $this->assertNull($fresh->talent_name);
+        $this->assertSame('creative:1', $fresh->production_status);
+        $this->assertSame(0, ContentEvent::where('content_id', $this->content->id)->count());
+
+        // The new PIC saves on the same stale copy.
+        $this->assertSame('Judul Bima', $worksheet->update($stale, ['title' => 'Judul Bima'], $bima)->title);
+    }
+
+    private function expectRejected(callable $write): void
+    {
+        try {
+            $write();
+            $this->fail('A reassigned PIC must not save.');
+        } catch (AuthorizationException $e) {
+            $this->assertSame('Anda hanya memiliki akses lihat pada konten ini.', $e->getMessage());
+        }
     }
 
     public function test_abilities_follow_the_same_rules_as_the_endpoints(): void
     {
         $abilities = fn (Account $actor) => $this->actingAs($actor)->getJson($this->url())->assertOk()->json('data.abilities');
 
-        $flags = fn (bool $manage, bool $update, bool $assigned, bool $link) => [
+        $flags = fn (bool $manage, bool $assigned) => [
             'manage' => $manage,
-            'update' => $update,
+            'update' => $assigned,
             'update_talent' => $assigned,
-            'update_result_link' => $link,
+            'update_result_link' => $assigned,
             'change_production_status' => $assigned,
             'production_status_targets' => $assigned ? null : [],
         ];
 
-        // Both assigned PICs change Talent and every status, whatever the current stage.
+        // Both assigned PICs have the same work rights, whatever the current stage.
         foreach (['creative:1', 'creative:3', 'creative:6'] as $status) {
             Content::whereKey($this->content->id)->update(['production_status' => $status]);
-            $this->assertSame($flags(true, true, true, true), $abilities($this->supervisor));
-            $this->assertSame($flags(false, true, true, false), $abilities($this->mktPic));
-            $this->assertSame($flags(false, false, true, true), $abilities($this->crtPic));
-            $this->assertSame($flags(false, false, false, false), $abilities($this->otherMkt));
-            $this->assertSame($flags(false, false, false, false), $abilities($this->opsStaff));
+            $this->assertSame($flags(true, true), $abilities($this->supervisor));
+            $this->assertSame($flags(false, true), $abilities($this->mktPic));
+            $this->assertSame($flags(false, true), $abilities($this->crtPic));
+            $this->assertSame($flags(false, false), $abilities($this->otherMkt));
+            $this->assertSame($flags(false, false), $abilities($this->opsStaff));
         }
 
         $this->actingAs($this->supervisor)->getJson('/api/creative-desk/contents')->assertJsonPath('meta.can_manage', true);

@@ -65,6 +65,7 @@ class ContentWorkflowController extends Controller
         $updated = $this->workflowService->updateTalent(
             $content,
             $request->validated('talent_name'),
+            $request->user(),
         );
 
         return ContentWorkflowResource::make($updated);
@@ -110,6 +111,7 @@ class ContentWorkflowController extends Controller
         $updated = $this->workflowService->updateTalentStatus(
             $content,
             $request->validated('talent_status'),
+            $request->user(),
         );
 
         return ContentWorkflowResource::make($updated);

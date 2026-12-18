@@ -184,11 +184,12 @@ class ContentWorkflowService
         }
     }
 
-    public function updateTalent(Content $content, ?string $talentNameOptionId): Content
+    public function updateTalent(Content $content, ?string $talentNameOptionId, Account $actor): Content
     {
-        return DB::transaction(function () use ($content, $talentNameOptionId): Content {
+        return DB::transaction(function () use ($content, $talentNameOptionId, $actor): Content {
             $locked = Content::query()->lockForUpdate()->findOrFail($content->id);
             $this->assertNotArchived($locked);
+            $this->assertWorksOn($actor, $locked);
 
             if ($locked->talent_name !== $talentNameOptionId) {
                 $locked->forceFill([
@@ -205,6 +206,7 @@ class ContentWorkflowService
         return DB::transaction(function () use ($content, $link, $actor): Content {
             $locked = Content::query()->lockForUpdate()->findOrFail($content->id);
             $this->assertNotArchived($locked);
+            $this->assertWorksOn($actor, $locked);
 
             $previousLink = $locked->link;
 
@@ -359,11 +361,12 @@ class ContentWorkflowService
         });
     }
 
-    public function updateTalentStatus(Content $content, ?string $talentStatusOptionId): Content
+    public function updateTalentStatus(Content $content, ?string $talentStatusOptionId, Account $actor): Content
     {
-        return DB::transaction(function () use ($content, $talentStatusOptionId): Content {
+        return DB::transaction(function () use ($content, $talentStatusOptionId, $actor): Content {
             $locked = Content::query()->lockForUpdate()->findOrFail($content->id);
             $this->assertNotArchived($locked);
+            $this->assertWorksOn($actor, $locked);
 
             if ($locked->talent_status !== $talentStatusOptionId) {
                 $locked->forceFill([
@@ -373,6 +376,18 @@ class ContentWorkflowService
 
             return $this->loadWorkflowRelations($locked->fresh());
         });
+    }
+
+    /**
+     * Re-check the assignment on the locked row; the Form Request checked a copy read before the lock.
+     */
+    public function assertWorksOn(Account $actor, Content $locked): void
+    {
+        $authorization = $this->contentPolicy->update($actor, $locked);
+
+        if ($authorization->denied()) {
+            throw new AuthorizationException($authorization->message());
+        }
     }
 
     /**

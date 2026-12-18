@@ -87,7 +87,7 @@ class WorksheetContentController extends Controller
 
     public function update(UpdateWorksheetContentRequest $request, Content $content): WorksheetContentDetailResource
     {
-        $updated = $this->worksheetService->update($content, $request->validated());
+        $updated = $this->worksheetService->update($content, $request->validated(), $request->user());
 
         return WorksheetContentDetailResource::make($updated);
     }

@@ -12,7 +12,7 @@ class UpdateContentTalentRequest extends FormRequest
 {
     public function authorize(): Response
     {
-        return Gate::inspect('updateTalent', $this->route('content'));
+        return Gate::inspect('update', $this->route('content'));
     }
 
     /**

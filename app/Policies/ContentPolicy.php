@@ -10,8 +10,8 @@ use Illuminate\Auth\Access\Response;
 /**
  * CreativeDesk access. Every logged-in account may read. Admin, Manager, and a Supervisor of Marketing or Creative
  * manage every content and the CreativeDesk targets. Staff and Freelance work only on content they are assigned to,
- * as PIC Marketing (marketing_user_id) or PIC Produksi (pic_account_id): both change Talent and every Status Produksi,
- * the PIC Marketing edits the content, the PIC Produksi the result link. Everyone else is read only.
+ * as PIC Marketing (marketing_user_id) or PIC Produksi (pic_account_id): both edit the content work (title, notes,
+ * sheet, footage, editing notes, result link), Talent, and every Status Produksi. Everyone else is read only.
  */
 class ContentPolicy
 {
@@ -29,31 +29,12 @@ class ContentPolicy
     }
 
     /**
-     * Title, Apps, notes, priority, sheet (script): managers or the PIC Marketing.
+     * Content work (Edit Konten fields, Talent, Talent status, result link): managers or either assigned PIC. The
+     * services check it again on the locked row, so a PIC reassigned meanwhile is rejected.
      */
     public function update(Account $actor, Content $content): Response
     {
-        return $this->managesEverything($actor) || $this->isMarketingPic($actor, $content)
-            ? Response::allow()
-            : Response::deny(self::READ_ONLY_MESSAGE);
-    }
-
-    /**
-     * Talent name and Talent status: managers or either assigned PIC.
-     */
-    public function updateTalent(Account $actor, Content $content): Response
-    {
         return $this->worksOn($actor, $content)
-            ? Response::allow()
-            : Response::deny(self::READ_ONLY_MESSAGE);
-    }
-
-    /**
-     * The edit result link belongs to the PIC Produksi (Editing and Revision).
-     */
-    public function updateResultLink(Account $actor, Content $content): Response
-    {
-        return $this->managesEverything($actor) || $this->isProductionPic($actor, $content)
             ? Response::allow()
             : Response::deny(self::READ_ONLY_MESSAGE);
     }
@@ -77,15 +58,15 @@ class ContentPolicy
      */
     public function abilities(Account $actor, Content $content): array
     {
-        $changesStatus = $this->changeProductionStatus($actor, $content)->allowed();
+        $works = $this->worksOn($actor, $content);
 
         return [
             'manage' => $this->managesEverything($actor),
-            'update' => $this->update($actor, $content)->allowed(),
-            'update_talent' => $this->updateTalent($actor, $content)->allowed(),
-            'update_result_link' => $this->updateResultLink($actor, $content)->allowed(),
-            'change_production_status' => $changesStatus,
-            'production_status_targets' => $changesStatus ? null : [],
+            'update' => $works,
+            'update_talent' => $works,
+            'update_result_link' => $works,
+            'change_production_status' => $works,
+            'production_status_targets' => $works ? null : [],
         ];
     }
 

@@ -8,15 +8,15 @@ Seluruh endpoint berada di bawah grup `creative-desk` dan middleware `auth` exis
 
 Memakai role akun yang sudah ada (`roles.code_role`) dan divisi akun (`code_division`), tanpa tabel role baru. Aturan ada di `App\Policies\ContentPolicy` dan ditegakkan di Form Request tiap endpoint tulis (`403` bila ditolak, `401` untuk guest).
 
-| Aktor | Baca (Worksheet, Detail, Dashboard) | Create, PIC, PIC Marketing, Deadline, Apps, prioritas, tanggal buat, nomor konten, tanggal mulai produksi, Target | Edit judul, catatan, naskah | Talent | Link Hasil | Status Produksi |
-|---|---|---|---|---|---|---|
-| Admin, Manager (divisi apa pun), Supervisor Marketing/Creative | Ya | Ya | Ya | Ya | Ya | Semua status |
-| PIC Marketing (`contents.marketing_user_id`) | Ya | Tidak | Ya | Ya | Tidak | Semua status |
-| PIC Produksi (`contents.pic_account_id`, Marketing atau Creative) | Ya | Tidak | Tidak | Ya | Ya | Semua status |
-| Akun lain (Staff/Freelance tanpa penugasan, divisi lain) | Ya | Tidak | Tidak | Tidak | Tidak | Tidak |
+| Aktor | Baca (Worksheet, Detail, Dashboard) | Create, PIC, PIC Marketing, Deadline, Apps, prioritas, tanggal buat, nomor konten, tanggal mulai produksi, Target | Isi konten (judul, catatan, naskah, Link Footage, Catatan Editing), Link Hasil, Talent | Status Produksi |
+|---|---|---|---|---|
+| Admin, Manager (divisi apa pun), Supervisor Marketing/Creative | Ya | Ya | Ya | Semua status |
+| PIC Marketing (`contents.marketing_user_id`) atau PIC Produksi (`contents.pic_account_id`, Marketing atau Creative) | Ya | Tidak | Ya | Semua status |
+| Akun lain (Staff/Freelance tanpa penugasan, divisi lain) | Ya | Tidak | Tidak | Tidak |
 
 - PIC hanya dihitung bila akunnya berada di divisi Marketing (PIC Marketing) atau Marketing/Creative (PIC Produksi).
-- Konten lama dengan `marketing_user_id` kosong tampil `"Belum ditugaskan"`. Sampai PIC Marketing ditetapkan lewat `PATCH /marketing-pic`, judul, catatan, dan naskah hanya bisa diubah Admin, Manager, atau Supervisor; Talent dan Status Produksi juga bisa diubah PIC Produksi.
+- Konten lama dengan `marketing_user_id` kosong tampil `"Belum ditugaskan"`. Sampai PIC Marketing ditetapkan lewat `PATCH /marketing-pic`, konten itu dikerjakan oleh PIC Produksi-nya atau Admin, Manager, dan Supervisor.
+- Izin berbasis penugasan dicek dua kali: di Form Request, lalu lagi di service setelah `lockForUpdate()` (`ContentWorkflowService::assertWorksOn()`), pada `PATCH /contents/{content}`, `/talent`, `/talent-status`, `/result-link`, dan `/production-status`. Jika penugasan berpindah sebelum perubahan tersimpan, PIC lama ditolak `403` (`"Anda hanya memiliki akses lihat pada konten ini."`) tanpa mengubah data maupun menambah event.
 - Setiap konten di response list, detail, dan workflow membawa `abilities` untuk akun login: `manage`, `update`, `update_talent`, `update_result_link`, `change_production_status`, dan `production_status_targets` (`null` = semua status, `[]` = tidak ada). `GET /contents` dan `/summary` juga mengirim `meta.can_manage`. Frontend memakai nilai ini untuk menampilkan tombol; backend tetap menolak tindakan di luar hak.
 - `GET /contents` dan `/summary` menerima `scope=my_tasks` untuk konten tempat akun login menjadi PIC Marketing atau PIC Produksi (`scope=all` atau tanpa `scope` = semua konten).
 
