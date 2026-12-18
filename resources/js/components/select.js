@@ -22,10 +22,19 @@ export function placeList(button, list, viewport) {
     };
 }
 
-function accessibleName(select) {
-    const label = select.id ? document.querySelector(`label[for="${CSS.escape(select.id)}"]`) : null;
+/** Teks label tanpa isi kontrolnya (opsi, tombol pengganti, ikon). */
+function labelText(element) {
+    const copy = element.cloneNode(true);
+    copy.querySelectorAll('select, .ck-select-button, .ck-select-list, svg, [aria-hidden="true"]').forEach((node) => node.remove());
 
-    return select.getAttribute('aria-label') || label?.textContent.trim() || select.closest('label')?.firstChild?.textContent.trim() || select.title || 'Pilihan';
+    return copy.textContent.replace(/\s+/g, ' ').trim();
+}
+
+export function accessibleName(select, root = document) {
+    const labelledBy = (select.getAttribute('aria-labelledby') ?? '').split(/\s+/).map((id) => id && root.getElementById(id)).filter(Boolean);
+    const join = (elements) => [...elements].map(labelText).filter(Boolean).join(' ');
+
+    return join(labelledBy) || select.getAttribute('aria-label') || join(select.labels ?? []) || select.title || 'Pilihan';
 }
 
 export function enhanceSelect(select) {
