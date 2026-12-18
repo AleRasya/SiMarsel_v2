@@ -53,7 +53,7 @@ Respons JSON seperti endpoint lain:
 
 ## `GET /api/performance/export/dashboard` (Ekspor Laporan Dashboard, FIX-14)
 
-Satu file Excel (`laporan_dashboard_{date_from}_{date_to}.xlsx`) berisi sembilan sheet, diurutkan sesuai tiket. Angkanya dibaca dari dataset komponen yang dipakai layar, dengan filter, cutoff, pengelompokan, dan pilihan hari yang sama (`App\Services\DashboardReportService`). Endpoint `/api/performance/export` lama tidak berubah.
+Satu file Excel (`laporan_dashboard_{date_from}_{date_to}.xlsx`) berisi sembilan sheet, diurutkan sesuai tiket. Dipicu dari tombol **Export Data** di dalam kotak filter Dashboard. Angkanya dibaca dari dataset komponen yang dipakai layar, dengan filter, cutoff, pengelompokan, dan pilihan hari yang sama (`App\Services\DashboardReportService`). Endpoint `/api/performance/export` lama tidak berubah.
 
 | Parameter | Wajib | Nilai |
 |---|---|---|
