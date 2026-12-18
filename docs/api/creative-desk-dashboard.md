@@ -20,9 +20,9 @@ Kontrak ini menjadi dasar bersama bagi endpoint fitur Dashboard berikutnya (`SAV
 
 | Dimensi | Sumber Tabel | Identifier yang Dikirim ke Filter | Catatan |
 |---|---|---|---|
-| Apps | `options` (`key = 'app'`) | `options.id` (contoh: `app:1`) | Terpisah dari tabel `platforms` SiMarsel. |
+| Apps | `options` (`key = 'app'`) | `options.id` (contoh: `app:1`) | Terpisah dari tabel `platforms` SiMarsel. Peka huruf besar/kecil (mis. `APP:1` atau label tampilan `JadiASN` ditolak `422`). |
 | Tipe Konten | Domain `contents.type` | `Video`, `Carousel`, `Singlepost` | Peka huruf besar/kecil. |
-| Status Produksi | `options` (`key = 'creative'`) | `options.id` (contoh: `creative:1`) | Memetakan `contents.production_status`. Label UI: `Status Produksi`. |
+| Status Produksi | `options` (`key = 'creative'`) | `options.id` (contoh: `creative:1`) | Memetakan `contents.production_status`. Label UI: `Status Produksi`. Peka huruf besar/kecil (mis. `CREATIVE:7` atau label tampilan `Posted` ditolak `422`). |
 | Divisi | `divisions` | `divisions.id` (integer) | Bisa kosong (`[]`) jika master divisi belum diisi. |
 | PIC Produksi | `accounts` | `accounts.id` (integer) | Langsung merujuk ke `accounts.id`. Akun nonaktif berhistori `contents.pic_account_id` tetap disertakan. |
 

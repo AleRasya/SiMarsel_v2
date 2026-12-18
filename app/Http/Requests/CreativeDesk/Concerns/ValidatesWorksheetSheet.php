@@ -2,7 +2,9 @@
 
 namespace App\Http\Requests\CreativeDesk\Concerns;
 
+use App\Models\Content;
 use App\Models\Option;
+use Illuminate\Support\Facades\Validator as ValidatorFacade;
 use Illuminate\Validation\Validator;
 
 trait ValidatesWorksheetSheet
@@ -147,5 +149,98 @@ trait ValidatesWorksheetSheet
         if (! $exists) {
             $validator->errors()->add($field, "{$label} tidak valid; pilih opsi aktif yang tersedia.");
         }
+    }
+
+    /**
+     * Enforce http(s):// on Video stage footage_url, preserving unmodified legacy non-dangerous links on updates.
+     */
+    protected function validateStageFootageUrls(Validator $validator, ?Content $existingContent = null): void
+    {
+        $stages = $this->input('sheet.stages');
+
+        if (! is_array($stages)) {
+            return;
+        }
+
+        [$legacyById, $legacyByIndex] = $this->existingStageFootageUrls($existingContent);
+
+        foreach ($stages as $index => $stage) {
+            $field = "sheet.stages.{$index}.footage_url";
+
+            if (! is_array($stage) || $validator->errors()->has($field)) {
+                continue;
+            }
+
+            $rawUrl = $stage['footage_url'] ?? null;
+
+            if (! is_string($rawUrl)) {
+                continue;
+            }
+
+            $url = trim($rawUrl);
+
+            if ($url === '') {
+                continue;
+            }
+
+            if (ValidatorFacade::make(['url' => $url], ['url' => 'url:http,https'])->passes()) {
+                continue;
+            }
+
+            $stageId = is_string($stage['id'] ?? null) && $stage['id'] !== '' ? $stage['id'] : null;
+            $previousUrl = $stageId !== null ? ($legacyById[$stageId] ?? null) : ($legacyByIndex[$index] ?? null);
+
+            if ($existingContent !== null
+                && $previousUrl !== null
+                && $url === $previousUrl
+                && ! $this->hasDangerousUrlScheme($url)) {
+                continue;
+            }
+
+            $validator->errors()->add($field, 'Link footage harus berupa URL http:// atau https:// yang valid.');
+        }
+    }
+
+    /**
+     * @return array{0: array<string, string>, 1: array<int|string, string>}
+     */
+    private function existingStageFootageUrls(?Content $existingContent): array
+    {
+        $byId = [];
+        $byIndex = [];
+        $existingStages = $existingContent?->sheet['stages'] ?? null;
+
+        if (! is_array($existingStages)) {
+            return [$byId, $byIndex];
+        }
+
+        foreach ($existingStages as $index => $stage) {
+            if (! is_array($stage) || ! is_string($stage['footage_url'] ?? null)) {
+                continue;
+            }
+
+            $url = trim($stage['footage_url']);
+
+            if ($url === '') {
+                continue;
+            }
+
+            $stageId = is_string($stage['id'] ?? null) && $stage['id'] !== '' ? $stage['id'] : null;
+
+            if ($stageId !== null) {
+                $byId[$stageId] = $url;
+            } else {
+                $byIndex[$index] = $url;
+            }
+        }
+
+        return [$byId, $byIndex];
+    }
+
+    private function hasDangerousUrlScheme(string $url): bool
+    {
+        $normalized = preg_replace('/[\x00-\x20\x7f]+/', '', $url) ?? $url;
+
+        return preg_match('/^(javascript|data|vbscript):/i', $normalized) === 1;
     }
 }

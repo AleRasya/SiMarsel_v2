@@ -25,7 +25,12 @@ class DivisionCrudTest extends TestCase
 
         $this->seed(DatabaseSeeder::class);
 
-        $this->manager = Account::where('username', 'admin')->first();
+        $this->manager = Account::create([
+            'role_id' => Role::where('code_role', Role::MANAGER)->value('id'),
+            'fullname' => 'Existing Manager',
+            'username' => 'manager',
+            'password' => 'Manager123!',
+        ]);
         $this->employee = Account::create([
             'role_id' => Role::where('code_role', Role::EMPLOYEE)->value('id'),
             'fullname' => 'Existing Employee',

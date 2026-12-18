@@ -825,6 +825,25 @@ class CreativeDeskDashboardFilterTest extends TestCase
         $repository->kpisQuery($filter, dateColumn: 'invalid_column');
     }
 
+    public function test_dashboard_filter_rejects_case_variants_and_display_labels_for_option_ids(): void
+    {
+        $this->actingAs($this->admin);
+
+        foreach (['APP:1', 'App:1', 'JadiASN', 'creative:1'] as $invalidApp) {
+            $this->getJson(self::TEST_FILTER_ROUTE.'?apps[]='.urlencode($invalidApp))
+                ->assertUnprocessable()
+                ->assertJsonValidationErrors(['apps.0' => 'Apps tidak ditemukan.']);
+        }
+
+        foreach (['CREATIVE:7', 'Creative:7', 'Posted', 'Script', 'app:1'] as $invalidStatus) {
+            $this->getJson(self::TEST_FILTER_ROUTE.'?statuses[]='.urlencode($invalidStatus))
+                ->assertUnprocessable()
+                ->assertJsonValidationErrors(['statuses.0' => 'Status Produksi tidak ditemukan.']);
+        }
+
+        $this->getJson(self::TEST_FILTER_ROUTE.'?apps[]=app:1&statuses[]=creative:7')->assertOk();
+    }
+
     /**
      * @param  array<string, mixed>  $overrides
      */

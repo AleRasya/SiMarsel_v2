@@ -11,11 +11,17 @@ use Illuminate\Validation\Rules\Password;
 class StoreAccountRequest extends FormRequest
 {
     /**
-     * Authorization is handled by AccountPolicy on the route.
+     * Route policy checks general account access; this checks whether the actor may assign the requested role.
      */
     public function authorize(): bool
     {
-        return true;
+        $roleId = $this->input('role_id');
+
+        if (filter_var($roleId, FILTER_VALIDATE_INT) === false) {
+            return true;
+        }
+
+        return $this->user()?->can('assignRole', [Account::class, (int) $roleId]) ?? false;
     }
 
     /**

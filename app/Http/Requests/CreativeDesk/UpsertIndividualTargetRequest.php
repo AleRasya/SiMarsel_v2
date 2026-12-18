@@ -3,6 +3,7 @@
 namespace App\Http\Requests\CreativeDesk;
 
 use App\Models\Content;
+use App\Rules\ExactOptionExists;
 use App\Support\CreativeDeskDashboardFilter;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Foundation\Http\FormRequest;
@@ -31,7 +32,7 @@ class UpsertIndividualTargetRequest extends FormRequest
                 'required',
                 'string',
                 'max:64',
-                Rule::exists('options', 'id')->where('key', CreativeDeskDashboardFilter::OPTION_KEY_APP),
+                new ExactOptionExists(CreativeDeskDashboardFilter::OPTION_KEY_APP, 'Apps target tidak ditemukan.'),
             ],
             'type' => ['bail', 'required', 'string', Rule::in(CreativeDeskDashboardFilter::CONTENT_TYPES)],
             'work_date' => ['bail', 'required', 'string', 'regex:/^\d{4}-\d{2}-\d{2}$/', 'date_format:Y-m-d'],
@@ -52,7 +53,6 @@ class UpsertIndividualTargetRequest extends FormRequest
             'kpi_type.required' => 'Jenis KPI wajib dipilih.',
             'kpi_type.in' => 'Jenis KPI harus marketing atau creative.',
             'app.required' => 'Apps target wajib dipilih.',
-            'app.exists' => 'Apps target tidak ditemukan.',
             'type.required' => 'Tipe konten target wajib dipilih.',
             'type.in' => 'Tipe konten target tidak valid.',
             'work_date.required' => 'Tanggal slot target (work_date) wajib diisi.',

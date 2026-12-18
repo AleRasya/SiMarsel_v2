@@ -507,4 +507,64 @@ class PromoPageTest extends TestCase
                 ->assertSee('aria-current="page"', false);
         }
     }
+
+    public function test_freelance_sees_read_only_promo_page_without_management_buttons_or_modals(): void
+    {
+        $freelance = Account::create([
+            'role_id' => Role::where('code_role', Role::FREELANCE)->value('id'),
+            'fullname' => 'Freelance Promo',
+            'username' => 'freelance.promo',
+            'password' => 'Freelance123!',
+        ]);
+
+        foreach ([route('promo.index'), route('promo.index', ['tab' => 'promo-codes', 'code' => 'X', 'platform_id' => 1])] as $url) {
+            $this->actingAs($freelance)
+                ->get($url)
+                ->assertOk()
+                ->assertSee('Manajemen Promo')
+                ->assertSee('Kode transaksi belum terdaftar')
+                ->assertSee('Ada kode pada transaksi yang belum terdaftar pada sistem.')
+                ->assertDontSee('Tambah kode promo')
+                ->assertDontSee('Input massal')
+                ->assertDontSee('Tambah Kode Promo Pertama')
+                ->assertDontSee('Tambah Funnel')
+                ->assertDontSee('Tambah Source')
+                ->assertDontSee('Tambah Funnel Pertama')
+                ->assertDontSee('Tambah Source Pertama')
+                ->assertDontSee('>Ubah</button>', false)
+                ->assertDontSee('>Hapus</button>', false)
+                ->assertDontSee('>Aksi</th>', false)
+                ->assertDontSee('@click="register(item)"', false)
+                ->assertDontSee('Silakan daftarkan kode tersebut agar dapat dianalisis.')
+                ->assertDontSee('Daftarkan kode sesuai platform asal transaksi.')
+                ->assertDontSee('id="promo-code-form-title"', false)
+                ->assertDontSee('id="promo-bulk-title"', false)
+                ->assertDontSee('id="funnel-form-title"', false)
+                ->assertDontSee('id="source-form-title"', false);
+        }
+    }
+
+    public function test_admin_manager_supervisor_and_employee_see_promo_management_buttons(): void
+    {
+        foreach ([Role::ADMIN, Role::MANAGER, Role::SUPERVISOR, Role::EMPLOYEE] as $roleCode) {
+            $actor = Account::create([
+                'role_id' => Role::where('code_role', $roleCode)->value('id'),
+                'fullname' => "Promo {$roleCode}",
+                'username' => 'page.'.strtolower($roleCode),
+                'password' => 'Secret123!',
+            ]);
+
+            $this->actingAs($actor)
+                ->get(route('promo.index'))
+                ->assertOk()
+                ->assertSee('Tambah kode promo')
+                ->assertSee('Input massal')
+                ->assertSee('Tambah Funnel')
+                ->assertSee('Tambah Source')
+                ->assertSee('>Aksi</th>', false)
+                ->assertSee('@click="register(item)"', false)
+                ->assertSee('Silakan daftarkan kode tersebut agar dapat dianalisis.')
+                ->assertSee('Daftarkan kode sesuai platform asal transaksi.');
+        }
+    }
 }

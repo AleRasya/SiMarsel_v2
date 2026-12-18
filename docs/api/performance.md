@@ -2,7 +2,7 @@
 
 Menyediakan total KPI performa untuk periode dan platform yang dipilih, beserta perbandingannya dengan periode sebelumnya. Semua rumus dihitung di backend, sehingga frontend cukup menampilkan nilainya.
 
-Wajib login. Semua role (Manager dan Employee) boleh mengakses. Aturan header dan kode error umum ada di [authentication.md](authentication.md).
+Wajib login. Semua role boleh mengakses. Aturan header dan kode error umum ada di [authentication.md](authentication.md).
 
 ## `GET /api/performance/summary`
 
@@ -318,7 +318,7 @@ Selain validasi [filter Ringkasan Performa](performance-filter.md#422-validasi-g
 
 ## `GET /api/performance/trend/sales`
 
-Dataset grafik gabungan Omzet dan Transaksi (FIX-06). Satu titik berisi sisi aktif dan sisi pembanding, masing-masing dengan waktu aslinya. Wajib login, dan semua role boleh mengakses. Ekspor Laporan Dashboard memakai dataset dan `granularity` yang sama.
+Dataset grafik gabungan Omzet dan Transaksi (FIX-06). Satu titik berisi sisi aktif dan sisi pembanding, masing-masing dengan waktu aslinya. Wajib login, dan semua role boleh mengakses. Ekspor Laporan Dashboard (tombol **Export Data** di dalam kotak filter Dashboard) memakai dataset dan `granularity` yang sama.
 
 ### Query parameter
 

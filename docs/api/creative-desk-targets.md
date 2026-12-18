@@ -38,7 +38,7 @@ Menyimpan target bersama per slot `(app, type, date)` ke `calendar_plans` sekali
 }
 ```
 
-- `app`: wajib, string, harus ada di tabel `options` dengan `key = 'app'`.
+- `app`: wajib, string, ID persis di tabel `options` dengan `key = 'app'` (peka huruf besar/kecil, mis. `app:1`; varian kapital seperti `APP:1` atau label tampilan seperti `JadiASN` ditolak `422`).
 - `type`: wajib, string, salah satu dari `CreativeDeskDashboardFilter::CONTENT_TYPES` (`Video`, `Carousel`, `Singlepost`).
 - `date`: wajib, string, format `YYYY-MM-DD`.
 - `amount`: wajib, integer `>= 0`.
@@ -114,7 +114,7 @@ Menyimpan atau memperbarui target KPI individu staff pada tabel `kpis` menggunak
 
 - `account_id`: wajib, integer `>= 1`, harus ada di tabel `accounts`.
 - `kpi_type`: wajib, string, salah satu dari `marketing` atau `creative`.
-- `app`: wajib, string, harus ada di `options(key = 'app')`.
+- `app`: wajib, string, ID persis di `options(key = 'app')` (peka huruf besar/kecil, mis. `app:1`; varian kapital seperti `APP:1` atau label tampilan seperti `JadiASN` ditolak `422`).
 - `type`: wajib, string, salah satu dari `Video`, `Carousel`, `Singlepost`.
 - `work_date`: wajib, string, format `YYYY-MM-DD`. Artinya **tanggal slot target** (grain yang sama dengan `calendar_plans.date` dan `calendar_plan_divisions.date`), bukan tanggal pekerjaan aktual. Target dibandingkan dengan realisasi konten berdasarkan bulan deadline (`contents.upload_date`).
 - `upload_date` tidak diterima dari klien (diabaikan bila dikirim). Kolom `kpis.upload_date` bersifat `NOT NULL`, sehingga backend mengisinya sama dengan `work_date` agar hanya ada satu acuan periode target.

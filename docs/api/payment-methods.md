@@ -2,7 +2,7 @@
 
 Distribusi transaksi dan revenue per metode pembayaran, untuk Pie Chart dan tabel Metode Pembayaran. Filter dan rumusnya sama dengan [Ringkasan Performa](performance.md), sehingga angkanya selalu konsisten dengan kartu KPI dan grafik.
 
-Wajib login. Semua role (Manager dan Employee) boleh mengakses. Aturan header dan kode error umum ada di [authentication.md](authentication.md).
+Wajib login. Semua role boleh mengakses. Aturan header dan kode error umum ada di [authentication.md](authentication.md).
 
 ## `GET /api/performance/payment-methods`
 

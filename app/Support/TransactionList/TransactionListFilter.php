@@ -40,6 +40,7 @@ final class TransactionListFilter
         public readonly array $productTypes = [],
         public readonly array $promoCodes = [],
         public readonly ?string $promo = null,
+        public readonly bool $searchContact = false,
     ) {}
 
     public function filtersStatus(): bool

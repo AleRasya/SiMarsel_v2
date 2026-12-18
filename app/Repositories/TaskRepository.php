@@ -45,8 +45,8 @@ class TaskRepository
     }
 
     /**
-     * Tasks for monitoring. The "tasklist" scope is the account's own Tasklist visibility, so its numbers match
-     * the Board; the "report" scope covers every division, which every role may read but not edit.
+     * Tasks for monitoring, always scoped to what the account may see (every division for accounts with
+     * task.view_all, or only active PIC tasks for Freelance).
      *
      * The period is matched on the column named by date_basis (created_at or deadline). On the deadline basis a
      * task without a deadline falls outside any period; on the created_at basis every task has a date.
@@ -59,7 +59,7 @@ class TaskRepository
      */
     public function monitored(Account $account, string $scope, array $filters): Builder
     {
-        $query = Task::query()->when($scope === 'tasklist', fn (Builder $query) => $query->visibleTo($account));
+        $query = Task::query()->visibleTo($account);
         $column = $filters['date_basis'] === 'deadline' ? 'deadline' : 'created_at';
 
         return $this->filter($query, $filters)
@@ -170,15 +170,17 @@ class TaskRepository
     }
 
     /**
-     * Tasks of every division whose dates fall in the period, for the shared schedule. Not scoped to the
-     * account: the schedule shows other divisions' tasks, and what an item reveals is decided per item.
-     * A task with only a start date or only a deadline counts as that one day; one without either is left out.
+     * Tasks visible to the account whose dates fall in the period, for the Timeline schedule. Roles with
+     * task.view_all see every division; accounts without it (such as Freelance) only see tasks where they are
+     * an active PIC. A task with only a start date or only a deadline counts as that one day; one without
+     * either is left out.
      *
      * @return Collection<int, Task>
      */
-    public function scheduled(CarbonInterface $from, CarbonInterface $to, ?string $division): Collection
+    public function scheduled(Account $account, CarbonInterface $from, CarbonInterface $to, ?string $division): Collection
     {
         return Task::query()
+            ->visibleTo($account)
             ->with('division')
             ->whereRaw('coalesce(start_date, deadline) <= ?', [$to->copy()->endOfDay()->toDateTimeString()])
             ->whereRaw('coalesce(deadline, start_date) >= ?', [$from->copy()->startOfDay()->toDateTimeString()])

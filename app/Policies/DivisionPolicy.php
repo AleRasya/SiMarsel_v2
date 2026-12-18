@@ -28,7 +28,7 @@ class DivisionPolicy
      */
     public function create(Account $user): bool
     {
-        return $user->isManager();
+        return $user->isAdmin() || $user->isManager();
     }
 
     /**
@@ -36,7 +36,7 @@ class DivisionPolicy
      */
     public function update(Account $user, Division $division): bool
     {
-        return $user->isManager();
+        return $user->isAdmin() || $user->isManager();
     }
 
     /**
@@ -44,6 +44,6 @@ class DivisionPolicy
      */
     public function delete(Account $user, Division $division): bool
     {
-        return $user->isManager();
+        return $user->isAdmin() || $user->isManager();
     }
 }

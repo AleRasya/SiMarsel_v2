@@ -4,7 +4,7 @@ Identitas kode mengikuti platform dan kode setelah normalisasi huruf kapital ser
 
 Daftar, Single Entry, edit metadata, dan hapus kode promo untuk tab **Kode Promo** di halaman Manajemen Promo. Aturan versi dan snapshot ada di [promo-codes.md](../promo-codes.md); master Funnel, Source, dan Platform ada di [promo-master-data.md](promo-master-data.md).
 
-Wajib login. **Semua user yang login** boleh melihat, menambah, mengubah, dan menghapus kode promo. Aturan header dan kode error umum ada di [authentication.md](authentication.md).
+Wajib login. **Semua user yang login** boleh melihat daftar, detail, dan kode promo belum terdaftar. Menambah, mengubah, menghapus, dan input massal (`POST /bulk`) kode promo hanya untuk **Admin, Manager, Supervisor, dan Employee** (Freelance mendapat `403`). Aturan header dan kode error umum ada di [authentication.md](authentication.md).
 
 ## Objek kode promo
 
@@ -76,7 +76,7 @@ Menyimpan banyak kode sekaligus dari form bergaya spreadsheet. Setiap baris diva
 | Kode sama dua kali dalam satu kiriman | Baris pertama disimpan; baris berikutnya gagal dengan `Duplikat dengan baris 1.` |
 | Baris kosong | Baris yang semua kolomnya kosong (sisa baris form) **diabaikan** dan tidak dihitung |
 | Kode yang berhasil | Langsung punya versi metadata awal, dan transaksi lama yang belum terpetakan ikut dihubungkan (sama seperti Single Entry) |
-| Batas | 1 sampai 500 baris per kiriman |
+| Batas | 1 sampai 500 baris per kiriman; dibatasi **5 permintaan per menit per akun** (kelebihan mengembalikan `429` + header `Retry-After`) |
 
 **200 OK**, selalu, walaupun ada baris yang gagal:
 
@@ -184,3 +184,4 @@ Kode yang **sudah terdaftar tapi belum pernah dipakai tidak muncul** di alert; k
 | 422 | `per_page` di luar 1-100 | `Jumlah per halaman harus di antara 1 dan 100.` |
 | 409 | Ubah kode/platform yang sudah dipakai | `Kode promo dan platform tidak dapat diubah karena kode ini sudah digunakan oleh 12 transaksi. Funnel dan source tetap bisa diubah; buat kode promo baru jika kodenya berbeda.` |
 | 409 | Hapus kode yang sudah dipakai | `Kode promo tidak dapat dihapus karena sudah digunakan oleh 12 transaksi.` |
+| 429 | `POST /api/promo-codes/bulk` melebihi 5 permintaan/menit per akun | `Terlalu banyak permintaan. Coba lagi dalam N detik.` (header `Retry-After`) |

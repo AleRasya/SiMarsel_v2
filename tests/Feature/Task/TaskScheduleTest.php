@@ -79,6 +79,57 @@ class TaskScheduleTest extends TestCase
         $this->actingAs($this->staff)->getJson("/api/tasks/{$this->financeTask->id}")->assertOk()->assertJsonPath('data.can_edit', false);
     }
 
+    public function test_supervisor_sees_all_divisions_while_freelance_only_sees_active_pic_tasks_and_agendas(): void
+    {
+        $supervisor = $this->account(Role::SUPERVISOR, 'fin.spv', $this->finance);
+        $freelance = $this->account(Role::FREELANCE, 'mkt.frl', $this->marketing);
+        $freelanceTask = $this->task('Task Freelance', $this->marketing, $freelance, '2026-10-14', '2026-10-16');
+
+        $sharedEvent = CalendarEvent::factory()->create(['start_at' => '2026-10-14', 'end_at' => null, 'division_id' => null]);
+        $marketingEvent = CalendarEvent::factory()->internalTo($this->marketing)->create(['start_at' => '2026-10-15', 'end_at' => null]);
+        $financeEvent = CalendarEvent::factory()->internalTo($this->finance)->create(['start_at' => '2026-10-15', 'end_at' => null]);
+
+        $this->assertSame(
+            [$this->financeTask->id, $this->staffTask->id, $freelanceTask->id],
+            collect($this->schedule($supervisor)->assertOk()->json('data'))->where('type', 'task')->pluck('id')->values()->all(),
+        );
+
+        // Freelance sees only own active PIC task and permitted agendas (even with division filters)
+        $freelanceSchedule = $this->schedule($freelance)->assertOk()->json('data');
+        $this->assertSame(
+            [$freelanceTask->id],
+            collect($freelanceSchedule)->where('type', 'task')->pluck('id')->values()->all(),
+        );
+        $this->assertSame(
+            [true],
+            collect($freelanceSchedule)->where('type', 'task')->pluck('can_view_detail')->values()->all(),
+        );
+        $this->assertSame([$sharedEvent->id, $marketingEvent->id], $this->eventIds($freelance));
+        $this->assertNotContains($financeEvent->id, $this->eventIds($freelance));
+
+        $marketingFiltered = $this->actingAs($freelance)->getJson(self::PERIOD.'&division=MKT')->assertOk()->json('data');
+        $this->assertSame(
+            [$freelanceTask->id],
+            collect($marketingFiltered)->where('type', 'task')->pluck('id')->values()->all(),
+        );
+
+        $financeFiltered = $this->actingAs($freelance)->getJson(self::PERIOD.'&division=FIN')->assertOk()->json('data');
+        $this->assertSame(
+            [],
+            collect($financeFiltered)->where('type', 'task')->pluck('id')->values()->all(),
+        );
+        $this->assertSame([$sharedEvent->id], $this->eventIds($freelance, '&division=FIN'));
+
+        // Releasing PIC removes the task from Freelance schedule immediately while agendas remain
+        $freelanceTask->activeAssignments()
+            ->where('account_id', $freelance->id)
+            ->update(['unassigned_at' => now(), 'unassigned_by' => $this->admin->id]);
+
+        $afterRelease = $this->schedule($freelance)->assertOk()->json('data');
+        $this->assertSame([], collect($afterRelease)->where('type', 'task')->pluck('id')->values()->all());
+        $this->assertSame([$sharedEvent->id, $marketingEvent->id], $this->eventIds($freelance));
+    }
+
     public function test_an_item_carries_only_its_schedule_and_not_the_task_internals(): void
     {
         $item = $this->schedule($this->staff)->json('data.1');

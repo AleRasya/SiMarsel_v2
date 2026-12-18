@@ -55,6 +55,14 @@ Alpine.data('accountSettings', (roles = [], divisions = [], canManage = false, i
         return this.$store.session.user?.id;
     },
 
+    get isAdmin() {
+        return this.$store.session.user?.role?.code_role === 'ADM';
+    },
+
+    get assignableRoles() {
+        return this.isAdmin ? this.roles : this.roles.filter((role) => role.code_role !== 'ADM');
+    },
+
     get filteredUsers() {
         const keyword = this.search.trim().toLowerCase();
 
@@ -109,6 +117,14 @@ Alpine.data('accountSettings', (roles = [], divisions = [], canManage = false, i
         return user.id === this.currentUserId;
     },
 
+    canEdit(user) {
+        return this.canManage && (this.isAdmin || user.role?.code_role !== 'ADM');
+    },
+
+    canDelete(user) {
+        return this.canEdit(user) && !this.isSelf(user);
+    },
+
     resetFilters() {
         this.filterStatus = '';
         this.filterDivision = '';
@@ -137,6 +153,8 @@ Alpine.data('accountSettings', (roles = [], divisions = [], canManage = false, i
     },
 
     openEdit(user) {
+        if (!this.canEdit(user)) return;
+
         this.form = {
             fullname: user.fullname,
             username: user.username,
@@ -151,7 +169,7 @@ Alpine.data('accountSettings', (roles = [], divisions = [], canManage = false, i
     },
 
     openDelete(user) {
-        if (this.isSelf(user)) return;
+        if (!this.canDelete(user)) return;
 
         this.deletingUser = user;
         this.formError = '';

@@ -9,6 +9,7 @@
 - Cek kandidat memakai satu percobaan HTTP, shared rate limit, dan lock HTTP yang sama dengan sync. Tidak mengimpor downloader/transaksi. Jika gagal, token tersimpan sebelumnya dipertahankan. Token tidak ditampilkan kembali, tidak masuk respons API, dan tidak di-flash ke session.
 - Setelah cek berhasil, token diganti atomik dan disimpan encrypted dengan model existing. Penggantian bersamaan dilindungi lock.
 - Status kedaluwarsa menggunakan tanggal yang dimasukkan pengguna. Pengingat muncul dalam tiga hari terakhir; ini bukan hasil pembacaan masa berlaku dari Markaz. Monitoring tidak melakukan request ke Markaz.
+- Penggantian token (`POST /api/markaz/token`) dibatasi **5 permintaan per menit per akun** (`429` dengan header `Retry-After` bila melebihi batas; akun lain tidak terblokir).
 - Metadata cek terakhir tersimpan di shared cache 30 hari. Tidak berisi token mentah; respons tidak memuat fingerprint. Cek gagal atas token kandidat ditandai terpisah dari token tersimpan. Metadata bisa hilang jika cache dihapus.
 
 ## Manual resync

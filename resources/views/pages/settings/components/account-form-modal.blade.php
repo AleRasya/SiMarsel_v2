@@ -63,7 +63,7 @@
                             <select id="{{ $mode }}-role_id" aria-required="true" :aria-invalid="Boolean({{ $fieldErrors }}.role_id).toString()" @if ($isCreate) aria-describedby="{{ $mode }}-role_id-error"
                                 @else :aria-describedby="editingId === currentUserId ? '{{ $mode }}-role-help {{ $mode }}-role_id-error' : '{{ $mode }}-role_id-error'" @endif x-model="{{ $model }}.role_id" @change="{{ $fieldErrors }}.role_id = null" @unless ($isCreate) :disabled="editingId === currentUserId" @endunless
                                 class="{{ $selectClass }}" :class="{{ $fieldErrors }}.role_id && 'border-red-500!'">
-                                <template x-for="role in roles" :key="role.id">
+                                <template x-for="role in assignableRoles" :key="role.id">
                                     <option :value="role.id" x-text="role.name" :selected="role.id == {{ $model }}.role_id"></option>
                                 </template>
                             </select>

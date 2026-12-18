@@ -28,7 +28,10 @@ class TransactionController extends Controller
      */
     public function index(TransactionListRequest $request): JsonResponse
     {
-        $filter = $this->transactionListService->filter($request->filter(), $request->localFilters());
+        $filter = $this->transactionListService->filter($request->filter(), [
+            ...$request->localFilters(),
+            'searchContact' => $request->user()->can('viewContact', Transaction::class),
+        ]);
         $page = $this->transactionListService->paginate($filter, $request->perPage(), $request->page());
 
         return response()->json([
@@ -64,7 +67,10 @@ class TransactionController extends Controller
      */
     public function export(TransactionExportRequest $request): BinaryFileResponse
     {
-        $filter = $this->transactionListService->filter($request->filter(), $request->localFilters());
+        $filter = $this->transactionListService->filter($request->filter(), [
+            ...$request->localFilters(),
+            'searchContact' => $request->user()->can('viewContact', Transaction::class),
+        ]);
         $from = $request->filter()->from()->toDateString();
         $to = $request->filter()->to()->toDateString();
 

@@ -36,7 +36,7 @@
                 <div>
                     <h2 id="division-list-title" class="text-lg font-semibold text-ink">Daftar Divisi</h2>
                     <p class="mt-1 text-sm text-muted">
-                        {{ $canManageDivisions ? 'Kelola kode dan nama divisi, serta lihat jumlah anggotanya.' : 'Cari divisi berdasarkan kode atau nama. Hanya Manager yang dapat mengelola divisi.' }}
+                        {{ $canManageDivisions ? 'Kelola kode dan nama divisi, serta lihat jumlah anggotanya.' : 'Cari divisi berdasarkan kode atau nama. Hanya Admin dan Manager yang dapat mengelola divisi.' }}
                     </p>
                 </div>
 
