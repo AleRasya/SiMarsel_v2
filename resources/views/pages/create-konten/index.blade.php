@@ -1,7 +1,6 @@
 @extends('layouts.dashboard')
 
 @section('title', 'Create Konten')
-@section('footer_name', 'CreativeDesk - Pengelolaan Produksi Konten SiMarsel')
 
 @push('scripts')
     <script>
