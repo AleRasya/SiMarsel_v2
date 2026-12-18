@@ -82,6 +82,8 @@
 }
 
 .auth-logo {
+    position: relative;
+    top: -0.15rem; /* bawah logo sejajar garis teks nama perusahaan */
     flex: none;
     width: 4rem;
     height: auto;
