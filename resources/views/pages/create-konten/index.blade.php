@@ -69,8 +69,13 @@
             aria-describedby="ck-posted-info-desc"
         >
             <div class="w-full max-w-sm rounded-2xl border border-tile-line p-5 shadow-xl" :class="darkMode ? 'bg-[#141B23] text-[#E8EDF2]' : 'bg-white text-[#17212B]'">
-                <h3 id="ck-posted-info-title" class="text-base font-semibold">Status diubah ke Posted</h3>
-                <p id="ck-posted-info-desc" class="mt-2 text-sm leading-relaxed" :class="darkMode ? 'text-[#CBD5E1]' : 'text-[#475569]'">
+                <div class="flex items-center gap-3">
+                    <span class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary text-white">
+                        <x-icon name="check" class="size-5" aria-hidden="true" />
+                    </span>
+                    <h3 id="ck-posted-info-title" class="text-base font-semibold">Status diubah ke Posted</h3>
+                </div>
+                <p id="ck-posted-info-desc" class="mt-3 text-sm leading-relaxed" :class="darkMode ? 'text-[#CBD5E1]' : 'text-[#475569]'">
                     Tanggal tayang otomatis diisi hari ini:
                     <strong class="font-semibold" :class="darkMode ? 'text-[#E8EDF2]' : 'text-[#17212B]'" x-text="readableDate(postedInfo.date)"></strong>.
                     Jika konten tayang di tanggal lain, ubah tanggalnya di form Edit Konten.
@@ -87,7 +92,7 @@
                     <button
                         type="button"
                         @click="closePostedInfo()"
-                        class="h-9 rounded-lg bg-[#3D5A80] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#324B6B]"
+                        class="h-9 rounded-lg bg-primary px-4 text-xs font-semibold text-white transition-colors hover:bg-primary-hover"
                     >
                         Mengerti
                     </button>

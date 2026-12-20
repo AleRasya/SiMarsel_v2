@@ -21,7 +21,9 @@
     {{-- 1. Logo & tombol tutup (mobile) --}}
     <div class="relative flex shrink-0 items-center justify-between px-4 pt-6 pb-5">
         <a href="{{ route('dashboard') }}" class="flex items-center gap-3 px-2">
-            <span class="grid size-9 place-items-center rounded-lg bg-sidebar-accent text-sm font-bold text-sidebar-accent-text">SM</span>
+            <span class="grid w-11 shrink-0 place-items-center">
+                <img src="{{ asset('images/logo.svg') }}" alt="" width="44" height="31" class="h-auto w-11">
+            </span>
             <span>
                 <span class="block text-base leading-tight font-bold text-sidebar-text">SiMarsel</span>
                 <span class="block text-[9px] leading-tight font-bold tracking-wider text-sidebar-muted uppercase">PT. Cerebrum<br>Edukanesia Nusantara</span>

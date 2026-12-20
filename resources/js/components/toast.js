@@ -19,7 +19,58 @@ function getStack() {
     return stack;
 }
 
+function isFocusable(el) {
+    if (!el || !el.isConnected || el === document.body || el === document.documentElement) {
+        return false;
+    }
+    if (el.disabled || el.getAttribute?.('aria-disabled') === 'true') {
+        return false;
+    }
+    if (el.closest?.('[hidden], [aria-hidden="true"]')) {
+        return false;
+    }
+    if (typeof el.getClientRects === 'function' && el.getClientRects().length === 0) {
+        return false;
+    }
+    if (typeof window !== 'undefined' && typeof window.getComputedStyle === 'function') {
+        const style = window.getComputedStyle(el);
+        if (style.display === 'none' || style.visibility === 'hidden') {
+            return false;
+        }
+    }
+    return typeof el.focus === 'function';
+}
+
+function findFallbackFocusTarget(stack) {
+    if (typeof document.querySelectorAll !== 'function') {
+        return null;
+    }
+    const selector = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+    const candidates = document.querySelectorAll(selector);
+    for (const el of candidates) {
+        if ((!stack || !stack.contains(el)) && isFocusable(el)) {
+            return el;
+        }
+    }
+    return null;
+}
+
+function restoreFocus(preferred, stack) {
+    const target = isFocusable(preferred) ? preferred : findFallbackFocusTarget(stack);
+    if (target) {
+        try {
+            target.focus({ preventScroll: true });
+        } catch {
+            target.focus();
+        }
+    }
+}
+
 export function showToast({ title, text = '', duration = 3500, type = 'success' }) {
+    const stack = getStack();
+    const initialActive = typeof document !== 'undefined' ? document.activeElement : null;
+    let returnFocusTo = !stack.contains(initialActive) && isFocusable(initialActive) ? initialActive : null;
+
     const toast = document.createElement('div');
     toast.className = type === 'info' ? 'toast toast-info' : 'toast';
 
@@ -40,12 +91,78 @@ export function showToast({ title, text = '', duration = 3500, type = 'success' 
         body.appendChild(textEl);
     }
 
-    toast.append(icon, body);
-    getStack().appendChild(toast);
+    let timerId = null;
+    let focusInside = false;
+    let closed = false;
+    let lastInteractionKeyboard = false;
 
-    if (duration > 0) {
-        setTimeout(() => toast.remove(), duration);
-    }
+    const clearTimer = () => {
+        if (timerId !== null) {
+            clearTimeout(timerId);
+            timerId = null;
+        }
+    };
+
+    const closeToast = (shouldRestoreFocus = false) => {
+        if (closed) {
+            return;
+        }
+        closed = true;
+        clearTimer();
+        toast.remove();
+        if (shouldRestoreFocus) {
+            restoreFocus(returnFocusTo, stack);
+        }
+    };
+
+    const scheduleClose = () => {
+        clearTimer();
+        if (duration > 0 && !focusInside && !closed) {
+            timerId = setTimeout(() => closeToast(false), duration);
+        }
+    };
+
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.className = 'toast-close';
+    close.setAttribute('aria-label', 'Tutup notifikasi');
+    close.textContent = '×';
+    close.addEventListener('pointerdown', () => {
+        lastInteractionKeyboard = false;
+    });
+    close.addEventListener('mousedown', () => {
+        lastInteractionKeyboard = false;
+    });
+    close.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+            lastInteractionKeyboard = true;
+        }
+    });
+    close.addEventListener('click', (event) => {
+        const viaKeyboard = lastInteractionKeyboard || event.detail === 0;
+        lastInteractionKeyboard = false;
+        closeToast(viaKeyboard);
+    });
+
+    toast.addEventListener('focusin', (event) => {
+        focusInside = true;
+        clearTimer();
+        if (event.relatedTarget && !stack.contains(event.relatedTarget) && isFocusable(event.relatedTarget)) {
+            returnFocusTo = event.relatedTarget;
+        }
+    });
+
+    toast.addEventListener('focusout', (event) => {
+        if (event.relatedTarget && toast.contains(event.relatedTarget)) {
+            return;
+        }
+        focusInside = false;
+        scheduleClose();
+    });
+
+    toast.append(icon, body, close);
+    stack.appendChild(toast);
+    scheduleClose();
 
     return toast;
 }
