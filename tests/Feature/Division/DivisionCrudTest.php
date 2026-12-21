@@ -3,10 +3,12 @@
 namespace Tests\Feature\Division;
 
 use App\Models\Account;
+use App\Models\Content;
 use App\Models\Division;
 use App\Models\Role;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class DivisionCrudTest extends TestCase
@@ -48,7 +50,7 @@ class DivisionCrudTest extends TestCase
             ->assertSee('id="edit-division-code_division"', false)
             ->assertSee('aria-describedby="edit-division-name-help edit-division-name-error"', false)
             ->assertSee('Perbarui kode atau nama divisi. Anggota divisi tidak berubah.')
-            ->assertSee('di divisi ini akan menjadi Tanpa Divisi. Akun tetap tersimpan.')
+            ->assertSee('akun masih berada di divisi ini. Pindahkan akunnya dulu sebelum menghapus divisi.')
             ->assertSee('Ringkasan Divisi')
             ->assertSee('Keanggotaan divisi')
             ->assertSee('Identitas divisi')
@@ -249,17 +251,67 @@ class DivisionCrudTest extends TestCase
 
     // Delete
 
-    public function test_manager_can_delete_a_division_and_its_accounts_keep_existing(): void
+    public function test_manager_can_delete_an_unused_division(): void
     {
-        $this->employee->update(['division_id' => $this->division->id]);
-
         $this->actingAs($this->manager)
             ->deleteJson("/api/divisions/{$this->division->id}")
             ->assertOk()
             ->assertExactJson(['message' => 'Divisi berhasil dihapus.']);
 
         $this->assertDatabaseMissing('divisions', ['id' => $this->division->id]);
-        $this->assertDatabaseHas('accounts', ['id' => $this->employee->id, 'division_id' => null]);
+    }
+
+    public function test_division_that_is_still_referenced_is_rejected_and_data_stays(): void
+    {
+        $id = $this->division->id;
+        $this->employee->update(['division_id' => $id]);
+
+        $this->actingAs($this->manager)
+            ->deleteJson("/api/divisions/{$id}")
+            ->assertConflict()
+            ->assertJsonPath('message', 'Divisi Information Tech masih digunakan oleh 1 akun.');
+
+        $this->assertDatabaseHas('divisions', ['id' => $id]);
+        $this->assertDatabaseHas('accounts', ['id' => $this->employee->id, 'division_id' => $id]);
+    }
+
+    /** One case per column that refers to divisions.id, so a silent cascade or set-null cannot slip back in. */
+    public function test_every_kind_of_reference_blocks_the_delete(): void
+    {
+        $id = $this->division->id;
+        $this->actingAs($this->manager);
+        $now = now();
+        $event = fn (?int $division): int => DB::table('calendar_events')->insertGetId([
+            'title' => 'Agenda', 'start_at' => $now, 'end_at' => $now, 'division_id' => $division,
+            'creator_id' => $this->manager->id, 'created_at' => $now, 'updated_at' => $now,
+        ]);
+        $task = fn (int $division): int => DB::table('tasks')->insertGetId([
+            'division_id' => $division, 'creator_id' => $this->manager->id, 'title' => 'Tugas',
+            'start_date' => '2026-12-01', 'deadline' => '2026-12-02', 'created_at' => $now, 'updated_at' => $now,
+        ]);
+        $other = Division::create(['code_division' => 'FIN', 'name' => 'Finance'])->id;
+        $cases = [
+            ['rencana konten', fn () => DB::table('calendar_plan_divisions')->insert([
+                'app' => 'app:1', 'type' => 'Video', 'date' => '2026-12-01', 'division_id' => $id, 'amount' => 1,
+            ])],
+            ['agenda kalender', fn () => $event($id)],
+            ['agenda kalender', fn () => DB::table('calendar_event_divisions')->insert(['calendar_event_id' => $event(null), 'division_id' => $id])],
+            ['tugas', fn () => $task($id)],
+            ['kolaborasi tugas', fn () => DB::table('task_divisions')->insert(['task_id' => $task($other), 'division_id' => $id])],
+            ['konten', fn () => Content::factory()->create(['pic_account_id' => $this->manager->id, 'pic_division_id' => $id])],
+        ];
+
+        foreach ($cases as [$label, $create]) {
+            DB::beginTransaction();
+            $create();
+
+            $this->deleteJson("/api/divisions/{$id}")
+                ->assertConflict()
+                ->assertJsonPath('message', "Divisi Information Tech masih digunakan oleh 1 {$label}.");
+            DB::rollBack();
+        }
+
+        $this->assertDatabaseHas('divisions', ['id' => $id]);
     }
 
     // Not found
