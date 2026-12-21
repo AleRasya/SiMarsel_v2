@@ -51,12 +51,12 @@ class Transaction extends Model
     public const REPORT_STATUS_EXPRESSION = 'COALESCE(transactions.effective_status, transactions.source_status)';
 
     /**
-     * Omzet of one row, as in Ringkasan Sales: net_nominal of a buyer row; coupon claims and group members add 0.
-     * Sum it over Success rows with a paid date.
+     * Omzet of one row: net_nominal of a buyer row, or nominal for an older row without net_nominal;
+     * coupon claims and group members add 0. Sum it over Success rows with a paid date.
      */
     public const REVENUE_EXPRESSION = 'CASE WHEN transactions.is_claim_coupon = 1'
         .' OR (transactions.markaz_ref_id IS NOT NULL AND transactions.markaz_ref_id <> transactions.markaz_transaction_id)'
-        .' THEN 0 ELSE COALESCE(transactions.net_nominal, 0) END';
+        .' THEN 0 ELSE COALESCE(transactions.net_nominal, transactions.nominal) END';
 
     public const TYPE_FIRST = 'Perdana';
 

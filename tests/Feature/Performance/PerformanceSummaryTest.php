@@ -237,4 +237,18 @@ class PerformanceSummaryTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.kpis.unique_users.value', 3);
     }
+
+    public function test_omzet_uses_the_nominal_while_the_net_nominal_is_empty(): void
+    {
+        // An older Success row without net_nominal counts its nominal; a coupon claim still adds 0.
+        Transaction::factory()->for($this->platformA)->create(['paid_date' => '2026-09-10', 'nominal' => 100000, 'net_nominal' => null]);
+        Transaction::factory()->for($this->platformA)->create(['paid_date' => '2026-09-10', 'nominal' => 50000, 'net_nominal' => null, 'is_claim_coupon' => true]);
+
+        $range = 'date_from=2026-09-10&date_to=2026-09-10';
+        $this->actingAs($this->manager);
+
+        $this->assertEquals(100000, $this->getJson(self::URL.'?'.$range)->json('data.kpis.total_revenue.value'));
+        $this->assertEquals(100000, $this->getJson('/api/performance/payment-methods?'.$range)->json('data.totals.revenue'));
+        $this->assertEquals(100000, array_sum($this->getJson('/api/performance/trend?metric=revenue&period=daily&'.$range)->json('data.datasets.0.data')));
+    }
 }
