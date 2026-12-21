@@ -128,7 +128,7 @@ class TransactionListService
 
     /**
      * NET_NOMINAL_EXPRESSION of a buyer row that counts as a payment: a Success with a valid paid date that is not a
-     * claim. It is counted in Omzet on its Tanggal Dibayar. Null (shown as — and an empty export cell) otherwise.
+     * claim. It is counted in Omzet on its Tanggal Dibayar. Null (shown as a dash and an empty export cell) otherwise.
      */
     public function revenueContribution(Transaction $transaction): ?float
     {
