@@ -95,7 +95,6 @@
                         </select>
                         <p x-show="!can(editingContent, 'manage')" class="mt-1 text-sm font-medium" x-text="editingContent?.marketing_label ?? 'Belum ditugaskan'"></p>
                         <p x-show="formErrors.marketing_user_id" class="mt-1 text-xs text-[#DC2626]" x-text="formErrors.marketing_user_id"></p>
-                        <p class="mt-0.5 text-xs text-tile-sub">Mengelola seluruh tahapan pengerjaan</p>
                     </div>
 
                     {{-- Tile 1: Editor & Divisi --}}
@@ -895,7 +894,6 @@
                             </template>
                         </select>
                         <p x-show="formErrors.marketing_user_id" class="mt-1 text-xs text-[#DC2626]" x-text="formErrors.marketing_user_id"></p>
-                        <p x-show="!formErrors.marketing_user_id" class="mt-1 text-xs text-tile-sub">PIC Marketing dan PIC Produksi sama-sama dapat mengelola seluruh tahapan pengerjaan.</p>
                     </div>
 
                     {{-- Deadline (Animated Mini Calendar Popover matching Worksheet - Create Mode only; Edit Mode uses top Production Controls) --}}

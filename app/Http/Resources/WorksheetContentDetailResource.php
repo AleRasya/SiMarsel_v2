@@ -17,6 +17,7 @@ class WorksheetContentDetailResource extends WorksheetContentResource
 
         return [
             ...parent::toArray($request),
+            'change_history' => $workflow['change_history'],
             'assignment_history' => $workflow['assignment_history'],
             'deadline_history' => $workflow['deadline_history'],
             'production_status_history' => $workflow['production_status_history'],

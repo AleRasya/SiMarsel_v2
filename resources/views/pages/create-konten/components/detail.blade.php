@@ -172,7 +172,6 @@
                                     :class="darkMode ? 'bg-[#3A2E12] text-[#F5D58A]' : 'bg-[#FEF3C7] text-[#92400E]'"
                                 >Belum ditugaskan</span>
                             </p>
-                            <p class="mt-0.5 text-xs text-tile-sub">Mengelola seluruh tahapan pengerjaan</p>
                         </div>
 
                         {{-- Tile 1: Editor Picker & Division (Versi A) --}}
@@ -778,10 +777,10 @@
                                     </p>
                                 </template>
                                 <template x-if="!isInitialDeadlineEvent(ev)">
-                                    <p class="mt-1" :class="darkMode ? 'text-[#CBD5E1]' : 'text-[#334155]'">
-                                        <span class="tabular-nums" x-text="ev.from_value ? ev.from_value : 'Kosong'"></span>
+                                    <p class="mt-1 max-h-32 overflow-y-auto break-words" :class="darkMode ? 'text-[#CBD5E1]' : 'text-[#334155]'">
+                                        <span class="whitespace-pre-line tabular-nums" x-text="ev.from_value ? ev.from_value : 'Kosong'"></span>
                                         <span class="mx-1 opacity-60">-&gt;</span>
-                                        <span class="font-medium tabular-nums" x-text="ev.to_value ? ev.to_value : 'Kosong'"></span>
+                                        <span class="whitespace-pre-line font-medium tabular-nums" x-text="ev.to_value ? ev.to_value : 'Kosong'"></span>
                                     </p>
                                 </template>
                                 <p x-show="ev.reason" class="mt-1.5 rounded-md px-2 py-1 text-[11px]" :class="darkMode ? 'bg-[#141B23] text-[#CBD5E1]' : 'bg-white text-[#475569]'">
