@@ -39,7 +39,7 @@ const ROLE_ACCESS = {
     MGR: { label: 'Manajer', text: 'Melihat dan mengelola tugas seluruh divisi, termasuk penugasan PIC dan review.' },
     SPV: { label: 'Supervisor', text: 'Melihat tugas seluruh divisi; mengelola dan me-review tugas divisi yang dikelola.' },
     EMP: { label: 'Staff', text: 'Melihat tugas seluruh divisi; mengerjakan tugas dengan Anda sebagai PIC aktif.' },
-    FRL: { label: 'Freelance', text: 'Melihat tugas seluruh divisi; mengerjakan tugas dengan Anda sebagai PIC aktif.' },
+    FRL: { label: 'Freelance', text: 'Melihat dan mengerjakan tugas dengan Anda sebagai PIC aktif.' },
 };
 
 export const roleAccessOf = (roleCode) => ROLE_ACCESS[roleCode] ?? { label: 'Pengguna', text: 'Melihat tugas seluruh divisi.' };

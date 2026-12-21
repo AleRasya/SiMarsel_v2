@@ -40,7 +40,7 @@ php artisan migrate --seed
 | `footage` | File atau link footage yang dapat berdiri sendiri maupun terkait konten |
 | `drive_folders` | Folder Google Drive per `(app, type)` |
 | `jobs`, `failed_jobs` | Antrian (queue) Laravel untuk sinkronisasi dan backfill |
-| `cache`, `cache_locks` | Dipakai untuk pembatasan percobaan login |
+| `cache`, `cache_locks` | Dipakai untuk rate limit API (`login`, ekspor XLSX, bulk kode promo, upload evidence, ganti token Markaz) serta guard Markaz |
 | `migrations` | Catatan migration milik Laravel |
 
 ## Relasi dan aturan hapus

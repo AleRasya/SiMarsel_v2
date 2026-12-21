@@ -40,6 +40,8 @@ class DashboardWorksheetFilterConsistencyTest extends TestCase
         $this->creative = Division::create(['code_division' => Division::CODE_CREATIVE, 'name' => 'Creative']);
         $this->marketing = Division::create(['code_division' => Division::CODE_MARKETING, 'name' => 'Marketing']);
         $this->actor = $this->account('Nadia Marketing', 'nadia.mkt', $this->marketing);
+        // The tests assign PICs through PATCH /pic, which is limited to Admin, Manager, and Supervisor.
+        $this->actor->update(['role_id' => (int) Role::where('code_role', Role::SUPERVISOR)->value('id')]);
         $this->ayu = $this->account('Ayu Creative', 'ayu.crt', $this->creative);
         $this->bima = $this->account('Bima Creative', 'bima.crt', $this->creative);
         $this->citra = $this->account('Citra Marketing', 'citra.mkt', $this->marketing);

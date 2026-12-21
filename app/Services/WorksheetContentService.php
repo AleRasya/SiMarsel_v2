@@ -31,11 +31,9 @@ class WorksheetContentService
     ];
 
     /**
-     * Status Produksi semantics owned by PATCH /production-status because they set production_done_at, published_date, and KPI credit.
-     *
-     * @var list<string>
+     * Required Status Produksi semantic for newly created contents.
      */
-    private const STATUS_ENDPOINT_ONLY_SEMANTICS = ['Ready', 'Posted'];
+    private const INITIAL_PRODUCTION_STATUS_SEMANTIC = 'Script';
 
     private const TYPE_NO_ATTEMPTS = 3;
 
@@ -66,8 +64,9 @@ class WorksheetContentService
         array $deadlinePeriod = [null, null],
         ?string $picMetric = null,
         ?string $search = null,
+        ?int $assigneeId = null,
     ): LengthAwarePaginator {
-        return $this->buildFilteredQuery($filter, $deadline, $queueGroup, $deadlinePeriod, $picMetric, $search)
+        return $this->buildFilteredQuery($filter, $deadline, $queueGroup, $deadlinePeriod, $picMetric, $search, $assigneeId)
             ->withWorksheetRelations()
             ->with(['pic.division', 'picDivision'])
             ->orderByDesc('contents.created_date')
@@ -88,10 +87,11 @@ class WorksheetContentService
         array $deadlinePeriod = [null, null],
         ?string $picMetric = null,
         ?string $search = null,
+        ?int $assigneeId = null,
     ): array {
         [, $overdueTo] = $this->deadlineService->categoryRange('overdue');
 
-        $rows = $this->buildFilteredQuery($filter, $deadline, $queueGroup, $deadlinePeriod, $picMetric, $search)
+        $rows = $this->buildFilteredQuery($filter, $deadline, $queueGroup, $deadlinePeriod, $picMetric, $search, $assigneeId)
             ->toBase()
             ->leftJoin('options as production_options', function ($join): void {
                 $join->on('production_options.id', '=', 'contents.production_status')
@@ -236,6 +236,7 @@ class WorksheetContentService
         array $deadlinePeriod = [null, null],
         ?string $picMetric = null,
         ?string $search = null,
+        ?int $assigneeId = null,
     ): Builder {
         $query = Content::query()
             ->when($picMetric === null, fn (Builder $q) => $q->where('contents.archived', false));
@@ -254,6 +255,9 @@ class WorksheetContentService
         }
 
         return $query
+            ->when($assigneeId !== null, fn (Builder $q) => $q->where(fn (Builder $mine) => $mine
+                ->where('contents.marketing_user_id', $assigneeId)
+                ->orWhere('contents.pic_account_id', $assigneeId)))
             ->when($search !== null, fn (Builder $q) => $q->whereRaw(
                 "contents.title LIKE ? ESCAPE '!'",
                 ['%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $search).'%'],
@@ -405,6 +409,7 @@ class WorksheetContentService
             'production_status' => $productionStatus,
             'pic_account_id' => (int) $data['pic_account_id'],
             'pic_division_id' => (int) $data['pic_division_id'],
+            'marketing_user_id' => (int) $data['marketing_user_id'],
             'talent_status' => $data['talent_status'] ?? null,
             'priority' => $data['priority'] ?? 'priority:1',
             'notes' => array_key_exists('notes', $data) ? $data['notes'] : null,
@@ -455,9 +460,9 @@ class WorksheetContentService
      *
      * @param  array<string, mixed>  $data
      */
-    public function update(Content $content, array $data): Content
+    public function update(Content $content, array $data, Account $actor): Content
     {
-        return DB::transaction(function () use ($content, $data): Content {
+        return DB::transaction(function () use ($content, $data, $actor): Content {
             $locked = Content::query()->lockForUpdate()->findOrFail($content->id);
 
             if ($locked->archived) {
@@ -465,6 +470,8 @@ class WorksheetContentService
                     'content' => ['Konten sudah diarsipkan dan tidak dapat diubah.'],
                 ]);
             }
+
+            $this->workflowService->assertWorksOn($actor, $locked);
 
             $updates = array_intersect_key($data, array_flip(self::UPDATABLE_FIELDS));
 
@@ -481,21 +488,21 @@ class WorksheetContentService
     }
 
     /**
-     * A new content may start at any Status Produksi except Ready/Posted, which belong to the status endpoint.
+     * A new content must start at Status Produksi semantic Script.
      */
-    private function assertInitialProductionStatusAllowed(string $productionStatus): ?string
+    private function assertInitialProductionStatusAllowed(string $productionStatus): string
     {
         $semantic = Option::query()
             ->where('key', 'creative')
             ->where('id', $productionStatus)
             ->value('semantic');
 
-        if (in_array((string) $semantic, self::STATUS_ENDPOINT_ONLY_SEMANTICS, true)) {
+        if ((string) $semantic !== self::INITIAL_PRODUCTION_STATUS_SEMANTIC) {
             throw ValidationException::withMessages([
-                'production_status' => ['Konten baru tidak dapat langsung berstatus Ready atau Posted; ubah lewat PATCH /api/creative-desk/contents/{content}/production-status.'],
+                'production_status' => ['Status Produksi awal konten baru harus Script.'],
             ]);
         }
 
-        return $semantic === null ? null : (string) $semantic;
+        return (string) $semantic;
     }
 }

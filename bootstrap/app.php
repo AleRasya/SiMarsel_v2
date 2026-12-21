@@ -6,14 +6,23 @@ use App\Http\Middleware\AddSecurityHeaders;
 use App\Http\Middleware\EnsureAccountIsActive;
 use App\Http\Middleware\RejectNullBytes;
 use Illuminate\Auth\AuthenticationException;
+use Illuminate\Auth\Middleware\Authorize;
+use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
+use Illuminate\Contracts\Session\Middleware\AuthenticatesSessions;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Foundation\Http\Middleware\HandlePrecognitiveRequests;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
+use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Middleware\SubstituteBindings;
+use Illuminate\Routing\Middleware\ThrottleRequests;
+use Illuminate\Routing\Middleware\ThrottleRequestsWithRedis;
 use Illuminate\Session\Middleware\StartSession;
+use Illuminate\View\Middleware\ShareErrorsFromSession;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -33,7 +42,22 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
         $middleware->api(append: [EnsureAccountIsActive::class]);
         $middleware->web(append: [EnsureAccountIsActive::class]);
-        $middleware->append([AddSecurityHeaders::class, RejectNullBytes::class]);
+        $middleware->prepend([AddSecurityHeaders::class, RejectNullBytes::class]);
+        // Run active-account check before model binding, authorization, and throttling; run auth/policy before throttling.
+        $middleware->priority([
+            HandlePrecognitiveRequests::class,
+            EncryptCookies::class,
+            AddQueuedCookiesToResponse::class,
+            StartSession::class,
+            ShareErrorsFromSession::class,
+            AuthenticatesRequests::class,
+            AuthenticatesSessions::class,
+            EnsureAccountIsActive::class,
+            SubstituteBindings::class,
+            Authorize::class,
+            ThrottleRequests::class,
+            ThrottleRequestsWithRedis::class,
+        ]);
 
         $middleware->redirectGuestsTo(
             fn (Request $request) => $request->is('api/*') ? null : route('login'),
@@ -86,6 +110,17 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->render(function (NotFoundHttpException $e, Request $request) {
             if ($request->is('api/*')) {
                 return response()->json(['message' => 'Data tidak ditemukan.'], 404);
+            }
+        });
+
+        $exceptions->render(function (ThrottleRequestsException $e, Request $request) {
+            if ($request->is('api/*')) {
+                $headers = $e->getHeaders();
+                $retryAfter = max(1, (int) ($headers['Retry-After'] ?? $headers['retry-after'] ?? 60));
+
+                return response()
+                    ->json(['message' => "Terlalu banyak permintaan. Coba lagi dalam {$retryAfter} detik."], 429)
+                    ->withHeaders($headers);
             }
         });
     })->create();

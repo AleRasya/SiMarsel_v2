@@ -193,7 +193,6 @@ class TaskRoleCompatibilityTest extends TestCase
             'manager' => [true, true, true, true],
             'supervisor' => [true, false, false, false],
             'staff' => [true, false, false, false],
-            'freelance' => [true, false, false, false],
         ];
 
         foreach ($expected as $role => [$view, $edit, $assign, $review]) {
@@ -208,6 +207,14 @@ class TaskRoleCompatibilityTest extends TestCase
             $this->assertSame($assign, $detail->json('data.can_assign'), "{$role} assign");
             $this->assertSame($review, $financeTask->reviewableBy($this->accounts[$role]->fresh()), "{$role} review");
         }
+
+        $this->actingAs($this->accounts['freelance'])
+            ->getJson('/api/tasks?scope=all_tasks')
+            ->assertOk()
+            ->assertJsonCount(0, 'data');
+        $this->actingAs($this->accounts['freelance'])
+            ->getJson("/api/tasks/{$financeTask->id}")
+            ->assertForbidden();
 
         // The PIC may only start the work; staff and freelance accounts that are not its PIC get 403.
         $this->move($financeTask, 'freelance', 'in_progress')->assertForbidden();

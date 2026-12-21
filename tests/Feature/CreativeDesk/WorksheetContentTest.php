@@ -46,8 +46,9 @@ class WorksheetContentTest extends TestCase
         $this->creativeDivision = Division::create(['code_division' => 'CRT', 'name' => 'Creative']);
         $this->marketingDivision = Division::create(['code_division' => 'MKT', 'name' => 'Marketing']);
 
+        // Supervisor of Marketing: may create and edit every content.
         $this->user = Account::create([
-            'role_id' => $employeeRoleId,
+            'role_id' => Role::where('code_role', Role::SUPERVISOR)->value('id'),
             'division_id' => $this->marketingDivision->id,
             'fullname' => 'Nadia Marketing',
             'username' => 'nadia.mkt',
@@ -82,6 +83,7 @@ class WorksheetContentTest extends TestCase
         return [
             'pic_division_id' => $this->creativeDivision->id,
             'pic_account_id' => $this->picCreative->id,
+            'marketing_user_id' => $this->picMarketing->id,
         ];
     }
 
@@ -645,11 +647,10 @@ class WorksheetContentTest extends TestCase
             ->assertJsonPath('data.production_start_date', '2026-12-22');
         $this->assertNull(Content::find($id)->script_ready_at);
 
-        // Created already past the Script stage (Execution): script_ready_at is stamped at creation (SAV-55 rule).
-        $past = $this->postJson(self::ENDPOINT, [...$base, 'production_status' => 'creative:2'])
-            ->assertCreated()
-            ->json('data.id');
-        $this->assertNotNull(Content::find($past)->script_ready_at);
+        // Creating with a non-Script initial status (Execution) is rejected with 422; script_ready_at is stamped via PATCH /production-status.
+        $this->postJson(self::ENDPOINT, [...$base, 'production_status' => 'creative:2'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['production_status']);
 
         $this->patchJson(self::ENDPOINT."/{$id}", ['production_start_date' => '20-12-2026'])
             ->assertUnprocessable()
@@ -674,13 +675,13 @@ class WorksheetContentTest extends TestCase
         $this->assertSame(0, Content::count());
     }
 
-    public function test_store_allows_any_logged_in_account_and_still_blocks_guests(): void
+    public function test_store_is_limited_to_admin_manager_and_marketing_or_creative_supervisor(): void
     {
         $ops = Account::create([
             'role_id' => $this->user->role_id,
             'division_id' => Division::create(['code_division' => 'OPS', 'name' => 'Operasional'])->id,
-            'fullname' => 'Ops Staff',
-            'username' => 'ops.staff',
+            'fullname' => 'Ops Supervisor',
+            'username' => 'ops.spv',
             'password' => 'Secret123!',
             'is_active' => true,
         ]);
@@ -692,8 +693,29 @@ class WorksheetContentTest extends TestCase
         ];
 
         $this->postJson(self::ENDPOINT, $payload)->assertUnauthorized();
-        $this->actingAs($ops)->postJson(self::ENDPOINT, $payload)->assertCreated();
-        $this->actingAs($this->picCreative)->postJson(self::ENDPOINT, [...$payload, 'title' => 'Konten Creative'])->assertCreated();
+        $this->actingAs($ops)->postJson(self::ENDPOINT, $payload)->assertForbidden();
+        $this->actingAs($this->picCreative)->postJson(self::ENDPOINT, $payload)->assertForbidden();
+        $this->actingAs($this->picMarketing)->postJson(self::ENDPOINT, $payload)->assertForbidden();
+        $this->assertSame(0, Content::count());
+
+        $this->actingAs($this->user)->postJson(self::ENDPOINT, $payload)->assertCreated();
+    }
+
+    public function test_store_requires_an_active_marketing_account_as_pic_marketing(): void
+    {
+        $this->actingAs($this->user);
+        $payload = ['title' => 'Konten PIC Marketing', 'app' => 'app:1', 'type' => 'Carousel', ...$this->picPayload()];
+        unset($payload['marketing_user_id']);
+
+        $this->postJson(self::ENDPOINT, $payload)->assertUnprocessable()->assertJsonValidationErrors('marketing_user_id');
+        $this->postJson(self::ENDPOINT, [...$payload, 'marketing_user_id' => $this->picCreative->id])
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.marketing_user_id.0', 'PIC Marketing harus akun aktif dari divisi Marketing.');
+
+        $this->postJson(self::ENDPOINT, [...$payload, 'marketing_user_id' => $this->picMarketing->id])
+            ->assertCreated()
+            ->assertJsonPath('data.marketing_user_id', $this->picMarketing->id)
+            ->assertJsonPath('data.marketing_label', 'Raka Marketing');
     }
 
     public function test_store_defaults_production_status_by_master_semantic_leaves_status_talent_empty_and_blocks_ready_and_posted(): void
@@ -1062,5 +1084,123 @@ class WorksheetContentTest extends TestCase
         foreach ($queue as $group) {
             $this->assertCount($group['count'], $titles('queue_group='.$group['key'].'&date_from=2026-12-01&date_to=2026-12-31'), "queue {$group['key']}");
         }
+    }
+
+    public function test_store_validates_footage_url_protocol_while_update_preserves_unmodified_legacy_links(): void
+    {
+        $this->actingAs($this->user);
+
+        $createPayload = fn (?string $footageUrl, array $extraStage = []) => [
+            'title' => 'Video Footage Validasi',
+            'app' => 'app:1',
+            'type' => 'Video',
+            ...$this->picPayload(),
+            'sheet' => [
+                'concept' => 'Konsep',
+                'stages' => [
+                    [
+                        'id' => 'stage-1',
+                        'label' => 'Hook',
+                        'script' => 'Skrip hook',
+                        'footage_mode' => 'link',
+                        'footage_url' => $footageUrl,
+                        ...$extraStage,
+                    ],
+                ],
+                'caption_tiktok' => 'TikTok',
+                'caption_instagram' => 'Instagram',
+            ],
+        ];
+
+        // Invalid schemes or missing scheme are rejected on create with clear message.
+        foreach ([
+            'javascript:alert(1)',
+            'data:text/html,<script>alert(1)</script>',
+            'vbscript:msgbox(1)',
+            'ftp://files.example.com/clip.mp4',
+            'drive.google.com/abc',
+            'http:not-valid',
+        ] as $badUrl) {
+            $this->postJson(self::ENDPOINT, $createPayload($badUrl))
+                ->assertUnprocessable()
+                ->assertJsonPath('errors', fn ($errors) => ($errors['sheet.stages.0.footage_url'][0] ?? null) === 'Link footage harus berupa URL http:// atau https:// yang valid.');
+        }
+
+        // http://, https://, and null/empty succeed on create.
+        $this->postJson(self::ENDPOINT, $createPayload('http://example.com/clip.mp4'))->assertCreated();
+        $this->postJson(self::ENDPOINT, $createPayload('https://drive.google.com/file/d/ok'))->assertCreated();
+        $this->postJson(self::ENDPOINT, $createPayload(null))->assertCreated();
+
+        // Legacy row in DB with schemeless link (saved before H-11).
+        $legacy = Content::factory()->create([
+            'type' => 'Video',
+            'sheet' => [
+                'concept' => 'Lama',
+                'stages' => [
+                    ['id' => 'stage-1', 'label' => 'Hook', 'script' => 'Skrip awal', 'footage_mode' => 'link', 'footage_url' => 'drive.google.com/old-clip', 'editing_note' => ''],
+                ],
+                'caption_tiktok' => '',
+                'caption_instagram' => '',
+            ],
+        ]);
+
+        // Editing title, script, or adding another valid stage while keeping legacy footage_url unchanged succeeds.
+        $this->patchJson(self::ENDPOINT."/{$legacy->id}", [
+            'title' => 'Judul Legacy Diperbarui',
+            'sheet' => [
+                'concept' => 'Lama',
+                'stages' => [
+                    ['id' => 'stage-1', 'label' => 'Hook', 'script' => 'Skrip diubah', 'footage_mode' => 'link', 'footage_url' => 'drive.google.com/old-clip', 'editing_note' => 'Cut cepat'],
+                    ['id' => 'stage-2', 'label' => 'Body', 'script' => 'Isi baru', 'footage_mode' => 'link', 'footage_url' => 'https://drive.google.com/file/d/stage-2'],
+                ],
+            ],
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.title', 'Judul Legacy Diperbarui')
+            ->assertJsonPath('data.sheet.stages.0.footage_url', 'drive.google.com/old-clip');
+
+        // Putting the legacy link onto a brand-new stage is rejected.
+        $this->patchJson(self::ENDPOINT."/{$legacy->id}", [
+            'sheet' => [
+                'stages' => [
+                    ['id' => 'stage-1', 'label' => 'Hook', 'footage_url' => 'drive.google.com/old-clip'],
+                    ['id' => 'stage-new', 'label' => 'Body', 'footage_url' => 'drive.google.com/old-clip'],
+                ],
+            ],
+        ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['sheet.stages.1.footage_url']);
+
+        // Changing the legacy link to another invalid link or dangerous scheme is rejected.
+        foreach (['drive.google.com/baru', 'javascript:alert(1)'] as $changedInvalid) {
+            $this->patchJson(self::ENDPOINT."/{$legacy->id}", [
+                'sheet' => [
+                    'stages' => [
+                        ['id' => 'stage-1', 'label' => 'Hook', 'footage_url' => $changedInvalid],
+                    ],
+                ],
+            ])
+                ->assertUnprocessable()
+                ->assertJsonValidationErrors(['sheet.stages.0.footage_url']);
+        }
+
+        // Clearing the legacy link or replacing it with valid https:// succeeds.
+        $this->patchJson(self::ENDPOINT."/{$legacy->id}", [
+            'sheet' => [
+                'stages' => [
+                    ['id' => 'stage-1', 'label' => 'Hook', 'footage_url' => ''],
+                ],
+            ],
+        ])->assertOk();
+
+        $this->patchJson(self::ENDPOINT."/{$legacy->id}", [
+            'sheet' => [
+                'stages' => [
+                    ['id' => 'stage-1', 'label' => 'Hook', 'footage_url' => 'https://drive.google.com/file/d/replaced'],
+                ],
+            ],
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.sheet.stages.0.footage_url', 'https://drive.google.com/file/d/replaced');
     }
 }

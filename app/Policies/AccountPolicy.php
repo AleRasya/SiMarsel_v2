@@ -3,6 +3,7 @@
 namespace App\Policies;
 
 use App\Models\Account;
+use App\Models\Role;
 
 class AccountPolicy
 {
@@ -19,7 +20,25 @@ class AccountPolicy
      */
     public function create(Account $user): bool
     {
-        return $user->isManager();
+        return $user->isAdmin() || $user->isManager();
+    }
+
+    /**
+     * Determine whether the user can assign the given role id.
+     */
+    public function assignRole(Account $user, int $roleId): bool
+    {
+        if ($user->isAdmin()) {
+            return true;
+        }
+
+        if (! $user->isManager()) {
+            return false;
+        }
+
+        $adminRoleId = Role::where('code_role', Role::ADMIN)->value('id');
+
+        return $adminRoleId === null || $roleId !== (int) $adminRoleId;
     }
 
     /**
@@ -27,7 +46,7 @@ class AccountPolicy
      */
     public function update(Account $user, Account $account): bool
     {
-        return $user->isManager();
+        return $user->isAdmin() || ($user->isManager() && ! $account->isAdmin());
     }
 
     /**
@@ -35,6 +54,6 @@ class AccountPolicy
      */
     public function delete(Account $user, Account $account): bool
     {
-        return $user->isManager();
+        return $user->isAdmin() || ($user->isManager() && ! $account->isAdmin());
     }
 }

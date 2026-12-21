@@ -214,7 +214,9 @@ test('describeCreateKontenError maps 422 validation/archived, 404, 401/419, and 
 
 const { INITIAL_CONTENTS } = await import('../../resources/js/pages/create-konten/fixtures.js');
 // createKonten() loads from the backend; these tests start from the fixture rows instead.
-const seededContents = () => ({ contents: INITIAL_CONTENTS.map((item) => ({ ...structuredClone(item), is_fixture: true })) });
+// Abilities of a Supervisor of Marketing, so rows switched to backend content (is_fixture = false) stay editable.
+const FULL_ABILITIES = { manage: true, update: true, update_talent: true, update_result_link: true, change_production_status: true, production_status_targets: null };
+const seededContents = () => ({ contents: INITIAL_CONTENTS.map((item) => ({ ...structuredClone(item), is_fixture: true, abilities: FULL_ABILITIES })) });
 
 async function loadCreateKontenModule(fetchImpl) {
     const root = new URL('../../resources/js/pages/create-konten/', import.meta.url);
@@ -584,6 +586,7 @@ test('create flow resets prior History error and invalidates pending History req
     vmState.form.app = 'app:1';
     vmState.form.title = 'Konten Baru Setelah Error';
     vmState.form.editor_account_id = 7;
+    vmState.form.marketing_user_id = 8;
     await vmState.submitForm();
     await new Promise((r) => setTimeout(r, 250));
 
@@ -599,6 +602,7 @@ test('create flow resets prior History error and invalidates pending History req
     vmState.form.app = 'app:1';
     vmState.form.title = 'Konten Baru Saat Request Lama Tertunda';
     vmState.form.editor_account_id = 7;
+    vmState.form.marketing_user_id = 8;
     await vmState.submitForm();
     await new Promise((r) => setTimeout(r, 250));
 

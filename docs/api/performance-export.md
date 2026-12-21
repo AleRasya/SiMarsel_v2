@@ -2,7 +2,7 @@
 
 Mengunduh data Ringkasan Performa sesuai filter yang sedang aktif, dalam bentuk Excel. Angkanya diambil dari service yang sama dengan dashboard, jadi selalu sama dengan yang tampil di layar.
 
-Wajib login. Semua role (Manager dan Employee) boleh mengakses. Aturan header dan kode error umum ada di [authentication.md](authentication.md).
+Wajib login. Semua role boleh mengakses. Aturan header dan kode error umum ada di [authentication.md](authentication.md).
 
 ## `GET /api/performance/export`
 
@@ -40,7 +40,7 @@ File langsung diunduh dengan nama `performa_{date_from}_{date_to}.xlsx`, contohn
 - Persentase kontribusi platform yang tidak bisa dihitung (total revenue 0) ditulis `N/A`.
 - Jika filter tidak punya data, file tetap diunduh dengan semua sheet dan nilai `0`.
 
-### 422 Validasi gagal
+### 422 Validasi gagal dan 429 Rate limit
 
 Respons JSON seperti endpoint lain:
 
@@ -49,10 +49,11 @@ Respons JSON seperti endpoint lain:
 | `format` kosong | `Format wajib diisi.` |
 | `format` selain `xlsx` | `Format harus xlsx.` |
 | Filter tidak valid | Sama dengan [filter Ringkasan Performa](performance-filter.md#422-validasi-gagal) |
+| Ekspor XLSX melebihi 5 permintaan/menit per akun (berbagi kuota antar endpoint ekspor XLSX) | `429` dengan `Terlalu banyak permintaan. Coba lagi dalam N detik.` (header `Retry-After`) |
 
 ## `GET /api/performance/export/dashboard` (Ekspor Laporan Dashboard, FIX-14)
 
-Satu file Excel (`laporan_dashboard_{date_from}_{date_to}.xlsx`) berisi sembilan sheet, diurutkan sesuai tiket. Angkanya dibaca dari dataset komponen yang dipakai layar, dengan filter, cutoff, pengelompokan, dan pilihan hari yang sama (`App\Services\DashboardReportService`). Endpoint `/api/performance/export` lama tidak berubah.
+Satu file Excel (`laporan_dashboard_{date_from}_{date_to}.xlsx`) berisi sembilan sheet, diurutkan sesuai tiket. Dipicu dari tombol **Export Data** di dalam kotak filter Dashboard. Angkanya dibaca dari dataset komponen yang dipakai layar, dengan filter, cutoff, pengelompokan, dan pilihan hari yang sama (`App\Services\DashboardReportService`). Endpoint `/api/performance/export` lama tidak berubah.
 
 | Parameter | Wajib | Nilai |
 |---|---|---|

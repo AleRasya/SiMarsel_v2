@@ -4,8 +4,10 @@ namespace App\Http\Requests\CreativeDesk;
 
 use App\Http\Requests\CreativeDesk\Concerns\ValidatesWorksheetSheet;
 use App\Models\Content;
+use Illuminate\Auth\Access\Response;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
@@ -13,9 +15,16 @@ class UpdateWorksheetContentRequest extends FormRequest
 {
     use ValidatesWorksheetSheet;
 
-    public function authorize(): bool
+    /**
+     * Fields only Admin, Manager, and Supervisor may change; the assigned PICs edit title, notes, and sheet.
+     */
+    public const MANAGER_ONLY_FIELDS = ['app', 'priority', 'created_date', 'type_no', 'production_start_date'];
+
+    public function authorize(): Response
     {
-        return $this->user() !== null;
+        return $this->hasAny(self::MANAGER_ONLY_FIELDS)
+            ? Gate::inspect('manage', Content::class)
+            : Gate::inspect('update', $this->route('content'));
     }
 
     /**
@@ -85,6 +94,7 @@ class UpdateWorksheetContentRequest extends FormRequest
 
                 if ($this->exists('sheet')) {
                     $this->validateSheetKeysForType($validator, $content?->type);
+                    $this->validateStageFootageUrls($validator, $content);
                 }
             },
         ];

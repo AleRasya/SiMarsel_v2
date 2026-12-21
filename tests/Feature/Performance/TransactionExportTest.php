@@ -5,6 +5,7 @@ namespace Tests\Feature\Performance;
 use App\Enums\MarkazTransactionStatus;
 use App\Models\Account;
 use App\Models\Platform;
+use App\Models\Role;
 use App\Models\Transaction;
 use App\Services\TransactionListExportService;
 use Database\Seeders\DatabaseSeeder;
@@ -113,6 +114,58 @@ class TransactionExportTest extends TestCase
         $rows = $sheets[TransactionListExportService::SHEET];
         $this->assertCount(3, $rows);
         $this->assertSame('=SUM(1,1)', collect($rows)->firstWhere(0, 'XLSX-1')[4]);
+    }
+
+    public function test_export_never_contains_customer_contact_and_freelance_cannot_search_by_contact_via_export(): void
+    {
+        $this->trx('EXP-CONTACT', [
+            'customer_name' => 'Rina Export',
+            'customer_email' => 'rina.export@example.test',
+            'customer_phone' => '081277665544',
+        ]);
+
+        $freelance = Account::create([
+            'username' => 'freelance-export',
+            'role_id' => Role::where('code_role', Role::FREELANCE)->value('id'),
+            'fullname' => 'Freelance Export',
+            'password' => 'Rahasia123!',
+        ]);
+
+        // Export never includes email or phone for any role
+        foreach ([$this->manager, $freelance] as $actor) {
+            $content = $this->actingAs($actor)
+                ->get(self::EXPORT_URL.'?'.self::RANGE)
+                ->assertOk()
+                ->streamedContent();
+            $rows = $this->sheetRows($content);
+            $flat = implode(' ', array_merge(...$rows));
+            $this->assertStringNotContainsString('rina.export@example.test', $flat);
+            $this->assertStringNotContainsString('081277665544', $flat);
+            $this->assertCount(2, $rows);
+        }
+
+        // Freelance searching by email or phone via export gets 0 data rows
+        foreach (['rina.export@example.test', '081277665544'] as $contactTerm) {
+            $content = $this->actingAs($freelance)
+                ->get(self::EXPORT_URL.'?'.self::RANGE.'&search='.urlencode($contactTerm))
+                ->assertOk()
+                ->streamedContent();
+            $this->assertCount(1, $this->sheetRows($content), 'Only header row should exist.');
+        }
+
+        // Freelance searching by trx_id or name via export still gets the row
+        $byName = $this->actingAs($freelance)
+            ->get(self::EXPORT_URL.'?'.self::RANGE.'&search=Rina+Export')
+            ->assertOk()
+            ->streamedContent();
+        $this->assertCount(2, $this->sheetRows($byName));
+
+        // Admin/Manager searching by email via export still gets the row
+        $adminByEmail = $this->actingAs($this->manager)
+            ->get(self::EXPORT_URL.'?'.self::RANGE.'&search='.urlencode('rina.export@example.test'))
+            ->assertOk()
+            ->streamedContent();
+        $this->assertCount(2, $this->sheetRows($adminByEmail));
     }
 
     public function test_be03_the_detail_and_the_file_show_the_same_financial_details_and_report_statuses(): void

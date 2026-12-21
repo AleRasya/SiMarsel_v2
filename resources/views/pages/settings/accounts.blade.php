@@ -1,7 +1,7 @@
 @php
     $card = 'rounded-panel border border-line bg-surface shadow-sm';
 
-    // Every role can read the account list; only Manager can create, edit, and delete.
+    // Every role can read the account list; Admin and Manager can manage accounts.
     $canManageAccounts = auth()->user()->can('create', App\Models\Account::class);
 @endphp
 

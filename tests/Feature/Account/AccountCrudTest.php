@@ -29,7 +29,12 @@ class AccountCrudTest extends TestCase
 
         $this->seed(DatabaseSeeder::class);
 
-        $this->manager = Account::where('username', 'admin')->first();
+        $this->manager = Account::create([
+            'role_id' => Role::where('code_role', Role::MANAGER)->value('id'),
+            'fullname' => 'Existing Manager',
+            'username' => 'manager',
+            'password' => 'Manager123!',
+        ]);
         $this->employeeRole = Role::where('code_role', Role::EMPLOYEE)->first();
         $this->employee = Account::create([
             'role_id' => $this->employeeRole->id,
@@ -95,9 +100,10 @@ class AccountCrudTest extends TestCase
         $this->actingAs($this->employee)
             ->getJson('/api/accounts')
             ->assertOk()
-            ->assertJsonCount(2, 'data')
+            ->assertJsonCount(3, 'data')
             ->assertJsonPath('data.0.username', 'admin')
-            ->assertJsonPath('data.1.username', 'employee');
+            ->assertJsonPath('data.1.username', 'manager')
+            ->assertJsonPath('data.2.username', 'employee');
     }
 
     public function test_employee_cannot_create_update_or_delete_accounts(): void
@@ -111,7 +117,7 @@ class AccountCrudTest extends TestCase
         $this->patchJson("/api/accounts/{$this->employee->id}", ['fullname' => 'X'])->assertForbidden();
         $this->deleteJson("/api/accounts/{$this->manager->id}")->assertForbidden()->assertExactJson($forbidden);
 
-        $this->assertDatabaseCount('accounts', 2);
+        $this->assertDatabaseCount('accounts', 3);
         $this->assertDatabaseHas('accounts', ['id' => $this->manager->id, 'fullname' => $this->manager->fullname]);
     }
 
@@ -120,10 +126,12 @@ class AccountCrudTest extends TestCase
         $this->actingAs($this->manager)
             ->getJson('/api/accounts')
             ->assertOk()
-            ->assertJsonCount(2, 'data')
+            ->assertJsonCount(3, 'data')
             ->assertJsonPath('data.0.username', 'admin')
-            ->assertJsonPath('data.0.role.code_role', Role::MANAGER)
-            ->assertJsonPath('data.1.username', 'employee')
+            ->assertJsonPath('data.0.role.code_role', Role::ADMIN)
+            ->assertJsonPath('data.1.username', 'manager')
+            ->assertJsonPath('data.1.role.code_role', Role::MANAGER)
+            ->assertJsonPath('data.2.username', 'employee')
             ->assertJsonMissingPath('data.0.password');
     }
 
@@ -135,7 +143,8 @@ class AccountCrudTest extends TestCase
             ->getJson('/api/accounts')
             ->assertOk()
             ->assertJsonPath('data.0.is_active', true)
-            ->assertJsonPath('data.1.is_active', false);
+            ->assertJsonPath('data.1.is_active', true)
+            ->assertJsonPath('data.2.is_active', false);
 
         $this->patchJson("/api/accounts/{$this->employee->id}", ['fullname' => 'Renamed'])
             ->assertOk()
@@ -203,7 +212,7 @@ class AccountCrudTest extends TestCase
         $this->postJson('/api/accounts', $this->validPayload(['role_id' => 999, 'division_id' => 999]))
             ->assertJsonValidationErrors(['role_id', 'division_id']);
 
-        $this->assertDatabaseCount('accounts', 2);
+        $this->assertDatabaseCount('accounts', 3);
     }
 
     public function test_weak_password_is_rejected_on_update(): void
@@ -248,11 +257,134 @@ class AccountCrudTest extends TestCase
         }
     }
 
-    private function logInAsEmployee(): string
+    public function test_changing_another_accounts_password_closes_all_of_its_sessions(): void
+    {
+        config(['session.driver' => 'database']);
+        $laptop = $this->logInAsEmployee();
+        $phone = $this->logInAsEmployee();
+        $managerSession = $this->logInAs('manager', 'Manager123!');
+
+        $this->asDevice($managerSession)
+            ->patchJson("/api/accounts/{$this->employee->id}", ['password' => 'NewSecret123!'])
+            ->assertOk();
+
+        $this->assertDatabaseMissing('sessions', ['user_id' => $this->employee->id]);
+        $this->assertDatabaseHas('sessions', ['user_id' => $this->manager->id]);
+
+        foreach ([$laptop, $phone] as $session) {
+            $this->asDevice($session)->getJson('/api/tasks/meta')->assertUnauthorized();
+            $this->asDevice($session)->get('/dashboard')->assertRedirect(route('login'));
+        }
+
+        $this->asDevice($managerSession)->getJson('/api/tasks/meta')->assertOk();
+    }
+
+    public function test_changing_another_accounts_role_closes_all_of_its_sessions(): void
+    {
+        config(['session.driver' => 'database']);
+        $laptop = $this->logInAsEmployee();
+        $phone = $this->logInAsEmployee();
+        $managerSession = $this->logInAs('manager', 'Manager123!');
+        $supervisorRoleId = Role::where('code_role', Role::SUPERVISOR)->value('id');
+
+        $this->asDevice($managerSession)
+            ->patchJson("/api/accounts/{$this->employee->id}", ['role_id' => $supervisorRoleId])
+            ->assertOk();
+
+        $this->assertDatabaseMissing('sessions', ['user_id' => $this->employee->id]);
+        $this->assertDatabaseHas('sessions', ['user_id' => $this->manager->id]);
+
+        foreach ([$laptop, $phone] as $session) {
+            $this->asDevice($session)->getJson('/api/tasks/meta')->assertUnauthorized();
+        }
+    }
+
+    public function test_changing_own_password_keeps_current_session_and_closes_other_devices(): void
+    {
+        config(['session.driver' => 'database']);
+        $laptop = $this->logInAs('manager', 'Manager123!');
+        $phone = $this->logInAs('manager', 'Manager123!');
+        $employeeSession = $this->logInAsEmployee();
+
+        $this->asDevice($laptop)
+            ->patchJson("/api/accounts/{$this->manager->id}", ['password' => 'ManagerNew123!'])
+            ->assertOk();
+
+        $this->assertSame(1, DB::table('sessions')->where('user_id', $this->manager->id)->count());
+        $this->assertDatabaseHas('sessions', ['user_id' => $this->employee->id]);
+
+        $this->asDevice($laptop)->getJson('/api/tasks/meta')->assertOk();
+
+        $this->asDevice($phone)->getJson('/api/tasks/meta')->assertUnauthorized();
+        $this->asDevice($phone)->get('/dashboard')->assertRedirect(route('login'));
+
+        $this->asDevice($employeeSession)->getJson('/api/tasks/meta')->assertOk();
+    }
+
+    public function test_updating_non_security_fields_or_unchanged_password_and_role_keeps_sessions_alive(): void
+    {
+        config(['session.driver' => 'database']);
+        $laptop = $this->logInAsEmployee();
+        $phone = $this->logInAsEmployee();
+        $managerSession = $this->logInAs('manager', 'Manager123!');
+
+        $this->asDevice($managerSession)
+            ->patchJson("/api/accounts/{$this->employee->id}", [
+                'fullname' => 'Renamed Employee',
+                'role_id' => $this->employeeRole->id,
+                'password' => 'Employee123!',
+            ])
+            ->assertOk();
+
+        $this->assertSame(2, DB::table('sessions')->where('user_id', $this->employee->id)->count());
+
+        foreach ([$laptop, $phone] as $session) {
+            $this->asDevice($session)->getJson('/api/tasks/meta')->assertOk();
+        }
+    }
+
+    public function test_rejected_updates_do_not_close_sessions(): void
+    {
+        config(['session.driver' => 'database']);
+        $admin = Account::where('username', 'admin')->firstOrFail();
+        $adminSession = $this->logInAs('admin', 'Uji-Admin-1');
+        $managerSession = $this->logInAs('manager', 'Manager123!');
+        $managerOtherSession = $this->logInAs('manager', 'Manager123!');
+
+        // 403: Manager tries to change Admin password
+        $this->asDevice($managerSession)
+            ->patchJson("/api/accounts/{$admin->id}", ['password' => 'Hijack123!'])
+            ->assertForbidden();
+
+        // 422: Manager tries to change own role
+        $this->asDevice($managerSession)
+            ->patchJson("/api/accounts/{$this->manager->id}", ['role_id' => $this->employeeRole->id])
+            ->assertUnprocessable();
+
+        $this->assertSame(1, DB::table('sessions')->where('user_id', $admin->id)->count());
+        $this->assertSame(2, DB::table('sessions')->where('user_id', $this->manager->id)->count());
+
+        $this->asDevice($adminSession)->getJson('/api/tasks/meta')->assertOk();
+        $this->asDevice($managerOtherSession)->getJson('/api/tasks/meta')->assertOk();
+    }
+
+    private function asDevice(string $sessionCookie): static
     {
         $this->newDevice();
 
-        return $this->postJson('/api/login', ['username' => 'employee', 'password' => 'Employee123!'])
+        return $this->withCredentials()->withCookie(config('session.cookie'), $sessionCookie);
+    }
+
+    private function logInAsEmployee(): string
+    {
+        return $this->logInAs('employee', 'Employee123!');
+    }
+
+    private function logInAs(string $username, string $password): string
+    {
+        $this->newDevice();
+
+        return $this->postJson('/api/login', ['username' => $username, 'password' => $password])
             ->assertOk()
             ->getCookie(config('session.cookie'))
             ->getValue();
@@ -264,6 +396,7 @@ class AccountCrudTest extends TestCase
     private function newDevice(): void
     {
         $this->app['auth']->forgetGuards();
+        $this->app->forgetInstance('auth.driver');
         $this->app['session']->forgetDrivers();
         $this->app->forgetInstance('session.store');
     }

@@ -33,7 +33,8 @@ class AccountController extends Controller
 
     public function update(UpdateAccountRequest $request, Account $account): AccountResource
     {
-        $account = $this->accountService->update($account, $request->validated(), $request->user());
+        $sessionId = $request->hasSession() ? $request->session()->getId() : null;
+        $account = $this->accountService->update($account, $request->validated(), $request->user(), $sessionId);
 
         return AccountResource::make($account)->additional([
             'message' => 'Akun berhasil diperbarui.',

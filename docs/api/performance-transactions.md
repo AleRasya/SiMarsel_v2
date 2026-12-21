@@ -20,7 +20,7 @@ Parameter periode dan platform sama dengan filter global Dashboard (`docs/api/pe
 | Parameter | Nilai | Keterangan |
 |---|---|---|
 | `date_basis` | `created` (default), `paid` | Dasar Tanggal. `created` memakai `markaz_created_at`. `paid` memakai Tanggal Dibayar valid terakhir (`paid_date`), jadi transaksi yang belum pernah punya tanggal bayar valid tidak ikut. Dasar ini juga menentukan urutan. |
-| `search` | teks, maks. 100 | Mengandung, tanpa membedakan huruf besar/kecil, pada ID transaksi (`trx_id`), nama, email, atau telepon customer. |
+| `search` | teks, maks. 100 | Mengandung, tanpa membedakan huruf besar/kecil, pada ID transaksi (`trx_id`), nama, email, atau telepon customer (untuk Freelance (`FRL`) hanya mencocokkan `trx_id` dan nama customer, bukan email atau telepon). |
 | `statuses[]` | `pending`, `success`, `expired`, `failed`, `canceled`, `unavailable` | Status laporan: `effective_status` jika ada, lalu `source_status`. `unavailable` memilih baris tanpa status (Status belum tersedia). **Tidak Berhasil** = `expired` + `canceled` + `failed`. |
 | `products[]` | nama produk persis | |
 | `payment_methods[]` | metode pembayaran | Dicocokkan tanpa membedakan huruf besar/kecil dan spasi di ujung. |
@@ -139,7 +139,7 @@ Menerima filter utama dan `date_basis`. Nilainya diambil dari baris daftar dalam
   - Nominal (`nominal`).
   - Kontribusi Omzet (`revenue_contribution`).
 - **`revenue_contribution`** = `net_nominal` hanya untuk baris pembeli dengan status Success, Tanggal Dibayar valid, dan bukan klaim, mengikuti aturan agregasi bersama FIX-02-BE-02. Nilai ini masuk Omzet pada Tanggal Dibayar. Selain itu nilainya `null`: tampilkan **—** di detail dan kosongkan sel ekspor. Contohnya Pending, yang tetap punya `nominal` tagihan.
-- **`customer.email`/`customer.phone`** hanya ada bila akun boleh melihat kontak (`TransactionPolicy::viewContact`). Saat ini itu berlaku untuk semua akun aktif, sesuai aturan Analisis Performa. Nilai `null` berarti kontak tidak tersedia.
+- **`customer.email`/`customer.phone`** hanya ada bila akun boleh melihat kontak (`TransactionPolicy::viewContact`): diizinkan untuk akun aktif selain Freelance (`ADM`, `MGR`, `SPV`, `EMP`); untuk Freelance (`FRL`) field `email` dan `phone` tidak dikirim dan pencarian lewat kontak dinonaktifkan. Nilai `null` berarti kontak tidak tersedia.
 - **`group.role`:**
   - `buyer`: baris pembeli yang punya anggota; `members` berisi anggotanya.
   - `member`: baris anggota; `buyer` berisi pembelinya.
@@ -154,6 +154,7 @@ Menerima filter utama dan `date_basis`. Nilainya diambil dari baris daftar dalam
 | `403` | Akun nonaktif. |
 | `404` | ID tidak ada, atau baris lama tanpa identitas Markaz / `markaz_created_at`. |
 | `422` | Parameter daftar tidak valid; pesan ada di `errors.<field>`. |
+| `429` | Ekspor XLSX melebihi 5 permintaan/menit per akun (berbagi kuota antar endpoint ekspor XLSX); pesan `Terlalu banyak permintaan. Coba lagi dalam N detik.` + header `Retry-After`. |
 
 ## `GET /api/performance/transactions/export` (FIX-14-BE-02)
 

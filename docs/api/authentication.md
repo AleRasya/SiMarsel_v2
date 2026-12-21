@@ -29,7 +29,7 @@ Mengisi cookie `XSRF-TOKEN` dan session. Dipakai oleh client di luar Blade sebel
 
 ### `POST /login`
 
-Dibatasi **5 percobaan per menit**.
+Dibatasi **5 percobaan per menit** per kombinasi username + IP (username tidak membedakan huruf besar/kecil dan spasi di tepi), serta **30 percobaan per menit** per IP. Akun atau IP lain tidak ikut terblokir.
 
 **Body**
 
@@ -68,7 +68,7 @@ Gunakan `data.role.code_role` untuk menentukan halaman yang ditampilkan (`MGR` =
 }
 ```
 
-Akun yang dinonaktifkan (`is_active = false`) juga ditolak dengan **422** dan pesan `Akun Anda nonaktif. Hubungi Admin.` di `errors.username`, walaupun password-nya benar. Sesi yang sudah terbuka sebelum akun dinonaktifkan diakhiri pada request berikutnya dengan **403** dan pesan yang sama.
+Akun yang dinonaktifkan (`is_active = false`) juga ditolak dengan **422** dan pesan `Akun Anda nonaktif. Hubungi Admin.` di `errors.username`, walaupun password-nya benar. Sesi yang sudah terbuka sebelum akun dinonaktifkan diakhiri pada request berikutnya dengan **403** dan pesan yang sama — pengecekan `EnsureAccountIsActive` dijalankan sebelum route model binding, otorisasi, dan rate limiting (sehingga akses ke ID yang tidak ada sekalipun langsung menolak dan menutup sesi).
 
 Jika format input salah, `errors` berisi pesan per field (`username`, `password`).
 
@@ -91,9 +91,9 @@ Membutuhkan login. Session dihapus dan token CSRF diganti, jadi ambil token baru
 | 404 | Data tidak ditemukan | `Data tidak ditemukan.` |
 | 419 | Token CSRF tidak ada atau salah | `CSRF token mismatch.` |
 | 422 | Validasi gagal atau aturan bisnis dilanggar | Lihat `message` dan `errors` |
-| 429 | Terlalu banyak percobaan login | `Too Many Attempts.` |
+| 429 | Terlalu banyak permintaan (melebihi rate limit) | `Terlalu banyak permintaan. Coba lagi dalam N detik.` (header `Retry-After`) |
 
-Session berlaku 120 menit sejak aktivitas terakhir (`SESSION_LIFETIME`).
+Session berlaku 120 menit sejak aktivitas terakhir (`SESSION_LIFETIME`). Seluruh respons HTTP membawa header keamanan (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Content-Security-Policy: frame-ancestors 'self'`, `Permissions-Policy`), serta `Strict-Transport-Security` khusus pada lingkungan produksi HTTPS; karakter NUL (`\0`) pada nama key, nilai input, atau nama file unggahan ditolak dengan `422`.
 
 ## Mencoba dengan Apidog atau Postman
 

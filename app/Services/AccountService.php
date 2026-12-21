@@ -6,11 +6,13 @@ use App\Exceptions\AccountHasCreateKontenReferencesException;
 use App\Exceptions\AccountHasTaskHistoryException;
 use App\Exceptions\CannotChangeOwnRoleException;
 use App\Exceptions\CannotDeleteOwnAccountException;
+use App\Exceptions\LastActiveAdminException;
 use App\Models\Account;
 use App\Models\AccountRoleChange;
 use App\Repositories\AccountRepository;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 
 class AccountService
 {
@@ -46,23 +48,44 @@ class AccountService
      * @param  array<string, mixed>  $data
      *
      * @throws CannotChangeOwnRoleException
+     * @throws LastActiveAdminException
      */
-    public function update(Account $account, array $data, Account $actor): Account
+    public function update(Account $account, array $data, Account $actor, ?string $currentSessionId = null): Account
     {
-        return DB::transaction(function () use ($account, $data, $actor) {
+        return DB::transaction(function () use ($account, $data, $actor, $currentSessionId) {
+            $adminRole = $this->accountRepository->lockAdminRole();
             $account = $this->accountRepository->lockForUpdate($account);
             $oldRoleId = $account->role_id;
+            $passwordChanged = array_key_exists('password', $data)
+                && is_string($data['password'])
+                && ! Hash::check($data['password'], $account->password);
 
             if ($account->is($actor) && array_key_exists('role_id', $data) && (int) $data['role_id'] !== (int) $oldRoleId) {
                 throw new CannotChangeOwnRoleException;
             }
 
+            $isActiveAdmin = $adminRole !== null
+                && (int) $oldRoleId === (int) $adminRole->id
+                && $account->is_active;
+
+            $demotingAdmin = array_key_exists('role_id', $data) && (int) $data['role_id'] !== (int) $oldRoleId;
+            $deactivatingAdmin = array_key_exists('is_active', $data) && ! (bool) $data['is_active'];
+
+            if ($isActiveAdmin && ($demotingAdmin || $deactivatingAdmin) && ! $this->accountRepository->hasOtherActiveAdmin($account, $adminRole->id)) {
+                throw new LastActiveAdminException;
+            }
+
             $account = $this->accountRepository->update($account, $data);
+            $roleChanged = (int) $account->role_id !== (int) $oldRoleId;
 
             // A role change takes effect on the next request, since permissions are read from the role; task history
             // is left as it is.
-            if ((int) $account->role_id !== (int) $oldRoleId) {
+            if ($roleChanged) {
                 $this->recordRoleChange($account, $oldRoleId, $actor);
+            }
+
+            if ($passwordChanged || $roleChanged) {
+                $this->accountRepository->deleteSessions($account, $account->is($actor) ? $currentSessionId : null);
             }
 
             return $account;
@@ -71,6 +94,7 @@ class AccountService
 
     /**
      * @throws CannotDeleteOwnAccountException
+     * @throws LastActiveAdminException
      * @throws AccountHasTaskHistoryException When the account appears in task history; it should be deactivated instead.
      * @throws AccountHasCreateKontenReferencesException When the account is referenced by Create Konten data; it should be deactivated instead.
      */
@@ -80,15 +104,27 @@ class AccountService
             throw new CannotDeleteOwnAccountException;
         }
 
-        if ($this->accountRepository->hasTaskHistory($account)) {
-            throw new AccountHasTaskHistoryException;
-        }
+        DB::transaction(function () use ($account) {
+            $adminRole = $this->accountRepository->lockAdminRole();
+            $account = $this->accountRepository->lockForUpdate($account);
 
-        if ($this->accountRepository->hasCreateKontenReferences($account)) {
-            throw new AccountHasCreateKontenReferencesException;
-        }
+            if ($adminRole !== null
+                && (int) $account->role_id === (int) $adminRole->id
+                && $account->is_active
+                && ! $this->accountRepository->hasOtherActiveAdmin($account, $adminRole->id)) {
+                throw new LastActiveAdminException;
+            }
 
-        $this->accountRepository->delete($account);
+            if ($this->accountRepository->hasTaskHistory($account)) {
+                throw new AccountHasTaskHistoryException;
+            }
+
+            if ($this->accountRepository->hasCreateKontenReferences($account)) {
+                throw new AccountHasCreateKontenReferencesException;
+            }
+
+            $this->accountRepository->delete($account);
+        });
     }
 
     private function recordRoleChange(Account $account, ?int $oldRoleId, Account $actor): void

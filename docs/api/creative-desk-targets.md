@@ -2,7 +2,7 @@
 
 Kontrak backend untuk pencatatan target bersama (`calendar_plans`), pembagian target per divisi (`calendar_plan_divisions`), dan target KPI individu per staff (`kpis`) pada modul CreativeDesk (`SAV-55` review).
 
-Seluruh endpoint berada di bawah middleware `auth` existing SiMarsel (**wajib login** dengan aturan sesi & CSRF mengikuti [authentication.md](authentication.md)), namun akses dibatasi khusus untuk **Supervisor (`code_role = 'SPV'`)** dari divisi Creative (`code_division = 'CRT'`) atau Marketing (`code_division = 'MKT'`).
+Seluruh endpoint berada di bawah middleware `auth` existing SiMarsel (**wajib login** dengan aturan sesi & CSRF mengikuti [authentication.md](authentication.md)), namun akses dibatasi untuk **Admin (`ADM`)** dan **Manager (`MGR`)** divisi apa pun, serta **Supervisor (`code_role = 'SPV'`)** dari divisi Creative (`code_division = 'CRT'`) atau Marketing (`code_division = 'MKT'`).
 
 ## 1. Daftar Endpoint
 
@@ -19,8 +19,8 @@ Menyimpan target bersama per slot `(app, type, date)` ke `calendar_plans` sekali
 
 ### Hak Akses
 
-- **Diizinkan (`Account::isSupervisor()`):** hanya akun aktif login dengan role Supervisor (`SPV`) dari divisi Marketing atau Creative (dikenali hanya lewat `code_division` `'MKT'`/`'CRT'` pada `CreativeDeskDashboardFilter::isMarketingDivision()` / `isCreativeDivision()`, tanpa fallback nama tampilan).
-- **Ditolak (`403 Forbidden`):** staff biasa, Admin, Manager, Supervisor divisi lain, atau akun tanpa divisi -> `"Hanya Supervisor divisi Creative atau Marketing yang dapat mengatur target bersama."`.
+- **Diizinkan (`Gate 'manage'` pada `App\Policies\ContentPolicy`):** Admin (`ADM`) dan Manager (`MGR`) divisi apa pun, serta Supervisor (`SPV`) divisi Marketing atau Creative (dikenali hanya lewat `code_division` `'MKT'`/`'CRT'` pada `CreativeDeskDashboardFilter::isMarketingDivision()` / `isCreativeDivision()`, tanpa fallback nama tampilan).
+- **Ditolak (`403 Forbidden`):** staff biasa, Supervisor divisi lain, atau akun tanpa divisi -> `"Hanya Admin, Manager, atau Supervisor divisi Creative atau Marketing yang dapat mengatur target bersama."`.
 - **Guest (`401 Unauthorized`):** `"Silakan login terlebih dahulu."`.
 
 ### Request Body & Validasi (`422`)
@@ -38,7 +38,7 @@ Menyimpan target bersama per slot `(app, type, date)` ke `calendar_plans` sekali
 }
 ```
 
-- `app`: wajib, string, harus ada di tabel `options` dengan `key = 'app'`.
+- `app`: wajib, string, ID persis di tabel `options` dengan `key = 'app'` (peka huruf besar/kecil, mis. `app:1`; varian kapital seperti `APP:1` atau label tampilan seperti `JadiASN` ditolak `422`).
 - `type`: wajib, string, salah satu dari `CreativeDeskDashboardFilter::CONTENT_TYPES` (`Video`, `Carousel`, `Singlepost`).
 - `date`: wajib, string, format `YYYY-MM-DD`.
 - `amount`: wajib, integer `>= 0`.
@@ -94,7 +94,8 @@ Menyimpan atau memperbarui target KPI individu staff pada tabel `kpis` menggunak
 
 ### Hak Akses
 
-- Hanya **Supervisor (`SPV`) divisi Marketing atau Creative** yang diizinkan (`403` jika peran atau divisi aktor tidak sesuai).
+- Hanya **Admin, Manager, atau Supervisor (`SPV`) divisi Marketing atau Creative** yang diizinkan (`403` jika peran atau divisi aktor tidak sesuai).
+- **Admin dan Manager** boleh mengatur target staff Marketing (`kpi_type = 'marketing'`) maupun staff Creative (`kpi_type = 'creative'`); `kpi_type` yang tidak sesuai divisi akun target ditolak `403` (`"Target individu hanya untuk staff Marketing dengan kpi_type marketing atau staff Creative dengan kpi_type creative."`).
 - **Supervisor Marketing** hanya boleh mengatur target untuk staff divisi Marketing dengan `kpi_type = 'marketing'` (`403`: `"Supervisor Marketing hanya dapat mengatur target individu untuk staff divisi Marketing dengan kpi_type marketing."`).
 - **Supervisor Creative** hanya boleh mengatur target untuk staff divisi Creative dengan `kpi_type = 'creative'` (`403`: `"Supervisor Creative hanya dapat mengatur target individu untuk staff divisi Creative dengan kpi_type creative."`).
 
@@ -113,7 +114,7 @@ Menyimpan atau memperbarui target KPI individu staff pada tabel `kpis` menggunak
 
 - `account_id`: wajib, integer `>= 1`, harus ada di tabel `accounts`.
 - `kpi_type`: wajib, string, salah satu dari `marketing` atau `creative`.
-- `app`: wajib, string, harus ada di `options(key = 'app')`.
+- `app`: wajib, string, ID persis di `options(key = 'app')` (peka huruf besar/kecil, mis. `app:1`; varian kapital seperti `APP:1` atau label tampilan seperti `JadiASN` ditolak `422`).
 - `type`: wajib, string, salah satu dari `Video`, `Carousel`, `Singlepost`.
 - `work_date`: wajib, string, format `YYYY-MM-DD`. Artinya **tanggal slot target** (grain yang sama dengan `calendar_plans.date` dan `calendar_plan_divisions.date`), bukan tanggal pekerjaan aktual. Target dibandingkan dengan realisasi konten berdasarkan bulan deadline (`contents.upload_date`).
 - `upload_date` tidak diterima dari klien (diabaikan bila dikirim). Kolom `kpis.upload_date` bersifat `NOT NULL`, sehingga backend mengisinya sama dengan `work_date` agar hanya ada satu acuan periode target.

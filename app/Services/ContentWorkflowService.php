@@ -112,6 +112,42 @@ class ContentWorkflowService
     }
 
     /**
+     * PIC Marketing: an active account of the Marketing division.
+     */
+    public function isEligibleMarketingPicAccount(?Account $account): bool
+    {
+        return $account !== null
+            && $account->is_active
+            && CreativeDeskDashboardFilter::isMarketingDivision($account->division?->code_division);
+    }
+
+    public function assignMarketingPic(Content $content, int $marketingUserId, Account $actor): Content
+    {
+        return DB::transaction(function () use ($content, $marketingUserId, $actor): Content {
+            $locked = Content::query()->lockForUpdate()->findOrFail($content->id);
+            $this->assertNotArchived($locked);
+
+            $previousId = $locked->marketing_user_id === null ? null : (int) $locked->marketing_user_id;
+
+            if ($previousId !== $marketingUserId) {
+                $locked->forceFill(['marketing_user_id' => $marketingUserId])->save();
+
+                ContentEvent::create([
+                    'content_id' => $locked->id,
+                    'user_id' => $actor->id,
+                    'field' => 'marketing_user_id',
+                    'from_value' => $previousId === null ? null : (string) $previousId,
+                    'to_value' => (string) $marketingUserId,
+                    'reason' => null,
+                    'at' => now(),
+                ]);
+            }
+
+            return $this->loadWorkflowRelations($locked->fresh());
+        });
+    }
+
+    /**
      * Log a PIC change in events; the PIC contribution counts assignments from these rows.
      */
     public function recordPicAssignment(Content $content, ?int $fromPicId, ?int $toPicId, Account $actor): void
@@ -148,11 +184,12 @@ class ContentWorkflowService
         }
     }
 
-    public function updateTalent(Content $content, ?string $talentNameOptionId): Content
+    public function updateTalent(Content $content, ?string $talentNameOptionId, Account $actor): Content
     {
-        return DB::transaction(function () use ($content, $talentNameOptionId): Content {
+        return DB::transaction(function () use ($content, $talentNameOptionId, $actor): Content {
             $locked = Content::query()->lockForUpdate()->findOrFail($content->id);
             $this->assertNotArchived($locked);
+            $this->assertWorksOn($actor, $locked);
 
             if ($locked->talent_name !== $talentNameOptionId) {
                 $locked->forceFill([
@@ -169,6 +206,7 @@ class ContentWorkflowService
         return DB::transaction(function () use ($content, $link, $actor): Content {
             $locked = Content::query()->lockForUpdate()->findOrFail($content->id);
             $this->assertNotArchived($locked);
+            $this->assertWorksOn($actor, $locked);
 
             $previousLink = $locked->link;
 
@@ -248,19 +286,12 @@ class ContentWorkflowService
             $previousStatus = $locked->production_status;
             $previousPublishedDate = $locked->published_date?->toDateString();
 
-            $semantics = Option::query()
+            $semantic = (string) Option::query()
                 ->where('key', 'creative')
-                ->whereIn('id', array_values(array_filter([$previousStatus, $productionStatusOptionId])))
-                ->pluck('semantic', 'id');
+                ->whereKey($productionStatusOptionId)
+                ->value('semantic');
 
-            $currentSemantic = $previousStatus !== null ? (string) ($semantics[$previousStatus] ?? '') : '';
-            $semantic = (string) ($semantics[$productionStatusOptionId] ?? '');
-
-            $authorization = $this->contentPolicy->changeProductionStatus(
-                $actor,
-                $currentSemantic !== '' ? $currentSemantic : null,
-                $semantic !== '' ? $semantic : null,
-            );
+            $authorization = $this->contentPolicy->changeProductionStatus($actor, $locked);
 
             if ($authorization->denied()) {
                 throw new AuthorizationException($authorization->message());
@@ -330,11 +361,12 @@ class ContentWorkflowService
         });
     }
 
-    public function updateTalentStatus(Content $content, ?string $talentStatusOptionId): Content
+    public function updateTalentStatus(Content $content, ?string $talentStatusOptionId, Account $actor): Content
     {
-        return DB::transaction(function () use ($content, $talentStatusOptionId): Content {
+        return DB::transaction(function () use ($content, $talentStatusOptionId, $actor): Content {
             $locked = Content::query()->lockForUpdate()->findOrFail($content->id);
             $this->assertNotArchived($locked);
+            $this->assertWorksOn($actor, $locked);
 
             if ($locked->talent_status !== $talentStatusOptionId) {
                 $locked->forceFill([
@@ -344,6 +376,18 @@ class ContentWorkflowService
 
             return $this->loadWorkflowRelations($locked->fresh());
         });
+    }
+
+    /**
+     * Re-check the assignment on the locked row; the Form Request checked a copy read before the lock.
+     */
+    public function assertWorksOn(Account $actor, Content $locked): void
+    {
+        $authorization = $this->contentPolicy->update($actor, $locked);
+
+        if ($authorization->denied()) {
+            throw new AuthorizationException($authorization->message());
+        }
     }
 
     /**
@@ -395,6 +439,7 @@ class ContentWorkflowService
     private function loadWorkflowRelations(Content $content): Content
     {
         $content->load([
+            'marketingUser',
             'pic.division',
             'picDivision',
             'publisher',

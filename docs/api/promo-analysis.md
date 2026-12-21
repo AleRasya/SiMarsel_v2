@@ -637,6 +637,7 @@ Respons JSON dengan `message` yang bisa langsung ditampilkan:
 |---|---|---|
 | 422 | Filter, `period`, atau `sort` tidak valid | Sama dengan endpoint lain (lihat di bawah) |
 | 422 | Penggunaan kode lebih dari batas satu sheet Excel (1.048.575 baris) | `Data terlalu besar untuk diekspor: sheet Detail Penggunaan berisi N baris, maksimal 1048575 baris. Persempit periode atau filter, lalu coba lagi.` |
+| 429 | Ekspor XLSX melebihi 5 permintaan/menit per akun (berbagi kuota antar endpoint ekspor XLSX) | `Terlalu banyak permintaan. Coba lagi dalam N detik.` (header `Retry-After`) |
 | 500 | Kesalahan tak terduga | Pesan umum Laravel, tanpa detail teknis. Tampilkan pesan gagal umum di FE. |
 
 ### Tombol Salin

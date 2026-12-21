@@ -83,7 +83,7 @@ class TaskCommentTest extends TestCase
         $task = $this->task(['status' => TaskStatus::InProgress], ['staff']);
         $this->comment('staff', $task, 'Sudah mulai dikerjakan.')->assertCreated();
 
-        foreach (['other_supervisor', 'other_staff', 'freelance'] as $role) {
+        foreach (['other_supervisor', 'other_staff'] as $role) {
             $this->comment($role, $task, 'Ikut komentar.')->assertForbidden();
 
             $this->actingAs($this->accounts[$role])
@@ -92,20 +92,32 @@ class TaskCommentTest extends TestCase
                 ->assertJsonCount(1, 'data');
         }
 
+        $this->comment('freelance', $task, 'Ikut komentar.')->assertForbidden();
+        $this->actingAs($this->accounts['freelance'])
+            ->getJson("/api/tasks/{$task->id}/comments")
+            ->assertForbidden();
+
         $this->assertSame(1, $task->comments()->count());
     }
 
     public function test_a_released_pic_keeps_reading_but_can_no_longer_comment(): void
     {
-        $task = $this->task(['status' => TaskStatus::InProgress], ['staff', 'freelance']);
-        $this->comment('freelance', $task, 'Catatan sebelum dilepas.')->assertCreated();
+        $task = $this->task(['status' => TaskStatus::InProgress], ['staff', 'other_staff', 'freelance']);
+        $this->comment('other_staff', $task, 'Catatan staff sebelum dilepas.')->assertCreated();
+        $this->comment('freelance', $task, 'Catatan freelance sebelum dilepas.')->assertCreated();
+        $this->release($task, 'other_staff');
         $this->release($task, 'freelance');
+
+        $this->comment('other_staff', $task, 'Catatan setelah dilepas.')->assertForbidden();
+        $this->actingAs($this->accounts['other_staff'])
+            ->getJson("/api/tasks/{$task->id}/comments")
+            ->assertOk()
+            ->assertJsonPath('data.0.content', 'Catatan staff sebelum dilepas.');
 
         $this->comment('freelance', $task, 'Catatan setelah dilepas.')->assertForbidden();
         $this->actingAs($this->accounts['freelance'])
             ->getJson("/api/tasks/{$task->id}/comments")
-            ->assertOk()
-            ->assertJsonPath('data.0.content', 'Catatan sebelum dilepas.');
+            ->assertForbidden();
     }
 
     public function test_an_inactive_account_cannot_read_or_comment(): void
@@ -379,7 +391,7 @@ class TaskCommentTest extends TestCase
         $this->travel(1)->minute();
         $this->comment('manager', $task, 'Catatan tambahan.');
 
-        $data = $this->actingAs($this->accounts['freelance'])
+        $data = $this->actingAs($this->accounts['other_staff'])
             ->getJson("/api/tasks/{$task->id}/comments")
             ->assertOk()
             ->json('data');
