@@ -14,6 +14,9 @@ class InMemoryPeriodCoverage implements PeriodCoverageSource
     /** @var list<array{platform: string, dataset: string, date_from: string, date_to: string, cutoff_at: string, is_complete: bool}> */
     private array $records = [];
 
+    /** Whether stored rows exist without coverage; fixtures default to no rows. */
+    private bool $storedData = false;
+
     /**
      * @param  list<string>  $knownPlatforms  The platforms an empty selection stands for.
      */
@@ -54,6 +57,18 @@ class InMemoryPeriodCoverage implements PeriodCoverageSource
         }
 
         return $cutoffs;
+    }
+
+    public function hasData(array $platforms, string $dataset, CarbonImmutable $dateFrom, CarbonImmutable $dateTo): bool
+    {
+        return $this->storedData;
+    }
+
+    public function withData(bool $storedData = true): self
+    {
+        $this->storedData = $storedData;
+
+        return $this;
     }
 
     public function dailyCoverage(array $platforms, string $dataset, CarbonImmutable $dateFrom, CarbonImmutable $dateTo): array

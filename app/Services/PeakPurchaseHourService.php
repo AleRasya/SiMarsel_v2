@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\DataAvailability;
+use App\Enums\PeriodStateBasis;
 use App\Repositories\DashboardTransactionRepository;
 use App\Support\Period\PeriodWindow;
 use App\Support\Period\ResolvedPeriod;
@@ -101,7 +102,8 @@ class PeakPurchaseHourService
     private function side(array $platformIds, PeriodWindow $window, ?int $dayOfWeek): array
     {
         $days = self::days($window, $dayOfWeek);
-        $known = $platformIds !== [] && $window->availability !== DataAvailability::Unavailable;
+        // Active side without coverage still reads the full range; the slots themselves stay unavailable (unknown coverage).
+        $known = $platformIds !== [] && ($window->availability !== DataAvailability::Unavailable || $window->stateBasis === PeriodStateBasis::Latest);
         $rows = $known && $days !== []
             ? $this->dashboardTransactions->contractRows($platformIds, $window->dateFrom, $window->dateTo->addDay())
             : [];

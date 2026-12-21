@@ -3,7 +3,9 @@
 namespace App\Repositories;
 
 use App\Models\Platform;
+use App\Models\Transaction;
 use App\Support\Period\PeriodCoverageSource;
+use App\Support\Period\PeriodSelection;
 use App\Support\TransactionAggregation\TransactionRecord;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -80,5 +82,26 @@ class DashboardSnapshotCoverageRepository implements PeriodCoverageSource
         }
 
         return $coverage;
+    }
+
+    /**
+     * Stored records of the dataset in the range, regardless of snapshot coverage.
+     * The downloader dataset has no own rows, so only the live transaction table counts.
+     */
+    public function hasData(array $platforms, string $dataset, CarbonImmutable $dateFrom, CarbonImmutable $dateTo): bool
+    {
+        if ($dataset !== PeriodSelection::DATASET_TRANSACTIONS) {
+            return false;
+        }
+
+        $source = Transaction::query()
+            ->when($platforms !== [], fn ($query) => $query->whereIn(
+                'platform_id',
+                Platform::query()->whereIn('slug', $platforms)->pluck('id'),
+            ))
+            ->whereBetween('markaz_created_at', [$dateFrom->startOfDay(), $dateTo->endOfDay()])
+            ->whereNotNull('markaz_transaction_id');
+
+        return (clone $source)->exists();
     }
 }

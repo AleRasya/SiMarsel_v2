@@ -92,7 +92,39 @@ class PeriodResolverService
         };
     }
 
+    /**
+     * The active side still shows stored data when no coverage record exists yet: its availability becomes
+     * partial (Sementara) instead of unavailable, and the whole range is read. Without data it stays unavailable.
+     */
     private function activeWindow(PeriodSelection $selection, CarbonImmutable $from, CarbonImmutable $to): PeriodWindow
+    {
+        $window = $this->coverageWindow($selection, $from, $to);
+
+        if ($window->availability !== DataAvailability::Unavailable || ! $this->hasData($selection, $from, $to)) {
+            return $window;
+        }
+
+        return new PeriodWindow(
+            $from,
+            $to,
+            $from,
+            $to->addDay(),
+            DataAvailability::Partial,
+            null,
+            PeriodStateBasis::Latest,
+            $window->coverage,
+        );
+    }
+
+    private function hasData(PeriodSelection $selection, CarbonImmutable $from, CarbonImmutable $to): bool
+    {
+        return $this->coverage->hasData($selection->platforms, $selection->dataset, $from, $to);
+    }
+
+    /**
+     * The coverage-only view of the active window.
+     */
+    private function coverageWindow(PeriodSelection $selection, CarbonImmutable $from, CarbonImmutable $to): PeriodWindow
     {
         $periodEnd = $to->addDay();
         $daily = $this->coverage->dailyCoverage($selection->platforms, $selection->dataset, $from, $to);
@@ -308,9 +340,18 @@ class PeriodResolverService
         };
     }
 
+    private function hasCompleteRecordAt(PeriodSelection $selection, CarbonImmutable $from, CarbonImmutable $to, CarbonImmutable $cutoff): bool
+    {
+        $platforms = $this->coverage->completeCutoffs($selection->platforms, $selection->dataset, $from, $to);
+
+        return $platforms !== [] && collect($platforms)->every(
+            fn (array $cutoffs) => collect($cutoffs)->contains(fn (CarbonImmutable $recorded) => $recorded->eq($cutoff)),
+        );
+    }
+
     /**
-     * An equivalent hour needs a complete record at exactly that cutoff for every platform, because a missing
-     * record is never rebuilt from the latest status. A full period reads the latest state.
+     * An equivalent-hour comparison is usable only when a complete snapshot recorded that exact cutoff.
+     * Without such a record the numbers cannot be read, so the side stays unavailable (review #235 rule 2).
      */
     private function comparisonWindow(PeriodSelection $selection, PeriodWindow $active, CarbonImmutable $from, CarbonImmutable $endAt): PeriodWindow
     {
@@ -345,15 +386,6 @@ class PeriodResolverService
             $isComplete ? DataAvailability::Complete : DataAvailability::Unavailable,
             $isComplete ? $endAt : null,
             PeriodStateBasis::Latest,
-        );
-    }
-
-    private function hasCompleteRecordAt(PeriodSelection $selection, CarbonImmutable $from, CarbonImmutable $to, CarbonImmutable $cutoff): bool
-    {
-        $platforms = $this->coverage->completeCutoffs($selection->platforms, $selection->dataset, $from, $to);
-
-        return $platforms !== [] && collect($platforms)->every(
-            fn (array $cutoffs) => collect($cutoffs)->contains(fn (CarbonImmutable $recorded) => $recorded->eq($cutoff)),
         );
     }
 

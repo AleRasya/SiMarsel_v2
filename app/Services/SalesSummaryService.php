@@ -288,7 +288,8 @@ class SalesSummaryService
      */
     private function latestSide(array $records, array $platformIds, PeriodWindow $window, bool $latest = false): array
     {
-        if ($platformIds === [] || $window->availability === DataAvailability::Unavailable) {
+        // A provisional active side reads its stored rows even without a coverage cutoff.
+        if ($platformIds === [] || ($window->availability === DataAvailability::Unavailable && ! ($latest && $window->stateBasis === PeriodStateBasis::Latest))) {
             return $this->unavailable(null);
         }
 
@@ -306,15 +307,19 @@ class SalesSummaryService
         );
         $paid = $aggregate(TransactionDateBasis::Paid);
 
-        if ($paid['availability'] === DataAvailability::Unavailable->value) {
+        if ($paid['availability'] === DataAvailability::Unavailable->value && ! ($latest && $records !== [])) {
             return $this->unavailable(null);
         }
 
         return [
-            'availability' => $paid['availability'],
+            'availability' => $paid['availability'] === DataAvailability::Unavailable->value && $records !== []
+                ? DataAvailability::Partial->value
+                : $paid['availability'],
             'as_of' => $paid['as_of'],
             'source' => 'latest',
-            'values' => $this->rounded([...$aggregate(TransactionDateBasis::Created)['metrics'], ...$paid['metrics']]),
+            'values' => $paid['availability'] === DataAvailability::Unavailable->value && $records === []
+                ? null
+                : $this->rounded([...$aggregate(TransactionDateBasis::Created)['metrics'], ...$paid['metrics']]),
         ];
     }
 
@@ -383,7 +388,7 @@ class SalesSummaryService
      */
     private function records(array $platformIds, PeriodWindow $window): array
     {
-        if ($platformIds === [] || $window->availability === DataAvailability::Unavailable) {
+        if ($platformIds === [] || ($window->availability === DataAvailability::Unavailable && $window->stateBasis !== PeriodStateBasis::Latest)) {
             return [];
         }
 

@@ -348,6 +348,12 @@ class PerformanceTrendService
             }
 
             $end = $bucket['end']->min($cutoff);
+
+            if ($bucket['start']->lt($cutoffDay) && $end->gt($cutoffDay)
+                && $this->recordedValues($snapshots, $platformIds, $cutoffDay, $end) === null) {
+                return $this->side($bucket, $this->unavailableValues(), 'latest');
+            }
+
             $values = array_fill_keys(self::SALES_VALUES, 0);
             $source = 'latest';
 
