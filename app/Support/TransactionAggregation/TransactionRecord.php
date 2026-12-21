@@ -52,7 +52,7 @@ final class TransactionRecord
             isClaimCoupon: (bool) ($row['is_claim_coupon'] ?? false),
             nominal: (float) $row['nominal'],
             // An older row stored before net_nominal existed counts its nominal (Transaction::NET_NOMINAL_EXPRESSION).
-            netNominal: (float) ($row['net_nominal'] ?? $row['nominal']),
+            netNominal: (float) (self::blankToNull($row['net_nominal'] ?? null) ?? $row['nominal']),
             hasPaidTime: $paidDate !== null && $paidTime !== null,
             productType: self::blankToNull($row['product_type'] ?? null),
         );

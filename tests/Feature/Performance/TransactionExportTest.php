@@ -14,7 +14,7 @@ use OpenSpout\Reader\XLSX\Reader as XlsxReader;
 use Tests\TestCase;
 
 /**
- * FIX-14-BE-02: Ekspor Daftar Transaksi in Excel, with the list filter, 13 columns, and every row.
+ * FIX-14-BE-02: Ekspor Daftar Transaksi in Excel, with the list filter, 14 columns, and every row.
  */
 class TransactionExportTest extends TestCase
 {
@@ -73,13 +73,34 @@ class TransactionExportTest extends TestCase
         $this->assertSame('20000', $success['Potongan Voucher']);
         $this->assertSame('3000', $success['Biaya Admin']);
         $this->assertSame('183000', $success['Nominal Tagihan']);
+        $this->assertSame('180000', $success['Nominal Bersih']);
         $this->assertSame('180000', $success['Kontribusi Omzet']);
         $this->assertSame('Success', $success['Status']);
 
         $this->assertSame('183000', $pending['Nominal Tagihan']);
+        $this->assertSame('180000', $pending['Nominal Bersih']);
         $this->assertSame('', $pending['Kontribusi Omzet'], 'Pending keeps its billed nominal and an empty revenue cell.');
         $this->assertSame('Pending', $pending['Status']);
         $this->assertSame('Belum tersedia', $pending['Tanggal Dibayar']);
+    }
+
+    public function test_export_falls_back_to_nominal_when_net_nominal_is_null(): void
+    {
+        $this->trx('FILLED', ['nominal' => 183000, 'admin_fee' => 3000, 'net_nominal' => 180000]);
+        $this->trx('LEGACY', ['nominal' => 150000, 'admin_fee' => null, 'net_nominal' => null]);
+
+        $rows = collect($this->sheetRows($this->download(self::RANGE)))->keyBy(0);
+        $header = TransactionListExportService::HEADERS;
+        $filled = array_combine($header, $rows['FILLED']);
+        $legacy = array_combine($header, $rows['LEGACY']);
+
+        $this->assertSame('183000', $filled['Nominal Tagihan']);
+        $this->assertSame('180000', $filled['Nominal Bersih']);
+        $this->assertSame('180000', $filled['Kontribusi Omzet']);
+
+        $this->assertSame('150000', $legacy['Nominal Tagihan']);
+        $this->assertSame('150000', $legacy['Nominal Bersih']);
+        $this->assertSame('150000', $legacy['Kontribusi Omzet']);
     }
 
     public function test_group_members_and_claims_follow_the_list_rules_and_text_is_not_a_formula(): void
@@ -192,7 +213,7 @@ class TransactionExportTest extends TestCase
             $this->assertSame($expected[$trxId], $detail['status']['label'], $trxId);
             $this->assertSame($detail['status']['label'], $cells['Status'], $trxId);
 
-            foreach (['product_price' => 'Harga Paket', 'voucher_discount' => 'Potongan Voucher', 'admin_fee' => 'Biaya Admin', 'nominal' => 'Nominal Tagihan'] as $field => $column) {
+            foreach (['product_price' => 'Harga Paket', 'voucher_discount' => 'Potongan Voucher', 'admin_fee' => 'Biaya Admin', 'nominal' => 'Nominal Tagihan', 'net_nominal' => 'Nominal Bersih'] as $field => $column) {
                 $this->assertEquals($detail['financials'][$field], $cells[$column], "{$trxId} {$column}");
             }
 

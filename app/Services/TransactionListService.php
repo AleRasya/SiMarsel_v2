@@ -84,7 +84,7 @@ class TransactionListService
     }
 
     /**
-     * The detail panel of one transaction: product type, promo codes, contacts when allowed, the five financial
+     * The detail panel of one transaction: product type, promo codes, contacts when allowed, the six financial
      * details, and the group (members of a buyer, or the buyer of a member).
      *
      * @return array<string, mixed>

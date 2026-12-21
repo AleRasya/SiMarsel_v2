@@ -342,4 +342,38 @@ class PromoAnalysisExportTest extends TestCase
             ->assertUnprocessable()
             ->assertExactJson(['message' => 'Data terlalu besar untuk diekspor: sheet Detail Penggunaan berisi 5 baris, maksimal 3 baris. Persempit periode atau filter, lalu coba lagi.']);
     }
+
+    public function test_export_writes_billed_and_net_nominal_columns_with_null_fallback(): void
+    {
+        Transaction::factory()->for($this->jadiasn)->create([
+            'paid_date' => '2026-09-10',
+            'paid_time' => '10:00:00',
+            'promo_code' => ['APP26'],
+            'nominal' => 204000,
+            'admin_fee' => 4000,
+            'net_nominal' => 200000,
+            'product_type' => Transaction::TYPE_FIRST,
+        ]);
+
+        Transaction::factory()->for($this->jadiasn)->create([
+            'paid_date' => '2026-09-10',
+            'paid_time' => '09:00:00',
+            'promo_code' => ['APP26'],
+            'nominal' => 150000,
+            'admin_fee' => null,
+            'net_nominal' => null,
+            'product_type' => Transaction::TYPE_FIRST,
+        ]);
+
+        $sheets = $this->sheets($this->export()->assertOk());
+        $detail = $sheets['Detail Penggunaan'];
+
+        $this->assertCount(13, $detail[0]);
+        $this->assertSame(['Revenue', 'Nominal Tagihan', 'Nominal Bersih'], array_slice($detail[0], -3));
+        $this->assertEquals([200000, 204000, 200000], array_slice($detail[1], -3));
+        $this->assertEquals([150000, 150000, 150000], array_slice($detail[2], -3));
+
+        $rekap = collect($sheets['Rekap Kode Promo'])->firstWhere(0, 'APP26');
+        $this->assertEquals(350000, $rekap[6]);
+    }
 }

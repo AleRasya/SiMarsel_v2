@@ -233,6 +233,42 @@ class TransactionListTest extends TestCase
         $this->assertEquals(183000, collect($this->list()->json('data'))->firstWhere('trx_id', 'PENDING')['nominal']);
     }
 
+    public function test_list_and_detail_fall_back_to_nominal_when_net_nominal_is_null(): void
+    {
+        $filled = $this->trx('FILLED', ['nominal' => 183000, 'admin_fee' => 3000, 'net_nominal' => 180000]);
+        $legacy = $this->trx('LEGACY', ['nominal' => 150000, 'admin_fee' => null, 'net_nominal' => null]);
+        $legacyPending = $this->trx('LEGACY-PENDING', [
+            'nominal' => 90000,
+            'admin_fee' => null,
+            'net_nominal' => null,
+            ...$this->statuses(MarkazTransactionStatus::Pending),
+            'paid_date' => null,
+            'paid_time' => null,
+        ]);
+
+        $rows = collect($this->list()->assertOk()->json('data'))->keyBy('trx_id');
+        $this->assertEquals(183000, $rows['FILLED']['nominal']);
+        $this->assertEquals(180000, $rows['FILLED']['net_nominal']);
+        $this->assertEquals(150000, $rows['LEGACY']['nominal']);
+        $this->assertEquals(150000, $rows['LEGACY']['net_nominal']);
+        $this->assertEquals(90000, $rows['LEGACY-PENDING']['nominal']);
+        $this->assertEquals(90000, $rows['LEGACY-PENDING']['net_nominal']);
+
+        $filledFinancials = $this->detail($filled)->assertOk()->json('data.financials');
+        $this->assertEquals(183000, $filledFinancials['nominal']);
+        $this->assertEquals(180000, $filledFinancials['net_nominal']);
+        $this->assertEquals(180000, $filledFinancials['revenue_contribution']);
+
+        $legacyFinancials = $this->detail($legacy)->assertOk()->json('data.financials');
+        $this->assertEquals(150000, $legacyFinancials['nominal']);
+        $this->assertEquals(150000, $legacyFinancials['net_nominal']);
+        $this->assertEquals(150000, $legacyFinancials['revenue_contribution']);
+
+        $pendingFinancials = $this->detail($legacyPending)->assertOk()->json('data.financials');
+        $this->assertEquals(90000, $pendingFinancials['net_nominal']);
+        $this->assertNull($pendingFinancials['revenue_contribution']);
+    }
+
     public function test_ac03_detail_has_product_type_promo_codes_and_contacts_for_an_allowed_account(): void
     {
         $full = $this->trx('FULL', [

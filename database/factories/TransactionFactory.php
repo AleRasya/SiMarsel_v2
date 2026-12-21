@@ -50,8 +50,8 @@ class TransactionFactory extends Factory
             'payment_method' => fake()->randomElement(self::PAYMENT_METHODS),
             'nominal' => fake()->numberBetween(49, 499) * 1000,
             'admin_fee' => 0,
-            // A buyer row always has its own contribution: Nominal Tagihan less the Markaz admin fee (1 when set).
-            'net_nominal' => fn (array $attributes) => $attributes['nominal'] - $attributes['admin_fee'],
+            // Nominal Bersih is Nominal Tagihan less the Markaz admin fee.
+            'net_nominal' => fn (array $attributes) => $attributes['nominal'] - ($attributes['admin_fee'] ?? 0),
             'promo_code' => null,
             'product' => $this->product(null),
             'product_type' => fake()->boolean(70) ? Transaction::TYPE_FIRST : Transaction::TYPE_RENEWAL,

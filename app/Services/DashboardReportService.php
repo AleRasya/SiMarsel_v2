@@ -345,7 +345,7 @@ class DashboardReportService
                 $item['key'] === 'unsuccessful' ? 'Subtotal Tidak Berhasil (Expired + Canceled + Failed)' : $item['label'],
                 ...$side($item['active']),
                 ...array_slice($side($item['comparison']), 0, 4),
-                $item['comparison'] === null ? null : $item['comparison']['net_nominal'],
+                $item['comparison']['net_nominal'] ?? null,
                 $item['share_change_percentage_point'],
             ];
         }
