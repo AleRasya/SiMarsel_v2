@@ -245,7 +245,7 @@ export function transactionDetail(data) {
             { key: 'product_price', label: 'Harga Paket', value: money(financials.product_price) },
             { key: 'voucher_discount', label: 'Potongan Voucher', value: money(financials.voucher_discount) },
             { key: 'admin_fee', label: 'Biaya Admin', value: money(financials.admin_fee) },
-            { key: 'nominal', label: 'Nominal', value: money(financials.nominal) },
+            { key: 'nominal', label: 'Nominal Tagihan', value: money(financials.nominal) },
             { key: 'revenue_contribution', label: 'Kontribusi Omzet', value: money(financials.revenue_contribution) },
         ],
         group: {

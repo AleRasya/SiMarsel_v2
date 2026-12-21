@@ -67,7 +67,7 @@ class TransactionCompositionTest extends TestCase
         $this->assertSame([70, 10, 10, 6, 4], array_column(array_column($data['statuses'], 'active'), 'count'));
         $this->assertEquals([70.0, 10.0, 10.0, 6.0, 4.0], array_column(array_column($data['statuses'], 'active'), 'share_percentage'));
         $this->assertEquals(612000.0, $data['statuses'][3]['active']['nominal']);
-        $this->assertSame('Total Nominal Transaksi', $data['nominal_label']);
+        $this->assertSame('Total Nominal Tagihan', $data['nominal_label']);
         $this->assertSame('created', $data['date_basis']);
 
         $this->assertSame('Tidak Berhasil', $data['unsuccessful']['label']);

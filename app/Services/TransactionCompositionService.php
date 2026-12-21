@@ -40,7 +40,7 @@ class TransactionCompositionService
         self::METRIC_REVENUE => 'Omzet',
     ];
 
-    public const NOMINAL_LABEL = 'Total Nominal Transaksi';
+    public const NOMINAL_LABEL = 'Total Nominal Tagihan';
 
     public const PROVISIONAL_LABEL = 'Sementara';
 

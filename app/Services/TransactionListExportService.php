@@ -31,7 +31,7 @@ class TransactionListExportService
         'Harga Paket',
         'Potongan Voucher',
         'Biaya Admin',
-        'Nominal',
+        'Nominal Tagihan',
         'Kontribusi Omzet',
         'Status',
     ];

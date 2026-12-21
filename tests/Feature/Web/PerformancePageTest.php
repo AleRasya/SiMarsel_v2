@@ -515,7 +515,7 @@ class PerformancePageTest extends TestCase
         $response
             ->assertSee('x-data="performanceTransactions"', false)
             ->assertSeeInOrder(['data-dashboard-section="transactions"', 'id="dashboard-transactions-title"', 'role="search"', 'Cari ID, nama, email, atau telepon', 'aria-label="Dasar Tanggal"', 'Filter Lainnya'], false)
-            ->assertSeeInOrder(['>ID Transaksi</th>', '>Tanggal Dibuat</th>', '>Tanggal Dibayar</th>', '>Platform</th>', '>Produk</th>', '>Customer</th>', '>Metode Pembayaran</th>', '>Nominal</th>', '>Status</th>'], false)
+            ->assertSeeInOrder(['>ID Transaksi</th>', '>Tanggal Dibuat</th>', '>Tanggal Dibayar</th>', '>Platform</th>', '>Produk</th>', '>Customer</th>', '>Metode Pembayaran</th>', '>Nominal Tagihan</th>', '>Status</th>'], false)
             ->assertSee('Tidak Berhasil')
             ->assertSee('@click="resetLocal()"', false)
             ->assertSee('Reset Filter Daftar')

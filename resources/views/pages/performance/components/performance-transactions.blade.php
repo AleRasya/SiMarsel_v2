@@ -136,7 +136,7 @@
                         @foreach ($columns as $column)
                             <th scope="col" class="{{ $th }}">{{ $column }}</th>
                         @endforeach
-                        <th scope="col" class="{{ $th }} text-right">Nominal</th>
+                        <th scope="col" class="{{ $th }} text-right">Nominal Tagihan</th>
                         <th scope="col" class="{{ $th }}">Status</th>
                     </tr>
                 </thead>
