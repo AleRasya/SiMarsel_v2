@@ -25,6 +25,13 @@
         ])
     </div>
 
+    <p
+        x-show="statusComparisonVisible && statusComparisonNote"
+        x-cloak
+        class="mt-2 text-xs text-muted"
+        x-text="statusComparisonNote"
+    ></p>
+
     {{-- Loading --}}
     <div x-show="statusState === 'loading'" class="relative mt-4 h-64 rounded-lg border border-line">
         @include('pages.performance.components.loading-spinner', ['show' => 'true'])

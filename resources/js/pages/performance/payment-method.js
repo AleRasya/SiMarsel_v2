@@ -1,5 +1,6 @@
 import { errorMessage } from '../../http';
 import { createRequestTracker } from './filter';
+import { comparisonCutoffNote } from './period';
 import { resolvePaymentMethod } from './payment-method-source';
 import { EMPTY_MESSAGE, PAYMENT_METHOD_COLUMNS, paymentMethodRows } from './payment-method-table';
 
@@ -40,6 +41,11 @@ export default function performancePaymentMethod({ resolve = resolvePaymentMetho
             if (this.paymentLoading && this.payment === null) return 'loading';
 
             return this.paymentRows.length === 0 ? 'empty' : 'ready';
+        },
+
+        /** "Dibandingkan sampai 15.00 WIB" for the changes of an equivalent-hour comparison, else "". */
+        get paymentComparisonNote() {
+            return comparisonCutoffNote(this.payment?.filter?.period);
         },
 
         isPaymentDetailOpen(key) {
