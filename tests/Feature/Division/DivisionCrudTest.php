@@ -5,6 +5,7 @@ namespace Tests\Feature\Division;
 use App\Models\Account;
 use App\Models\Content;
 use App\Models\Division;
+use App\Models\Platform;
 use App\Models\Role;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -292,7 +293,7 @@ class DivisionCrudTest extends TestCase
         $other = Division::create(['code_division' => 'FIN', 'name' => 'Finance'])->id;
         $cases = [
             ['rencana konten', fn () => DB::table('calendar_plan_divisions')->insert([
-                'app' => 'app:1', 'type' => 'Video', 'date' => '2026-12-01', 'division_id' => $id, 'amount' => 1,
+                'platform_id' => Platform::factory()->create()->id, 'type' => 'Video', 'date' => '2026-12-01', 'division_id' => $id, 'amount' => 1,
             ])],
             ['agenda kalender', fn () => $event($id)],
             ['agenda kalender', fn () => DB::table('calendar_event_divisions')->insert(['calendar_event_id' => $event(null), 'division_id' => $id])],
