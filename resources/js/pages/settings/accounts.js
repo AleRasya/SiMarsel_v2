@@ -41,6 +41,9 @@ Alpine.data('accountSettings', (roles = [], divisions = [], canManage = false, i
     editingId: null,
     deletingUser: null,
     showPassword: false,
+    editDivisionUnresolved: false,
+    editDivisionLabel: '',
+    divisionNotice: '',
 
     init() {
         this.resetDraft();
@@ -135,6 +138,9 @@ Alpine.data('accountSettings', (roles = [], divisions = [], canManage = false, i
         this.errors = {};
         this.formError = '';
         this.showPassword = false;
+        this.editDivisionUnresolved = false;
+        this.editDivisionLabel = '';
+        this.divisionNotice = '';
     },
 
     resetDraft() {
@@ -152,18 +158,42 @@ Alpine.data('accountSettings', (roles = [], divisions = [], canManage = false, i
         this.modal = 'create';
     },
 
-    openEdit(user) {
+    async openEdit(user) {
         if (!this.canEdit(user)) return;
+
+        const id = user.id;
+        this.editingId = id;
+        this.resetFormState();
+
+        let options = this.divisions;
+        let notice = '';
+
+        try {
+            const response = await http('/api/divisions');
+            options = response.data;
+            this.divisions = options;
+        } catch (error) {
+            notice = errorMessage(error, 'Gagal memuat daftar divisi terbaru. Divisi saat ini dipertahankan.');
+        }
+
+        if (this.editingId !== id) return;
+
+        const code = user.division?.code_division ?? null;
+        const currentId = code === null ? '' : (options.find((division) => division.code_division === code)?.id ?? '');
+        const unresolved = code !== null && currentId === '';
 
         this.form = {
             fullname: user.fullname,
             username: user.username,
             password: '',
             role_id: this.roleIdByCode(user.role.code_role),
-            division_id: this.divisionIdByCode(user.division?.code_division),
+            division_id: unresolved ? '__unresolved__' : currentId,
         };
-        this.editingId = user.id;
-        this.resetFormState();
+        this.editDivisionUnresolved = unresolved;
+        this.editDivisionLabel = user.division?.name ?? '';
+        this.divisionNotice = unresolved
+            ? `Divisi ${this.editDivisionLabel} belum tersedia di daftar terbaru. Divisi saat ini dipertahankan bila pilihan tidak diubah.`
+            : notice;
         this.formBaseline = { ...this.form };
         this.modal = 'edit';
     },
@@ -203,8 +233,13 @@ Alpine.data('accountSettings', (roles = [], divisions = [], canManage = false, i
         const payload = {
             fullname: form.fullname.trim(),
             username: form.username.trim(),
-            division_id: form.division_id === '' ? null : Number(form.division_id),
         };
+
+        if (!isEdit) {
+            payload.division_id = form.division_id === '' ? null : Number(form.division_id);
+        } else if (form.division_id !== this.formBaseline?.division_id && form.division_id !== '__unresolved__') {
+            payload.division_id = form.division_id === '' ? null : Number(form.division_id);
+        }
 
         if (!isEdit || form.password !== '') payload.password = form.password;
         if (!(isEdit && this.editingId === this.currentUserId)) payload.role_id = Number(form.role_id) || null;

@@ -173,11 +173,26 @@ export function mergeWorkflowState(
         if (Array.isArray(workflowData[key])) {
             replacedFields.add(field);
             historyEvents.push(
-                ...workflowData[key].map((ev) => mapWorkflowHistoryItem({ ...ev, field }, prefix, resolveValue)),
+                ...workflowData[key].map((ev) => mapWorkflowHistoryItem(
+                    { ...ev, field, from_value: ev.from_label ?? ev.from_value, to_value: ev.to_label ?? ev.to_value },
+                    prefix,
+                    resolveValue,
+                )),
             );
         }
     }
-    const otherEvents = baseEvents.filter((ev) => !replacedFields.has(ev.field));
+    // Every other change (PIC Marketing, Link Hasil, content fields) arrives labelled by the server.
+    const hasChanges = Array.isArray(workflowData.change_history);
+    if (hasChanges) {
+        replacedFields.add('link');
+        historyEvents.push(
+            ...workflowData.change_history.map((ev) => ({
+                ...mapWorkflowHistoryItem(ev, 'change', (value) => value ?? null),
+                field_label: ev.field_label,
+            })),
+        );
+    }
+    const otherEvents = baseEvents.filter((ev) => !replacedFields.has(ev.field) && !(hasChanges && ev.field_label));
 
     const nextLink = 'link' in workflowData ? (workflowData.link ?? null) : mergedDeadline.link;
     const nextLinkAt = 'link_at' in workflowData
@@ -205,7 +220,9 @@ export function mergeWorkflowState(
         published_by_name: 'published_by' in workflowData
             ? (workflowData.published_by?.fullname ?? null)
             : mergedDeadline.published_by_name,
-        events: [...deadlineEvents, ...historyEvents, ...otherEvents],
+        // "YYYY-MM-DD HH:mm WIB" sorts as text; newest first across every kind of change.
+        events: [...deadlineEvents, ...historyEvents, ...otherEvents]
+            .sort((a, b) => String(b.at).localeCompare(String(a.at))),
     };
 }
 

@@ -426,6 +426,7 @@ class WorksheetContentService
         $content->save();
 
         $this->workflowService->recordPicAssignment($content, null, $content->pic_account_id, $actor);
+        $this->workflowService->recordChange($content, 'marketing_user_id', null, $content->marketing_user_id, $actor);
 
         if (isset($data['upload_date'])) {
             $this->workflowService->updateDeadline($content, (string) $data['upload_date'], null, $actor);
@@ -483,11 +484,102 @@ class WorksheetContentService
             }
 
             if ($updates !== []) {
+                $before = $this->historyValues($locked);
                 $locked->forceFill($updates)->save();
+                $this->recordContentChanges($locked, $before, $this->historyValues($locked), $actor);
             }
 
             return $this->show($locked->fresh());
         });
+    }
+
+    /**
+     * @param  array<string, array{0: string, 1: ?string}>  $before
+     * @param  array<string, array{0: string, 1: ?string}>  $after
+     */
+    private function recordContentChanges(Content $content, array $before, array $after, Account $actor): void
+    {
+        foreach (array_keys($before + $after) as $key) {
+            $field = ($after[$key] ?? $before[$key])[0];
+            $from = $before[$key][1] ?? null;
+            $to = $after[$key][1] ?? null;
+
+            // The form fills footage mode with a default, so only a switch between two modes is an edit.
+            if (($from === null || $to === null) && str_ends_with($field, '|footage_mode')) {
+                continue;
+            }
+
+            // Order rows compare only the items present on both sides; adding, removing, or renaming is not a reorder.
+            if (str_ends_with($field, '||order')) {
+                $old = json_decode($from ?? '[]', true);
+                $new = json_decode($to ?? '[]', true);
+
+                if (array_keys(array_intersect_key($old, $new)) === array_keys(array_intersect_key($new, $old))) {
+                    continue;
+                }
+
+                [$from, $to] = [implode(', ', $old), implode(', ', $new)];
+            }
+
+            $this->workflowService->recordChange($content, $field, $from, $to, $actor);
+        }
+    }
+
+    /**
+     * Editable values keyed by a stable identity, each with its History field and value. Sheet entries are named
+     * "sheet|key" or "sheet|list|item|prop"; list items are matched by their id, so a rename stays one change.
+     *
+     * @return array<string, array{0: string, 1: ?string}>
+     */
+    private function historyValues(Content $content): array
+    {
+        $values = [];
+        $columns = [
+            'title' => $content->title,
+            'app' => $content->app,
+            'priority' => $content->priority,
+            'notes' => $content->notes,
+            'type_no' => (string) $content->type_no,
+            'created_date' => $content->created_date?->toDateString(),
+            'production_start_date' => $content->production_start_date?->toDateString(),
+        ];
+
+        foreach ($columns as $field => $value) {
+            $values[$field] = [$field, $value];
+        }
+
+        foreach ((array) $content->sheet as $key => $value) {
+            if (! is_array($value)) {
+                $values["sheet|{$key}"] = ["sheet|{$key}", $value === null ? null : (string) $value];
+
+                continue;
+            }
+
+            $names = [];
+
+            foreach (array_values($value) as $index => $item) {
+                if (! is_array($item)) {
+                    continue;
+                }
+
+                $label = trim((string) ($item['label'] ?? '')) ?: 'Bagian '.($index + 1);
+                $name = mb_substr(str_replace('|', '/', $label), 0, 100);
+                $id = 'item:'.($item['id'] ?? $index);
+                $names[$id] = $name;
+
+                // Upload progress and status are transfer state, not content.
+                foreach (array_diff_key($item, array_flip(['id', 'upload_progress', 'footage_status'])) as $prop => $entry) {
+                    $values["sheet|{$key}|{$id}|{$prop}"] = [
+                        "sheet|{$key}|{$name}|{$prop}",
+                        is_scalar($entry) ? (string) $entry : null,
+                    ];
+                }
+            }
+
+            $values["sheet|{$key}||order"] = ["sheet|{$key}||order", json_encode($names)];
+        }
+
+        return $values;
     }
 
     /**

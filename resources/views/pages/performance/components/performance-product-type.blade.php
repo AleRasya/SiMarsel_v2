@@ -26,6 +26,13 @@
         ])
     </div>
 
+    <p
+        x-show="productTypeComparisonVisible && productTypeComparisonNote"
+        x-cloak
+        class="mt-2 text-xs text-muted"
+        x-text="productTypeComparisonNote"
+    ></p>
+
     <div class="{{ $group }} mt-3" role="radiogroup" aria-label="Metrik Perdana vs Perpanjangan">
         <template x-for="metric in productTypeMetrics" :key="metric.value">
             <button

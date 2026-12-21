@@ -31,7 +31,7 @@ class Sidebar extends Component
             ],
             'CreativeDesk' => [
                 $this->link('Dashboard', 'grid', 'creative-desk.dashboard'),
-                $this->link('Create Konten', 'file', 'creative-desk.create-konten.index'),
+                $this->link('Manajemen Konten', 'file', 'creative-desk.create-konten.index'),
             ],
             'Sistem' => [
                 $this->link('Manajemen Organisasi', 'users', 'settings.index', ['viewAny', Account::class]),

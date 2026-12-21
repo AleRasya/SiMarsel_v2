@@ -1,3 +1,4 @@
+import { comparisonCutoffNote } from './period';
 import { salesSummaryCards } from './sales-summary-cards';
 
 /**
@@ -17,6 +18,11 @@ export default function performanceSalesSummary() {
 
         get salesSummaryError() {
             return this.loading ? '' : this.loadError;
+        },
+
+        /** "Dibandingkan sampai 15.00 WIB" for the changes of an equivalent-hour comparison, else "". */
+        get salesComparisonNote() {
+            return comparisonCutoffNote(this.summary?.filter?.period);
         },
 
         retrySalesSummary() {

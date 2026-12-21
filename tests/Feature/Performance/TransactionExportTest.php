@@ -72,11 +72,11 @@ class TransactionExportTest extends TestCase
         $this->assertSame('200000', $success['Harga Paket']);
         $this->assertSame('20000', $success['Potongan Voucher']);
         $this->assertSame('3000', $success['Biaya Admin']);
-        $this->assertSame('183000', $success['Nominal']);
+        $this->assertSame('183000', $success['Nominal Tagihan']);
         $this->assertSame('180000', $success['Kontribusi Omzet']);
         $this->assertSame('Success', $success['Status']);
 
-        $this->assertSame('183000', $pending['Nominal']);
+        $this->assertSame('183000', $pending['Nominal Tagihan']);
         $this->assertSame('', $pending['Kontribusi Omzet'], 'Pending keeps its billed nominal and an empty revenue cell.');
         $this->assertSame('Pending', $pending['Status']);
         $this->assertSame('Belum tersedia', $pending['Tanggal Dibayar']);
@@ -191,7 +191,7 @@ class TransactionExportTest extends TestCase
             $this->assertSame($expected[$trxId], $detail['status']['label'], $trxId);
             $this->assertSame($detail['status']['label'], $cells['Status'], $trxId);
 
-            foreach (['product_price' => 'Harga Paket', 'voucher_discount' => 'Potongan Voucher', 'admin_fee' => 'Biaya Admin', 'nominal' => 'Nominal'] as $field => $column) {
+            foreach (['product_price' => 'Harga Paket', 'voucher_discount' => 'Potongan Voucher', 'admin_fee' => 'Biaya Admin', 'nominal' => 'Nominal Tagihan'] as $field => $column) {
                 $this->assertEquals($detail['financials'][$field], $cells[$column], "{$trxId} {$column}");
             }
 

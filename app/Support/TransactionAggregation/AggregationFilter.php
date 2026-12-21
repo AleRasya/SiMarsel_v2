@@ -34,6 +34,8 @@ final class AggregationFilter
         CarbonImmutable|string $dateTo,
         public readonly TransactionDateBasis $basis,
         CarbonImmutable|string|null $completeUntil,
+        public readonly ?DataAvailability $declaredAvailability = null,
+        public readonly bool $ignoreCutoff = false,
     ) {
         if ($platformIds === []) {
             throw new InvalidArgumentException('An aggregation needs at least one platform.');
@@ -59,6 +61,8 @@ final class AggregationFilter
         CarbonImmutable|string $endAt,
         TransactionDateBasis $basis,
         CarbonImmutable|string|null $completeUntil,
+        ?DataAvailability $availability = null,
+        bool $ignoreCutoff = false,
     ): self {
         $startAt = self::wib($startAt);
         $endAt = self::wib($endAt);
@@ -68,7 +72,7 @@ final class AggregationFilter
         }
 
         $lastDay = $endAt->eq($endAt->startOfDay()) ? $endAt->subDay() : $endAt;
-        $filter = new self($platformIds, $startAt, $lastDay, $basis, $completeUntil);
+        $filter = new self($platformIds, $startAt, $lastDay, $basis, $completeUntil, $availability, $ignoreCutoff);
         $filter->windowStart = $startAt;
         $filter->windowEnd = $endAt;
 
@@ -90,7 +94,16 @@ final class AggregationFilter
 
     public function availability(): DataAvailability
     {
-        return DataAvailability::forCoverage($this->completeUntil, $this->periodStart(), $this->periodEnd());
+        return $this->declaredAvailability ?? DataAvailability::forCoverage($this->completeUntil, $this->periodStart(), $this->periodEnd());
+    }
+
+    /**
+     * The exclusive upper bound of counted events. The active period reads the latest stored state, so its
+     * cutoff is coverage metadata and does not limit the rows counted.
+     */
+    public function countedUntil(): CarbonImmutable
+    {
+        return $this->ignoreCutoff ? $this->periodEnd() : ($this->cutoff() ?? $this->periodStart());
     }
 
     /**
@@ -107,7 +120,7 @@ final class AggregationFilter
 
     public function forDay(CarbonImmutable $day): self
     {
-        return new self($this->platformIds, $day, $day, $this->basis, $this->completeUntil);
+        return new self($this->platformIds, $day, $day, $this->basis, $this->completeUntil, $this->declaredAvailability, $this->ignoreCutoff);
     }
 
     private static function wib(CarbonImmutable|string $value): CarbonImmutable

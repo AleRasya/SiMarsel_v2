@@ -266,7 +266,7 @@ class ProductPerformanceTest extends TestCase
         $this->assertNull($zero['rows'][0]['transaction_contribution']);
         $this->assertSame(0, $zero['totals']['success_purchases']);
 
-        $unavailable = $this->table(['app-a'], ['preset' => 'last_30_days']);
+        $unavailable = $this->table(['app-a'], ['preset' => 'date_range', 'date_from' => '2026-12-01', 'date_to' => '2026-12-05']);
 
         $this->assertSame('unavailable', $unavailable['active']['availability']);
         $this->assertSame(['transaction' => 'unavailable', 'revenue' => 'unavailable'], $unavailable['contribution']);

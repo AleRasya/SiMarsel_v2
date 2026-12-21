@@ -180,6 +180,13 @@
         <dd class="mt-0.5 text-ink" x-text="periodInfo?.completeUntil ?? 'Memuat periode…'">Memuat periode…</dd>
     </div>
     <div>
+        <dt class="font-semibold text-label">Status cakupan</dt>
+        <dd class="mt-0.5 text-ink">
+            <span x-text="periodInfo?.coverage ?? 'Memuat periode…'">Memuat periode…</span>
+            <span class="text-muted" x-text="periodInfo?.coverageNote"></span>
+        </dd>
+    </div>
+    <div>
         <dt class="font-semibold text-label">Catatan pembanding</dt>
         <dd class="mt-0.5 text-ink" x-text="periodInfo?.snapshot ?? 'Memuat periode…'">Memuat periode…</dd>
     </div>

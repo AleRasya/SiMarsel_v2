@@ -105,6 +105,8 @@ class ContentWorkflowService
                 if ($previousPicId !== $picAccountId) {
                     $this->recordPicAssignment($locked, $previousPicId, $picAccountId, $actor);
                 }
+
+                $this->recordChange($locked, 'pic_division_id', $previousDivisionId ?: null, $picDivisionId, $actor);
             }
 
             return $this->loadWorkflowRelations($locked->fresh());
@@ -132,19 +134,35 @@ class ContentWorkflowService
             if ($previousId !== $marketingUserId) {
                 $locked->forceFill(['marketing_user_id' => $marketingUserId])->save();
 
-                ContentEvent::create([
-                    'content_id' => $locked->id,
-                    'user_id' => $actor->id,
-                    'field' => 'marketing_user_id',
-                    'from_value' => $previousId === null ? null : (string) $previousId,
-                    'to_value' => (string) $marketingUserId,
-                    'reason' => null,
-                    'at' => now(),
-                ]);
+                $this->recordChange($locked, 'marketing_user_id', $previousId, $marketingUserId, $actor);
             }
 
             return $this->loadWorkflowRelations($locked->fresh());
         });
+    }
+
+    /**
+     * One History row per changed value. Null and an empty string are the same value, so a resave adds nothing.
+     * Call inside the transaction that saves the change.
+     */
+    public function recordChange(Content $content, string $field, mixed $from, mixed $to, Account $actor): void
+    {
+        $from = $from === null || $from === '' ? null : (string) $from;
+        $to = $to === null || $to === '' ? null : (string) $to;
+
+        if ($from === $to) {
+            return;
+        }
+
+        ContentEvent::create([
+            'content_id' => $content->id,
+            'user_id' => $actor->id,
+            'field' => $field,
+            'from_value' => $from,
+            'to_value' => $to,
+            'reason' => null,
+            'at' => now(),
+        ]);
     }
 
     /**
@@ -192,6 +210,7 @@ class ContentWorkflowService
             $this->assertWorksOn($actor, $locked);
 
             if ($locked->talent_name !== $talentNameOptionId) {
+                $this->recordChange($locked, 'talent_name', $locked->talent_name, $talentNameOptionId, $actor);
                 $locked->forceFill([
                     'talent_name' => $talentNameOptionId,
                 ])->save();
@@ -369,6 +388,7 @@ class ContentWorkflowService
             $this->assertWorksOn($actor, $locked);
 
             if ($locked->talent_status !== $talentStatusOptionId) {
+                $this->recordChange($locked, 'talent_status', $locked->talent_status, $talentStatusOptionId, $actor);
                 $locked->forceFill([
                     'talent_status' => $talentStatusOptionId,
                 ])->save();
@@ -483,6 +503,14 @@ class ContentWorkflowService
             ->get();
 
         $content->setRelation('publishedDateEvents', $publishedDateEvents);
+
+        $content->setRelation('changeEvents', ContentEvent::query()
+            ->where('content_id', $content->id)
+            ->whereNotIn('field', ['pic_account_id', 'upload_date', 'production_status', 'published_date'])
+            ->with('actor')
+            ->orderByDesc('at')
+            ->orderByDesc('id')
+            ->get());
 
         return $content;
     }

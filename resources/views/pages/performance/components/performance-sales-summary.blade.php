@@ -35,6 +35,7 @@
 
 <div x-data="performanceSalesSummary" :aria-busy="salesSummaryLoading.toString()">
     <h2 id="dashboard-sales-summary-title" class="text-base font-semibold text-ink">Ringkasan Sales</h2>
+    <p x-show="salesComparisonNote" x-cloak class="mt-1 text-xs text-muted" x-text="salesComparisonNote"></p>
 
     <div x-show="!salesSummaryLoading && salesSummaryError" x-cloak class="mt-3 flex flex-col gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between" role="alert">
         <p class="text-sm text-red-700" x-text="salesSummaryError"></p>

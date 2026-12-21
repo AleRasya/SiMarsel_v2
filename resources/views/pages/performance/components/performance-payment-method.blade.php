@@ -14,6 +14,7 @@
     class="min-w-0"
 >
     <h2 id="performance-payment-method-title" class="text-base font-semibold text-ink">Metode Pembayaran</h2>
+    <p x-show="paymentComparisonNote" x-cloak class="mt-1 text-xs text-muted" x-text="paymentComparisonNote"></p>
 
     {{-- Loading --}}
     <div x-show="paymentState === 'loading'" class="relative mt-4 h-56 rounded-lg border border-line">

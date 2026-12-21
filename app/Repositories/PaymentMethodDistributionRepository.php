@@ -12,7 +12,7 @@ class PaymentMethodDistributionRepository
     use AppliesPerformanceFilter;
 
     /**
-     * Transactions and revenue per payment method from successful transactions.
+     * Transactions and Omzet (Transaction::REVENUE_EXPRESSION) per payment method from successful transactions.
      * Methods are grouped case- and whitespace-insensitively; an empty method is grouped under an empty name.
      *
      * @return Collection<int, object{name: string|null, transactions: int, revenue: string|float}>
@@ -24,7 +24,7 @@ class PaymentMethodDistributionRepository
             ->selectRaw(
                 'MIN(TRIM(payment_method)) as name, '
                 .'COUNT(*) as transactions, '
-                .'COALESCE(SUM(nominal), 0) as revenue'
+                .'COALESCE(SUM('.Transaction::REVENUE_EXPRESSION.'), 0) as revenue'
             )
             ->groupByRaw("LOWER(TRIM(COALESCE(payment_method, '')))")
             ->get();

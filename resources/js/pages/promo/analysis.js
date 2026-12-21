@@ -41,6 +41,7 @@ export default function promoAnalysis() {
         errors: {},
         advancedOpen: false,
         filtersOpen: false,
+        refreshPending: false,
 
         init() {
             if (typeof window !== 'undefined') this.filter = filterFromUrl(window.location.search);
@@ -143,8 +144,31 @@ export default function promoAnalysis() {
 
             this.query = query;
             this.applied = cloneFilter(this.filter);
+            this.refreshPending = false;
             if (typeof window !== 'undefined') window.history.replaceState(null, '', reportUrl(window.location.href, this.applied));
             this.$nextTick(() => this.$dispatch('promo-analysis-filter', query));
+        },
+
+        /**
+         * Master data changed: reload the last applied filter now when the panel is visible, otherwise once
+         * when the user returns to the Analisis tab. Draft edits in the filter form stay untouched.
+         */
+        markStale() {
+            this.refreshPending = true;
+            if (this.isVisible) this.refresh();
+        },
+
+        onTabChange({ id, tab }) {
+            if (id === 'promo' && tab === 'analysis' && this.refreshPending) this.refresh();
+        },
+
+        get isVisible() {
+            return !this.$root || this.$root.offsetParent !== null;
+        },
+
+        refresh() {
+            this.refreshPending = false;
+            if (this.query !== null) this.$dispatch('promo-analysis-filter', this.query);
         },
 
         showServerErrors(errors) {

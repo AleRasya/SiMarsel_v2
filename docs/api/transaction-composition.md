@@ -20,7 +20,7 @@ Kelompok **tanggal transaksi dibuat** (`markaz_created_at`, WIB). Semua checkout
 | `statuses[].active.count` | Pembelian + klaim pada status itu |
 | `statuses[].active.purchase_count` / `claim_count` | Rincian pembelian dan klaim, untuk ditampilkan di dekat batang |
 | `statuses[].active.share_percentage` | `count` ÷ `active.totals.total_checkouts` × 100, 2 desimal. `null` jika total 0 |
-| `statuses[].active.nominal` | **Total Nominal Transaksi** (`nominal_label`): jumlah `nominal` pada status itu |
+| `statuses[].active.nominal` | **Total Nominal Tagihan** (`nominal_label`): jumlah `nominal` pada status itu |
 | `statuses[].share_change_percentage_point` | Porsi aktif − porsi pembanding (poin persen). `null` jika salah satu tidak diketahui |
 | `unsuccessful` | Subtotal **Tidak Berhasil** = Expired + Canceled + Failed, dengan bentuk yang sama |
 | `unknown_status` | Checkout tanpa status (`Status belum tersedia`), untuk keterangan di bawah grafik |

@@ -177,8 +177,8 @@ class PlatformContributionService
         ?PeriodWindow $comparison,
     ): array {
         $platformId = (int) $platform->id;
-        $created = $this->metrics($activeRows, $platformId, $active, TransactionDateBasis::Created);
-        $paid = $this->metrics($activeRows, $platformId, $active, TransactionDateBasis::Paid);
+        $created = $this->metrics($activeRows, $platformId, $active, TransactionDateBasis::Created, true);
+        $paid = $this->metrics($activeRows, $platformId, $active, TransactionDateBasis::Paid, true);
         $comparisonRevenue = $comparison === null
             ? null
             : $this->comparisonRevenue($platformId, $comparison, $comparisonRows, $recordedComparison);
@@ -250,20 +250,20 @@ class PlatformContributionService
      * @param  list<array<string, mixed>>  $rows
      * @return array<string, mixed>
      */
-    private function metrics(array $rows, int $platformId, PeriodWindow $window, TransactionDateBasis $basis): array
+    private function metrics(array $rows, int $platformId, PeriodWindow $window, TransactionDateBasis $basis, bool $latest = false): array
     {
-        return $this->aggregate($rows, $platformId, $window->dateFrom, $window->dateTo, $basis, $window->cutoffAt);
+        return $this->aggregate($rows, $platformId, $window->dateFrom, $window->dateTo, $basis, $window->cutoffAt, $latest ? $window->availability : null, $latest);
     }
 
     /**
      * @param  list<array<string, mixed>>  $rows
      * @return array<string, mixed>
      */
-    private function aggregate(array $rows, int $platformId, CarbonImmutable $from, CarbonImmutable $to, TransactionDateBasis $basis, ?CarbonImmutable $cutoff): array
+    private function aggregate(array $rows, int $platformId, CarbonImmutable $from, CarbonImmutable $to, TransactionDateBasis $basis, ?CarbonImmutable $cutoff, ?DataAvailability $availability = null, bool $ignoreCutoff = false): array
     {
         return $this->aggregations->aggregate(
             $rows,
-            new AggregationFilter([$platformId], $from, $to, $basis, $cutoff),
+            new AggregationFilter([$platformId], $from, $to, $basis, $cutoff, $availability, $ignoreCutoff),
         )['metrics'];
     }
 

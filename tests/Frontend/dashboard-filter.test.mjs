@@ -366,6 +366,63 @@ test('FE AC-04: period labels come from the response, never from the browser clo
     assert.doesNotMatch(source, /Date\.now|new Date\(\)/);
 });
 
+test('BUG-02: the active coverage label names Lengkap, Data sebagian, or Belum tersedia, and partial days explain the gap', () => {
+    const base = resolved.resolvedPresetPeriods.last_7_days;
+
+    assert.equal(plain(period.describePeriod(base)).coverage, 'Lengkap');
+
+    const partial = plain(period.describePeriod({
+        ...base,
+        active: {
+            ...base.active,
+            availability: 'partial',
+            coverage: {
+                complete_days: 6,
+                days: 7,
+                gaps: [{ date: '2026-11-11', availability: 'unavailable', platforms: ['app-b'], cutoff_at: null }],
+            },
+        },
+    }));
+    assert.equal(partial.coverage, 'Data sebagian');
+    assert.equal(partial.coverageNote, 'Belum tercakup: 11 Nov 2026 (app-b).');
+
+    const unavailable = plain(period.describePeriod({
+        ...base,
+        active: { ...base.active, availability: 'unavailable', cutoff_at: null },
+    }));
+    assert.equal(unavailable.coverage, 'Belum tersedia');
+    assert.equal(unavailable.coverageNote, '');
+});
+
+test('review: the change note names the hour the comparison was recorded until, on every panel with a change', async () => {
+    assert.equal(period.comparisonCutoffNote(resolved.resolvedPresetPeriods.today), 'Dibandingkan sampai 14.00 WIB');
+    assert.equal(period.comparisonCutoffNote(resolved.resolvedPresetPeriods.this_month), 'Dibandingkan sampai 11 Okt 2026, 14.00 WIB');
+    assert.equal(period.comparisonCutoffNote(resolved.resolvedPresetPeriods.yesterday), '', 'a whole-day comparison needs no boundary');
+    assert.equal(period.comparisonCutoffNote(resolved.resolvedMissingComparisonRecord), '', 'no comparison, no change');
+
+    const note = plain(resolved.resolvedPresetPeriods.today);
+    const summary = (await loadPerformanceModule('sales-summary.js', browser)).default();
+    summary.summary = { filter: { period: note } };
+
+    const payment = (await loadPerformanceModule('payment-method.js', browser)).default();
+    payment.payment = { filter: { period: note } };
+
+    const status = (await loadPerformanceModule('transaction-status.js', browser)).default();
+    status.transactionStatus = { filter: { period: note } };
+
+    const productType = (await loadPerformanceModule('product-type.js', browser)).default();
+    productType.productType = { filter: { period: note } };
+
+    for (const [panel, value] of [
+        ['sales', summary.salesComparisonNote],
+        ['payment', payment.paymentComparisonNote],
+        ['status', status.statusComparisonNote],
+        ['product type', productType.productTypeComparisonNote],
+    ]) {
+        assert.equal(value, 'Dibandingkan sampai 14.00 WIB', panel);
+    }
+});
+
 test('a failed or rejected request is told in text', () => {
     const failed = mount();
     failed.filter.receivePeriod({ query: failed.filter.filterQuery, error: { status: 500, data: {} } });

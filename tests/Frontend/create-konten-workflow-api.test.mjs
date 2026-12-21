@@ -255,11 +255,11 @@ test('mergeWorkflowState maps pic, talent status, published info, and backend hi
     assert.equal(merged.published_date, '2026-12-07');
     assert.equal(merged.published_by_name, 'Rina Marketing');
     assert.equal(merged.deadline_state, 'done');
-    assert.deepEqual(merged.events.map((ev) => ev.field), ['upload_date', 'pic_account_id', 'production_status']);
+    assert.deepEqual(merged.events.map((ev) => ev.field), ['production_status', 'pic_account_id', 'upload_date']);
     assert.equal(merged.events[1].from_value, 'Editor 01');
     assert.equal(merged.events[1].to_value, 'Budi Former');
-    assert.equal(merged.events[2].from_value, 'QC');
-    assert.equal(merged.events[2].to_value, 'Posted');
+    assert.equal(merged.events[0].from_value, 'QC');
+    assert.equal(merged.events[0].to_value, 'Posted');
 });
 
 test('describeCreateKontenError maps 403 and SAV-55 validation fields', () => {
@@ -519,3 +519,15 @@ for (const type of ['Carousel', 'Singlepost']) {
         ]);
     });
 }
+
+test('mergeWorkflowState shows server-labelled changes and account names from the server', () => {
+    const merged = mergeWorkflowState({ id: 7, events: [] }, {
+        assignment_history: [{ id: 1, from_value: '8', to_value: '9', from_label: 'Lama', to_label: 'Baru', at: '2026-12-08T02:00:00Z' }],
+        change_history: [{ id: 2, field: 'marketing_user_id', field_label: 'PIC Marketing', from_value: 'Nadia', to_value: 'Maya', at: '2026-12-08T03:00:00Z' }],
+    });
+
+    assert.deepEqual(
+        merged.events.map((ev) => [ev.field_label ?? ev.field, ev.from_value, ev.to_value]),
+        [['PIC Marketing', 'Nadia', 'Maya'], ['pic_account_id', 'Lama', 'Baru']],
+    );
+});

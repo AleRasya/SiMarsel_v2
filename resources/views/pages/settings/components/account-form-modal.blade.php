@@ -80,6 +80,7 @@
                         <div class="relative">
                             <select id="{{ $mode }}-division_id" :aria-invalid="Boolean({{ $fieldErrors }}.division_id).toString()" :aria-describedby="{{ $model }}.division_id === '' ? '{{ $mode }}-division_id-help {{ $mode }}-division_id-error' : '{{ $mode }}-division_id-error'" x-model="{{ $model }}.division_id" @change="{{ $fieldErrors }}.division_id = null"
                                 class="{{ $selectClass }}" :class="{{ $fieldErrors }}.division_id && 'border-red-500!'">
+                                <option value="__unresolved__" disabled x-show="editDivisionUnresolved" x-text="editDivisionLabel || 'Divisi saat ini'"></option>
                                 <option value="">Tanpa Divisi</option>
                                 <template x-for="division in divisions" :key="division.id">
                                     <option :value="division.id" x-text="division.name" :selected="division.id == {{ $model }}.division_id"></option>
@@ -88,6 +89,7 @@
                             {!! $chevron !!}
                         </div>
                         <p id="{{ $mode }}-division_id-help" x-show="{{ $model }}.division_id === ''" class="mt-1.5 text-xs text-muted">Tanpa Divisi: tidak terikat pada satu divisi.</p>
+                        <p id="{{ $mode }}-division_id-notice" aria-live="polite" x-show="divisionNotice" x-text="divisionNotice" class="mt-1.5 text-xs text-amber-700"></p>
                         <p id="{{ $mode }}-division_id-error" aria-live="polite" x-show="{{ $fieldErrors }}.division_id" x-text="{{ $fieldErrors }}.division_id" class="{{ $errorClass }}"></p>
                     </div>
                 </div>

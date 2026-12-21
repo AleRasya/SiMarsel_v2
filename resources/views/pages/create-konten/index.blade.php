@@ -1,6 +1,6 @@
 @extends('layouts.dashboard')
 
-@section('title', 'Create Konten')
+@section('title', 'Manajemen Konten')
 
 @push('scripts')
     <script>

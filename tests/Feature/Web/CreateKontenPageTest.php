@@ -45,7 +45,7 @@ class CreateKontenPageTest extends TestCase
                 ->get('/creative-desk/create-konten')
                 ->assertOk()
                 ->assertSee('CreativeDesk')
-                ->assertSee('Create Konten')
+                ->assertSee('Manajemen Konten')
                 ->assertSee('toggleCreativeDeskTheme()', false)
                 ->assertSee('x-data="createKonten"', false)
                 ->assertSee('Status Produksi')

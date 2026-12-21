@@ -750,6 +750,21 @@ export function createKonten(initial = {}) {
             this.options.editors = list;
         },
 
+        // The server refused a PIC (for example deactivated while the form was open): reload the choices and
+        // drop the refused pick, keeping the message under its field.
+        async refreshRejectedPics(fields, saved = null) {
+            const rejected = ['editor_account_id', 'marketing_user_id'].filter((key) => fields?.[key]);
+            if (rejected.length === 0) {
+                return;
+            }
+            await this.loadEditorCandidates();
+            rejected.forEach((key) => {
+                if (!this.editorCandidates.some((candidate) => candidate.id === this.form[key])) {
+                    this.form[key] = saved?.[key] ?? null;
+                }
+            });
+        },
+
         async loadEditorCandidates() {
             this.editorCandidatesLoading = true;
             this.editorCandidatesError = '';
@@ -1298,7 +1313,7 @@ export function createKonten(initial = {}) {
                 production_status: 'Status Produksi',
                 published_date: 'Tanggal Tayang',
             };
-            return labels[ev.field] ?? ev.field;
+            return ev.field_label ?? labels[ev.field] ?? ev.field;
         },
 
         switchFormType(type) {
@@ -1589,6 +1604,7 @@ export function createKonten(initial = {}) {
                             ...Object.fromEntries(fieldKeys.filter((key) => info.fields[key]).map((key) => [key, info.fields[key]])),
                         };
                         this.formSubmitError = info.message;
+                        await this.refreshRejectedPics(info.fields, previous);
                         // Earlier requests may have succeeded; keep the content in sync with what the server saved.
                         if (contentUpdate) {
                             this.applyDetailResponse(previous.id, contentUpdate);
@@ -1692,6 +1708,7 @@ export function createKonten(initial = {}) {
                 const info = describeCreateKontenError(error, 'Konten gagal disimpan. Silakan coba lagi.');
                 this.saving = false;
                 this.formErrors = { ...this.formErrors, ...info.fields };
+                await this.refreshRejectedPics(info.fields);
                 this.formSubmitError = info.message;
                 return;
             }

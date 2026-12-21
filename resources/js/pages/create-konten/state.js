@@ -319,7 +319,8 @@ export function computeCompletion(form) {
             String(form.video.caption_tiktok ?? '').trim() && String(form.video.caption_instagram ?? '').trim(),
         );
         const failedFootage = stages.filter((stage) => stage.footage_status === 'error').length;
-        const withFootage = stages.filter((stage) => String(stage.footage_url ?? '').trim().length > 0).length;
+        // Sama dengan syarat simpan di server: hanya URL http(s) yang dihitung sebagai lampiran.
+        const withFootage = stages.filter((stage) => String(stage.footage_url ?? '').trim() && !validateResultLink(stage.footage_url)).length;
 
         const items = [
             { label: 'Info dasar lengkap', status: basicOk ? 'ok' : 'pending' },
