@@ -56,6 +56,7 @@ Semua filter bisa digabung (AND antarfilter, OR di dalam satu daftar nilai). Res
       "customer_name": "Rina",
       "payment_method": "QRIS",
       "nominal": 183000,
+      "net_nominal": 180000,
       "status": { "code": 1, "label": "Success" },
       "is_claim_coupon": false,
       "group_member_count": 2
@@ -72,7 +73,7 @@ Semua filter bisa digabung (AND antarfilter, OR di dalam satu daftar nilai). Res
 }
 ```
 
-Field sesuai urutan kolom tabel: ID Transaksi (`trx_id`), Tanggal Dibuat (`created_at`, WIB), Tanggal Dibayar (`paid_date` + `paid_time`), Platform, Produk, Customer (`customer_name`), Metode Pembayaran, Nominal (`nominal`, nominal tagihan), dan Status.
+Field sesuai urutan kolom tabel: ID Transaksi (`trx_id`), Tanggal Dibuat (`created_at`, WIB), Tanggal Dibayar (`paid_date` + `paid_time`), Platform, Produk, Customer (`customer_name`), Metode Pembayaran, Nominal Tagihan (`nominal`), Nominal Bersih (`net_nominal`, memakai `nominal` untuk baris lama), dan Status.
 
 - `paid_date` `null` berarti belum pernah ada tanggal bayar valid, ditampilkan sebagai **Belum tersedia**. Jika ada, ini tanggal bayar valid terakhir, walaupun payload Markaz terbaru sudah tidak mengirim tanggal bayar. `paid_time` bisa `null` walaupun `paid_date` ada.
 - `status.code` `null` berarti `status.label` = "Status belum tersedia".
@@ -119,6 +120,7 @@ Menerima filter utama dan `date_basis`. Nilainya diambil dari baris daftar dalam
       "voucher_discount": 20000,
       "admin_fee": 3000,
       "nominal": 183000,
+      "net_nominal": 180000,
       "revenue_contribution": 180000
     },
     "group": {
@@ -137,8 +139,9 @@ Menerima filter utama dan `date_basis`. Nilainya diambil dari baris daftar dalam
   - Potongan Voucher (`voucher_discount`).
   - Biaya Admin (`admin_fee`).
   - Nominal Tagihan (`nominal`).
+  - Nominal Bersih (`net_nominal`): `nominal` − `admin_fee`. Baris lama tanpa `net_nominal` memakai `nominal` (sehingga masih mengandung biaya admin).
   - Kontribusi Omzet (`revenue_contribution`).
-- **`revenue_contribution`** = `net_nominal` hanya untuk baris pembeli dengan status Success, Tanggal Dibayar valid, dan bukan klaim, mengikuti aturan agregasi bersama FIX-02-BE-02. Nilai ini masuk Omzet pada Tanggal Dibayar. Selain itu nilainya `null`: tampilkan **—** di detail dan kosongkan sel ekspor. Contohnya Pending, yang tetap punya `nominal` tagihan.
+- **`revenue_contribution`** = `net_nominal` (atau `nominal` bila `net_nominal` kosong pada baris lama) hanya untuk baris pembeli dengan status Success, Tanggal Dibayar valid, dan bukan klaim, mengikuti aturan agregasi bersama FIX-02-BE-02. Nilai ini masuk Omzet pada Tanggal Dibayar. Selain itu nilainya `null`: tampilkan **—** di detail dan kosongkan sel ekspor. Contohnya Pending, yang tetap punya `nominal` tagihan.
 - **`customer.email`/`customer.phone`** hanya ada bila akun boleh melihat kontak (`TransactionPolicy::viewContact`): diizinkan untuk akun aktif selain Freelance (`ADM`, `MGR`, `SPV`, `EMP`); untuk Freelance (`FRL`) field `email` dan `phone` tidak dikirim dan pencarian lewat kontak dinonaktifkan. Nilai `null` berarti kontak tidak tersedia.
 - **`group.role`:**
   - `buyer`: baris pembeli yang punya anggota; `members` berisi anggotanya.
@@ -160,8 +163,9 @@ Menerima filter utama dan `date_basis`. Nilainya diambil dari baris daftar dalam
 
 Parameter sama dengan daftar; `format` opsional dan hanya menerima `xlsx`. `page` dan `per_page` tidak mengubah file. File `daftar_transaksi_{date_from}_{date_to}.xlsx` berisi seluruh baris yang lolos filter, dibaca bertahap dari `TransactionListRepository::query()`, sehingga baris dan urutannya sama dengan gabungan semua halaman daftar.
 
-13 kolom berurutan: ID Transaksi, Tanggal Dibuat, Tanggal Dibayar, Platform, Produk, Customer, Metode Pembayaran, Harga Paket, Potongan Voucher, Biaya Admin, Nominal Tagihan, Kontribusi Omzet, Status.
+14 kolom berurutan: ID Transaksi, Tanggal Dibuat, Tanggal Dibayar, Platform, Produk, Customer, Metode Pembayaran, Harga Paket, Potongan Voucher, Biaya Admin, Nominal Tagihan, Nominal Bersih, Kontribusi Omzet, Status.
 
 - **Tanggal:** WIB, `YYYY-MM-DD HH:MM:SS`. Tanggal Dibayar yang belum pernah valid ditulis `Belum tersedia`.
+- **Nominal Bersih:** aturan yang sama dengan daftar (`net_nominal`, atau `nominal` bila `net_nominal` kosong pada baris lama; `0` untuk klaim dengan nominal `0`).
 - **Kontribusi Omzet:** aturan yang sama dengan detail. Sel kosong untuk Pending, klaim, dan pembelian tanpa tanggal bayar valid.
 - **Teks:** teks yang diawali `=` tetap ditulis sebagai teks, bukan formula.

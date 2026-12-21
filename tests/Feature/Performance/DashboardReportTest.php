@@ -173,6 +173,43 @@ class DashboardReportTest extends TestCase
         $this->assertEquals(480000, $products['Paket A'][$productHeader['Omzet']]);
     }
 
+    public function test_status_sheet_exports_billed_and_net_nominal_with_net_comparison_only_and_null_fallback(): void
+    {
+        $this->lastSevenDaysCoverage();
+
+        $this->trx('2026-11-08 09:00:00', '2026-11-08 09:05:00', 180000, nominal: 184000);
+        Transaction::factory()->forPlatform($this->platform)->create([
+            'markaz_created_at' => '2026-11-08 10:00:00',
+            'markaz_paid_at' => '2026-11-08 10:05:00',
+            'paid_date' => '2026-11-08',
+            'paid_time' => '10:05:00',
+            'source_status' => MarkazTransactionStatus::Success->value,
+            'effective_status' => null,
+            'nominal' => 150000,
+            'admin_fee' => null,
+            'net_nominal' => null,
+        ]);
+        $this->trx('2026-11-01 09:00:00', '2026-11-01 09:05:00', 200000, nominal: 204000);
+
+        $sheets = $this->sheets(PeriodPreset::Last7Days);
+        $statusHeader = $this->headerOf($sheets['Status Transaksi'], 'Status');
+        $statuses = $this->table($sheets['Status Transaksi'], 'Status');
+
+        $this->assertArrayHasKey('Nominal Tagihan', $statusHeader);
+        $this->assertArrayHasKey('Nominal Bersih', $statusHeader);
+        $this->assertArrayHasKey('Nominal Bersih Pembanding', $statusHeader);
+        $this->assertArrayNotHasKey('Nominal Tagihan Pembanding', $statusHeader);
+        $this->assertArrayNotHasKey('Total Nominal Tagihan', $statusHeader);
+        $this->assertEquals(334000, $statuses['Success'][$statusHeader['Nominal Tagihan']]);
+        $this->assertEquals(330000, $statuses['Success'][$statusHeader['Nominal Bersih']]);
+        $this->assertEquals(200000, $statuses['Success'][$statusHeader['Nominal Bersih Pembanding']]);
+
+        $salesHeader = $this->headerOf($sheets['Ringkasan Sales'], 'Metrik');
+        $sales = $this->table($sheets['Ringkasan Sales'], 'Metrik');
+        $this->assertEquals(330000, $sales['Omzet'][$salesHeader['Nilai Aktif']]);
+        $this->assertEquals(200000, $sales['Omzet'][$salesHeader['Nilai Pembanding']]);
+    }
+
     public function test_ac03_the_day_of_week_filters_jam_ramai_on_both_sides(): void
     {
         $this->lastSevenDaysCoverage();

@@ -453,4 +453,45 @@ class PromoCodeSummaryTest extends TestCase
         $this->getJson(self::DETAIL_URL.'?platform_id=999&code=APP26')
             ->assertUnprocessable()->assertJsonValidationErrors(['platform_id' => 'Platform tidak ditemukan.']);
     }
+
+    public function test_summary_and_usage_detail_use_net_nominal_and_fall_back_to_nominal_when_null(): void
+    {
+        $this->register('APP26', 'Aplikasi', 'Instagram');
+
+        Transaction::factory()->for($this->jadiasn)->create([
+            'paid_date' => '2026-09-10',
+            'paid_time' => '10:00:00',
+            'promo_code' => ['APP26'],
+            'nominal' => 184000,
+            'admin_fee' => 4000,
+            'net_nominal' => 180000,
+        ]);
+
+        Transaction::factory()->for($this->jadiasn)->create([
+            'paid_date' => '2026-09-10',
+            'paid_time' => '09:00:00',
+            'promo_code' => ['APP26'],
+            'nominal' => 150000,
+            'admin_fee' => null,
+            'net_nominal' => null,
+        ]);
+
+        $summary = $this->summary();
+        $row = collect($summary['data'])->firstWhere('code', 'APP26');
+        $this->assertSame(2, $row['usages']);
+        $this->assertEquals(330000, $row['revenue']);
+        $this->assertEquals(330000, $summary['totals']['revenue']);
+
+        $detail = $this->detail('APP26');
+        $this->assertEquals(330000, $detail['totals']['revenue']);
+        $rows = $detail['data'][0]['transactions'];
+
+        $this->assertEquals(180000, $rows[0]['revenue']);
+        $this->assertEquals(180000, $rows[0]['transaction_nominal']);
+        $this->assertArrayNotHasKey('transaction_net_nominal', $rows[0]);
+
+        $this->assertEquals(150000, $rows[1]['revenue']);
+        $this->assertEquals(150000, $rows[1]['transaction_nominal']);
+        $this->assertArrayNotHasKey('transaction_net_nominal', $rows[1]);
+    }
 }

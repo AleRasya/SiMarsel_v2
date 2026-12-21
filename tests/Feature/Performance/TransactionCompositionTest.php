@@ -67,18 +67,98 @@ class TransactionCompositionTest extends TestCase
         $this->assertSame([70, 10, 10, 6, 4], array_column(array_column($data['statuses'], 'active'), 'count'));
         $this->assertEquals([70.0, 10.0, 10.0, 6.0, 4.0], array_column(array_column($data['statuses'], 'active'), 'share_percentage'));
         $this->assertEquals(612000.0, $data['statuses'][3]['active']['nominal']);
-        $this->assertSame('Total Nominal Tagihan', $data['nominal_label']);
+        $this->assertEquals(600000.0, $data['statuses'][3]['active']['net_nominal']);
+        $this->assertSame('Nilai Pesanan (Nominal Bersih)', $data['nominal_label']);
         $this->assertSame('created', $data['date_basis']);
 
         $this->assertSame('Tidak Berhasil', $data['unsuccessful']['label']);
         $this->assertSame(20, $data['unsuccessful']['active']['count']);
         $this->assertEquals(20.0, $data['unsuccessful']['active']['share_percentage']);
         $this->assertEquals(2040000.0, $data['unsuccessful']['active']['nominal']);
+        $this->assertEquals(2000000.0, $data['unsuccessful']['active']['net_nominal']);
 
         $this->assertSame(100, $data['active']['totals']['total_checkouts']);
         $this->assertSame('complete', $data['active']['availability']);
         $this->assertSame(0, $data['unknown_status']['active']['count']);
         $this->assertFalse($data['is_empty']);
+    }
+
+    public function test_status_and_product_type_fallback_to_nominal_when_net_nominal_is_null(): void
+    {
+        $this->lastSevenDaysCoverage();
+
+        $this->transaction('2026-11-05 09:00:00', '2026-11-05 09:10:00', 180000, MarkazTransactionStatus::Success, type: Transaction::TYPE_FIRST, nominal: 184000);
+        Transaction::factory()->forPlatform($this->platform)->create([
+            'markaz_created_at' => '2026-11-05 09:30:00',
+            'markaz_paid_at' => '2026-11-05 09:35:00',
+            'paid_date' => '2026-11-05',
+            'paid_time' => '09:35:00',
+            'source_status' => MarkazTransactionStatus::Success->value,
+            'effective_status' => null,
+            'nominal' => 150000,
+            'admin_fee' => null,
+            'net_nominal' => null,
+            'product_type' => Transaction::TYPE_FIRST,
+        ]);
+
+        $this->transaction('2026-11-05 10:00:00', null, 100000, MarkazTransactionStatus::Pending, nominal: 104000);
+        Transaction::factory()->forPlatform($this->platform)->create([
+            'markaz_created_at' => '2026-11-05 10:30:00',
+            'markaz_paid_at' => null,
+            'paid_date' => null,
+            'paid_time' => null,
+            'source_status' => MarkazTransactionStatus::Pending->value,
+            'effective_status' => null,
+            'nominal' => 80000,
+            'admin_fee' => null,
+            'net_nominal' => null,
+        ]);
+
+        Transaction::factory()->forPlatform($this->platform)->create([
+            'markaz_created_at' => '2026-11-05 11:00:00',
+            'markaz_paid_at' => null,
+            'paid_date' => null,
+            'paid_time' => null,
+            'source_status' => MarkazTransactionStatus::Expired->value,
+            'effective_status' => null,
+            'nominal' => 90000,
+            'admin_fee' => null,
+            'net_nominal' => null,
+        ]);
+
+        $this->transaction('2026-11-05 12:00:00', null, 70000, MarkazTransactionStatus::Failed, nominal: 74000);
+
+        Transaction::factory()->forPlatform($this->platform)->create([
+            'markaz_created_at' => '2026-11-05 13:00:00',
+            'markaz_paid_at' => null,
+            'paid_date' => null,
+            'paid_time' => null,
+            'source_status' => MarkazTransactionStatus::Canceled->value,
+            'effective_status' => null,
+            'nominal' => 60000,
+            'admin_fee' => null,
+            'net_nominal' => null,
+        ]);
+
+        $data = $this->statuses();
+        $byKey = array_column($data['statuses'], null, 'key');
+
+        $this->assertSame('Nilai Pesanan (Nominal Bersih)', $data['nominal_label']);
+        $this->assertEquals(334000.0, $byKey['success']['active']['nominal']);
+        $this->assertEquals(330000.0, $byKey['success']['active']['net_nominal']);
+        $this->assertEquals(184000.0, $byKey['pending']['active']['nominal']);
+        $this->assertEquals(180000.0, $byKey['pending']['active']['net_nominal']);
+        $this->assertEquals(90000.0, $byKey['expired']['active']['nominal']);
+        $this->assertEquals(90000.0, $byKey['expired']['active']['net_nominal']);
+        $this->assertEquals(60000.0, $byKey['canceled']['active']['nominal']);
+        $this->assertEquals(60000.0, $byKey['canceled']['active']['net_nominal']);
+        $this->assertEquals(74000.0, $byKey['failed']['active']['nominal']);
+        $this->assertEquals(70000.0, $byKey['failed']['active']['net_nominal']);
+        $this->assertEquals(224000.0, $data['unsuccessful']['active']['nominal']);
+        $this->assertEquals(220000.0, $data['unsuccessful']['active']['net_nominal']);
+
+        $types = array_column($this->types('&metric=revenue')['product_types'], null, 'name');
+        $this->assertEquals(330000.0, $types[Transaction::TYPE_FIRST]['active']['revenue']);
     }
 
     public function test_ac02_type_payments_and_revenue_follow_the_paid_date_and_conversion_the_created_date(): void

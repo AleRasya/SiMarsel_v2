@@ -77,16 +77,16 @@ test('the default endpoints read the documented paths', async () => {
     ]);
 });
 
-test('FIX-13 AC-01: nine columns in order, Tanggal Dibuat by default, page changes keep the filters', async () => {
+test('FIX-13 AC-01: ten columns in order, Tanggal Dibuat by default, page changes keep the filters', async () => {
     const { component, calls } = await mount({ list: (query) => plain(fixtures.transactionListResponse({ total: 60, page: new URLSearchParams(query).get('page') ? 2 : 1 })) });
 
     assert.equal(lastList(calls), 'platforms[]=jadiasn&preset=this_month', 'Tanggal Dibuat is the default and is not sent');
     assert.equal(component.dateBasisLabel, 'Tanggal Dibuat');
-    assert.deepEqual(plain(Object.keys(component.rows[0])).slice(1, 10), [
-        'trxId', 'createdAt', 'paidAt', 'platform', 'product', 'customer', 'paymentMethod', 'nominal', 'status',
+    assert.deepEqual(plain(Object.keys(component.rows[0])).slice(1, 11), [
+        'trxId', 'createdAt', 'paidAt', 'platform', 'product', 'customer', 'paymentMethod', 'nominal', 'netNominal', 'status',
     ]);
-    assert.deepEqual(plain([component.rows[0].trxId, component.rows[0].createdAt, component.rows[0].paidAt, component.rows[0].nominal]), [
-        'jadiasn-476770', '12 Nov 2026, 10.00 WIB', '12 Nov 2026, 10.05 WIB', 'Rp 183.000',
+    assert.deepEqual(plain([component.rows[0].trxId, component.rows[0].createdAt, component.rows[0].paidAt, component.rows[0].nominal, component.rows[0].netNominal]), [
+        'jadiasn-476770', '12 Nov 2026, 10.00 WIB', '12 Nov 2026, 10.05 WIB', 'Rp 183.000', 'Rp 180.000',
     ]);
     assert.equal(component.pageSummary, '1–25 dari 60 transaksi');
 
@@ -212,7 +212,7 @@ test('FIX-13 AC-06: an empty search keeps the input, a failed detail keeps the l
     assert.deepEqual(plain(component.local.statuses), ['success']);
 });
 
-test('FIX-13 AC-08: one row per group buyer; the detail shows members, the claim marker and the five amounts', async () => {
+test('FIX-13 AC-08: one row per group buyer; the detail shows members, the claim marker and the six amounts', async () => {
     const { component } = await mount();
 
     assert.equal(component.rows.length, 4);
@@ -231,14 +231,14 @@ test('FIX-13 AC-08: one row per group buyer; the detail shows members, the claim
     component.openDetail(840);
     await flush();
     assert.equal(component.detail.isClaim, true);
-    assert.equal(component.detail.financials.length, 5);
+    assert.equal(component.detail.financials.length, 6);
 
     component.openDetail(813);
     await flush();
     assert.equal(component.detail.group.buyer.trxId, 'jadiasn-476770');
 });
 
-test('FIX-13 AC-10: the five financial rows; Pending keeps Nominal and shows Kontribusi Omzet as —', async () => {
+test('FIX-13 AC-10: the six financial rows; Pending keeps Nominal and shows Kontribusi Omzet as —', async () => {
     const { component } = await mount();
     const amounts = () => plain(component.detail.financials.map(({ label, value }) => [label, value]));
 
@@ -249,12 +249,42 @@ test('FIX-13 AC-10: the five financial rows; Pending keeps Nominal and shows Kon
         ['Potongan Voucher', 'Rp 20.000'],
         ['Biaya Admin', 'Rp 3.000'],
         ['Nominal Tagihan', 'Rp 183.000'],
+        ['Nominal Bersih', 'Rp 180.000'],
         ['Kontribusi Omzet', 'Rp 180.000'],
     ]);
 
     component.openDetail(820);
     await flush();
-    assert.deepEqual(amounts().slice(3), [['Nominal Tagihan', 'Rp 183.000'], ['Kontribusi Omzet', '—']]);
+    assert.deepEqual(amounts().slice(3), [['Nominal Tagihan', 'Rp 183.000'], ['Nominal Bersih', 'Rp 180.000'], ['Kontribusi Omzet', '—']]);
+});
+
+test('falls back to nominal when net_nominal is null in row and detail', () => {
+    const row = list.transactionRow({
+        id: 901,
+        trx_id: 'jadiasn-901',
+        nominal: 150000,
+        net_nominal: null,
+        status: { code: 1, label: 'Success' },
+    });
+    assert.equal(row.netNominal, 'Rp 150.000');
+
+    const detail = list.transactionDetail({
+        id: 901,
+        trx_id: 'jadiasn-901',
+        financials: {
+            product_price: 150000,
+            voucher_discount: 0,
+            admin_fee: 0,
+            nominal: 150000,
+            net_nominal: null,
+            revenue_contribution: 150000,
+        },
+    });
+    assert.deepEqual(plain(detail.financials.slice(3)), [
+        { key: 'nominal', label: 'Nominal Tagihan', value: 'Rp 150.000' },
+        { key: 'net_nominal', label: 'Nominal Bersih', value: 'Rp 150.000' },
+        { key: 'revenue_contribution', label: 'Kontribusi Omzet', value: 'Rp 150.000' },
+    ]);
 });
 
 test('promo codes and Tanpa Promo exclude each other, so the backend never answers 422 for them', () => {

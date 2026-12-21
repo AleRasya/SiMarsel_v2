@@ -76,6 +76,7 @@ class TransactionListService
             'customer_name' => $transaction->customer_name,
             'payment_method' => $this->blankToNull($transaction->payment_method),
             'nominal' => $this->money($transaction->nominal),
+            'net_nominal' => $this->money($transaction->effectiveNetNominal()),
             'status' => $this->status($transaction),
             'is_claim_coupon' => $transaction->is_claim_coupon,
             'group_member_count' => (int) ($transaction->group_member_count ?? 0),
@@ -83,7 +84,7 @@ class TransactionListService
     }
 
     /**
-     * The detail panel of one transaction: product type, promo codes, contacts when allowed, the five financial
+     * The detail panel of one transaction: product type, promo codes, contacts when allowed, the six financial
      * details, and the group (members of a buyer, or the buyer of a member).
      *
      * @return array<string, mixed>
@@ -114,6 +115,7 @@ class TransactionListService
                 'voucher_discount' => $this->money($transaction->voucher_discount),
                 'admin_fee' => $this->money($transaction->admin_fee),
                 'nominal' => $this->money($transaction->nominal),
+                'net_nominal' => $this->money($transaction->effectiveNetNominal()),
                 'revenue_contribution' => $this->revenueContribution($transaction),
             ],
             'group' => [
@@ -125,8 +127,8 @@ class TransactionListService
     }
 
     /**
-     * net_nominal of a buyer row that counts as a payment: a Success with a valid paid date that is not a claim.
-     * It is counted in Omzet on its Tanggal Dibayar. Null (shown as — and an empty export cell) otherwise.
+     * NET_NOMINAL_EXPRESSION of a buyer row that counts as a payment: a Success with a valid paid date that is not a
+     * claim. It is counted in Omzet on its Tanggal Dibayar. Null (shown as a dash and an empty export cell) otherwise.
      */
     public function revenueContribution(Transaction $transaction): ?float
     {
@@ -137,10 +139,10 @@ class TransactionListService
         $record = TransactionRecord::fromArray([
             ...$transaction->only(['platform_id', 'markaz_transaction_id', 'markaz_ref_id', 'markaz_customer_id', 'markaz_created_at', 'paid_date', 'paid_time', 'source_status', 'effective_status', 'is_claim_coupon']),
             'nominal' => (float) $transaction->nominal,
-            'net_nominal' => (float) $transaction->net_nominal,
+            'net_nominal' => $transaction->net_nominal === null ? null : (float) $transaction->net_nominal,
         ]);
 
-        if ($record->isGroupMember() || $record->isClaimCoupon || $record->paymentAt() === null || $transaction->net_nominal === null) {
+        if ($record->isGroupMember() || $record->isClaimCoupon || $record->paymentAt() === null) {
             return null;
         }
 
