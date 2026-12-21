@@ -19,6 +19,12 @@ final class PeriodWindow
         public readonly DataAvailability $availability,
         public readonly ?CarbonImmutable $cutoffAt,
         public readonly ?PeriodStateBasis $stateBasis,
+        /**
+         * Daily coverage detail: complete_days, days, and gaps (date, availability, platforms, cutoff_at).
+         *
+         * @var array<string, mixed>|null
+         */
+        public readonly ?array $coverage = null,
     ) {}
 
     /**
@@ -53,6 +59,7 @@ final class PeriodWindow
             'availability' => $this->availability->value,
             'cutoff_at' => $this->cutoffAt?->toIso8601String(),
             'state_basis' => $this->stateBasis?->value,
+            ...($this->coverage === null ? [] : ['coverage' => $this->coverage]),
         ];
     }
 }

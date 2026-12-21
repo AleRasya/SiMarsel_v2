@@ -67,7 +67,7 @@ class TransactionCompositionTest extends TestCase
         $this->assertSame([70, 10, 10, 6, 4], array_column(array_column($data['statuses'], 'active'), 'count'));
         $this->assertEquals([70.0, 10.0, 10.0, 6.0, 4.0], array_column(array_column($data['statuses'], 'active'), 'share_percentage'));
         $this->assertEquals(612000.0, $data['statuses'][3]['active']['nominal']);
-        $this->assertSame('Total Nominal Transaksi', $data['nominal_label']);
+        $this->assertSame('Total Nominal Tagihan', $data['nominal_label']);
         $this->assertSame('created', $data['date_basis']);
 
         $this->assertSame('Tidak Berhasil', $data['unsuccessful']['label']);
@@ -266,6 +266,29 @@ class TransactionCompositionTest extends TestCase
         $this->assertSame('unavailable', $status['comparison']['availability']);
         $this->assertNull($status['statuses'][0]['comparison']['count']);
         $this->assertNull($this->types('', 'today')['product_types'][0]['comparison']['value']);
+    }
+
+    public function test_a_post_cutoff_payment_keeps_the_bars_but_not_the_share_change(): void
+    {
+        $this->coverage('2026-11-11', '2026-11-11', '2026-11-11 15:00:00');
+        $this->coverage('2026-11-04', '2026-11-10', '2026-11-11 00:00:00');
+        $this->transaction('2026-11-11 09:00:00', '2026-11-11 09:10:00', 100000, type: 'Perdana');
+        $this->transaction('2026-11-11 09:00:00', '2026-11-11 09:20:00', 100000, type: 'Perdana');
+        $this->transaction('2026-11-11 15:30:00', null, 100000, MarkazTransactionStatus::Pending, type: 'Perdana');
+        $this->transaction('2026-11-05 09:00:00', '2026-11-05 09:10:00', 100000, type: 'Perdana');
+
+        $data = $this->actingAs($this->manager)->getJson(
+            self::STATUS_URL.'?platforms[]=app-a&preset=date_range&date_from=2026-11-11&date_to=2026-11-11'
+            .'&comparison=custom&comparison_from=2026-11-04&comparison_to=2026-11-10'
+        )->assertOk()->json('data');
+
+        $success = $data['statuses'][0];
+
+        $this->assertSame('partial', $data['active']['availability']);
+        $this->assertSame(2, $success['active']['count'], 'the bars read the latest stored state');
+        $this->assertEquals(66.67, $success['active']['share_percentage']);
+        $this->assertEquals(100.0, $success['comparison']['share_percentage']);
+        $this->assertEquals(0.0, $success['share_change_percentage_point'], 'a payment after the cutoff does not move the share change');
     }
 
     public function test_unknown_coverage_gives_null_values_and_a_complete_empty_period_gives_zero(): void

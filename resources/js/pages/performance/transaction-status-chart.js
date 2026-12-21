@@ -8,7 +8,7 @@ import { barWidth, comparisonShare, fieldOf, formatShare, isSideAvailable } from
 import { STATUS_UNAVAILABLE, formatCount, formatRupiah } from './formatters';
 
 export const UNSUCCESSFUL_LABEL = 'Tidak Berhasil';
-export const NOMINAL_LABEL = 'Total Nominal Transaksi';
+export const NOMINAL_LABEL = 'Total Nominal Tagihan';
 
 const hasNumber = (metric) => metric.available && metric.value !== null;
 

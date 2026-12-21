@@ -136,7 +136,7 @@ Menerima filter utama dan `date_basis`. Nilainya diambil dari baris daftar dalam
   - Harga Paket (`product_price`): harga setelah diskon paket, sebelum voucher dan biaya admin.
   - Potongan Voucher (`voucher_discount`).
   - Biaya Admin (`admin_fee`).
-  - Nominal (`nominal`).
+  - Nominal Tagihan (`nominal`).
   - Kontribusi Omzet (`revenue_contribution`).
 - **`revenue_contribution`** = `net_nominal` hanya untuk baris pembeli dengan status Success, Tanggal Dibayar valid, dan bukan klaim, mengikuti aturan agregasi bersama FIX-02-BE-02. Nilai ini masuk Omzet pada Tanggal Dibayar. Selain itu nilainya `null`: tampilkan **—** di detail dan kosongkan sel ekspor. Contohnya Pending, yang tetap punya `nominal` tagihan.
 - **`customer.email`/`customer.phone`** hanya ada bila akun boleh melihat kontak (`TransactionPolicy::viewContact`): diizinkan untuk akun aktif selain Freelance (`ADM`, `MGR`, `SPV`, `EMP`); untuk Freelance (`FRL`) field `email` dan `phone` tidak dikirim dan pencarian lewat kontak dinonaktifkan. Nilai `null` berarti kontak tidak tersedia.
@@ -160,7 +160,7 @@ Menerima filter utama dan `date_basis`. Nilainya diambil dari baris daftar dalam
 
 Parameter sama dengan daftar; `format` opsional dan hanya menerima `xlsx`. `page` dan `per_page` tidak mengubah file. File `daftar_transaksi_{date_from}_{date_to}.xlsx` berisi seluruh baris yang lolos filter, dibaca bertahap dari `TransactionListRepository::query()`, sehingga baris dan urutannya sama dengan gabungan semua halaman daftar.
 
-13 kolom berurutan: ID Transaksi, Tanggal Dibuat, Tanggal Dibayar, Platform, Produk, Customer, Metode Pembayaran, Harga Paket, Potongan Voucher, Biaya Admin, Nominal, Kontribusi Omzet, Status.
+13 kolom berurutan: ID Transaksi, Tanggal Dibuat, Tanggal Dibayar, Platform, Produk, Customer, Metode Pembayaran, Harga Paket, Potongan Voucher, Biaya Admin, Nominal Tagihan, Kontribusi Omzet, Status.
 
 - **Tanggal:** WIB, `YYYY-MM-DD HH:MM:SS`. Tanggal Dibayar yang belum pernah valid ditulis `Belum tersedia`.
 - **Kontribusi Omzet:** aturan yang sama dengan detail. Sel kosong untuk Pending, klaim, dan pembelian tanpa tanggal bayar valid.

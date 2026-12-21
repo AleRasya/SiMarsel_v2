@@ -75,6 +75,11 @@ class TransactionAggregationService
         $availability = $filter->availability();
         $records = $availability === DataAvailability::Unavailable ? [] : $this->inScope($this->buyerRows($rows), $filter);
 
+        // A provisional range with no stored rows has nothing to show, so it stays unavailable (never 0).
+        if ($availability !== DataAvailability::Complete && $records === []) {
+            $availability = DataAvailability::Unavailable;
+        }
+
         $metrics = match ($filter->basis) {
             TransactionDateBasis::Created => $this->createdMetrics($records),
             TransactionDateBasis::Paid => $this->paidMetrics($records),
@@ -175,8 +180,7 @@ class TransactionAggregationService
                 || $record->isClaimCoupon
                 || ! in_array($record->platformId, $platformIds, true)
                 || ! isset($dayKeys[$paidAt->toDateString()])
-                || $completeUntil === null
-                || $paidAt->gte($completeUntil)) {
+                || ($completeUntil !== null && $paidAt->gte($completeUntil))) {
                 continue;
             }
 
@@ -187,13 +191,15 @@ class TransactionAggregationService
         $slots = [];
 
         for ($hour = 0; $hour < 24; $hour++) {
-            $availability = $this->hourAvailability($days, $hour, $completeUntil);
+            $availability = $platformIds === []
+                ? DataAvailability::Unavailable
+                : $this->hourAvailability($days, $hour, $completeUntil);
             $known = $availability !== DataAvailability::Unavailable;
 
             $slots[] = [
                 'hour' => $hour,
                 'availability' => $availability->value,
-                'as_of' => $known ? $this->hourAsOf($days, $hour, $completeUntil)->toIso8601String() : null,
+                'as_of' => $known && $completeUntil !== null ? $this->hourAsOf($days, $hour, $completeUntil)->toIso8601String() : null,
                 'success_payments' => $known ? $counts[$hour] : null,
                 'revenue' => $known ? round($revenue[$hour], 2) : null,
             ];
@@ -207,6 +213,11 @@ class TransactionAggregationService
      */
     private function hourAvailability(array $days, int $hour, ?CarbonImmutable $completeUntil): DataAvailability
     {
+        // No verified cutoff: the stored rows are readable, so the slot is provisional instead of hidden.
+        if ($completeUntil === null) {
+            return $days === [] ? DataAvailability::Unavailable : DataAvailability::Partial;
+        }
+
         $states = array_unique(array_map(
             fn (CarbonImmutable $day) => DataAvailability::forCoverage(
                 $completeUntil,
@@ -242,7 +253,7 @@ class TransactionAggregationService
     private function inScope(array $records, AggregationFilter $filter): array
     {
         $start = $filter->periodStart();
-        $cutoff = $filter->cutoff();
+        $cutoff = $filter->countedUntil();
 
         return array_values(array_filter($records, function (TransactionRecord $record) use ($filter, $start, $cutoff) {
             if (! in_array($record->platformId, $filter->platformIds, true)) {

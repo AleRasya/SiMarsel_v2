@@ -2,6 +2,7 @@ import { errorMessage } from '../../http';
 import { fetchTransactionStatuses } from './api';
 import { createRequestTracker } from './filter';
 import { COMPARISON_UNAVAILABLE } from './formatters';
+import { comparisonCutoffNote } from './period';
 import {
     isStatusComparisonAvailable,
     nominalLabel,
@@ -43,6 +44,11 @@ export default function performanceTransactionStatus({ resolve = fetchTransactio
 
         get statusNominalLabel() {
             return nominalLabel(this.transactionStatus);
+        },
+
+        /** "Dibandingkan sampai 15.00 WIB" for the changes of an equivalent-hour comparison, else "". */
+        get statusComparisonNote() {
+            return comparisonCutoffNote(this.transactionStatus?.filter?.period);
         },
 
         get statusBars() {

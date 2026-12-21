@@ -33,7 +33,7 @@ KPI pembayaran hanya memakai transaksi dengan status laporan `Success`. Status l
 
 | Key | KPI | Sumber | Rumus |
 |---|---|---|---|
-| `total_revenue` | Total Revenue | `transactions` | Jumlah `nominal` |
+| `total_revenue` | Total Revenue (Omzet) | `transactions` | Jumlah `net_nominal` baris pembeli utama, atau `nominal` bila `net_nominal` kosong (baris lama). Klaim kupon dan anggota grup menambah 0, tetapi tetap dihitung di `total_transactions` |
 | `total_transactions` | Total Transaksi | `transactions` | Jumlah transaksi |
 | `total_downloaders` | Total Downloader | `downloaders` | Jumlah `total`. Dengan `preset`, dibaca dari agregasi Downloader bersama (lihat catatan di bawah) |
 | `unique_users` | Pembeli Unik | `transactions` | Jumlah pasangan `(platform_id, markaz_customer_id)` yang berbeda. Email tidak dipakai sebagai identifier. Transaksi tanpa `markaz_customer_id` tidak dihitung. |
@@ -142,6 +142,10 @@ Baris anggota paket grup (`markaz_ref_id` terisi) tidak pernah menambah angka ma
 | `success_purchases`, `purchase_attempts`, `unknown_status_count`, `is_provisional`, `provisional_label` | Hanya `conversion`. Jika ada pembelian berstatus kosong, `is_provisional` = `true` dan `provisional_label` = `Sementara`. |
 
 `comparison` bernilai `null` jika periode aktif tidak punya tanggal setara.
+
+#### Cakupan harian periode aktif
+
+`filter.period.active.coverage` membaca snapshot harian per platform dan tanggal, bukan satu snapshot yang rentangnya sama persis dengan filter. Bentuknya `{ complete_days, days, gaps }`; setiap `gaps` berisi `{ date, availability, platforms, cutoff_at }`. `availability` periode aktif menjadi `complete` hanya jika seluruh hari dan platform terpilih tercakup, `partial` jika sebagian hari, platform, atau cycle hari berjalan yang tercakup, dan `unavailable` jika tidak ada cakupan sama sekali. Saat `partial`, nilai aktif tetap dihitung dari data terbaru yang tersimpan sampai akhir rentang; `cutoff_at` hanya informasi cycle terakhir yang terverifikasi.
 
 Untuk `downloaders`, pembanding 0 tetap `value: 0` dengan `availability: complete`, sedangkan pembanding tanpa total harian bernilai `value: null` dengan `availability: unavailable`. Pada keduanya `active.value` tetap tampil dan `change.value` bernilai `null`.
 
@@ -252,7 +256,7 @@ Rumusnya sama dengan Ringkasan Performa, tapi dihitung terpisah untuk setiap per
 
 | `metric` | Label | `unit` | Nilai per periode |
 |---|---|---|---|
-| `revenue` | Revenue | `currency` | Jumlah `nominal` transaksi `Success` |
+| `revenue` | Revenue | `currency` | Omzet transaksi `Success`, aturan sama dengan `total_revenue` |
 | `transactions` | Transactions | `count` | Jumlah transaksi `Success` |
 | `downloaders` | Downloader | `count` | Jumlah `downloaders.total` |
 | `conversion` | Conversion | `percent` | Transaksi `Success` ÷ downloader × 100. `null` jika periode itu tidak punya downloader. |

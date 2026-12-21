@@ -3,8 +3,8 @@ import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import vm from 'node:vm';
 
-async function fixture(overrides = {}) {
-    const context = vm.createContext({});
+async function fixture(overrides = {}, contextExtras = {}) {
+    const context = vm.createContext(contextExtras);
     const mocks = {
         '../../components/toast': { showToast() {} },
         '../../http': { errorMessage: (error, fallback) => error.data?.message ?? fallback, validationErrors: ({ data }) => data.errors },
@@ -79,3 +79,31 @@ test('Platform: empty and failed global lists have no mutation methods', async (
     assert.equal(table.openEdit, undefined);
     assert.equal(table.openDelete, undefined);
 });
+
+for (const [type, label] of [['funnel', 'Funnel'], ['source', 'Source']]) {
+    test(`${label}: successful changes notify the analysis, failures do not`, async () => {
+        const events = [];
+        const contextExtras = {
+            window: { dispatchEvent: (event) => events.push(event.type) },
+            CustomEvent: class { constructor(type) { this.type = type; } },
+        };
+        const { promoMasterTable } = await fixture({
+            updateMaster: async () => { throw { status: 500, data: { message: 'Gagal.' } }; },
+            deleteMaster: async () => { throw { status: 409, data: { message: 'Masih dipakai.' } }; },
+        }, contextExtras);
+        const table = promoMasterTable(type, label);
+        await table.fetchItems();
+
+        assert.equal(events.length, 0);
+        table.openCreate();
+        table.name = 'Baru';
+        await table.submit();
+        assert.deepEqual(events, ['promo-codes-changed']);
+        table.openEdit(table.items[0]);
+        table.name = 'Gagal';
+        await table.submit();
+        table.openDelete(table.items[0]);
+        await table.confirmDelete();
+        assert.deepEqual(events, ['promo-codes-changed']);
+    });
+}

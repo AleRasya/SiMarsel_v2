@@ -120,12 +120,15 @@ test('an invalid filter is not sent and opens the advanced filters when the erro
 
 async function tabsFixture(search) {
     const replaced = [];
+    const events = [];
     const context = vm.createContext({
         URL,
         URLSearchParams,
+        CustomEvent: class { constructor(type, options) { this.type = type; this.detail = options.detail; } },
         window: {
             location: { search, href: `http://localhost/promo${search}` },
             history: { replaceState: (state, title, url) => replaced.push(String(url)) },
+            dispatchEvent: (event) => events.push(event),
         },
         document: { getElementById: () => null },
     });
@@ -133,7 +136,7 @@ async function tabsFixture(search) {
     await module.link(() => {});
     await module.evaluate();
 
-    return { promoTabs: module.namespace.default, replaced };
+    return { promoTabs: module.namespace.default, replaced, events };
 }
 
 test('main tabs open Analisis by default and keep the selected tab in the URL', async () => {
@@ -173,4 +176,37 @@ test('Top 5 remains selectable in the breakdown tabs and can be reopened by its 
     assert.equal(new URL(replaced.at(-1)).searchParams.get('breakdown'), 'top-codes');
     const reopened = await tabsFixture('?tab=analysis&breakdown=top-codes');
     assert.equal(reopened.promoTabs('promo-breakdown', keys, 'breakdown').tab, 'top-codes');
+});
+
+test('master data changes reload the applied filter now or once when returning to a hidden analysis tab', async () => {
+    const { analysis, filterEvents } = await analysisFixture();
+    const applied = filterEvents().at(-1).detail;
+    analysis.filter.search = 'draft belum diterapkan';
+
+    analysis.$root = { offsetParent: {} };
+    analysis.markStale();
+    assert.equal(filterEvents().length, 2);
+    assert.equal(filterEvents().at(-1).detail, applied);
+    assert.equal(analysis.filter.search, 'draft belum diterapkan');
+
+    analysis.$root = { offsetParent: null };
+    analysis.markStale();
+    analysis.markStale();
+    assert.equal(filterEvents().length, 2);
+
+    analysis.onTabChange({ id: 'promo', tab: 'promo-codes' });
+    assert.equal(filterEvents().length, 2);
+    analysis.onTabChange({ id: 'promo', tab: 'analysis' });
+    assert.equal(filterEvents().length, 3);
+    assert.equal(filterEvents().at(-1).detail, applied);
+
+    analysis.onTabChange({ id: 'promo', tab: 'analysis' });
+    assert.equal(filterEvents().length, 3);
+});
+
+test('switching a tab announces the new tab so hidden panels can refresh once', async () => {
+    const { promoTabs, events } = await tabsFixture('');
+    const tabs = promoTabs('promo', ['analysis', 'promo-codes', 'master-data'], 'tab');
+    tabs.select('master-data');
+    assert.equal(JSON.stringify(events.map(({ type, detail }) => [type, detail])), JSON.stringify([['promo-tab-changed', { id: 'promo', tab: 'master-data' }]]));
 });

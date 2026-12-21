@@ -248,13 +248,13 @@ test('FIX-13 AC-10: the five financial rows; Pending keeps Nominal and shows Kon
         ['Harga Paket', 'Rp 200.000'],
         ['Potongan Voucher', 'Rp 20.000'],
         ['Biaya Admin', 'Rp 3.000'],
-        ['Nominal', 'Rp 183.000'],
+        ['Nominal Tagihan', 'Rp 183.000'],
         ['Kontribusi Omzet', 'Rp 180.000'],
     ]);
 
     component.openDetail(820);
     await flush();
-    assert.deepEqual(amounts().slice(3), [['Nominal', 'Rp 183.000'], ['Kontribusi Omzet', '—']]);
+    assert.deepEqual(amounts().slice(3), [['Nominal Tagihan', 'Rp 183.000'], ['Kontribusi Omzet', '—']]);
 });
 
 test('promo codes and Tanpa Promo exclude each other, so the backend never answers 422 for them', () => {

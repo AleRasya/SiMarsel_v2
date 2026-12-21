@@ -340,6 +340,24 @@ class PaymentMethodComparisonTest extends TestCase
             ->assertJsonStructure(['data' => ['payment_methods', 'totals']]);
     }
 
+    public function test_a_post_cutoff_payment_keeps_the_table_value_but_not_the_equivalent_hour_change(): void
+    {
+        $this->snapshot('2026-11-11', '2026-11-11', '2026-11-11 15:00:00');
+        $this->snapshot('2026-11-10', '2026-11-10', '2026-11-10 15:00:00');
+        $this->transaction('QRIS', '2026-11-11 09:00:00', '2026-11-11 09:10:00', 100000);
+        $this->transaction('QRIS', '2026-11-11 15:30:00', '2026-11-11 15:40:00', 100000);
+        $this->transaction('QRIS', '2026-11-10 09:00:00', '2026-11-10 09:10:00', 100000);
+
+        $cutoff = CarbonImmutable::parse('2026-11-10 15:00:00', 'Asia/Jakarta');
+        app(PaymentMethodSnapshotRecorder::class)->recordCompleteDay($this->platform->id, $cutoff->startOfDay(), $cutoff);
+
+        $qris = $this->rowsByName($this->table('today'))['QRIS'];
+
+        $this->assertEquals(200000, $qris['active']['revenue'], 'the table Omzet reads the latest stored state');
+        $this->assertEquals(100000, $qris['comparison']['revenue']);
+        $this->assertSame(0.0, (float) $qris['changes']['revenue']['value'], 'a payment after the cutoff does not move the equivalent-hour change');
+    }
+
     /**
      * @return array<string, mixed>
      */

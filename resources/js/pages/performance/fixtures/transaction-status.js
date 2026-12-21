@@ -83,7 +83,7 @@ function statusResponse({ active, comparison }) {
         period: null,
         date_basis: 'created',
         date_basis_label: 'Berdasarkan tanggal transaksi dibuat',
-        nominal_label: 'Total Nominal Transaksi',
+        nominal_label: 'Total Nominal Tagihan',
         is_empty: isEmpty,
         message: isEmpty ? 'Tidak ada data transaksi untuk filter yang dipilih.' : null,
         active: active.meta,
