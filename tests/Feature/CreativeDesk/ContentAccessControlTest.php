@@ -165,7 +165,7 @@ class ContentAccessControlTest extends TestCase
             $this->actingAs($pic)->patchJson($this->url('/talent-status'), ['talent_status' => 'talent:2'])->assertOk();
 
             // PIC, deadline, and the planning fields stay with the managers.
-            foreach (['app' => 'app:1', 'priority' => 'priority:1', 'created_date' => '2026-12-01', 'type_no' => 99, 'production_start_date' => '2026-12-20'] as $field => $value) {
+            foreach (['platform_id' => 1, 'priority' => 'priority:1', 'created_date' => '2026-12-01', 'type_no' => 99, 'production_start_date' => '2026-12-20'] as $field => $value) {
                 $this->actingAs($pic)->patchJson($this->url(), [$field => $value])->assertForbidden();
             }
             $this->actingAs($pic)->patchJson($this->url('/deadline'), ['upload_date' => '2026-12-28'])->assertForbidden();

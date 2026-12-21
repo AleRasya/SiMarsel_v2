@@ -10,7 +10,7 @@ const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 // Query keys of the contract (array keys are written `name[]` in the URL).
-const KEYS = ['month', 'date_from', 'date_to', 'apps[]', 'types[]', 'statuses[]', 'division_ids[]', 'pic_ids[]', 'deadline', 'queue_group', 'pic_metric'];
+const KEYS = ['month', 'date_from', 'date_to', 'apps[]', 'platform_ids[]', 'types[]', 'statuses[]', 'division_ids[]', 'pic_ids[]', 'deadline', 'queue_group', 'pic_metric'];
 
 // `due_today` is the API/URL name; the Worksheet Deadline filter calls it `today`.
 const DEADLINE_FILTER = { upcoming: 'upcoming', due_today: 'today', overdue: 'overdue' };
@@ -78,6 +78,13 @@ export function parseWorksheetDeepLink(search, master = null) {
     const filters = {};
 
     const apps = takeList(params, 'apps', (value) => APP_ID.test(value), master?.apps, ignored);
+    const platformIds = takeList(
+        params,
+        'platform_ids',
+        (value) => POSITIVE_INT.test(value),
+        master?.platforms,
+        ignored,
+    ).map(Number);
     const types = takeList(params, 'types', (value) => CONTENT_TYPES.includes(value), null, ignored);
     const statuses = takeList(params, 'statuses', (value) => STATUS_ID.test(value), master?.statuses, ignored);
     // A Contribution row link carries ids from the Dashboard, including inactive PICs the filter master does not list;
@@ -85,7 +92,8 @@ export function parseWorksheetDeepLink(search, master = null) {
     const fromRow = CONTRIBUTION_METRICS.includes(params.get('pic_metric')) && !params.has('deadline') && !params.has('queue_group');
     const divisions = takeList(params, 'division_ids', (value) => POSITIVE_INT.test(value), fromRow ? undefined : master?.divisions, ignored);
     const pics = takeList(params, 'pic_ids', (value) => POSITIVE_INT.test(value), fromRow ? undefined : master?.pics, ignored);
-    if (apps.length) filters.app = pack(apps);
+    if (platformIds.length) filters.app = pack(platformIds);
+    else if (apps.length) filters.app = pack(apps);
     if (types.length) filters.type = pack(types);
     if (statuses.length) filters.productionStatus = pack(statuses);
     if (divisions.length) filters.divisionId = pack(divisions);

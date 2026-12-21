@@ -474,7 +474,7 @@ Table options {
 Table contents {
   id bigint [pk, increment]
   title text [not null]
-  app varchar(64) [not null]
+  platform_id bigint [not null]
   type varchar(20) [not null]
   type_no int [null]
   created_date date [not null]
@@ -506,7 +506,7 @@ Table contents {
     (type, type_no) [unique, name: 'contents_type_no_unique']
     upload_date [name: 'contents_upload_date_index']
     created_date [name: 'contents_created_date_index']
-    (app, type, archived) [name: 'contents_app_type_archived_index']
+    (platform_id, type, archived) [name: 'contents_platform_type_archived_index']
     (pic_account_id, archived) [name: 'contents_editor_archived_index']
     (pic_division_id, archived) [name: 'contents_pic_division_archived_index']
     (production_status, archived) [name: 'contents_production_status_archived_index']
@@ -681,7 +681,7 @@ Ref: calendar_events.creator_id > accounts.id
 Ref: calendar_event_divisions.calendar_event_id > calendar_events.id [delete: cascade]
 Ref: calendar_event_divisions.division_id > divisions.id [delete: cascade]
 
-Ref: contents.app > options.id [delete: restrict]
+Ref: contents.platform_id > platforms.id [delete: restrict]
 Ref: contents.talent_status > options.id [delete: restrict]
 Ref: contents.talent_name > options.id [delete: restrict]
 Ref: contents.production_status > options.id [delete: restrict]

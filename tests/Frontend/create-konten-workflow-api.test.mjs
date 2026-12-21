@@ -283,12 +283,12 @@ test('validatePublishedDate and edit-form validation require a past-or-today dat
     assert.match(validatePublishedDate('2999-01-01', today), /melebihi/);
     assert.equal(validatePublishedDate(today, today), null);
 
-    const form = contentToForm({ id: 1, type: 'Singlepost', app: 'app:1', title: 'Judul', priority: 'priority:1', production_status: 'creative:4', sheet: {} });
+    const form = contentToForm({ id: 1, type: 'Singlepost', platform_id: 1, platform: { id: 1, slug: 'jadiasn', name: 'JADIASN' }, title: 'Judul', priority: 'priority:1', production_status: 'creative:4', sheet: {} });
     form.production_status = 'creative:7';
     form.published_date = '';
     assert.ok(validateContentForm(form).published_date);
 
-    const posted = contentToForm({ id: 2, type: 'Singlepost', app: 'app:1', title: 'Judul', priority: 'priority:1', production_status: 'creative:7', published_date: '2026-12-01', sheet: {} });
+    const posted = contentToForm({ id: 2, type: 'Singlepost', platform_id: 1, platform: { id: 1, slug: 'jadiasn', name: 'JADIASN' }, title: 'Judul', priority: 'priority:1', production_status: 'creative:7', published_date: '2026-12-01', sheet: {} });
     assert.equal(validateContentForm(posted).published_date, undefined, 'untouched stored date is not re-validated');
 
     posted.published_date = '2999-01-01';

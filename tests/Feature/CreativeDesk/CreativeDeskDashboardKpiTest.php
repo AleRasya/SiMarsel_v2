@@ -4,11 +4,13 @@ namespace Tests\Feature\CreativeDesk;
 
 use App\Models\Account;
 use App\Models\Division;
+use App\Models\Platform;
 use App\Models\Role;
 use App\Repositories\CreativeDeskDashboardRepository;
 use App\Support\CreativeDeskDashboardFilter;
 use Carbon\CarbonImmutable;
 use Database\Seeders\DatabaseSeeder;
+use Database\Seeders\PlatformSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -47,7 +49,7 @@ class CreativeDeskDashboardKpiTest extends TestCase
         config(['app.timezone' => 'Asia/Jakarta']);
         $this->travelTo(CarbonImmutable::create(2026, 12, 15, 10, 0, 0, 'Asia/Jakarta'));
 
-        $this->seed(DatabaseSeeder::class);
+        $this->seed([DatabaseSeeder::class, PlatformSeeder::class]);
 
         $this->admin = Account::where('username', 'admin')->firstOrFail();
 
@@ -844,13 +846,17 @@ class CreativeDeskDashboardKpiTest extends TestCase
               AND type = 'Video'"
         )->total;
 
+        $jadiasnId = (int) Platform::where('slug', 'jadiasn')->value('id');
+        $jadisekdinId = (int) Platform::where('slug', 'jadisekdin')->value('id');
+
         $sqlCalReal = (int) DB::selectOne(
             "SELECT COUNT(DISTINCT c.id) AS total
             FROM contents c
             WHERE c.upload_date >= '2026-12-01' AND c.upload_date < '2027-01-01'
-              AND c.app IN ('app:1', 'app:2')
+              AND c.platform_id IN (?, ?)
               AND c.type = 'Video'
-              AND c.production_status IN (SELECT id FROM options WHERE `key` = 'creative' AND semantic = 'Posted')"
+              AND c.production_status IN (SELECT id FROM options WHERE `key` = 'creative' AND semantic = 'Posted')",
+            [$jadiasnId, $jadisekdinId],
         )->total;
 
         $sqlKpis = collect(DB::select(
@@ -868,12 +874,12 @@ class CreativeDeskDashboardKpiTest extends TestCase
             "SELECT c.pic_account_id AS user_id, COUNT(DISTINCT c.id) AS total
             FROM contents c
             WHERE c.upload_date >= '2026-12-01' AND c.upload_date < '2027-01-01'
-              AND c.app IN ('app:1', 'app:2')
+              AND c.platform_id IN (?, ?)
               AND c.type = 'Video'
               AND c.production_status IN (SELECT id FROM options WHERE `key` = 'creative' AND semantic = 'Posted')
               AND c.pic_division_id = ?
             GROUP BY c.pic_account_id",
-            [$this->creative->id],
+            [$jadiasnId, $jadisekdinId, $this->creative->id],
         ))->pluck('total', 'user_id')->map(fn ($v) => (int) $v)->all();
 
         $this->assertSame($sqlCalTarget, $api['calendar']['target']);
@@ -939,9 +945,17 @@ class CreativeDeskDashboardKpiTest extends TestCase
      */
     private function insertContent(array $overrides = []): int
     {
+        if (array_key_exists('app', $overrides)) {
+            $appId = (string) $overrides['app'];
+            unset($overrides['app']);
+            $label = (string) (DB::table('options')->where('id', $appId)->value('label') ?: $appId);
+            $slug = strtolower((string) preg_replace('/[^a-z0-9]/i', '', $label));
+            $overrides['platform_id'] = (int) Platform::firstOrCreate(['slug' => $slug], ['name' => strtoupper($slug)])->id;
+        }
+
         return (int) DB::table('contents')->insertGetId(array_merge([
             'title' => 'Konten KPI Uji',
-            'app' => 'app:1',
+            'platform_id' => Platform::firstOrCreate(['slug' => 'jadiasn'], ['name' => 'JADIASN'])->id,
             'type' => 'Video',
             'type_no' => null,
             'created_date' => '2026-12-10',

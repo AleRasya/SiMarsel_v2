@@ -4,6 +4,7 @@ namespace Tests\Feature\Database;
 
 use App\Models\Account;
 use App\Models\Division;
+use App\Models\Platform;
 use App\Models\Role;
 use Database\Seeders\CreativeDeskOptionSeeder;
 use Database\Seeders\RoleSeeder;
@@ -42,9 +43,11 @@ class CreateKontenEventsIntegrityTest extends TestCase
             'is_active' => true,
         ]);
 
+        $platformId = Platform::firstOrCreate(['slug' => 'jadiasn'], ['name' => 'JADIASN'])->id;
+
         $this->contentId = DB::table('contents')->insertGetId([
             'title' => 'Video Edukasi',
-            'app' => 'app:1',
+            'platform_id' => $platformId,
             'type' => 'Video',
             'created_date' => '2026-11-25',
             'upload_date' => null,

@@ -7,6 +7,7 @@ use App\Models\Content;
 use App\Models\ContentEvent;
 use App\Models\Division;
 use App\Models\Option;
+use App\Models\Platform;
 use App\Models\Role;
 use App\Services\ContentWorkflowService;
 use Database\Seeders\CreativeDeskOptionSeeder;
@@ -393,7 +394,6 @@ class ContentPicAssignmentTest extends TestCase
 
         $content = Content::factory()->create([
             'title' => 'Video Promosi ASN',
-            'app' => 'app:1',
             'type' => 'Video',
             'upload_date' => '2026-12-10',
             'talent_name' => 'talentName:1',
@@ -419,7 +419,7 @@ class ContentPicAssignmentTest extends TestCase
 
         $fresh = $content->fresh();
         $this->assertSame('Video Promosi ASN', $fresh->title);
-        $this->assertSame('app:1', $fresh->app);
+        $this->assertSame((int) Platform::where('slug', 'jadiasn')->value('id'), $fresh->platform_id);
         $this->assertSame('Video', $fresh->type);
         $this->assertSame('2026-12-10', $fresh->upload_date->toDateString());
         $this->assertSame('talentName:1', $fresh->talent_name);
@@ -518,7 +518,7 @@ class ContentPicAssignmentTest extends TestCase
 
         $contentId = (int) DB::table('contents')->insertGetId([
             'title' => 'Legacy Pre-Rename Content',
-            'app' => 'app:1',
+            'platform_id' => Platform::firstOrCreate(['slug' => 'jadiasn'], ['name' => 'JADIASN'])->id,
             'type' => 'Video',
             'type_no' => null,
             'created_date' => '2026-12-01',
@@ -701,7 +701,7 @@ class ContentPicAssignmentTest extends TestCase
 
         $legacyId = (int) DB::table('contents')->insertGetId([
             'title' => 'Legacy Content Before pic_division_id',
-            'app' => 'app:1',
+            'platform_id' => Platform::firstOrCreate(['slug' => 'jadiasn'], ['name' => 'JADIASN'])->id,
             'type' => 'Video',
             'type_no' => null,
             'created_date' => '2026-12-01',

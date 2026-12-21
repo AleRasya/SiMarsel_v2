@@ -78,7 +78,7 @@ class CreativeDeskDashboardDataValidator
         'contents' => [
             'id' => false,
             'title' => false,
-            'app' => false,
+            'platform_id' => false,
             'type' => false,
             'type_no' => true,
             'created_date' => false,
@@ -144,7 +144,7 @@ class CreativeDeskDashboardDataValidator
             [['type', 'type_no'], true],
             [['upload_date'], false],
             [['created_date'], false],
-            [['app', 'type', 'archived'], false],
+            [['platform_id', 'type', 'archived'], false],
             [['pic_account_id', 'archived'], false],
             [['production_status', 'archived'], false],
         ],
@@ -172,7 +172,7 @@ class CreativeDeskDashboardDataValidator
             'division_id' => ['divisions', 'id', ['set null']],
         ],
         'contents' => [
-            'app' => ['options', 'id', ['restrict', 'no action']],
+            'platform_id' => ['platforms', 'id', ['restrict', 'no action']],
             'talent_status' => ['options', 'id', ['restrict', 'no action']],
             'talent_name' => ['options', 'id', ['restrict', 'no action']],
             'production_status' => ['options', 'id', ['restrict', 'no action']],
@@ -195,7 +195,6 @@ class CreativeDeskDashboardDataValidator
      * @var array<string, array{key: string, nullable: bool}>
      */
     private const CONTENT_OPTION_DOMAINS = [
-        'app' => ['key' => 'app', 'nullable' => false],
         'talent_status' => ['key' => 'talent', 'nullable' => true],
         'talent_name' => ['key' => 'talentName', 'nullable' => true],
         'production_status' => ['key' => 'creative', 'nullable' => false],

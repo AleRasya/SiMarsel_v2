@@ -4,9 +4,11 @@ namespace Tests\Feature\CreativeDesk;
 
 use App\Models\Account;
 use App\Models\Division;
+use App\Models\Platform;
 use App\Models\Role;
 use Carbon\CarbonImmutable;
 use Database\Seeders\DatabaseSeeder;
+use Database\Seeders\PlatformSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -36,7 +38,7 @@ class CreativeDeskDashboardProductionQueueTest extends TestCase
         config(['app.timezone' => 'Asia/Jakarta']);
         $this->travelTo(CarbonImmutable::create(2026, 12, 10, 10, 0, 0, 'Asia/Jakarta'));
 
-        $this->seed(DatabaseSeeder::class);
+        $this->seed([DatabaseSeeder::class, PlatformSeeder::class]);
 
         $this->admin = Account::where('username', 'admin')->firstOrFail();
 
@@ -538,10 +540,10 @@ class CreativeDeskDashboardProductionQueueTest extends TestCase
                   (c.upload_date >= '2026-12-01' AND c.upload_date < '2027-01-01')
                   OR (c.upload_date IS NULL AND c.created_date >= '2026-12-01' AND c.created_date < '2027-01-01')
               )
-              AND c.app = 'app:1'
+              AND c.platform_id = ?
               AND c.type = 'Video'
               AND c.pic_division_id = ?",
-            [$this->creative->id],
+            [(int) Platform::where('slug', 'jadiasn')->value('id'), $this->creative->id],
         );
 
         $expectedGroups = [
@@ -649,9 +651,17 @@ class CreativeDeskDashboardProductionQueueTest extends TestCase
 
     private function insertContent(array $overrides = []): int
     {
+        if (array_key_exists('app', $overrides)) {
+            $appId = (string) $overrides['app'];
+            unset($overrides['app']);
+            $label = (string) (DB::table('options')->where('id', $appId)->value('label') ?: $appId);
+            $slug = strtolower((string) preg_replace('/[^a-z0-9]/i', '', $label));
+            $overrides['platform_id'] = (int) Platform::firstOrCreate(['slug' => $slug], ['name' => strtoupper($slug)])->id;
+        }
+
         return (int) DB::table('contents')->insertGetId(array_merge([
             'title' => 'Konten Antrean Uji',
-            'app' => 'app:1',
+            'platform_id' => Platform::firstOrCreate(['slug' => 'jadiasn'], ['name' => 'JADIASN'])->id,
             'type' => 'Video',
             'type_no' => null,
             'created_date' => '2026-12-05',

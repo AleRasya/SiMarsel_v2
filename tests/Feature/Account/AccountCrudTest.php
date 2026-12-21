@@ -4,6 +4,7 @@ namespace Tests\Feature\Account;
 
 use App\Models\Account;
 use App\Models\Division;
+use App\Models\Platform;
 use App\Models\Role;
 use App\Models\Task;
 use Database\Seeders\DatabaseSeeder;
@@ -586,9 +587,11 @@ class AccountCrudTest extends TestCase
 
     private function seedCreateKontenReference(string $reference, int $accountId): void
     {
+        $platformId = Platform::firstOrCreate(['slug' => 'jadiasn'], ['name' => 'JADIASN'])->id;
+
         $baseContent = [
             'title' => 'Konten Uji',
-            'app' => 'app:1',
+            'platform_id' => $platformId,
             'type' => 'Video',
             'created_date' => '2026-11-30',
             'production_status' => 'creative:1',

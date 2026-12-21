@@ -388,9 +388,9 @@ class CreativeDeskDashboardRepository
             ->whereNotNull("contents.{$dateColumn}");
 
         $this->applyContentPeriod($query, $dateColumn, $filter);
+        $this->applyContentPlatformFilter($query, $filter);
 
         $query
-            ->when($filter->apps !== [], fn (Builder $q) => $q->whereIn('contents.app', $filter->apps))
             ->when($filter->types !== [], fn (Builder $q) => $q->whereIn('contents.type', $filter->types));
 
         if ($staffColumn !== null) {
@@ -421,9 +421,9 @@ class CreativeDeskDashboardRepository
             ->whereNotNull('events.to_value');
 
         $this->applyDateTimePeriod($query, 'events.at', $filter);
+        $this->applyContentPlatformFilter($query, $filter);
 
         return $query
-            ->when($filter->apps !== [], fn (Builder $q) => $q->whereIn('contents.app', $filter->apps))
             ->when($filter->types !== [], fn (Builder $q) => $q->whereIn('contents.type', $filter->types))
             ->when($filter->picIds !== [], fn (Builder $q) => $q->whereIn('events.to_value', array_map('strval', $filter->picIds)))
             ->when($filter->divisionIds !== [], fn (Builder $q) => $q->whereIn('contents.pic_division_id', $filter->divisionIds));
@@ -435,8 +435,10 @@ class CreativeDeskDashboardRepository
      */
     public function countContentsWithoutPicAssignmentHistory(CreativeDeskDashboardFilter $filter): int
     {
-        $query = DB::table('contents')
-            ->when($filter->apps !== [], fn (Builder $q) => $q->whereIn('contents.app', $filter->apps))
+        $query = DB::table('contents');
+        $this->applyContentPlatformFilter($query, $filter);
+
+        $query
             ->when($filter->types !== [], fn (Builder $q) => $q->whereIn('contents.type', $filter->types))
             ->when($filter->picIds !== [], fn (Builder $q) => $q->whereIn('contents.pic_account_id', $filter->picIds))
             ->when($filter->divisionIds !== [], fn (Builder $q) => $q->whereIn('contents.pic_division_id', $filter->divisionIds))
@@ -468,12 +470,65 @@ class CreativeDeskDashboardRepository
 
     private function applyContentDimensions(Builder $query, CreativeDeskDashboardFilter $filter): Builder
     {
+        $this->applyContentPlatformFilter($query, $filter);
+
         return $query
-            ->when($filter->apps !== [], fn (Builder $q) => $q->whereIn('contents.app', $filter->apps))
             ->when($filter->types !== [], fn (Builder $q) => $q->whereIn('contents.type', $filter->types))
             ->when($filter->statuses !== [], fn (Builder $q) => $q->whereIn('contents.production_status', $filter->statuses))
             ->when($filter->picIds !== [], fn (Builder $q) => $q->whereIn('contents.pic_account_id', $filter->picIds))
             ->when($filter->divisionIds !== [], fn (Builder $q) => $q->whereIn('contents.pic_division_id', $filter->divisionIds));
+    }
+
+    public function applyContentPlatformFilter(Builder $query, CreativeDeskDashboardFilter $filter): void
+    {
+        if ($filter->platformIds !== []) {
+            $query->whereIn('contents.platform_id', $filter->platformIds);
+        }
+
+        if ($filter->apps !== []) {
+            $query->whereIn('contents.platform_id', $this->resolvePlatformIdsForAppOptions($filter->apps));
+        }
+    }
+
+    /**
+     * Bridge Dashboard legacy apps[] filter (options.id with key=app) to contents.platform_id via normalized name/slug.
+     *
+     * @param  list<string>  $appOptionIds
+     * @return list<int>
+     */
+    private function resolvePlatformIdsForAppOptions(array $appOptionIds): array
+    {
+        $options = DB::table('options')
+            ->where('key', CreativeDeskDashboardFilter::OPTION_KEY_APP)
+            ->whereIn('id', $appOptionIds)
+            ->get(['id', 'label', 'category']);
+
+        if ($options->isEmpty()) {
+            return [-1];
+        }
+
+        $platformByKey = [];
+        foreach (DB::table('platforms')->get(['id', 'slug', 'name']) as $platform) {
+            foreach ([$platform->slug, $platform->name] as $candidate) {
+                $normalized = strtolower((string) preg_replace('/[^a-z0-9]/i', '', (string) $candidate));
+                if ($normalized !== '' && ! array_key_exists($normalized, $platformByKey)) {
+                    $platformByKey[$normalized] = (int) $platform->id;
+                }
+            }
+        }
+
+        $matched = [];
+        foreach ($options as $option) {
+            foreach ([$option->label, $option->category, $option->id] as $candidate) {
+                $normalized = strtolower((string) preg_replace('/[^a-z0-9]/i', '', (string) $candidate));
+                if ($normalized !== '' && array_key_exists($normalized, $platformByKey)) {
+                    $matched[] = $platformByKey[$normalized];
+                    break;
+                }
+            }
+        }
+
+        return $matched !== [] ? array_values(array_unique($matched)) : [-1];
     }
 
     /**

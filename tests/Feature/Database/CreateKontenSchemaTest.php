@@ -4,8 +4,10 @@ namespace Tests\Feature\Database;
 
 use App\Models\Account;
 use App\Models\Division;
+use App\Models\Platform;
 use App\Models\Role;
 use Database\Seeders\CreativeDeskOptionSeeder;
+use Database\Seeders\PlatformSeeder;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -29,6 +31,7 @@ class CreateKontenSchemaTest extends TestCase
         $this->seed([
             RoleSeeder::class,
             CreativeDeskOptionSeeder::class,
+            PlatformSeeder::class,
         ]);
 
         $staffRoleId = Role::where('code_role', Role::EMPLOYEE)->value('id');
@@ -61,7 +64,7 @@ class CreateKontenSchemaTest extends TestCase
         $expected = [
             'options' => ['id', 'key', 'label', 'semantic', 'sort', 'archived', 'category', 'created_at', 'updated_at'],
             'contents' => [
-                'id', 'title', 'app', 'type', 'type_no', 'created_date', 'upload_date', 'production_start_date',
+                'id', 'title', 'platform_id', 'type', 'type_no', 'created_date', 'upload_date', 'production_start_date',
                 'talent_status', 'talent_name', 'production_status', 'priority',
                 'link', 'notes', 'sheet', 'marketing_user_id', 'pic_account_id', 'pic_division_id',
                 'script_ready_at', 'talent_done_at', 'production_done_at', 'link_at',
@@ -267,17 +270,62 @@ class CreateKontenSchemaTest extends TestCase
             $this->assertDatabaseHas('accounts', ['id' => $this->creativeAccount->id]);
         }
 
-        // Deleting an option referenced by contents must be blocked (ON DELETE RESTRICT).
+        // Deleting a platform referenced by contents must be blocked (ON DELETE RESTRICT).
+        $platformId = (int) DB::table('contents')->where('id', $contentId)->value('platform_id');
         try {
-            DB::table('options')->where('id', 'app:1')->delete();
-            $this->fail('Deleting referenced option must fail');
+            DB::table('platforms')->where('id', $platformId)->delete();
+            $this->fail('Deleting referenced platform must fail');
         } catch (QueryException) {
-            $this->assertDatabaseHas('options', ['id' => 'app:1']);
+            $this->assertDatabaseHas('platforms', ['id' => $platformId]);
         }
 
         // Deleting content without events sets footage.content_id to NULL while keeping the footage row.
         DB::table('contents')->where('id', $contentId)->delete();
         $this->assertNull(DB::table('footage')->where('id', $footageId)->value('content_id'));
+    }
+
+    public function test_platform_id_migration_maps_existing_apps_refuses_unmapped_rows_and_rolls_back_cleanly(): void
+    {
+        $migration = require database_path('migrations/2026_12_21_000001_migrate_contents_app_to_platform_id.php');
+
+        $migration->down();
+        $this->assertTrue(Schema::hasColumn('contents', 'app'));
+        $this->assertFalse(Schema::hasColumn('contents', 'platform_id'));
+
+        DB::table('options')->insert([
+            'id' => 'app:99',
+            'key' => 'app',
+            'label' => 'App Khusus',
+            'semantic' => '',
+            'sort' => 99,
+            'archived' => false,
+            'category' => 'App Khusus',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $mappedId = $this->insertLegacyAppContent('app:1');
+        $spacedId = $this->insertLegacyAppContent('app:10');
+        $unmappedId = $this->insertLegacyAppContent('app:99');
+
+        try {
+            $migration->up();
+            $this->fail('Expected RuntimeException for unmapped legacy app.');
+        } catch (RuntimeException $e) {
+            $this->assertStringContainsString("#{$unmappedId}", $e->getMessage());
+            $this->assertStringContainsString('app:99', $e->getMessage());
+        }
+
+        $this->assertTrue(Schema::hasColumn('contents', 'app'));
+
+        $customPlatformId = Platform::create(['slug' => 'appkhusus', 'name' => 'App Khusus'])->id;
+        $migration->up();
+
+        $this->assertFalse(Schema::hasColumn('contents', 'app'));
+        $this->assertTrue(Schema::hasColumn('contents', 'platform_id'));
+        $this->assertSame((int) Platform::where('slug', 'jadiasn')->value('id'), (int) DB::table('contents')->where('id', $mappedId)->value('platform_id'));
+        $this->assertSame((int) Platform::where('slug', 'toeflacademy')->value('id'), (int) DB::table('contents')->where('id', $spacedId)->value('platform_id'));
+        $this->assertSame((int) $customPlatformId, (int) DB::table('contents')->where('id', $unmappedId)->value('platform_id'));
     }
 
     public function test_kpis_restrict_physical_account_delete_instead_of_cascading(): void
@@ -342,7 +390,7 @@ class CreateKontenSchemaTest extends TestCase
     {
         return DB::table('contents')->insertGetId(array_merge([
             'title' => 'Konten Uji',
-            'app' => 'app:1',
+            'platform_id' => Platform::firstOrCreate(['slug' => 'jadiasn'], ['name' => 'JADIASN'])->id,
             'type' => 'Video',
             'created_date' => '2026-11-25',
             'upload_date' => '2026-11-28',
@@ -356,5 +404,25 @@ class CreateKontenSchemaTest extends TestCase
             'archived' => false,
             'revision' => 1,
         ], $overrides));
+    }
+
+    private function insertLegacyAppContent(string $appId): int
+    {
+        return DB::table('contents')->insertGetId([
+            'title' => 'Konten Legacy '.$appId,
+            'app' => $appId,
+            'type' => 'Video',
+            'created_date' => '2026-11-25',
+            'upload_date' => '2026-11-28',
+            'talent_status' => 'talent:1',
+            'talent_name' => 'talentName:1',
+            'production_status' => 'creative:1',
+            'priority' => 'priority:1',
+            'marketing_user_id' => $this->marketingAccount->id,
+            'pic_account_id' => $this->creativeAccount->id,
+            'pic_division_id' => $this->creativeAccount->division_id,
+            'archived' => false,
+            'revision' => 1,
+        ]);
     }
 }

@@ -74,7 +74,7 @@ const FULL_ABILITIES = { manage: true, update: true, update_talent: true, update
 
 function apiItem(id, overrides = {}) {
     return {
-        id, type: 'Video', type_no: id, app: 'app:1', title: `Konten ${id}`, priority: 'priority:2', created_date: '2026-12-01',
+        id, type: 'Video', type_no: id, platform_id: 1, platform: { id: 1, slug: 'jadiasn', name: 'JADIASN' }, title: `Konten ${id}`, priority: 'priority:2', created_date: '2026-12-01',
         upload_date: '2026-12-20', production_status: 'creative:2', talent_status: 'Menunggu', talent_name: null,
         pic_account_id: 201, pic_division_id: 1, link: null, link_at: null, notes: null, archived: false, sheet: { concept: 'x' },
         marketing_user_id: 202, marketing_label: 'Nadia Marketing', abilities: FULL_ABILITIES,
@@ -83,12 +83,26 @@ function apiItem(id, overrides = {}) {
 }
 
 function createBackend({ total = 25 } = {}) {
-    const state = { reqs: [], summaryFail: null, summary: { total: 25, by_type: { Video: 20, Carousel: 3, Singlepost: 2 }, in_progress: 18, revision: 4, posted: 3, overdue: 6, no_deadline: 5 }, listFail: null, failCreate: null, failTalent: false, created: null };
+    const state = {
+        reqs: [],
+        summaryFail: null,
+        summary: { total: 25, by_type: { Video: 20, Carousel: 3, Singlepost: 2 }, in_progress: 18, revision: 4, posted: 3, overdue: 6, no_deadline: 5 },
+        listFail: null,
+        failCreate: null,
+        failTalent: false,
+        created: null,
+        platforms: [
+            { id: 1, slug: 'jadiasn', name: 'JADIASN' },
+            { id: 2, slug: 'jadisekdin', name: 'JADISEKDIN' },
+            { id: 3, slug: 'psikoteskerja', name: 'PSIKOTESKERJA' },
+        ],
+    };
     const fetchImpl = async (url, options = {}) => {
         const method = options.method ?? 'GET';
         const body = options.body ? JSON.parse(options.body) : null;
         state.reqs.push({ url, method, body });
         if (url === '/api/creative-desk/pic-candidates') return json(200, { data: [SARI] });
+        if (url === '/api/platforms') return json(200, { data: state.platforms });
         if (url === '/api/creative-desk/dashboard/filters') {
             return json(200, { data: {
                 apps: [{ id: 'app:1', label: 'Instagram', archived: false }, { id: 'app:9', label: 'Lama', archived: true }],
@@ -111,7 +125,8 @@ function createBackend({ total = 25 } = {}) {
         }
         if (url === '/api/creative-desk/contents' && method === 'POST') {
             if (state.failCreate) return json(422, state.failCreate);
-            state.created = apiItem(99, { title: body.title, type: body.type, talent_status: body.type === 'Video' ? 'Menunggu' : null, production_status: 'creative:1' });
+            const platform = state.platforms.find((p) => p.id === Number(body.platform_id)) ?? null;
+            state.created = apiItem(99, { title: body.title, type: body.type, platform_id: Number(body.platform_id), platform, talent_status: body.type === 'Video' ? 'Menunggu' : null, production_status: 'creative:1' });
             return json(201, { data: { ...state.created, assignment_history: [], production_status_history: [] } });
         }
         if (/\/contents\/\d+\/talent(-status)?$/.test(url)) {
@@ -120,7 +135,9 @@ function createBackend({ total = 25 } = {}) {
             return json(200, { data: { ...state.created, assignment_history: [], production_status_history: [] } });
         }
         if (/\/contents\/\d+$/.test(url) && method === 'PATCH') {
-            return json(200, { data: { ...apiItem(1), ...body, assignment_history: [], production_status_history: [] } });
+            const nextPlatformId = body.platform_id !== undefined ? Number(body.platform_id) : 1;
+            const nextPlatform = state.platforms.find((p) => p.id === nextPlatformId) ?? null;
+            return json(200, { data: { ...apiItem(1), ...body, platform_id: nextPlatformId, platform: nextPlatform, assignment_history: [], production_status_history: [] } });
         }
         if (/\/contents\/\d+$/.test(url)) {
             return json(200, { data: { ...apiItem(1), assignment_history: [], production_status_history: [] } });
@@ -219,6 +236,12 @@ test('buildWorksheetQuery follows the SAV-3 filter contract and skips "all"', ()
     assert.equal(range.get('date_from'), '2026-12-01');
     assert.equal(range.get('date_to'), '2026-12-07');
     assert.equal(range.has('month'), false);
+
+    const platformQuery = new URLSearchParams(buildWorksheetQuery({
+        filters: { app: 3, type: 'all', productionStatus: 'all', editorId: 'all', divisionId: 'all' },
+    }));
+    assert.deepEqual(platformQuery.getAll('platform_ids[]'), ['3']);
+    assert.equal(platformQuery.has('apps[]'), false);
 });
 
 test('resolvePeriod builds month and range periods in WIB', () => {
@@ -235,6 +258,8 @@ test('resolvePeriod builds month and range periods in WIB', () => {
 test('mapWorksheetContent maps the API item to the UI shape', () => {
     const item = mapWorksheetContent(apiItem(7, { type: 'Carousel', type_no: 7, link_at: '2026-12-08T09:00:00+07:00' }), '2026-12-10');
     assert.equal(item.code, '#C-007');
+    assert.equal(item.platform_id, 1);
+    assert.equal(item.platform.name, 'JADIASN');
     assert.equal(item.editor_account_id, 201);
     assert.equal(item.pic_division_id, 1);
     assert.equal(item.is_fixture, false);
@@ -319,11 +344,12 @@ test('createKonten list: empty, error with retry, and stale answers are ignored'
 
 test('buildCreatePayload and validation: PIC required, no dedicated-endpoint fields', () => {
     const form = createEmptyForm('Video');
-    form.app = 'app:1';
+    form.platform_id = 1;
     form.title = '  Judul  ';
     assert.ok(validateContentForm(form).editor_account_id);
     form.editor_account_id = 201;
     const payload = buildCreatePayload(form, 1);
+    assert.equal(payload.platform_id, 1);
     assert.equal(payload.title, 'Judul');
     assert.equal(payload.pic_account_id, 201);
     assert.equal(payload.pic_division_id, 1);
@@ -352,8 +378,9 @@ test('createKonten create flow: POST, then Talent through dedicated endpoints, t
     await vm1.loadContents();
     vm1.options.editors = [{ id: 201, fullname: 'Sari', active: true, division_id: 1, division_name: 'Creative' }];
 
-    vm1.options.apps = [{ id: 'app:1', label: 'App 01' }];
+    vm1.options.apps = [{ id: 1, slug: 'jadiasn', name: 'JADIASN', label: 'JADIASN' }];
     vm1.openCreate('Video');
+    vm1.form.platform_id = 1;
     vm1.form.title = 'Konten Baru';
     vm1.form.editor_account_id = 201;
     vm1.form.marketing_user_id = 202;
@@ -381,8 +408,9 @@ test('createKonten create flow: validation errors from the backend stay on the f
     await vm1.loadContents();
     vm1.options.editors = [{ id: 201, fullname: 'Sari', active: true, division_id: 1, division_name: 'Creative' }];
 
-    vm1.options.apps = [{ id: 'app:1', label: 'App 01' }];
+    vm1.options.apps = [{ id: 1, slug: 'jadiasn', name: 'JADIASN', label: 'JADIASN' }];
     vm1.openCreate('Video');
+    vm1.form.platform_id = 1;
     vm1.form.title = 'Judul';
     vm1.form.editor_account_id = 201;
     vm1.form.marketing_user_id = 202;
@@ -423,7 +451,7 @@ test('describeCreateKontenError maps Worksheet field errors', () => {
     assert.equal(info.fields.sheet, 'Terlalu panjang.');
 });
 
-const MASTER = { apps: new Set(['app:1']), statuses: new Set(['creative:1', 'creative:5']), divisions: new Set(['1']), pics: new Set(['201']) };
+const MASTER = { apps: new Set(['app:1']), platforms: new Set(['1', '2']), statuses: new Set(['creative:1', 'creative:5']), divisions: new Set(['1']), pics: new Set(['201']) };
 
 test('parseWorksheetDeepLink reads the SAV-33 contract and maps due_today to the Worksheet filter', () => {
     const parsed = parseWorksheetDeepLink('?deadline=due_today&date_from=2026-12-02&date_to=2026-12-04&apps[]=app:1&types[]=Video&statuses[]=creative:5&division_ids[]=1&pic_ids[]=201', MASTER);
@@ -723,20 +751,20 @@ test('deep-link: out-of-range calendar date (e.g. 2026-13-01) does not throw, sh
     assert.equal(vm1.uiState, 'success');
 });
 
-test('SAV-47: a new form has no Apps until the backend list provides one', () => {
+test('SAV-47: a new form has no Apps until the user selects a Master Platform', () => {
     const form = createEmptyForm('Video');
-    assert.equal(form.app, '');
-    assert.ok(validateContentForm(form).app);
+    assert.equal(form.platform_id, null);
+    assert.ok(validateContentForm(form).platform_id);
 });
 
 test('SAV-51: the summary shows the backend aggregates of the whole filtered list, not of the loaded page', async () => {
     const { state, fetchImpl } = createBackend({ total: 25 });
     const { createKonten } = await loadCreateKontenModule(fetchImpl, deepLinkWindow('').extra);
     const vm1 = createKonten();
-    vm1.selectFilter('app', 'app:1');
+    vm1.selectFilter('app', 1);
     await flush();
     const call = state.reqs.find((r) => r.url.startsWith('/api/creative-desk/contents/summary?'));
-    assert.match(decodeURIComponent(call.url), /apps\[\]=app:1/, 'the summary follows the list filters');
+    assert.match(decodeURIComponent(call.url), /platform_ids\[\]=1/, 'the summary follows the list filters');
     assert.equal(vm1.contents.length, 10);
     assert.equal(vm1.summary.ready, true);
     assert.deepEqual({ ...vm1.summary.byType }, { Video: 20, Carousel: 3, Singlepost: 2 });
@@ -841,4 +869,63 @@ test('createKonten role access: Tugas Saya query, hidden create for non-managers
     vm1.canManage = false;
     vm1.openCreate('Video');
     assert.equal(vm1.view, 'worksheet');
+});
+
+test('Master Platform integration loads /api/platforms, preserves partial failures, reflects renamed platforms, and updates platform_id', async () => {
+    const { state, fetchImpl } = createBackend({ total: 2 });
+    const { createKonten } = await loadCreateKontenModule(fetchImpl);
+    const vm = createKonten();
+    const ok = await vm.loadFilterOptions();
+    assert.equal(ok, true);
+    assert.equal(vm.optionsError, false);
+    assert.deepEqual(vm.options.apps.map((p) => [p.id, p.label]), [[1, 'JADIASN'], [2, 'JADISEKDIN'], [3, 'PSIKOTESKERJA']]);
+
+    await vm.loadContents();
+    assert.equal(vm.contentAppLabel(vm.contents[0]), 'JADIASN');
+
+    vm.openEdit(vm.contents[0]);
+    assert.equal(vm.form.platform_id, 1);
+    vm.form.platform_id = 3;
+    state.reqs.length = 0;
+    await vm.submitForm();
+    const patchReq = state.reqs.find((r) => r.method === 'PATCH');
+    assert.deepEqual(patchReq.body, { platform_id: 3 });
+    assert.equal(vm.contents.find((c) => c.id === 1).platform.name, 'PSIKOTESKERJA');
+
+    // Rename on Master Platform is reflected after reload.
+    state.platforms = [
+        { id: 1, slug: 'jadiasn-v2', name: 'JadiASN Baru' },
+        { id: 2, slug: 'jadisekdin', name: 'JADISEKDIN' },
+        { id: 3, slug: 'psikoteskerja', name: 'PSIKOTESKERJA' },
+    ];
+    await vm.loadFilterOptions();
+    assert.equal(vm.options.apps.find((p) => p.id === 1).label, 'JadiASN Baru');
+    assert.equal(vm.contentAppLabel({ id: 50, platform_id: 1, platform: { id: 1, name: 'JadiASN Baru' } }), 'JadiASN Baru');
+
+    // Partial failure keeps Master Platform choices populated while signalling optionsError.
+    const { createKonten: makePartial } = await loadCreateKontenModule(async (url) => {
+        if (url === '/api/platforms') return json(200, { data: [{ id: 7, slug: 'baru', name: 'Platform Baru' }] });
+        if (url === '/api/creative-desk/dashboard/filters') return json(500, { message: 'Error' });
+        return json(200, { data: [] });
+    });
+    const vmPartial = makePartial();
+    const partialOk = await vmPartial.loadFilterOptions();
+    assert.equal(partialOk, false);
+    assert.equal(vmPartial.optionsError, true);
+    assert.deepEqual(vmPartial.options.apps.map((p) => ({ ...p })), [{ id: 7, slug: 'baru', name: 'Platform Baru', label: 'Platform Baru' }]);
+
+    // Even if /api/platforms failed on load, opening Edit keeps displaying the saved content platform name.
+    const { createKonten: makeNoPlatforms } = await loadCreateKontenModule(async (url) => {
+        if (url === '/api/platforms') return json(500, { message: 'Server error' });
+        if (url === '/api/creative-desk/dashboard/filters') return json(200, { data: { apps: [], statuses: [], divisions: [], pics: [], talents: [], talent_statuses: [] } });
+        if (url.startsWith('/api/creative-desk/contents?')) return json(200, { data: [apiItem(1)], meta: { current_page: 1, per_page: 10, total: 1, last_page: 1, can_manage: true } });
+        if (url.startsWith('/api/creative-desk/contents/summary?')) return json(200, { data: { total: 1, by_type: { Video: 1, Carousel: 0, Singlepost: 0 }, in_progress: 1, revision: 0, posted: 0, overdue: 0, no_deadline: 0 } });
+        return json(200, { data: [] });
+    });
+    const vmFallback = makeNoPlatforms();
+    await vmFallback.loadFilterOptions();
+    await vmFallback.loadContents();
+    vmFallback.openEdit(vmFallback.contents[0]);
+    assert.equal(vmFallback.optionsError, true);
+    assert.equal(vmFallback.formAppLabel('Pilih Apps'), 'JADIASN');
 });

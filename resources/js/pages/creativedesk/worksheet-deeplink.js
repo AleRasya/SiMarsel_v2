@@ -96,6 +96,10 @@ export function toWorksheetQuery(params = {}) {
         query.append('apps[]', app);
     }
 
+    for (const platformId of uniqueValid(params.platform_ids, isPositiveInt)) {
+        query.append('platform_ids[]', String(platformId));
+    }
+
     for (const type of uniqueValid(params.types, isType)) {
         query.append('types[]', type);
     }

@@ -542,7 +542,6 @@ class CreativeDeskTargetManagementTest extends TestCase
         ])->assertOk()->assertJsonPath('warnings', []);
 
         Content::factory()->create([
-            'app' => 'app:1',
             'type' => 'Video',
             'upload_date' => '2026-11-30',
             'published_date' => '2026-12-04',
@@ -622,7 +621,6 @@ class CreativeDeskTargetManagementTest extends TestCase
         // Creative gets 3 Posted contents (including 1 archived) -> exceeds target 2 (achievement 150%, remaining 0).
         foreach ([false, false, true] as $archived) {
             Content::factory()->create([
-                'app' => 'app:1',
                 'type' => 'Video',
                 'upload_date' => '2026-12-10',
                 'production_status' => 'creative:7',
@@ -634,7 +632,6 @@ class CreativeDeskTargetManagementTest extends TestCase
 
         // Marketing gets 1 Posted content + 1 Ready (non-Posted, ignored).
         Content::factory()->create([
-            'app' => 'app:1',
             'type' => 'Video',
             'upload_date' => '2026-12-12',
             'production_status' => 'creative:7',
@@ -642,7 +639,6 @@ class CreativeDeskTargetManagementTest extends TestCase
             'pic_division_id' => $this->marketingDivision->id,
         ]);
         Content::factory()->create([
-            'app' => 'app:1',
             'type' => 'Video',
             'upload_date' => '2026-12-12',
             'production_status' => 'creative:6',
@@ -726,7 +722,6 @@ class CreativeDeskTargetManagementTest extends TestCase
             ])->assertOk();
 
         Content::factory()->create([
-            'app' => 'app:1',
             'type' => 'Video',
             'upload_date' => '2026-12-10',
             'production_status' => 'creative:7',

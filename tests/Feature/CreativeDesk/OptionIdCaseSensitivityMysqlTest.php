@@ -5,6 +5,7 @@ namespace Tests\Feature\CreativeDesk;
 use App\Models\Account;
 use App\Models\Content;
 use App\Models\Division;
+use App\Models\Platform;
 use App\Models\Role;
 use Carbon\CarbonImmutable;
 use Database\Seeders\CreativeDeskOptionSeeder;
@@ -157,9 +158,11 @@ class OptionIdCaseSensitivityMysqlTest extends TestCase
     {
         $this->actingAs($this->supervisorMarketing);
 
+        $platformId = Platform::firstOrCreate(['slug' => 'jadiasn'], ['name' => 'JADIASN'])->id;
+
         $base = [
             'title' => 'Konten Case MySQL',
-            'app' => 'app:1',
+            'platform_id' => $platformId,
             'type' => 'Video',
             'marketing_user_id' => $this->supervisorMarketing->id,
             'pic_division_id' => $this->creativeDivision->id,
@@ -173,10 +176,8 @@ class OptionIdCaseSensitivityMysqlTest extends TestCase
             ->assertCreated()
             ->json('data.id');
 
-        // Store rejects case variants and display labels.
+        // Store rejects case variants and display labels for option fields.
         foreach ([
-            ['app', 'APP:1'],
-            ['app', 'JadiASN'],
             ['priority', 'PRIORITY:1'],
             ['talent_status', 'TALENT:1'],
             ['production_status', 'CREATIVE:1'],
@@ -188,11 +189,8 @@ class OptionIdCaseSensitivityMysqlTest extends TestCase
         }
 
         // Update Worksheet accepts exact IDs and rejects case variants.
-        $this->patchJson("/api/creative-desk/contents/{$contentId}", ['app' => 'app:1', 'priority' => 'priority:1'])
+        $this->patchJson("/api/creative-desk/contents/{$contentId}", ['platform_id' => $platformId, 'priority' => 'priority:1'])
             ->assertOk();
-        $this->patchJson("/api/creative-desk/contents/{$contentId}", ['app' => 'APP:1'])
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors(['app']);
         $this->patchJson("/api/creative-desk/contents/{$contentId}", ['priority' => 'PRIORITY:1'])
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['priority']);

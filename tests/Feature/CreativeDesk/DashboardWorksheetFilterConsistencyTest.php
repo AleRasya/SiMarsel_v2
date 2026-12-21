@@ -6,9 +6,11 @@ use App\Models\Account;
 use App\Models\Content;
 use App\Models\ContentEvent;
 use App\Models\Division;
+use App\Models\Platform;
 use App\Models\Role;
 use Carbon\CarbonImmutable;
 use Database\Seeders\CreativeDeskOptionSeeder;
+use Database\Seeders\PlatformSeeder;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -35,7 +37,7 @@ class DashboardWorksheetFilterConsistencyTest extends TestCase
 
         config(['app.timezone' => 'Asia/Jakarta']);
         $this->travelTo(CarbonImmutable::create(2026, 12, 10, 10, 0, 0, 'Asia/Jakarta'));
-        $this->seed([RoleSeeder::class, CreativeDeskOptionSeeder::class]);
+        $this->seed([RoleSeeder::class, CreativeDeskOptionSeeder::class, PlatformSeeder::class]);
 
         $this->creative = Division::create(['code_division' => Division::CODE_CREATIVE, 'name' => 'Creative']);
         $this->marketing = Division::create(['code_division' => Division::CODE_MARKETING, 'name' => 'Marketing']);
@@ -273,6 +275,7 @@ class DashboardWorksheetFilterConsistencyTest extends TestCase
         ];
 
         foreach ($rows as [$title, $uploadDate, $status, $pic, $division, $app, $type, $extra]) {
+            $platformSlug = $app === 'app:2' ? 'jadisekdin' : 'jadiasn';
             Content::factory()->create([
                 'title' => $title,
                 'created_date' => $uploadDate,
@@ -280,7 +283,7 @@ class DashboardWorksheetFilterConsistencyTest extends TestCase
                 'production_status' => $status,
                 'pic_account_id' => $pic->id,
                 'pic_division_id' => $division->id,
-                'app' => $app,
+                'platform_id' => (int) Platform::where('slug', $platformSlug)->value('id'),
                 'type' => $type,
                 ...$extra,
             ]);
@@ -299,7 +302,7 @@ class DashboardWorksheetFilterConsistencyTest extends TestCase
             'production_status' => $status,
             'pic_account_id' => $pic->id,
             'pic_division_id' => $division->id,
-            'app' => 'app:1',
+            'platform_id' => (int) Platform::where('slug', 'jadiasn')->value('id'),
             'type' => 'Video',
             ...$extra,
         ]);

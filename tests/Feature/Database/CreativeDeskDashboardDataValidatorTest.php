@@ -4,9 +4,11 @@ namespace Tests\Feature\Database;
 
 use App\Models\Account;
 use App\Models\Division;
+use App\Models\Platform;
 use App\Models\Role;
 use App\Services\CreativeDeskDashboardDataValidator;
 use Database\Seeders\CreativeDeskOptionSeeder;
+use Database\Seeders\PlatformSeeder;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -32,6 +34,7 @@ class CreativeDeskDashboardDataValidatorTest extends TestCase
         $this->seed([
             RoleSeeder::class,
             CreativeDeskOptionSeeder::class,
+            PlatformSeeder::class,
         ]);
 
         $employeeRoleId = Role::where('code_role', Role::EMPLOYEE)->value('id');
@@ -208,7 +211,6 @@ class CreativeDeskDashboardDataValidatorTest extends TestCase
     {
         $this->insertContent([
             'type' => 'Story',
-            'app' => 'talent:1',
             'priority' => 'priority:999',
         ]);
 
@@ -236,7 +238,6 @@ class CreativeDeskDashboardDataValidatorTest extends TestCase
         $this->assertFalse($validator->passed($results));
         $this->assertSame(CreativeDeskDashboardDataValidator::FAIL, $byKey['contents_domain']['status']);
         $this->assertStringContainsString('contents.type', $byKey['contents_domain']['detail']);
-        $this->assertStringContainsString('contents.app', $byKey['contents_domain']['detail']);
         $this->assertStringContainsString('contents.priority', $byKey['contents_domain']['detail']);
 
         $this->assertSame(CreativeDeskDashboardDataValidator::FAIL, $byKey['target_logical_refs']['status']);
@@ -281,10 +282,15 @@ class CreativeDeskDashboardDataValidatorTest extends TestCase
                 $table->boolean('archived')->default(false);
                 $table->string('category')->nullable();
             });
+            $schema->create('platforms', function (Blueprint $table) {
+                $table->id();
+                $table->string('slug', 50);
+                $table->string('name', 100);
+            });
             $schema->create('contents', function (Blueprint $table) {
                 $table->id();
                 $table->text('title');
-                $table->string('app', 64);
+                $table->unsignedBigInteger('platform_id');
                 $table->string('type', 20);
                 $table->unsignedInteger('type_no')->nullable();
                 $table->date('created_date');
@@ -332,10 +338,15 @@ class CreativeDeskDashboardDataValidatorTest extends TestCase
                 'is_active' => true,
             ]);
 
+            $platformId = $db->table('platforms')->insertGetId([
+                'slug' => 'jadiasn',
+                'name' => 'JADIASN',
+            ]);
+
             $db->table('contents')->insert([
                 [
                     'title' => 'Konten Orphan 1',
-                    'app' => 'app:1',
+                    'platform_id' => $platformId,
                     'type' => 'Video',
                     'type_no' => 7,
                     'created_date' => '2026-11-30',
@@ -346,7 +357,7 @@ class CreativeDeskDashboardDataValidatorTest extends TestCase
                 ],
                 [
                     'title' => 'Konten Duplikat TypeNo',
-                    'app' => 'app:1',
+                    'platform_id' => $platformId,
                     'type' => 'Video',
                     'type_no' => 7,
                     'created_date' => '2026-11-30',
@@ -768,7 +779,7 @@ class CreativeDeskDashboardDataValidatorTest extends TestCase
     {
         return DB::table('contents')->insertGetId(array_merge([
             'title' => 'Konten Validasi Dashboard',
-            'app' => 'app:1',
+            'platform_id' => Platform::firstOrCreate(['slug' => 'jadiasn'], ['name' => 'JADIASN'])->id,
             'type' => 'Video',
             'created_date' => '2026-11-30',
             'upload_date' => '2026-12-02',

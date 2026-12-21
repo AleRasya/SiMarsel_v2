@@ -51,6 +51,7 @@ final class CreativeDeskDashboardFilter
      * @param  list<string>  $statuses  options.id values with key=creative; empty means all statuses.
      * @param  list<int>  $divisionIds  divisions.id values; empty means all divisions.
      * @param  list<int>  $picIds  accounts.id values; empty means all PIC Produksi accounts.
+     * @param  list<int>  $platformIds  platforms.id values; empty means all platforms.
      */
     private function __construct(
         public readonly string $mode,
@@ -62,6 +63,7 @@ final class CreativeDeskDashboardFilter
         public readonly array $statuses,
         public readonly array $divisionIds,
         public readonly array $picIds,
+        public readonly array $platformIds = [],
     ) {}
 
     /**
@@ -214,13 +216,32 @@ final class CreativeDeskDashboardFilter
     }
 
     /**
+     * @param  list<int>  $platformIds
+     */
+    public function withPlatformIds(array $platformIds): self
+    {
+        return new self(
+            $this->mode,
+            $this->startAt,
+            $this->endAt,
+            $this->month,
+            $this->apps,
+            $this->types,
+            $this->statuses,
+            $this->divisionIds,
+            $this->picIds,
+            self::normalizeInts($platformIds),
+        );
+    }
+
+    /**
      * The normalized active filter block returned in dashboard responses.
      *
      * @return array<string, mixed>
      */
     public function toArray(): array
     {
-        return [
+        $data = [
             ...$this->periodToArray(),
             'apps' => $this->apps,
             'types' => $this->types,
@@ -228,6 +249,12 @@ final class CreativeDeskDashboardFilter
             'division_ids' => $this->divisionIds,
             'pic_ids' => $this->picIds,
         ];
+
+        if ($this->platformIds !== []) {
+            $data['platform_ids'] = $this->platformIds;
+        }
+
+        return $data;
     }
 
     public static function isMarketingDivision(?string $codeDivision): bool

@@ -723,10 +723,10 @@
                             :class="[
                                 darkMode ? 'border-field-line bg-field text-[#E8EDF2]' : 'border-field-line bg-field text-[#17212B]',
                                 openMenu === 'form-app' ? 'border-[#3D5A80]' : '',
-                                formErrors.app ? 'border-[#DC2626]' : ''
+                                formErrors.platform_id ? 'border-[#DC2626]' : ''
                             ]"
                         >
-                            <span :class="!form.app ? 'text-tile-sub' : ''" x-text="form.app ? optionLabel('apps', form.app, 'Pilih Apps') : 'Pilih Apps'"></span>
+                            <span :class="!form.platform_id ? 'text-tile-sub' : ''" x-text="formAppLabel('Pilih Apps')"></span>
                             <x-icon name="chevron-down" class="size-4 text-tile-sub transition-transform duration-150" ::class="openMenu === 'form-app' ? 'rotate-180' : ''" />
                         </button>
 
@@ -749,22 +749,22 @@
                                     <button
                                         type="button"
                                         role="option"
-                                        :aria-selected="form.app === appOpt.id"
-                                        @click="selectFormField('app', appOpt.id)"
+                                        :aria-selected="form.platform_id === appOpt.id"
+                                        @click="selectFormField('platform_id', appOpt.id)"
                                         class="grid w-full grid-cols-[16px_minmax(0,1fr)] items-center gap-2 rounded-[7px] px-2 py-[7px] text-left transition-colors"
-                                        :class="form.app === appOpt.id
+                                        :class="form.platform_id === appOpt.id
                                             ? 'bg-tile font-medium'
                                             : (darkMode ? 'text-[#E8EDF2] hover:bg-[#1B232C]' : 'text-[#17212B] hover:bg-[#F5F7FA]')"
                                     >
                                         <span class="flex size-4 items-center justify-center">
-                                            <x-icon name="check" x-show="form.app === appOpt.id" class="size-3.5" aria-hidden="true" />
+                                            <x-icon name="check" x-show="form.platform_id === appOpt.id" class="size-3.5" aria-hidden="true" />
                                         </span>
                                         <span class="truncate text-[13px]" x-text="appOpt.label"></span>
                                     </button>
                                 </template>
                             </div>
                         </div>
-                        <p x-show="formErrors.app" class="mt-1 text-xs text-[#DC2626]" x-text="formErrors.app"></p>
+                        <p x-show="formErrors.platform_id" class="mt-1 text-xs text-[#DC2626]" x-text="formErrors.platform_id"></p>
                         <p x-show="optionsError" x-cloak role="alert" class="mt-1 text-xs text-[#DC2626]">
                             Daftar Apps gagal dimuat.
                             <button type="button" class="font-semibold underline" @click="loadFilterOptions()">Coba lagi</button>
@@ -1616,7 +1616,7 @@
                     <dt :class="darkMode ? 'text-[#94A3B8]' : 'text-[#64748B]'">Apps</dt>
                     <dd class="inline-flex items-center gap-1.5 font-medium">
                         <span class="h-2 w-2 rounded-full bg-[#3D5A80]"></span>
-                        <span x-text="optionLabel('apps', form.app, 'Belum dipilih')"></span>
+                        <span x-text="formAppLabel('Belum dipilih')"></span>
                     </dd>
                 </div>
                 <div class="flex items-center justify-between gap-2">
