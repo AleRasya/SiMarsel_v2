@@ -33,7 +33,7 @@
                     :class="darkMode ? 'text-[#94A3B8] hover:text-[#E8EDF2]' : 'text-[#64748B] hover:text-[#17212B]'"
                 >
                     <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
-                    <span>CreativeDesk / Create Konten / Detail <span x-text="selectedContent.code"></span></span>
+                    <span>CreativeDesk / Manajemen Konten / Detail <span x-text="selectedContent.code"></span></span>
                 </button>
                 <h1 class="text-xl font-semibold tracking-tight sm:text-2xl" x-text="selectedContent.title"></h1>
                 <div class="mt-2 flex flex-wrap items-center gap-2 text-xs">
