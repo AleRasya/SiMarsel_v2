@@ -1,33 +1,51 @@
 <?php
 
+use App\Support\LegacyAppPlatformMapper;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
+    private const TABLES = [
+        'calendar_plans',
+        'calendar_plan_divisions',
+        'kpis',
+        'user_apps',
+        'footage',
+        'drive_folders',
+    ];
+
     public function up(): void
     {
-        $this->migrateCalendarPlansUp();
-        $this->migrateCalendarPlanDivisionsUp();
-        $this->migrateKpisUp();
-        $this->migrateUserAppsUp();
-        $this->migrateFootageUp();
-        $this->migrateDriveFoldersUp();
+        $mapper = new LegacyAppPlatformMapper;
+        $plans = $mapper->planTablesToPlatforms(self::TABLES);
+
+        $this->migrateCalendarPlansUp($mapper, $plans['calendar_plans'] ?? []);
+        $this->migrateCalendarPlanDivisionsUp($mapper, $plans['calendar_plan_divisions'] ?? []);
+        $this->migrateKpisUp($mapper, $plans['kpis'] ?? []);
+        $this->migrateUserAppsUp($mapper, $plans['user_apps'] ?? []);
+        $this->migrateFootageUp($mapper, $plans['footage'] ?? []);
+        $this->migrateDriveFoldersUp($mapper, $plans['drive_folders'] ?? []);
     }
 
     public function down(): void
     {
-        $this->migrateDriveFoldersDown();
-        $this->migrateFootageDown();
-        $this->migrateUserAppsDown();
-        $this->migrateKpisDown();
-        $this->migrateCalendarPlanDivisionsDown();
-        $this->migrateCalendarPlansDown();
+        $mapper = new LegacyAppPlatformMapper;
+        $plans = $mapper->planTablesToLegacyApps(self::TABLES);
+
+        $this->migrateDriveFoldersDown($mapper, $plans['drive_folders'] ?? []);
+        $this->migrateFootageDown($mapper, $plans['footage'] ?? []);
+        $this->migrateUserAppsDown($mapper, $plans['user_apps'] ?? []);
+        $this->migrateKpisDown($mapper, $plans['kpis'] ?? []);
+        $this->migrateCalendarPlanDivisionsDown($mapper, $plans['calendar_plan_divisions'] ?? []);
+        $this->migrateCalendarPlansDown($mapper, $plans['calendar_plans'] ?? []);
     }
 
-    private function migrateCalendarPlansUp(): void
+    /**
+     * @param  array<string, int>  $mapping
+     */
+    private function migrateCalendarPlansUp(LegacyAppPlatformMapper $mapper, array $mapping): void
     {
         if (! Schema::hasTable('calendar_plans') || (Schema::hasColumn('calendar_plans', 'platform_id') && ! Schema::hasColumn('calendar_plans', 'app'))) {
             return;
@@ -39,7 +57,7 @@ return new class extends Migration
             });
         }
 
-        $this->backfillPlatformIds('calendar_plans');
+        $mapper->applyPlatformsToTable('calendar_plans', $mapping);
 
         Schema::table('calendar_plans', function (Blueprint $table): void {
             $table->dropPrimary();
@@ -53,7 +71,10 @@ return new class extends Migration
         });
     }
 
-    private function migrateCalendarPlansDown(): void
+    /**
+     * @param  array<int, string>  $mapping
+     */
+    private function migrateCalendarPlansDown(LegacyAppPlatformMapper $mapper, array $mapping): void
     {
         if (! Schema::hasTable('calendar_plans') || (Schema::hasColumn('calendar_plans', 'app') && ! Schema::hasColumn('calendar_plans', 'platform_id'))) {
             return;
@@ -65,7 +86,7 @@ return new class extends Migration
             });
         }
 
-        $this->backfillLegacyAppIds('calendar_plans');
+        $mapper->applyLegacyAppsToTable('calendar_plans', $mapping);
 
         Schema::table('calendar_plans', function (Blueprint $table): void {
             $table->dropForeign(['platform_id']);
@@ -79,7 +100,10 @@ return new class extends Migration
         });
     }
 
-    private function migrateCalendarPlanDivisionsUp(): void
+    /**
+     * @param  array<string, int>  $mapping
+     */
+    private function migrateCalendarPlanDivisionsUp(LegacyAppPlatformMapper $mapper, array $mapping): void
     {
         if (! Schema::hasTable('calendar_plan_divisions') || (Schema::hasColumn('calendar_plan_divisions', 'platform_id') && ! Schema::hasColumn('calendar_plan_divisions', 'app'))) {
             return;
@@ -91,7 +115,7 @@ return new class extends Migration
             });
         }
 
-        $this->backfillPlatformIds('calendar_plan_divisions');
+        $mapper->applyPlatformsToTable('calendar_plan_divisions', $mapping);
 
         Schema::table('calendar_plan_divisions', function (Blueprint $table): void {
             $table->dropUnique('calendar_plan_divisions_slot_division_unique');
@@ -105,7 +129,10 @@ return new class extends Migration
         });
     }
 
-    private function migrateCalendarPlanDivisionsDown(): void
+    /**
+     * @param  array<int, string>  $mapping
+     */
+    private function migrateCalendarPlanDivisionsDown(LegacyAppPlatformMapper $mapper, array $mapping): void
     {
         if (! Schema::hasTable('calendar_plan_divisions') || (Schema::hasColumn('calendar_plan_divisions', 'app') && ! Schema::hasColumn('calendar_plan_divisions', 'platform_id'))) {
             return;
@@ -117,7 +144,7 @@ return new class extends Migration
             });
         }
 
-        $this->backfillLegacyAppIds('calendar_plan_divisions');
+        $mapper->applyLegacyAppsToTable('calendar_plan_divisions', $mapping);
 
         Schema::table('calendar_plan_divisions', function (Blueprint $table): void {
             $table->dropForeign(['platform_id']);
@@ -131,7 +158,10 @@ return new class extends Migration
         });
     }
 
-    private function migrateKpisUp(): void
+    /**
+     * @param  array<string, int>  $mapping
+     */
+    private function migrateKpisUp(LegacyAppPlatformMapper $mapper, array $mapping): void
     {
         if (! Schema::hasTable('kpis') || (Schema::hasColumn('kpis', 'platform_id') && ! Schema::hasColumn('kpis', 'app'))) {
             return;
@@ -143,7 +173,7 @@ return new class extends Migration
             });
         }
 
-        $this->backfillPlatformIds('kpis');
+        $mapper->applyPlatformsToTable('kpis', $mapping);
 
         // Add user_id-leading unique before dropping old unique so InnoDB keeps user_id FK indexed.
         Schema::table('kpis', function (Blueprint $table): void {
@@ -163,7 +193,10 @@ return new class extends Migration
         });
     }
 
-    private function migrateKpisDown(): void
+    /**
+     * @param  array<int, string>  $mapping
+     */
+    private function migrateKpisDown(LegacyAppPlatformMapper $mapper, array $mapping): void
     {
         if (! Schema::hasTable('kpis') || (Schema::hasColumn('kpis', 'app') && ! Schema::hasColumn('kpis', 'platform_id'))) {
             return;
@@ -175,7 +208,7 @@ return new class extends Migration
             });
         }
 
-        $this->backfillLegacyAppIds('kpis');
+        $mapper->applyLegacyAppsToTable('kpis', $mapping);
 
         Schema::table('kpis', function (Blueprint $table): void {
             $table->string('app', 64)->nullable(false)->change();
@@ -194,7 +227,10 @@ return new class extends Migration
         });
     }
 
-    private function migrateUserAppsUp(): void
+    /**
+     * @param  array<string, int>  $mapping
+     */
+    private function migrateUserAppsUp(LegacyAppPlatformMapper $mapper, array $mapping): void
     {
         if (! Schema::hasTable('user_apps') || (Schema::hasColumn('user_apps', 'platform_id') && ! Schema::hasColumn('user_apps', 'app'))) {
             return;
@@ -206,7 +242,7 @@ return new class extends Migration
             });
         }
 
-        $this->backfillPlatformIds('user_apps');
+        $mapper->applyPlatformsToTable('user_apps', $mapping);
 
         // Keep user_id indexed for InnoDB FK while swapping primary key.
         Schema::table('user_apps', function (Blueprint $table): void {
@@ -229,7 +265,10 @@ return new class extends Migration
         });
     }
 
-    private function migrateUserAppsDown(): void
+    /**
+     * @param  array<int, string>  $mapping
+     */
+    private function migrateUserAppsDown(LegacyAppPlatformMapper $mapper, array $mapping): void
     {
         if (! Schema::hasTable('user_apps') || (Schema::hasColumn('user_apps', 'app') && ! Schema::hasColumn('user_apps', 'platform_id'))) {
             return;
@@ -241,7 +280,7 @@ return new class extends Migration
             });
         }
 
-        $this->backfillLegacyAppIds('user_apps');
+        $mapper->applyLegacyAppsToTable('user_apps', $mapping);
 
         Schema::table('user_apps', function (Blueprint $table): void {
             $table->index('user_id', 'user_apps_user_id_tmp_index');
@@ -263,7 +302,10 @@ return new class extends Migration
         });
     }
 
-    private function migrateFootageUp(): void
+    /**
+     * @param  array<string, int>  $mapping
+     */
+    private function migrateFootageUp(LegacyAppPlatformMapper $mapper, array $mapping): void
     {
         if (! Schema::hasTable('footage') || (Schema::hasColumn('footage', 'platform_id') && ! Schema::hasColumn('footage', 'app'))) {
             return;
@@ -275,7 +317,7 @@ return new class extends Migration
             });
         }
 
-        $this->backfillPlatformIds('footage');
+        $mapper->applyPlatformsToTable('footage', $mapping);
 
         Schema::table('footage', function (Blueprint $table): void {
             $table->dropForeign(['app']);
@@ -290,7 +332,10 @@ return new class extends Migration
         });
     }
 
-    private function migrateFootageDown(): void
+    /**
+     * @param  array<int, string>  $mapping
+     */
+    private function migrateFootageDown(LegacyAppPlatformMapper $mapper, array $mapping): void
     {
         if (! Schema::hasTable('footage') || (Schema::hasColumn('footage', 'app') && ! Schema::hasColumn('footage', 'platform_id'))) {
             return;
@@ -302,7 +347,7 @@ return new class extends Migration
             });
         }
 
-        $this->backfillLegacyAppIds('footage');
+        $mapper->applyLegacyAppsToTable('footage', $mapping);
 
         Schema::table('footage', function (Blueprint $table): void {
             $table->dropForeign(['platform_id']);
@@ -317,7 +362,10 @@ return new class extends Migration
         });
     }
 
-    private function migrateDriveFoldersUp(): void
+    /**
+     * @param  array<string, int>  $mapping
+     */
+    private function migrateDriveFoldersUp(LegacyAppPlatformMapper $mapper, array $mapping): void
     {
         if (! Schema::hasTable('drive_folders') || (Schema::hasColumn('drive_folders', 'platform_id') && ! Schema::hasColumn('drive_folders', 'app'))) {
             return;
@@ -329,7 +377,7 @@ return new class extends Migration
             });
         }
 
-        $this->backfillPlatformIds('drive_folders');
+        $mapper->applyPlatformsToTable('drive_folders', $mapping);
 
         Schema::table('drive_folders', function (Blueprint $table): void {
             $table->dropForeign(['app']);
@@ -344,7 +392,10 @@ return new class extends Migration
         });
     }
 
-    private function migrateDriveFoldersDown(): void
+    /**
+     * @param  array<int, string>  $mapping
+     */
+    private function migrateDriveFoldersDown(LegacyAppPlatformMapper $mapper, array $mapping): void
     {
         if (! Schema::hasTable('drive_folders') || (Schema::hasColumn('drive_folders', 'app') && ! Schema::hasColumn('drive_folders', 'platform_id'))) {
             return;
@@ -356,7 +407,7 @@ return new class extends Migration
             });
         }
 
-        $this->backfillLegacyAppIds('drive_folders');
+        $mapper->applyLegacyAppsToTable('drive_folders', $mapping);
 
         Schema::table('drive_folders', function (Blueprint $table): void {
             $table->dropForeign(['platform_id']);
@@ -369,149 +420,5 @@ return new class extends Migration
             $table->primary(['app', 'type']);
             $table->foreign('app')->references('id')->on('options')->restrictOnDelete();
         });
-    }
-
-    private function backfillPlatformIds(string $table): void
-    {
-        $distinctApps = DB::table($table)
-            ->whereNull('platform_id')
-            ->distinct()
-            ->pluck('app');
-
-        if ($distinctApps->isEmpty()) {
-            return;
-        }
-
-        $platformByKey = [];
-        foreach (DB::table('platforms')->select(['id', 'slug', 'name'])->orderBy('id')->get() as $platform) {
-            foreach ([$platform->slug, $platform->name] as $candidate) {
-                $normalized = $this->normalizeKey((string) $candidate);
-                if ($normalized !== '' && ! array_key_exists($normalized, $platformByKey)) {
-                    $platformByKey[$normalized] = (int) $platform->id;
-                }
-            }
-        }
-
-        $options = Schema::hasTable('options')
-            ? DB::table('options')->where('key', 'app')->select(['id', 'label', 'category'])->get()->keyBy('id')
-            : collect();
-
-        $updatesByApp = [];
-        $unmapped = [];
-
-        foreach ($distinctApps as $rawApp) {
-            $appId = (string) $rawApp;
-            $option = $options->get($appId);
-            $candidates = array_filter([
-                $option?->label,
-                $option?->category,
-                $appId,
-            ], fn ($v) => is_string($v) && trim($v) !== '');
-
-            $matchedPlatformId = null;
-            foreach ($candidates as $candidate) {
-                $normalized = $this->normalizeKey((string) $candidate);
-                if ($normalized !== '' && array_key_exists($normalized, $platformByKey)) {
-                    $matchedPlatformId = $platformByKey[$normalized];
-                    break;
-                }
-            }
-
-            if ($matchedPlatformId === null) {
-                $label = $option?->label ?? '-';
-                $unmapped[] = "{$table} (app={$appId}, label={$label})";
-
-                continue;
-            }
-
-            $updatesByApp[$appId] = $matchedPlatformId;
-        }
-
-        if ($unmapped !== []) {
-            throw new RuntimeException(
-                'Data berikut belum memiliki pasangan pada Master Platform (platforms): '.implode(', ', $unmapped)
-                .'. Pastikan data Master Platform tersedia sebelum mengganti app menjadi platform_id.',
-            );
-        }
-
-        foreach ($updatesByApp as $appId => $platformId) {
-            DB::table($table)
-                ->where('app', $appId)
-                ->whereNull('platform_id')
-                ->update(['platform_id' => $platformId]);
-        }
-    }
-
-    private function backfillLegacyAppIds(string $table): void
-    {
-        $distinctPlatforms = DB::table($table)
-            ->whereNull('app')
-            ->distinct()
-            ->pluck('platform_id');
-
-        if ($distinctPlatforms->isEmpty()) {
-            return;
-        }
-
-        $optionByKey = [];
-        if (Schema::hasTable('options')) {
-            foreach (DB::table('options')->where('key', 'app')->select(['id', 'label', 'category'])->orderBy('sort')->orderBy('id')->get() as $option) {
-                foreach ([$option->label, $option->category] as $candidate) {
-                    $normalized = $this->normalizeKey((string) $candidate);
-                    if ($normalized !== '' && ! array_key_exists($normalized, $optionByKey)) {
-                        $optionByKey[$normalized] = (string) $option->id;
-                    }
-                }
-            }
-        }
-
-        $platforms = DB::table('platforms')->select(['id', 'slug', 'name'])->get()->keyBy('id');
-        $updatesByPlatform = [];
-        $unmapped = [];
-
-        foreach ($distinctPlatforms as $rawPlatformId) {
-            $platformId = (int) $rawPlatformId;
-            $platform = $platforms->get($platformId);
-            $candidates = array_filter([
-                $platform?->name,
-                $platform?->slug,
-            ], fn ($v) => is_string($v) && trim($v) !== '');
-
-            $matchedAppId = null;
-            foreach ($candidates as $candidate) {
-                $normalized = $this->normalizeKey((string) $candidate);
-                if ($normalized !== '' && array_key_exists($normalized, $optionByKey)) {
-                    $matchedAppId = $optionByKey[$normalized];
-                    break;
-                }
-            }
-
-            if ($matchedAppId === null) {
-                $name = $platform?->name ?? '-';
-                $unmapped[] = "{$table} (platform_id={$platformId}, name={$name})";
-
-                continue;
-            }
-
-            $updatesByPlatform[$platformId] = $matchedAppId;
-        }
-
-        if ($unmapped !== []) {
-            throw new RuntimeException(
-                'Data berikut belum memiliki pasangan pada options(key=app) untuk rollback: '.implode(', ', $unmapped),
-            );
-        }
-
-        foreach ($updatesByPlatform as $platformId => $appId) {
-            DB::table($table)
-                ->where('platform_id', $platformId)
-                ->whereNull('app')
-                ->update(['app' => $appId]);
-        }
-    }
-
-    private function normalizeKey(string $value): string
-    {
-        return strtolower((string) preg_replace('/[^a-z0-9]/i', '', $value));
     }
 };
