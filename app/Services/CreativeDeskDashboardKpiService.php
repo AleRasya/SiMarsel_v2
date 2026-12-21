@@ -7,6 +7,9 @@ use App\Support\CreativeDeskDashboardFilter;
 
 class CreativeDeskDashboardKpiService
 {
+    // Tepat waktu: konten Posted yang tayang paling lambat pada deadline. published_date kosong tidak dihitung.
+    private const ON_TIME_COUNT = 'COUNT(DISTINCT CASE WHEN contents.published_date <= contents.upload_date THEN contents.id END) as on_time';
+
     public function __construct(private CreativeDeskDashboardRepository $repository) {}
 
     /**
@@ -68,9 +71,10 @@ class CreativeDeskDashboardKpiService
                 ->whereIn('contents.pic_division_id', $eligibleIds)
                 ->select('contents.pic_division_id as division_id')
                 ->selectRaw('COUNT(DISTINCT contents.id) as total')
+                ->selectRaw(self::ON_TIME_COUNT)
                 ->groupBy('contents.pic_division_id')
-                ->pluck('total', 'division_id')
-                ->map(fn ($count): int => (int) $count)
+                ->get()
+                ->keyBy('division_id')
                 ->all();
         }
 
@@ -80,7 +84,9 @@ class CreativeDeskDashboardKpiService
             $targetRow = $targetsByDivision->get($divisionId);
             $hasTarget = $targetRow !== null && (int) $targetRow->row_count > 0;
             $target = $hasTarget ? (int) $targetRow->total_amount : null;
-            $realization = $postedIds === [] ? null : ($realizationsByDivision[$divisionId] ?? 0);
+            $row = $realizationsByDivision[$divisionId] ?? null;
+            $realization = $postedIds === [] ? null : (int) ($row->total ?? 0);
+            $onTime = $postedIds === [] ? null : (int) ($row->on_time ?? 0);
 
             $items[] = [
                 'division' => [
@@ -88,7 +94,7 @@ class CreativeDeskDashboardKpiService
                     'code_division' => (string) $division->code_division,
                     'name' => (string) $division->name,
                 ],
-                ...$this->calculateMetrics($target, $realization),
+                ...$this->calculateMetrics($target, $realization, $onTime),
             ];
         }
 
@@ -111,15 +117,18 @@ class CreativeDeskDashboardKpiService
 
         $postedIds = $this->repository->postedStatusOptionIds();
         // Missing Posted master option means realization cannot be computed (null), distinct from 0 matching contents.
-        $realization = $postedIds === []
+        $posted = $postedIds === []
             ? null
-            : (int) $this->repository
+            : $this->repository
                 ->contentsForKpiQuery($filter, dateColumn: 'upload_date')
                 ->whereIn('contents.production_status', $postedIds)
                 ->selectRaw('COUNT(DISTINCT contents.id) as total')
-                ->value('total');
+                ->selectRaw(self::ON_TIME_COUNT)
+                ->first();
+        $realization = $posted === null ? null : (int) $posted->total;
+        $onTime = $posted === null ? null : (int) $posted->on_time;
 
-        return $this->calculateMetrics($target, $realization);
+        return $this->calculateMetrics($target, $realization, $onTime);
     }
 
     /**
@@ -160,6 +169,7 @@ class CreativeDeskDashboardKpiService
         $postedIds = $this->repository->postedStatusOptionIds();
         $marketingRealizations = [];
         $creativeRealizations = [];
+        $onTimeByAccount = [];
 
         if ($postedIds !== [] && $kpiTypeByDivisionId !== []) {
             $realizationRows = $this->repository
@@ -167,6 +177,7 @@ class CreativeDeskDashboardKpiService
                 ->whereIn('contents.production_status', $postedIds)
                 ->select(['contents.pic_account_id as account_id', 'contents.pic_division_id as division_id'])
                 ->selectRaw('COUNT(DISTINCT contents.id) as total')
+                ->selectRaw(self::ON_TIME_COUNT)
                 ->groupBy('contents.pic_account_id', 'contents.pic_division_id')
                 ->get();
 
@@ -174,6 +185,10 @@ class CreativeDeskDashboardKpiService
                 $accountId = (int) $row->account_id;
                 $divisionId = (int) $row->division_id;
                 $kpiType = $kpiTypeByDivisionId[$divisionId] ?? null;
+
+                if ($kpiType !== null) {
+                    $onTimeByAccount[$accountId][$kpiType] = ($onTimeByAccount[$accountId][$kpiType] ?? 0) + (int) $row->on_time;
+                }
 
                 if ($kpiType === CreativeDeskDashboardFilter::KPI_TYPE_MARKETING) {
                     $marketingRealizations[$accountId] = ($marketingRealizations[$accountId] ?? 0) + (int) $row->total;
@@ -232,7 +247,7 @@ class CreativeDeskDashboardKpiService
                     'is_active' => (bool) $account->is_active,
                     'division' => $division,
                     'kpi_type' => $kpiType !== '' ? $kpiType : null,
-                    ...$this->calculateMetrics($target, $realization),
+                    ...$this->calculateMetrics($target, $realization, $realization === null ? null : ($onTimeByAccount[$accountId][$kpiType] ?? 0)),
                 ];
             }
         }
@@ -283,9 +298,11 @@ class CreativeDeskDashboardKpiService
      *     achievement: ?float,
      *     difference: ?int,
      *     remaining: ?int,
+     *     on_time_realization: ?int,
+     *     on_time_achievement: ?float,
      * }
      */
-    private function calculateMetrics(?int $target, ?int $realization): array
+    private function calculateMetrics(?int $target, ?int $realization, ?int $onTime): array
     {
         $targetStatus = match (true) {
             $target === null => 'unavailable',
@@ -301,6 +318,8 @@ class CreativeDeskDashboardKpiService
                 'achievement' => null,
                 'difference' => null,
                 'remaining' => null,
+                'on_time_realization' => $onTime,
+                'on_time_achievement' => null,
             ];
         }
 
@@ -311,6 +330,8 @@ class CreativeDeskDashboardKpiService
             'achievement' => $target > 0 ? round(($realization / $target) * 100, 2) : null,
             'difference' => $realization - $target,
             'remaining' => max($target - $realization, 0),
+            'on_time_realization' => $onTime,
+            'on_time_achievement' => $target > 0 && $onTime !== null ? round(($onTime / $target) * 100, 2) : null,
         ];
     }
 }

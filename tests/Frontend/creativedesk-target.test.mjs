@@ -305,3 +305,15 @@ test('concurrent KPI summary and Target panels share one in-flight /kpi request 
     kpiPanel.destroy();
     targetPanel.destroy();
 });
+
+test('total capaian is judged on the on-time count while realization stays separate', () => {
+    const { mapKpi, headline, caption, onTime, lateNote } = mod;
+    const mapped = mapKpi({ individual: [], calendar: { target: 10, target_status: 'available', realization: 10, achievement: 100, on_time_realization: 9, on_time_achievement: 90 } });
+
+    assert.equal(mapped.calendar.realization, 10);
+    assert.equal(headline(onTime(mapped.calendar)), '90,0%');
+    assert.equal(caption(onTime(mapped.calendar)), 'Tepat waktu 9 dari 10 konten pada periode terpilih.');
+    assert.equal(lateNote(mapped.calendar), '1 terlambat');
+    assert.equal(lateNote({ realization: 10, on_time_realization: 10 }), '');
+    assert.equal(lateNote({ realization: null, on_time_realization: null }), '');
+});

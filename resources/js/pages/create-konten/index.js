@@ -442,6 +442,16 @@ export function createKonten(initial = {}) {
             return this.options.divisions.find((d) => String(d.id) === String(this.filters.divisionId))?.name ?? 'Semua';
         },
 
+        // Dasar tanggal periode, sama dengan WorksheetContentService::dateBasis().
+        get dateBasisLabel() {
+            if (this.picMetric === 'assigned') return 'tanggal penugasan';
+            const byDeadline = ['overdue', 'today', 'upcoming'].includes(this.filters.deadline)
+                || Boolean(this.queueGroup)
+                || this.picMetric === 'completed';
+
+            return byDeadline ? 'tanggal deadline' : 'tanggal dibuat';
+        },
+
         get deadlineFilterLabel() {
             return this.deadlineOptions.find((d) => d.id === this.filters.deadline)?.label ?? 'Semua';
         },
