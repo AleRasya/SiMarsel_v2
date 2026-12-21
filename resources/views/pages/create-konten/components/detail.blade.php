@@ -172,7 +172,7 @@
                                     :class="darkMode ? 'bg-[#3A2E12] text-[#F5D58A]' : 'bg-[#FEF3C7] text-[#92400E]'"
                                 >Belum ditugaskan</span>
                             </p>
-                            <p class="mt-0.5 text-xs text-tile-sub">Skrip, Talent, Syuting, QC, Upload, Tayang</p>
+                            <p class="mt-0.5 text-xs text-tile-sub">Mengelola seluruh tahapan pengerjaan</p>
                         </div>
 
                         {{-- Tile 1: Editor Picker & Division (Versi A) --}}
