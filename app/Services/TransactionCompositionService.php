@@ -73,6 +73,8 @@ class TransactionCompositionService
         $platformIds = $this->dashboardTransactions->platformIds($period->platforms);
         $active = $this->statusSide($platformIds, $period->active, true);
         $comparison = $period->comparison === null ? null : $this->statusSide($platformIds, $period->comparison);
+        // The share change compares both sides at the verified cutoff; the bars still show the latest stored state.
+        $activeChange = $this->statusSide($platformIds, $period->active);
 
         $item = fn (string $key, string $label) => [
             'key' => $key,
@@ -80,7 +82,7 @@ class TransactionCompositionService
             'active' => $active['values'][$key] ?? $this->emptyStatusValues(),
             'comparison' => $comparison === null ? null : ($comparison['values'][$key] ?? $this->emptyStatusValues()),
             'share_change_percentage_point' => $this->pointChange(
-                $active['values'][$key]['share_percentage'] ?? null,
+                $activeChange['values'][$key]['share_percentage'] ?? null,
                 $comparison['values'][$key]['share_percentage'] ?? null,
             ),
         ];
@@ -112,6 +114,8 @@ class TransactionCompositionService
         $platformIds = $this->dashboardTransactions->platformIds($period->platforms);
         $active = $this->typeSide($platformIds, $period->active, $metric, true);
         $comparison = $period->comparison === null ? null : $this->typeSide($platformIds, $period->comparison, $metric);
+        // The share change compares both sides at the verified cutoff; the bars still show the latest stored state.
+        $activeChange = $this->typeSide($platformIds, $period->active, $metric);
 
         $groups = [
             $this->productTypeGroup(Transaction::TYPE_FIRST),
@@ -151,8 +155,9 @@ class TransactionCompositionService
             'message' => $isEmpty ? 'Tidak ada data transaksi untuk filter yang dipilih.' : null,
             'active' => $this->sideMeta($active),
             'comparison' => $comparison === null ? null : $this->sideMeta($comparison),
-            'product_types' => array_map(function (array $group) use ($active, $comparison) {
+            'product_types' => array_map(function (array $group) use ($active, $activeChange, $comparison) {
                 $activeValues = $active['values'][$group['id']] ?? $this->typeValues($active, null);
+                $activeChangeValues = $activeChange['values'][$group['id']] ?? $this->typeValues($activeChange, null);
                 $comparisonValues = $comparison === null ? null : ($comparison['values'][$group['id']] ?? $this->typeValues($comparison, null));
 
                 return [
@@ -160,7 +165,7 @@ class TransactionCompositionService
                     'name' => $group['name'],
                     'active' => $activeValues,
                     'comparison' => $comparisonValues,
-                    'share_change_percentage_point' => $this->pointChange($activeValues['share_percentage'], $comparisonValues['share_percentage'] ?? null),
+                    'share_change_percentage_point' => $this->pointChange($activeChangeValues['share_percentage'], $comparisonValues['share_percentage'] ?? null),
                 ];
             }, $groups),
         ];

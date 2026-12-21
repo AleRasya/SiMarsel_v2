@@ -96,7 +96,7 @@ class SalesSummaryService
                 : $this->latestSide($comparisonRecords, $platformIds, $period->comparison);
         }
 
-        [$activeBasis, $comparisonBasis] = $this->changeBasisValues($period, $platformIds, $activeRecords, $comparisonRecords, $active, $comparison);
+        [$activeBasis, $comparisonBasis] = $this->changeBasisValues($period, $platformIds, $activeRecords, $comparisonRecords, $comparison);
         $isTrimmed = $period->changeBasis?->isTrimmed ?? false;
 
         return [
@@ -235,13 +235,13 @@ class SalesSummaryService
 
     /**
      * The values both sides of the change are calculated from: the whole periods, or only the matched days when
-     * the change basis is trimmed. A recorded comparison can only give its whole period, so a trimmed recorded
-     * side has no change values.
+     * the change basis is trimmed. The active side is read at the verified cutoff, never past it, so both sides of
+     * the change share one bound while the metric itself still shows the latest stored state. A recorded comparison
+     * can only give its whole period, so a trimmed recorded side has no change values.
      *
      * @param  list<int>  $platformIds
      * @param  list<TransactionRecord>  $activeRecords
      * @param  list<TransactionRecord>  $comparisonRecords
-     * @param  array<string, mixed>  $active
      * @param  array<string, mixed>|null  $comparison
      * @return array{0: array<string, mixed>|null, 1: array<string, mixed>|null}
      */
@@ -250,7 +250,6 @@ class SalesSummaryService
         array $platformIds,
         array $activeRecords,
         array $comparisonRecords,
-        array $active,
         ?array $comparison,
     ): array {
         $basis = $period->changeBasis;
@@ -260,7 +259,7 @@ class SalesSummaryService
         }
 
         if (! $basis->isTrimmed) {
-            return [$active['values'], $comparison['values']];
+            return [$this->latestSide($activeRecords, $platformIds, $period->active, false)['values'], $comparison['values']];
         }
 
         $comparisonValues = match (true) {
