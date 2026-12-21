@@ -536,7 +536,7 @@ class WorksheetContentService
         $values = [];
         $columns = [
             'title' => $content->title,
-            'app' => $content->app,
+            'platform_id' => $content->platform_id === null ? null : (string) $content->platform_id,
             'priority' => $content->priority,
             'notes' => $content->notes,
             'type_no' => (string) $content->type_no,

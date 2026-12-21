@@ -18,9 +18,12 @@ return new class extends Migration
         }
 
         $mapper = new LegacyAppPlatformMapper;
-        $mapping = Schema::hasColumn('contents', 'app')
-            ? $mapper->planContentsToPlatforms()
-            : [];
+        $mapping = [];
+        if (Schema::hasColumn('contents', 'app')) {
+            $mapping = $mapper->planContentsToPlatforms();
+            // Pre-validate all companion tables before dropping contents.app so a 000002 failure never leaves partial schema changes.
+            $mapper->planTablesToPlatforms(LegacyAppPlatformMapper::COMPANION_TABLES);
+        }
 
         if (! Schema::hasColumn('contents', 'platform_id')) {
             Schema::table('contents', function (Blueprint $table): void {

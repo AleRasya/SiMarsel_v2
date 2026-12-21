@@ -656,6 +656,53 @@ class CreateKontenSchemaTest extends TestCase
         $this->assertFalse(Schema::hasColumn('calendar_plans', 'platform_id'));
     }
 
+    public function test_contents_migration_aborts_before_dropping_app_when_companion_target_table_fails_preflight(): void
+    {
+        $contentsMigration = require database_path('migrations/2026_12_21_000001_migrate_contents_app_to_platform_id.php');
+        $targetsMigration = require database_path('migrations/2026_12_21_000002_migrate_creative_desk_targets_and_kpis_to_platform_id.php');
+
+        $targetsMigration->down();
+        $contentsMigration->down();
+
+        DB::table('options')->insert([
+            'id' => 'app:97',
+            'key' => 'app',
+            'label' => 'Platform Belum Ada',
+            'semantic' => '',
+            'sort' => 97,
+            'archived' => false,
+            'category' => 'Platform Belum Ada',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        // contents row is valid (app:1 -> JADIASN), while kpis has an unmapped app:97.
+        $this->insertLegacyAppContent('app:1');
+        DB::table('kpis')->insert([
+            'user_id' => $this->creativeAccount->id,
+            'kpi_type' => 'creative',
+            'app' => 'app:97',
+            'type' => 'Video',
+            'work_date' => '2026-12-22',
+            'upload_date' => '2026-12-22',
+            'amount' => 3,
+        ]);
+
+        try {
+            $contentsMigration->up();
+            $this->fail('Expected 000001 to stop before modifying contents when 000002 companion table kpis fails pre-flight.');
+        } catch (RuntimeException $e) {
+            $this->assertStringContainsString('kpis', $e->getMessage());
+            $this->assertStringContainsString('app:97', $e->getMessage());
+        }
+
+        // contents.app must remain intact because 000001 stopped before altering schema.
+        $this->assertTrue(Schema::hasColumn('contents', 'app'));
+        $this->assertFalse(Schema::hasColumn('contents', 'platform_id'));
+        $this->assertTrue(Schema::hasColumn('kpis', 'app'));
+        $this->assertFalse(Schema::hasColumn('kpis', 'platform_id'));
+    }
+
     public function test_kpis_restrict_physical_account_delete_instead_of_cascading(): void
     {
         DB::table('kpis')->insert([

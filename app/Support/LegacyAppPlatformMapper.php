@@ -14,6 +14,20 @@ use RuntimeException;
 class LegacyAppPlatformMapper
 {
     /**
+     * Companion CreativeDesk tables migrated in 2026_12_21_000002; pre-validated in 000001 before contents.app is dropped.
+     *
+     * @var list<string>
+     */
+    public const COMPANION_TABLES = [
+        'calendar_plans',
+        'calendar_plan_divisions',
+        'kpis',
+        'user_apps',
+        'footage',
+        'drive_folders',
+    ];
+
+    /**
      * Validate every legacy `app` value on `contents` before schema changes and return `app => platform_id`.
      *
      * @return array<string, int>

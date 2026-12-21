@@ -7,19 +7,10 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    private const TABLES = [
-        'calendar_plans',
-        'calendar_plan_divisions',
-        'kpis',
-        'user_apps',
-        'footage',
-        'drive_folders',
-    ];
-
     public function up(): void
     {
         $mapper = new LegacyAppPlatformMapper;
-        $plans = $mapper->planTablesToPlatforms(self::TABLES);
+        $plans = $mapper->planTablesToPlatforms(LegacyAppPlatformMapper::COMPANION_TABLES);
 
         $this->migrateCalendarPlansUp($mapper, $plans['calendar_plans'] ?? []);
         $this->migrateCalendarPlanDivisionsUp($mapper, $plans['calendar_plan_divisions'] ?? []);
@@ -32,7 +23,7 @@ return new class extends Migration
     public function down(): void
     {
         $mapper = new LegacyAppPlatformMapper;
-        $plans = $mapper->planTablesToLegacyApps(self::TABLES);
+        $plans = $mapper->planTablesToLegacyApps(LegacyAppPlatformMapper::COMPANION_TABLES);
 
         $this->migrateDriveFoldersDown($mapper, $plans['drive_folders'] ?? []);
         $this->migrateFootageDown($mapper, $plans['footage'] ?? []);
