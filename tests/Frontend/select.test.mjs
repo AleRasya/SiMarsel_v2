@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { accessibleName, placeList } from '../../resources/js/components/select.js';
+import { accessibleName, isShown, placeList } from '../../resources/js/components/select.js';
 
 const viewport = { width: 390, height: 800 };
 
@@ -35,4 +35,10 @@ test('aria-labelledby didahulukan, lalu aria-label', () => {
     assert.equal(accessibleName(select({ 'aria-labelledby': 'judul', 'aria-label': 'Lain' }), root), 'Status Tugas');
     assert.equal(accessibleName(select({ 'aria-label': 'Platform' }, [label('Lain')]), root), 'Platform');
     assert.equal(accessibleName(select(), root), 'Pilihan');
+});
+
+test('opsi tersembunyi tidak ikut daftar', () => {
+    assert.equal(isShown({ hidden: false, style: { display: '' } }), true);
+    assert.equal(isShown({ hidden: false, style: { display: 'none' } }), false);
+    assert.equal(isShown({ hidden: true, style: { display: '' } }), false);
 });
