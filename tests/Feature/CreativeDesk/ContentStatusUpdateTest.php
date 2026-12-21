@@ -650,8 +650,9 @@ class ContentStatusUpdateTest extends TestCase
         ]);
 
         $video = Content::factory()->create(['type' => 'Video', 'talent_status' => 'talent:1']);
-        $carousel = Content::factory()->create(['type' => 'Carousel', 'talent_status' => null]);
-        $singlepost = Content::factory()->create(['type' => 'Singlepost', 'talent_status' => null]);
+        // Status Talent needs a Talent on the content (Data Talent ticket).
+        $carousel = Content::factory()->create(['type' => 'Carousel', 'talent_name' => 'talentName:1', 'talent_status' => null]);
+        $singlepost = Content::factory()->create(['type' => 'Singlepost', 'talent_name' => 'talentName:1', 'talent_status' => null]);
         $archivedVideo = Content::factory()->archived()->create(['type' => 'Video', 'talent_status' => 'talent:1']);
 
         $this->actingAs($this->marketing);

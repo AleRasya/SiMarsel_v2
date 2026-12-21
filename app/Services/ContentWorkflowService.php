@@ -209,12 +209,16 @@ class ContentWorkflowService
             $this->assertNotArchived($locked);
             $this->assertWorksOn($actor, $locked);
 
-            if ($locked->talent_name !== $talentNameOptionId) {
-                $this->recordChange($locked, 'talent_name', $locked->talent_name, $talentNameOptionId, $actor);
-                $locked->forceFill([
-                    'talent_name' => $talentNameOptionId,
-                ])->save();
+            $this->recordChange($locked, 'talent_name', $locked->talent_name, $talentNameOptionId, $actor);
+            $updates = ['talent_name' => $talentNameOptionId];
+
+            // Status Talent only applies while the content has a Talent; older rows may hold one without a Talent.
+            if ($talentNameOptionId === null) {
+                $this->recordChange($locked, 'talent_status', $locked->talent_status, null, $actor);
+                $updates['talent_status'] = null;
             }
+
+            $locked->forceFill($updates)->save();
 
             return $this->loadWorkflowRelations($locked->fresh());
         });
@@ -386,6 +390,13 @@ class ContentWorkflowService
             $locked = Content::query()->lockForUpdate()->findOrFail($content->id);
             $this->assertNotArchived($locked);
             $this->assertWorksOn($actor, $locked);
+
+            // Checked on the locked row: a Talent cleared meanwhile must not leave a status behind.
+            if ($talentStatusOptionId !== null && $locked->talent_name === null) {
+                throw ValidationException::withMessages([
+                    'talent_status' => ['Status Talent hanya dapat diisi bila konten sudah memiliki Talent.'],
+                ]);
+            }
 
             if ($locked->talent_status !== $talentStatusOptionId) {
                 $this->recordChange($locked, 'talent_status', $locked->talent_status, $talentStatusOptionId, $actor);
