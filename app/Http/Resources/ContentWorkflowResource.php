@@ -2,11 +2,14 @@
 
 namespace App\Http\Resources;
 
+use App\Models\Account;
 use App\Models\Content;
 use App\Models\ContentEvent;
 use App\Policies\ContentPolicy;
+use App\Support\ContentHistoryPresenter;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Support\Collection;
 
 /**
  * @mixin Content
@@ -18,6 +21,8 @@ class ContentWorkflowResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
+        $picNames = $this->picNames($this->events);
+
         return [
             'id' => $this->id,
             'title' => $this->title,
@@ -85,11 +90,17 @@ class ContentWorkflowResource extends JsonResource
                 'label' => $this->productionStatusOption->label,
                 'semantic' => $this->productionStatusOption->semantic,
             ] : null,
+            'change_history' => $this->relationLoaded('changeEvents')
+                ? ContentHistoryPresenter::changes($this->getRelation('changeEvents'))
+                : [],
             'assignment_history' => $this->events->map(fn (ContentEvent $event) => [
                 'id' => $event->id,
                 'field' => $event->field,
                 'from_value' => $event->from_value,
                 'to_value' => $event->to_value,
+                // Names come from the server so an account deactivated since still shows by name.
+                'from_label' => $picNames[$event->from_value] ?? null,
+                'to_label' => $picNames[$event->to_value] ?? null,
                 'user_id' => $event->user_id,
                 'actor_fullname' => $event->actor?->fullname,
                 'at' => $event->at?->toIso8601String(),
@@ -130,5 +141,16 @@ class ContentWorkflowResource extends JsonResource
                 ])->values()->all()
                 : [],
         ];
+    }
+
+    /**
+     * @param  Collection<int, ContentEvent>  $events
+     * @return array<string, string>
+     */
+    private function picNames(Collection $events): array
+    {
+        $ids = $events->flatMap(fn (ContentEvent $event) => [$event->from_value, $event->to_value])->filter()->unique();
+
+        return Account::query()->whereIn('id', $ids)->pluck('fullname', 'id')->all();
     }
 }

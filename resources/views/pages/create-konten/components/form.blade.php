@@ -1,4 +1,4 @@
-<div class="space-y-5">
+<div class="ck-form space-y-5">
     {{-- Header --}}
     <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
@@ -9,7 +9,7 @@
                 :class="darkMode ? 'text-[#94A3B8] hover:text-[#E8EDF2]' : 'text-[#64748B] hover:text-[#17212B]'"
             >
                 <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
-                <span>CreativeDesk / Create Konten / <span x-text="form.mode === 'edit' ? 'Edit ' + form.code : 'Buat Konten'"></span></span>
+                <span>CreativeDesk / Manajemen Konten / <span x-text="form.mode === 'edit' ? 'Edit ' + form.code : 'Buat Konten'"></span></span>
             </button>
             <div class="flex flex-wrap items-center gap-2.5">
                 <h1 class="text-xl font-semibold tracking-tight sm:text-2xl" x-text="form.mode === 'edit' ? 'Edit Konten ' + form.code : 'Buat Konten Baru'"></h1>
@@ -52,7 +52,7 @@
     {{-- 2-Column Editorial Layout --}}
     <div class="grid grid-cols-1 items-start gap-x-6 gap-y-5 lg:grid-cols-[minmax(0,1fr)_300px]">
         {{-- Left Editorial Sheet --}}
-        <div class="space-y-5 lg:col-start-1 lg:row-start-1">
+        <div class="flex min-w-0 flex-col gap-5 lg:col-start-1 lg:row-start-1">
             {{-- Section 0 (Edit Mode Only): Kontrol Produksi & Penugasan (6-tile grid matching Detail Konten) --}}
             <section
                 x-show="form.mode === 'edit'"
@@ -95,7 +95,6 @@
                         </select>
                         <p x-show="!can(editingContent, 'manage')" class="mt-1 text-sm font-medium" x-text="editingContent?.marketing_label ?? 'Belum ditugaskan'"></p>
                         <p x-show="formErrors.marketing_user_id" class="mt-1 text-xs text-[#DC2626]" x-text="formErrors.marketing_user_id"></p>
-                        <p class="mt-0.5 text-xs text-tile-sub">Skrip, Talent, Syuting, QC, Upload, Tayang</p>
                     </div>
 
                     {{-- Tile 1: Editor & Divisi --}}
@@ -664,7 +663,7 @@
                 class="rounded-2xl border p-5"
                 :class="darkMode ? 'border-tile-line bg-[#141B23]' : 'border-tile-line bg-white'"
             >
-                <div class="mb-4 flex flex-col gap-3 border-b pb-4 sm:flex-row sm:items-center sm:justify-between" :class="darkMode ? 'border-tile-line' : 'border-tile-line'">
+                <div class="mb-4 flex flex-col gap-3 border-b-2 border-field-line pb-4 sm:flex-row sm:items-center sm:justify-between">
                     <div>
                         <h2 class="text-sm font-semibold">Tipe &amp; metadata dasar</h2>
                         <p class="mt-0.5 text-xs" :class="darkMode ? 'text-[#94A3B8]' : 'text-[#64748B]'">
@@ -895,7 +894,6 @@
                             </template>
                         </select>
                         <p x-show="formErrors.marketing_user_id" class="mt-1 text-xs text-[#DC2626]" x-text="formErrors.marketing_user_id"></p>
-                        <p x-show="!formErrors.marketing_user_id" class="mt-1 text-xs text-tile-sub">Mengerjakan Skrip, Talent, Syuting, QC, Upload, dan Tayang. PIC Produksi mengerjakan Editing dan Revisi.</p>
                     </div>
 
                     {{-- Deadline (Animated Mini Calendar Popover matching Worksheet - Create Mode only; Edit Mode uses top Production Controls) --}}
@@ -1249,7 +1247,7 @@
                         <template x-for="(stage, idx) in form.video.stages" :key="stage.id">
                             <div
                                 :data-row-id="stage.id"
-                                class="rounded-xl border border-tile-line bg-tile p-4 transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)]"
+                                class="rounded-xl border-2 border-field-line bg-tile p-4 transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)]"
                                 :class="removingRowId === stage.id ? 'pointer-events-none -translate-y-1 scale-[0.97] opacity-0' : (recentRowId === stage.id ? 'ck-row-enter ring-2 ring-[#3D5A80]/35' : '')"
                             >
                                 <div class="mb-3 flex items-center justify-between gap-2">
@@ -1408,7 +1406,7 @@
                         <template x-for="(slide, idx) in form.carousel.slides" :key="slide.id">
                             <div
                                 :data-row-id="slide.id"
-                                class="rounded-xl border border-tile-line bg-tile p-4 transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)]"
+                                class="rounded-xl border-2 border-field-line bg-tile p-4 transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)]"
                                 :class="removingRowId === slide.id ? 'pointer-events-none -translate-y-1 scale-[0.97] opacity-0' : (recentRowId === slide.id ? 'ck-row-enter ring-2 ring-[#3D5A80]/35' : '')"
                             >
                                 <div class="mb-3 flex items-center justify-between gap-2">

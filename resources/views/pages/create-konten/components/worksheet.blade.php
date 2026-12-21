@@ -3,11 +3,11 @@
     <header class="flex flex-wrap items-end justify-between gap-3">
         <div class="min-w-0">
             <p class="text-xs font-semibold" :class="darkMode ? 'text-[#8FB0D6]' : 'text-[#3D5A80]'">
-                CreativeDesk / Create Konten
+                CreativeDesk / Manajemen Konten
             </p>
             <div class="mt-1 flex flex-wrap items-center gap-2.5">
                 <h1 class="text-2xl font-bold tracking-tight" :class="darkMode ? 'text-[#E8EDF2]' : 'text-[#17212B]'">
-                    Create Konten
+                    Manajemen Konten
                 </h1>
             </div>
         </div>
@@ -79,7 +79,7 @@
 
     {{-- Filter Bar --}}
     <section
-        aria-label="Filter Worksheet Create Konten"
+        aria-label="Filter Worksheet Manajemen Konten"
         class="space-y-3 rounded-xl border p-3.5"
         :class="darkMode ? 'border-tile-line bg-[#18212B]' : 'border-tile-line bg-[#F0F4F8]'"
     >

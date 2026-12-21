@@ -441,3 +441,9 @@ select.ck-select-native {
 :root[data-ck-theme='dark'] .ck-select-list [role='option'][aria-selected='true'] {
     color: #8fb0d6;
 }
+
+/* Manajemen Konten form: white fields with a visible border on the grey cards. Dark theme keeps its own tokens. */
+:where(html:not([data-ck-theme="dark"])) .ck-form {
+    --color-field: #ffffff;
+    --color-field-line: #8a9bb5;
+}

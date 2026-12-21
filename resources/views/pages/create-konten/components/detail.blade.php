@@ -33,7 +33,7 @@
                     :class="darkMode ? 'text-[#94A3B8] hover:text-[#E8EDF2]' : 'text-[#64748B] hover:text-[#17212B]'"
                 >
                     <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
-                    <span>CreativeDesk / Create Konten / Detail <span x-text="selectedContent.code"></span></span>
+                    <span>CreativeDesk / Manajemen Konten / Detail <span x-text="selectedContent.code"></span></span>
                 </button>
                 <h1 class="text-xl font-semibold tracking-tight sm:text-2xl" x-text="selectedContent.title"></h1>
                 <div class="mt-2 flex flex-wrap items-center gap-2 text-xs">
@@ -172,7 +172,6 @@
                                     :class="darkMode ? 'bg-[#3A2E12] text-[#F5D58A]' : 'bg-[#FEF3C7] text-[#92400E]'"
                                 >Belum ditugaskan</span>
                             </p>
-                            <p class="mt-0.5 text-xs text-tile-sub">Skrip, Talent, Syuting, QC, Upload, Tayang</p>
                         </div>
 
                         {{-- Tile 1: Editor Picker & Division (Versi A) --}}
@@ -778,10 +777,10 @@
                                     </p>
                                 </template>
                                 <template x-if="!isInitialDeadlineEvent(ev)">
-                                    <p class="mt-1" :class="darkMode ? 'text-[#CBD5E1]' : 'text-[#334155]'">
-                                        <span class="tabular-nums" x-text="ev.from_value ? ev.from_value : 'Kosong'"></span>
+                                    <p class="mt-1 max-h-32 overflow-y-auto break-words" :class="darkMode ? 'text-[#CBD5E1]' : 'text-[#334155]'">
+                                        <span class="whitespace-pre-line tabular-nums" x-text="ev.from_value ? ev.from_value : 'Kosong'"></span>
                                         <span class="mx-1 opacity-60">-&gt;</span>
-                                        <span class="font-medium tabular-nums" x-text="ev.to_value ? ev.to_value : 'Kosong'"></span>
+                                        <span class="whitespace-pre-line font-medium tabular-nums" x-text="ev.to_value ? ev.to_value : 'Kosong'"></span>
                                     </p>
                                 </template>
                                 <p x-show="ev.reason" class="mt-1.5 rounded-md px-2 py-1 text-[11px]" :class="darkMode ? 'bg-[#141B23] text-[#CBD5E1]' : 'bg-white text-[#475569]'">
