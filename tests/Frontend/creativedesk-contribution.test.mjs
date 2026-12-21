@@ -28,7 +28,7 @@ const decode = (url) => decodeURIComponent(url);
 
 const division = (id, code, name) => ({ id, code_division: code, name });
 const response = {
-    filter: { mode: 'month', month: '2026-12', apps: [], types: [], statuses: [], division_ids: [], pic_ids: [] },
+    filter: { mode: 'month', month: '2026-12', platform_ids: [], types: [], statuses: [], division_ids: [], pic_ids: [] },
     is_empty: false,
     summary: { assigned_total: 6, completed_total: 4 },
     items: [
@@ -120,16 +120,16 @@ test('load fetches GET /api/creative-desk/dashboard/pic-contributions with the g
     reply = async () => ({ ok: true, status: 200, json: async () => ({ data: response }) });
 
     const panel = createContributionPanel();
-    panel.globalFilter = { dateFrom: '2026-12-01', dateTo: '2026-12-31', apps: ['app:1'], types: ['Video'] };
+    panel.globalFilter = { dateFrom: '2026-12-01', dateTo: '2026-12-31', platformIds: [1], types: ['Video'] };
 
     const pending = panel.load();
     assert.equal(panel.state, 'loading');
     await pending;
-    assert.equal(decode(calls[0].url), '/api/creative-desk/dashboard/pic-contributions?date_from=2026-12-01&date_to=2026-12-31&apps[]=app:1&types[]=Video');
+    assert.equal(decode(calls[0].url), '/api/creative-desk/dashboard/pic-contributions?date_from=2026-12-01&date_to=2026-12-31&platform_ids[]=1&types[]=Video');
     assert.equal(panel.state, 'ready');
 
     await panel.filterBy(2, 7);
-    assert.equal(decode(calls[1].url), '/api/creative-desk/dashboard/pic-contributions?date_from=2026-12-01&date_to=2026-12-31&apps[]=app:1&types[]=Video&division_ids[]=2&pic_ids[]=7');
+    assert.equal(decode(calls[1].url), '/api/creative-desk/dashboard/pic-contributions?date_from=2026-12-01&date_to=2026-12-31&platform_ids[]=1&types[]=Video&division_ids[]=2&pic_ids[]=7');
 
     await panel.filterBy('', '');
     assert.equal(decode(calls[2].url).includes('division_ids'), false);
@@ -186,7 +186,7 @@ test('API errors and malformed payloads enter error state without stale rows, an
     const panel = createContributionPanel({ target });
     panel.show(response);
 
-    reply = async () => ({ ok: false, status: 422, json: async () => ({ message: 'Apps tidak ditemukan.', errors: { 'apps.0': ['Apps tidak ditemukan.'] } }) });
+    reply = async () => ({ ok: false, status: 422, json: async () => ({ message: 'Apps tidak ditemukan.', errors: { 'platform_ids.0': ['Apps tidak ditemukan.'] } }) });
     await panel.load();
     assert.equal(panel.state, 'error');
     assert.equal(panel.rows.length, 0);

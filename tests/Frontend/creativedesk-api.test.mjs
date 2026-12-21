@@ -27,19 +27,19 @@ test('the filter follows the SAV-16 contract and leaves "Semua" out', () => {
         decode(toQueryString({
             dateFrom: '2026-12-01',
             dateTo: '2026-12-31',
-            apps: ['app:1', 'app:8'],
+            platformIds: [1, 8],
             types: ['Video'],
             statuses: ['creative:1'],
             divisionIds: [1],
             picIds: [2],
         })),
-        'date_from=2026-12-01&date_to=2026-12-31&apps[]=app:1&apps[]=app:8&types[]=Video&statuses[]=creative:1&division_ids[]=1&pic_ids[]=2',
+        'date_from=2026-12-01&date_to=2026-12-31&platform_ids[]=1&platform_ids[]=8&types[]=Video&statuses[]=creative:1&division_ids[]=1&pic_ids[]=2',
     );
-    assert.equal(decode(toQueryString({ apps: [], types: [null, ''], picIds: [0] })), 'pic_ids[]=0');
+    assert.equal(decode(toQueryString({ platformIds: [], types: [null, ''], picIds: [0] })), 'pic_ids[]=0');
 });
 
 test('duplicates are dropped because the backend rejects them', () => {
-    assert.equal(decode(toQueryString({ apps: ['app:1', 'app:1'] })), 'apps[]=app:1');
+    assert.equal(decode(toQueryString({ platformIds: [1, 1] })), 'platform_ids[]=1');
 });
 
 test('single-bound date ranges are forwarded to the backend; mixing month and date range still throws', () => {
@@ -50,7 +50,7 @@ test('single-bound date ranges are forwarded to the backend; mixing month and da
 
 test('master options keep the contract ids and the nullable fields', () => {
     const options = mapFilterOptions({
-        apps: [{ id: 'app:1', label: 'JadiASN' }],
+        platforms: [{ id: 1, slug: 'jadiasn', name: 'JADIASN' }],
         types: ['Video', 'Carousel', 'Singlepost'],
         statuses: [{ id: 'creative:1', label: 'Belum diedit' }],
         status_label: 'Status Produksi',
@@ -59,7 +59,7 @@ test('master options keep the contract ids and the nullable fields', () => {
         defaults: { mode: 'current_month', date_from: '2026-12-01', date_to: '2026-12-31' },
     });
 
-    assert.deepEqual(options.apps, [{ value: 'app:1', label: 'JadiASN' }]);
+    assert.deepEqual(options.apps, [{ value: 1, label: 'JADIASN' }]);
     assert.deepEqual(options.divisions, []);
     assert.deepEqual(options.pics, [{ value: 5, label: 'Raka Mantan PIC', isActive: false, divisionId: null, division: null }]);
     assert.equal(options.defaults.date_from, '2026-12-01');
@@ -74,8 +74,8 @@ test('requests go through the shared client with the filter query and resolve `d
     assert.equal(decode(calls[0].url), '/api/creative-desk/dashboard/deadlines?types[]=Video');
     assert.equal(calls[0].options.headers['X-CSRF-TOKEN'], 'test-token');
 
-    reply = async () => ({ ok: true, status: 200, json: async () => ({ data: { apps: [{ id: 'app:1', label: 'JadiASN' }] } }) });
-    assert.deepEqual((await fetchFilterOptions()).apps, [{ value: 'app:1', label: 'JadiASN' }]);
+    reply = async () => ({ ok: true, status: 200, json: async () => ({ data: { platforms: [{ id: 1, slug: 'jadiasn', name: 'JADIASN' }] } }) });
+    assert.deepEqual((await fetchFilterOptions()).apps, [{ value: 1, label: 'JADIASN' }]);
     assert.equal(calls[1].url, '/api/creative-desk/dashboard/filters');
 });
 
@@ -83,11 +83,11 @@ test('failures become one shape a panel can show', async () => {
     reply = async () => ({
         ok: false,
         status: 422,
-        json: async () => ({ message: 'Apps tidak ditemukan.', errors: { 'apps.0': ['Apps tidak ditemukan.'] } }),
+        json: async () => ({ message: 'Apps tidak ditemukan.', errors: { 'platform_ids.0': ['Apps tidak ditemukan.'] } }),
     });
 
-    const error = await fetchDashboard('deadlines', { apps: ['app:999'] }).catch((e) => e);
-    assert.deepEqual(describeError(error), { kind: 'validation', message: 'Apps tidak ditemukan.', fields: { 'apps.0': 'Apps tidak ditemukan.' } });
+    const error = await fetchDashboard('deadlines', { platformIds: [999] }).catch((e) => e);
+    assert.deepEqual(describeError(error), { kind: 'validation', message: 'Apps tidak ditemukan.', fields: { 'platform_ids.0': 'Apps tidak ditemukan.' } });
 
     assert.equal(describeError(new TypeError('Failed to fetch')).kind, 'network');
     assert.equal(describeError({ status: 401, data: {} }).kind, 'session');

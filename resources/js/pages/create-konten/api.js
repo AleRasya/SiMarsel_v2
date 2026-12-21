@@ -456,15 +456,7 @@ export function buildWorksheetQuery({ filters = {}, period = {}, link = {}, scop
             }
         }
     };
-    for (const item of Array.isArray(filters.app) ? filters.app : [filters.app]) {
-        if (item !== undefined && item !== null && item !== '' && item !== 'all') {
-            if (typeof item === 'number' || /^\d+$/.test(String(item))) {
-                params.append('platform_ids[]', String(item));
-            } else {
-                params.append('apps[]', String(item));
-            }
-        }
-    }
+    append('platform_ids', filters.app);
     append('types', filters.type);
     append('statuses', filters.productionStatus);
     append('pic_ids', filters.editorId);
@@ -557,14 +549,12 @@ function statusUiSemantic(semantic, index) {
 
 /** Turn the /dashboard/filters response into the option lists the Worksheet uses. Archived options only keep their label. */
 export function mapWorksheetFilterOptions(data = {}) {
-    const apps = Array.isArray(data.apps) ? data.apps : [];
     const statuses = (Array.isArray(data.statuses) ? data.statuses : []).slice().sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0));
     const labelsOf = (list) => Object.fromEntries(list.map((item) => [item.id, item.label]));
     const activeStatuses = statuses.filter((st) => !st.archived);
     const activeOptions = (list) => (Array.isArray(list) ? list : []).filter((item) => !item.archived).map(({ id, label }) => ({ id, label }));
 
     return {
-        apps: apps.filter((app) => !app.archived).map(({ id, label }) => ({ id, label })),
         productionStatuses: activeStatuses.map((st, index) => ({
             id: st.id,
             label: st.label,
@@ -577,6 +567,6 @@ export function mapWorksheetFilterOptions(data = {}) {
         talentStatuses: activeOptions(data.talent_statuses),
         divisions: (Array.isArray(data.divisions) ? data.divisions : []).map(({ id, name }) => ({ id, name })),
         editors: (Array.isArray(data.pics) ? data.pics : []).map(normalizeEditorAccount).filter(Boolean),
-        labels: { apps: labelsOf(apps), productionStatuses: labelsOf(statuses) },
+        labels: { productionStatuses: labelsOf(statuses) },
     };
 }

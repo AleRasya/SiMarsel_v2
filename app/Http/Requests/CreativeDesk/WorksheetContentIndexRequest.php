@@ -4,7 +4,6 @@ namespace App\Http\Requests\CreativeDesk;
 
 use App\Services\CreativeDeskDashboardProductionQueueService;
 use App\Services\WorksheetContentService;
-use App\Support\CreativeDeskDashboardFilter;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
@@ -35,8 +34,6 @@ class WorksheetContentIndexRequest extends CreativeDeskDashboardFilterRequest
     {
         $rules = [
             ...parent::rules(),
-            'platform_ids' => ['nullable', 'array'],
-            'platform_ids.*' => ['bail', 'required', 'integer', 'distinct', Rule::exists('platforms', 'id')],
             'deadline' => ['nullable', 'string', Rule::in([...self::DEADLINE_CATEGORIES, WorksheetContentService::DEADLINE_NONE])],
             'search' => ['nullable', 'string', 'max:'.self::SEARCH_MAX_LENGTH],
             'queue_group' => ['nullable', 'string', Rule::in(array_keys(CreativeDeskDashboardProductionQueueService::GROUP_SEMANTICS))],
@@ -70,13 +67,6 @@ class WorksheetContentIndexRequest extends CreativeDeskDashboardFilterRequest
                 }
             },
         ];
-    }
-
-    public function filter(): CreativeDeskDashboardFilter
-    {
-        return parent::filter()->withPlatformIds(
-            array_map('intval', $this->validated('platform_ids') ?? []),
-        );
     }
 
     public function deadline(): ?string
@@ -159,8 +149,6 @@ class WorksheetContentIndexRequest extends CreativeDeskDashboardFilterRequest
     {
         return [
             ...parent::attributes(),
-            'platform_ids' => 'Apps',
-            'platform_ids.*' => 'Apps',
             'deadline' => 'Deadline',
             'search' => 'Pencarian judul',
             'queue_group' => 'Kelompok antrean',

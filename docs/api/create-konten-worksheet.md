@@ -26,7 +26,7 @@ Audit sebelum implementasi pada backend dan UI Worksheet FE di upstream:
 
 - **Model & Relasi (`SAV-36`, `SAV-48`, Integrasi Master Platform):** `App\Models\Content` menyediakan scope `active()`, `archived()`, `withWorksheetRelations()`, dan `forWorksheet()`, relasi ke `Platform` (`platform` via `platform_id`), `Option` (`talentStatusOption`, `talentNameOption`, `productionStatusOption`), `Account` (`marketingUser`, `pic`, `publisher`), dan `Division` (`picDivision`).
 - **Endpoint Workflow Existing (`SAV-39`, `SAV-43`, PR `#198` `SAV-55`):** `ContentWorkflowController` dan `ContentWorkflowService` sudah menangani `GET /contents/{content}/workflow`, `PATCH /pic`, `PATCH /talent`, `PATCH /result-link`, `PATCH /deadline`, `PATCH /production-status`, dan `PATCH /talent-status`. Seluruh mutasi menggunakan `DB::transaction()` + `lockForUpdate()` dan menolak konten arsip dengan `422`.
-- **Kontrak Filter Bersama (`SAV-3` / `SAV-16`):** `App\Support\CreativeDeskDashboardFilter` dan `App\Http\Requests\CreativeDesk\CreativeDeskDashboardFilterRequest` menyediakan kontrak parameter `month` atau `date_from` + `date_to`, `apps[]`, `types[]`, `statuses[]`, `pic_ids[]` (`contents.pic_account_id`), `division_ids[]` (`contents.pic_division_id`) (timezone `Asia/Jakarta`). `WorksheetContentIndexRequest` mewarisi `CreativeDeskDashboardFilterRequest` serta menambahkan `platform_ids[]` (filter Master Platform dari Worksheet), `page`, dan `per_page`; filter `apps[]` dari Dashboard tetap didukung dan dipetakan ke `contents.platform_id`.
+- **Kontrak Filter Bersama (`SAV-3` / `SAV-16`):** `App\Support\CreativeDeskDashboardFilter` dan `App\Http\Requests\CreativeDesk\CreativeDeskDashboardFilterRequest` menyediakan kontrak parameter `month` atau `date_from` + `date_to`, `platform_ids[]` (filter Master Platform SiMarsel), `types[]`, `statuses[]`, `pic_ids[]` (`contents.pic_account_id`), `division_ids[]` (`contents.pic_division_id`) (timezone `Asia/Jakarta`). `WorksheetContentIndexRequest` mewarisi `CreativeDeskDashboardFilterRequest` serta menambahkan `page` dan `per_page`.
 - **Sumber Aturan Form per Tipe:** `docs/create-konten-ui.md` (Bagian 2), `resources/js/pages/create-konten/state.js` (`createEmptyForm`, `validateContentForm`, `buildContentPayload`), dan schema `database/migrations/2026_11_25_100001_create_contents_table.php`.
 
 ## 2. Keputusan Desain
@@ -84,7 +84,7 @@ Key `sheet` milik tipe lain ditolak dengan HTTP `422`. Pada `sheet.stages.*.foot
 
 ### 5.1 `GET /api/creative-desk/contents`
 
-Query parameter: `month=2026-12` (atau `date_from=2026-12-01&date_to=2026-12-31`), `platform_ids[]=1` (filter Master Platform Worksheet) atau `apps[]=app:1` (tautan Dashboard), `types[]=Video`, `statuses[]=creative:1`, `pic_ids[]=2`, `division_ids[]=1`, `search=promo` (pencarian judul), `scope=my_tasks` (hanya konten tempat akun login menjadi PIC), `per_page=15`, `page=1`. Tautan Dashboard: `deadline=overdue&date_to=2026-12-06` atau `queue_group=qc&date_from=2026-12-01&date_to=2026-12-31` (salah satu saja).
+Query parameter: `month=2026-12` (atau `date_from=2026-12-01&date_to=2026-12-31`), `platform_ids[]=1` (filter Master Platform), `types[]=Video`, `statuses[]=creative:1`, `pic_ids[]=2`, `division_ids[]=1`, `search=promo` (pencarian judul), `scope=my_tasks` (hanya konten tempat akun login menjadi PIC), `per_page=15`, `page=1`. Tautan Dashboard: `deadline=overdue&date_to=2026-12-06` atau `queue_group=qc&date_from=2026-12-01&date_to=2026-12-31` (salah satu saja).
 
 Response `200 OK`:
 ```json

@@ -183,7 +183,7 @@ class CreativeDeskDashboardPicContributionTest extends TestCase
             ]);
         }
 
-        $data = $this->fetch('?month=2026-12&apps[]=app:1');
+        $data = $this->fetch('?month=2026-12&platform_ids[]='.$jadiasnId);
         $this->assertSame([$this->bima->id], array_column($data['items'], 'account_id'));
         $this->assertSame(2, $data['data_limitations']['invalid_assignment_event_count']);
     }

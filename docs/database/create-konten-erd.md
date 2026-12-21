@@ -86,71 +86,71 @@ Modul Create Konten dibangun dari awal (greenfield) dengan pusat data langsung d
 - Index: `(content_id, at)` (`events_content_at_index`), `(content_id, field)` (`events_content_field_index`)
 
 #### `calendar_plans`
-- `app` `varchar(64)` NOT NULL (relasi logis ke `options(id)` `key='app'`, tanpa FK)
+- `platform_id` `bigint unsigned` NOT NULL, FK -> `platforms(id)` `RESTRICT` (menggantikan `app` melalui migrasi integrasi Master Platform `2026_12_21_000002`)
 - `type` `varchar(20)` NOT NULL
 - `date` `date` NOT NULL
 - `amount` `int unsigned` NULL
 - `color` `varchar(30)` NULL
 - `created_at`, `updated_at` `timestamp` NULL
-- PK: `(app, type, date)`
+- PK: `(platform_id, type, date)`
 - Index: `date` (`calendar_plans_date_index`)
 
 #### `calendar_plan_divisions`
 - `id` `bigint unsigned` PK auto_increment
-- `app` `varchar(64)` NOT NULL (relasi logis ke `options(id)` `key='app'`, tanpa FK)
+- `platform_id` `bigint unsigned` NOT NULL, FK -> `platforms(id)` `RESTRICT`
 - `type` `varchar(20)` NOT NULL
 - `date` `date` NOT NULL
 - `division_id` `bigint unsigned` NOT NULL, FK -> `divisions(id)` `RESTRICT`
 - `amount` `int unsigned` NOT NULL
 - `created_at`, `updated_at` `timestamp` NULL
-- Unique: `(app, type, date, division_id)` (`calendar_plan_divisions_slot_division_unique`)
+- Unique: `(platform_id, type, date, division_id)` (`calendar_plan_divisions_slot_division_unique`)
 - Index: `(date, division_id)` (`calendar_plan_divisions_date_division_index`)
-- Model: `App\Models\CalendarPlanDivision` (`division()` -> `BelongsTo` `Division`)
+- Model: `App\Models\CalendarPlanDivision` (`platform()` -> `BelongsTo` `Platform`, `division()` -> `BelongsTo` `Division`)
 
 #### `kpis`
 - `id` `bigint unsigned` PK auto_increment
 - `user_id` `bigint unsigned` NOT NULL, FK -> `accounts(id)` **`RESTRICT`**
 - `kpi_type` `varchar(20)` NOT NULL (`marketing` | `creative`), disimpan saat target dibuat agar perhitungan realisasi historis tidak berubah saat staff berpindah divisi
-- `app` `varchar(64)` NOT NULL (relasi logis ke `options(id)` `key='app'`, tanpa FK)
+- `platform_id` `bigint unsigned` NOT NULL, FK -> `platforms(id)` `RESTRICT`
 - `type` `varchar(20)` NOT NULL
 - `work_date` `date` NOT NULL (tanggal slot target, satu-satunya acuan periode target individu)
 - `upload_date` `date` NOT NULL (diisi sama dengan `work_date` oleh `PUT /api/creative-desk/targets/individual`; bukan acuan periode terpisah)
 - `amount` `int unsigned` NOT NULL
 - `created_at`, `updated_at` `timestamp` NULL
-- Unique: `(user_id, kpi_type, app, type, work_date)` (`kpis_user_kpi_type_app_type_work_date_unique`)
-- Index: `(app, type, work_date)`, `upload_date`
+- Unique: `(user_id, kpi_type, platform_id, type, work_date)` (`kpis_user_kpi_type_platform_type_work_date_unique`)
+- Index: `(platform_id, type, work_date)` (`kpis_platform_type_work_date_index`), `upload_date`
 - Aturan agregasi Dashboard (`SAV-15`): `kpis` dan `calendar_plans` memiliki grain berbeda; jangan langsung di-join untuk menjumlahkan target agar tidak terjadi double-counting.
 
 #### `user_apps`
 - `user_id` `bigint unsigned` NOT NULL, FK -> `accounts(id)` `RESTRICT`
-- `app` `varchar(64)` NOT NULL, FK -> `options(id)` `RESTRICT`
-- PK: `(user_id, app)`; Index: `app`
+- `platform_id` `bigint unsigned` NOT NULL, FK -> `platforms(id)` `RESTRICT`
+- PK: `(user_id, platform_id)`; Index: `platform_id` (`user_apps_platform_id_index`)
 
 #### `footage`
 - `id` `bigint unsigned` PK auto_increment
 - `content_id` `bigint unsigned` NULL, FK -> `contents(id)` `SET NULL`
-- `app` `varchar(64)` NOT NULL, FK -> `options(id)` `RESTRICT`
+- `platform_id` `bigint unsigned` NOT NULL, FK -> `platforms(id)` `RESTRICT`
 - `type` `varchar(20)` NOT NULL
 - `kind` `varchar(10)` NOT NULL (`file` | `link`)
 - `title` `text` NOT NULL
 - `url` `text` NULL, `file_path` `varchar(500)` NULL, `mime` `varchar(100)` NULL, `size` `bigint unsigned` NULL
 - `uploaded_by` `bigint unsigned` NULL, FK -> `accounts(id)` `RESTRICT`
 - `created_at`, `updated_at` `timestamp` NULL
-- Index: `(app, type)`, `content_id`
+- Index: `(platform_id, type)` (`footage_scope_index`), `content_id`
 
 #### `drive_folders`
-- `app` `varchar(64)` NOT NULL, FK -> `options(id)` `RESTRICT`
+- `platform_id` `bigint unsigned` NOT NULL, FK -> `platforms(id)` `RESTRICT`
 - `type` `varchar(20)` NOT NULL
 - `url` `text` NOT NULL
 - `created_at`, `updated_at` `timestamp` NULL
-- PK: `(app, type)`
+- PK: `(platform_id, type)`
 
 ## 3. Checklist Review Teknis & Migration Readiness (SAV-54)
 
 - [x] Seluruh PK dan FK akun memakai `bigint unsigned` selaras dengan `accounts.id` (`$table->id()`).
 - [x] Tidak ada `ON DELETE CASCADE` pada `events.content_id`, `events.user_id`, `kpis.user_id`, maupun kolom akun di `contents`.
-- [x] Grain unik `kpis(user_id, kpi_type, app, type, work_date)`, `calendar_plans(app, type, date)`, dan `contents(type, type_no)` terjaga.
-- [x] Master Apps terisolasi pada `options(key = 'app')`, tidak tercampur dengan `platforms.id`.
+- [x] Grain unik `kpis(user_id, kpi_type, platform_id, type, work_date)`, `calendar_plans(platform_id, type, date)`, `calendar_plan_divisions(platform_id, type, date, division_id)`, dan `contents(type, type_no)` terjaga.
+- [x] Seluruh referensi Apps pada CreativeDesk (`contents`, `calendar_plans`, `calendar_plan_divisions`, `kpis`, `user_apps`, `footage`, `drive_folders`) terintegrasi langsung ke `platforms.id` (Master Platform SiMarsel).
 - [x] Tidak mengubah tabel eksisting SiMarsel (`accounts`, `roles`, `divisions`, `tasks`, `transactions`, `promo_codes`, `calendar_events`).
 - [x] Urutan migration aman terhadap dependensi FK:
   1. `options`

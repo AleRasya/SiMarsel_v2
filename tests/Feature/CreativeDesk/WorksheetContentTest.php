@@ -168,8 +168,8 @@ class WorksheetContentTest extends TestCase
 
         $this->assertSame([$c2->id, $c1->id], array_column($defaultList, 'id'));
 
-        // Filter apps[].
-        $this->getJson(self::ENDPOINT.'?month=2026-12&apps[]=app:1')
+        // Filter platform_ids[].
+        $this->getJson(self::ENDPOINT.'?month=2026-12&platform_ids[]='.$jadiasnId)
             ->assertOk()
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.id', $c1->id);
@@ -211,7 +211,7 @@ class WorksheetContentTest extends TestCase
             ->assertJsonCount(2, 'data');
 
         // Combined filters.
-        $this->getJson(self::ENDPOINT.'?month=2026-12&apps[]=app:1&types[]=Video&statuses[]=creative:1&pic_ids[]='.$this->picCreative->id.'&division_ids[]='.$this->creativeDivision->id)
+        $this->getJson(self::ENDPOINT.'?month=2026-12&platform_ids[]='.$jadiasnId.'&types[]=Video&statuses[]=creative:1&pic_ids[]='.$this->picCreative->id.'&division_ids[]='.$this->creativeDivision->id)
             ->assertOk()
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.id', $c1->id);
@@ -244,9 +244,9 @@ class WorksheetContentTest extends TestCase
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['filter']);
 
-        $this->getJson(self::ENDPOINT.'?apps[]=app:unknown&types[]=Reels&per_page=500&page=0')
+        $this->getJson(self::ENDPOINT.'?platform_ids[]=999999&types[]=Reels&per_page=500&page=0')
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['apps.0', 'types.0', 'per_page', 'page']);
+            ->assertJsonValidationErrors(['platform_ids.0', 'types.0', 'per_page', 'page']);
     }
 
     public function test_show_returns_full_detail_with_relations_and_histories_including_archived_and_404_when_missing(): void

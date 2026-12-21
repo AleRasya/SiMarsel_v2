@@ -62,9 +62,9 @@ class CreativeDeskDashboardDeadlineTest extends TestCase
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['date_to']);
 
-        $this->getJson(self::ENDPOINT.'?apps[]=unknown:1&types[]=Reels&statuses[]=talent:1&division_ids[]=999&pic_ids[]=999')
+        $this->getJson(self::ENDPOINT.'?platform_ids[]=999999&types[]=Reels&statuses[]=talent:1&division_ids[]=999&pic_ids[]=999')
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['apps.0', 'types.0', 'statuses.0', 'division_ids.0', 'pic_ids.0']);
+            ->assertJsonValidationErrors(['platform_ids.0', 'types.0', 'statuses.0', 'division_ids.0', 'pic_ids.0']);
     }
 
     public function test_empty_data_returns_200_with_three_zero_categories_in_order(): void
@@ -616,9 +616,11 @@ class CreativeDeskDashboardDeadlineTest extends TestCase
             ],
         ]);
 
+        $jadiasnId = (int) Platform::where('slug', 'jadiasn')->value('id');
+
         $this->assertCategoryCounts(
             ['upcoming' => 0, 'due_today' => 1, 'overdue' => 2],
-            '?month=2026-12&apps[]=app:1',
+            '?month=2026-12&platform_ids[]='.$jadiasnId,
         );
         $this->assertCategoryCounts(
             ['upcoming' => 1, 'due_today' => 0, 'overdue' => 1],
@@ -683,7 +685,8 @@ class CreativeDeskDashboardDeadlineTest extends TestCase
             $this->insertContent(array_merge(['title' => 'Konten SQL #'.$index], $row));
         }
 
-        $query = '?month=2026-12&apps[]=app:1&types[]=Video&statuses[]=creative:1&division_ids[]='.$creative->id;
+        $jadiasnId = (int) Platform::where('slug', 'jadiasn')->value('id');
+        $query = '?month=2026-12&platform_ids[]='.$jadiasnId.'&types[]=Video&statuses[]=creative:1&division_ids[]='.$creative->id;
         $apiCounts = array_column(
             $this->actingAs($this->admin)->getJson(self::ENDPOINT.$query)->assertOk()->json('data.categories'),
             'count',

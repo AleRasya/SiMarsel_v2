@@ -71,11 +71,11 @@ class CreateKontenSchemaTest extends TestCase
                 'published_url', 'published_date', 'published_by', 'archived', 'revision', 'created_at', 'updated_at',
             ],
             'events' => ['id', 'content_id', 'user_id', 'field', 'from_value', 'to_value', 'at'],
-            'calendar_plans' => ['app', 'type', 'date', 'amount', 'color', 'created_at', 'updated_at'],
-            'kpis' => ['id', 'user_id', 'kpi_type', 'app', 'type', 'work_date', 'upload_date', 'amount', 'created_at', 'updated_at'],
-            'user_apps' => ['user_id', 'app'],
-            'footage' => ['id', 'content_id', 'app', 'type', 'kind', 'title', 'url', 'file_path', 'mime', 'size', 'uploaded_by', 'created_at', 'updated_at'],
-            'drive_folders' => ['app', 'type', 'url', 'created_at', 'updated_at'],
+            'calendar_plans' => ['platform_id', 'type', 'date', 'amount', 'color', 'created_at', 'updated_at'],
+            'kpis' => ['id', 'user_id', 'kpi_type', 'platform_id', 'type', 'work_date', 'upload_date', 'amount', 'created_at', 'updated_at'],
+            'user_apps' => ['user_id', 'platform_id'],
+            'footage' => ['id', 'content_id', 'platform_id', 'type', 'kind', 'title', 'url', 'file_path', 'mime', 'size', 'uploaded_by', 'created_at', 'updated_at'],
+            'drive_folders' => ['platform_id', 'type', 'url', 'created_at', 'updated_at'],
         ];
 
         foreach ($expected as $table => $columns) {
@@ -192,10 +192,12 @@ class CreateKontenSchemaTest extends TestCase
 
     public function test_enforces_unique_kpi_grain_and_composite_primary_keys(): void
     {
+        $platformId = (int) Platform::where('slug', 'jadiasn')->value('id');
+
         DB::table('kpis')->insert([
             'user_id' => $this->creativeAccount->id,
             'kpi_type' => 'creative',
-            'app' => 'app:1',
+            'platform_id' => $platformId,
             'type' => 'Video',
             'work_date' => '2026-11-25',
             'upload_date' => '2026-11-26',
@@ -206,7 +208,7 @@ class CreateKontenSchemaTest extends TestCase
         DB::table('kpis')->insert([
             'user_id' => $this->creativeAccount->id,
             'kpi_type' => 'marketing',
-            'app' => 'app:1',
+            'platform_id' => $platformId,
             'type' => 'Video',
             'work_date' => '2026-11-25',
             'upload_date' => '2026-11-26',
@@ -217,7 +219,7 @@ class CreateKontenSchemaTest extends TestCase
             DB::table('kpis')->insert([
                 'user_id' => $this->creativeAccount->id,
                 'kpi_type' => 'creative',
-                'app' => 'app:1',
+                'platform_id' => $platformId,
                 'type' => 'Video',
                 'work_date' => '2026-11-25',
                 'upload_date' => '2026-11-27',
@@ -229,7 +231,7 @@ class CreateKontenSchemaTest extends TestCase
         }
 
         DB::table('calendar_plans')->insert([
-            'app' => 'app:1',
+            'platform_id' => $platformId,
             'type' => 'Video',
             'date' => '2026-11-25',
             'amount' => 4,
@@ -238,7 +240,7 @@ class CreateKontenSchemaTest extends TestCase
 
         $this->expectException(QueryException::class);
         DB::table('calendar_plans')->insert([
-            'app' => 'app:1',
+            'platform_id' => $platformId,
             'type' => 'Video',
             'date' => '2026-11-25',
             'amount' => 6,
@@ -252,9 +254,11 @@ class CreateKontenSchemaTest extends TestCase
             'pic_account_id' => $this->creativeAccount->id,
         ]);
 
+        $platformId = (int) Platform::where('slug', 'jadiasn')->value('id');
+
         $footageId = DB::table('footage')->insertGetId([
             'content_id' => $contentId,
-            'app' => 'app:1',
+            'platform_id' => $platformId,
             'type' => 'Video',
             'kind' => 'link',
             'title' => 'Raw Footage',
@@ -328,12 +332,76 @@ class CreateKontenSchemaTest extends TestCase
         $this->assertSame((int) $customPlatformId, (int) DB::table('contents')->where('id', $unmappedId)->value('platform_id'));
     }
 
+    public function test_targets_and_auxiliary_platform_id_migration_maps_and_rolls_back_cleanly(): void
+    {
+        $migration = require database_path('migrations/2026_12_21_000002_migrate_creative_desk_targets_and_kpis_to_platform_id.php');
+
+        $migration->down();
+        foreach (['calendar_plans', 'calendar_plan_divisions', 'kpis', 'user_apps', 'footage', 'drive_folders'] as $table) {
+            $this->assertTrue(Schema::hasColumn($table, 'app'), "Expected {$table}.app after down");
+            $this->assertFalse(Schema::hasColumn($table, 'platform_id'), "Unexpected {$table}.platform_id after down");
+        }
+
+        DB::table('options')->insert([
+            'id' => 'app:99',
+            'key' => 'app',
+            'label' => 'App Target Khusus',
+            'semantic' => '',
+            'sort' => 99,
+            'archived' => false,
+            'category' => 'App Target Khusus',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        DB::table('calendar_plans')->insert([
+            'app' => 'app:1',
+            'type' => 'Video',
+            'date' => '2026-12-01',
+            'amount' => 4,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        DB::table('kpis')->insert([
+            'user_id' => $this->creativeAccount->id,
+            'kpi_type' => 'creative',
+            'app' => 'app:99',
+            'type' => 'Video',
+            'work_date' => '2026-12-01',
+            'upload_date' => '2026-12-01',
+            'amount' => 2,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        DB::table('user_apps')->insert(['user_id' => $this->creativeAccount->id, 'app' => 'app:1']);
+
+        try {
+            $migration->up();
+            $this->fail('Expected RuntimeException for unmapped legacy app on kpis.');
+        } catch (RuntimeException $e) {
+            $this->assertStringContainsString('kpis', $e->getMessage());
+            $this->assertStringContainsString('app:99', $e->getMessage());
+        }
+
+        $customPlatformId = Platform::create(['slug' => 'apptargetkhusus', 'name' => 'App Target Khusus'])->id;
+        $migration->up();
+
+        $jadiasnId = (int) Platform::where('slug', 'jadiasn')->value('id');
+        foreach (['calendar_plans', 'calendar_plan_divisions', 'kpis', 'user_apps', 'footage', 'drive_folders'] as $table) {
+            $this->assertFalse(Schema::hasColumn($table, 'app'), "Unexpected {$table}.app after up");
+            $this->assertTrue(Schema::hasColumn($table, 'platform_id'), "Missing {$table}.platform_id after up");
+        }
+        $this->assertSame($jadiasnId, (int) DB::table('calendar_plans')->where('date', '2026-12-01')->value('platform_id'));
+        $this->assertSame((int) $customPlatformId, (int) DB::table('kpis')->where('user_id', $this->creativeAccount->id)->value('platform_id'));
+        $this->assertSame($jadiasnId, (int) DB::table('user_apps')->where('user_id', $this->creativeAccount->id)->value('platform_id'));
+    }
+
     public function test_kpis_restrict_physical_account_delete_instead_of_cascading(): void
     {
         DB::table('kpis')->insert([
             'user_id' => $this->marketingAccount->id,
             'kpi_type' => 'marketing',
-            'app' => 'app:1',
+            'platform_id' => (int) Platform::where('slug', 'jadiasn')->value('id'),
             'type' => 'Carousel',
             'work_date' => '2026-11-25',
             'upload_date' => '2026-11-28',
@@ -346,8 +414,10 @@ class CreateKontenSchemaTest extends TestCase
 
     public function test_kpi_type_migration_rolls_back_and_reapplies_cleanly(): void
     {
+        $platformMigration = require database_path('migrations/2026_12_21_000002_migrate_creative_desk_targets_and_kpis_to_platform_id.php');
         $migration = require database_path('migrations/2026_12_01_100000_add_kpi_type_to_kpis_table.php');
 
+        $platformMigration->down();
         $migration->down();
         $this->assertFalse(Schema::hasColumn('kpis', 'kpi_type'));
 
@@ -364,6 +434,7 @@ class CreateKontenSchemaTest extends TestCase
             'amount' => 10,
         ]);
 
+        $platformMigration->up();
         $this->assertSame(
             'marketing',
             DB::table('kpis')->where('user_id', $this->marketingAccount->id)->value('kpi_type'),

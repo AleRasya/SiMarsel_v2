@@ -30,6 +30,7 @@ class CreativeDeskDashboardDataValidator
     private const REQUIRED_TABLES = [
         'accounts',
         'divisions',
+        'platforms',
         'options',
         'contents',
         'kpis',
@@ -45,7 +46,7 @@ class CreativeDeskDashboardDataValidator
     /**
      * @var array<int, string>
      */
-    private const REQUIRED_OPTION_KEYS = ['app', 'talent', 'talentName', 'creative', 'priority'];
+    private const REQUIRED_OPTION_KEYS = ['talent', 'talentName', 'creative', 'priority'];
 
     /**
      * Required columns and nullability per table from docs/database/simarsel-erd.dbml.
@@ -106,14 +107,14 @@ class CreativeDeskDashboardDataValidator
             'id' => false,
             'user_id' => false,
             'kpi_type' => false,
-            'app' => false,
+            'platform_id' => false,
             'type' => false,
             'work_date' => false,
             'upload_date' => false,
             'amount' => false,
         ],
         'calendar_plans' => [
-            'app' => false,
+            'platform_id' => false,
             'type' => false,
             'date' => false,
             'amount' => true,
@@ -149,12 +150,12 @@ class CreativeDeskDashboardDataValidator
             [['production_status', 'archived'], false],
         ],
         'kpis' => [
-            [['user_id', 'kpi_type', 'app', 'type', 'work_date'], true],
-            [['app', 'type', 'work_date'], false],
+            [['user_id', 'kpi_type', 'platform_id', 'type', 'work_date'], true],
+            [['platform_id', 'type', 'work_date'], false],
             [['upload_date'], false],
         ],
         'calendar_plans' => [
-            [['app', 'type', 'date'], true],
+            [['platform_id', 'type', 'date'], true],
             [['date'], false],
         ],
         'events' => [
@@ -182,6 +183,10 @@ class CreativeDeskDashboardDataValidator
         ],
         'kpis' => [
             'user_id' => ['accounts', 'id', ['restrict', 'no action']],
+            'platform_id' => ['platforms', 'id', ['restrict', 'no action']],
+        ],
+        'calendar_plans' => [
+            'platform_id' => ['platforms', 'id', ['restrict', 'no action']],
         ],
         'events' => [
             'content_id' => ['contents', 'id', ['restrict', 'no action']],
@@ -465,10 +470,11 @@ class CreativeDeskDashboardDataValidator
 
     private function masterOptionsSource(ConnectionInterface $db, SchemaBuilder $schema): array
     {
-        $check = 'Master Apps options(key=app) dan opsi workflow Dashboard';
+        $check = 'Master Platform (platforms) dan opsi workflow Dashboard';
 
-        if (! $this->hasColumns($schema, 'options', ['id', 'key', 'archived'])) {
-            return $this->result('master_options', $check, self::SKIP, 'Tabel atau kolom options belum lengkap');
+        if (! $this->hasColumns($schema, 'options', ['id', 'key', 'archived'])
+            || ! $this->hasColumns($schema, 'platforms', ['id', 'slug', 'name'])) {
+            return $this->result('master_options', $check, self::SKIP, 'Tabel atau kolom platforms/options belum lengkap');
         }
 
         $countsByKey = $db->table('options')
@@ -477,29 +483,24 @@ class CreativeDeskDashboardDataValidator
             ->pluck('total', 'key')
             ->all();
 
-        $activeApps = $db->table('options')->where('key', 'app')->where('archived', false)->count();
-        $archivedApps = $db->table('options')->where('key', 'app')->where('archived', true)->count();
         $totalOptions = (int) array_sum($countsByKey);
+        $platformsCount = $db->table('platforms')->count();
 
         $missingKeys = array_values(array_filter(
             self::REQUIRED_OPTION_KEYS,
             fn (string $key) => (int) ($countsByKey[$key] ?? 0) === 0,
         ));
 
-        $platformNote = $schema->hasTable('platforms')
-            ? '; terpisah dari platforms ('.$db->table('platforms')->count().' baris)'
-            : '';
-
-        if ($activeApps === 0 || $missingKeys !== []) {
+        if ($platformsCount === 0 || $missingKeys !== []) {
             $reason = $missingKeys !== []
                 ? 'Key kosong: '.implode(', ', $missingKeys)
-                : 'Tidak ada Apps aktif pada options(key=app)';
+                : 'Master Platform (platforms) masih kosong';
 
             return $this->result(
                 'master_options',
                 $check,
                 self::WARN,
-                "{$reason}. Jalankan CreativeDeskOptionSeeder (apps aktif={$activeApps}, arsip={$archivedApps}{$platformNote})",
+                "{$reason}. Jalankan CreativeDeskOptionSeeder / PlatformSeeder (platforms={$platformsCount})",
             );
         }
 
@@ -507,7 +508,7 @@ class CreativeDeskDashboardDataValidator
             'master_options',
             $check,
             self::PASS,
-            "options(key=app): {$activeApps} aktif / {$archivedApps} arsip, total {$totalOptions} opsi pada 7 key{$platformNote}",
+            "platforms: {$platformsCount} platform; total {$totalOptions} opsi workflow pada options",
         );
     }
 
@@ -612,32 +613,30 @@ class CreativeDeskDashboardDataValidator
 
     private function targetAppLogicalReferences(ConnectionInterface $db, SchemaBuilder $schema): array
     {
-        $check = 'Integritas referensi logis app dan tipe pada calendar_plans dan kpis';
+        $check = 'Integritas referensi platform_id dan tipe pada calendar_plans dan kpis';
 
-        if (! $this->hasColumns($schema, 'calendar_plans', ['app', 'type'])
-            || ! $this->hasColumns($schema, 'kpis', ['app', 'type', 'kpi_type'])
-            || ! $this->hasColumns($schema, 'options', ['id', 'key'])) {
-            return $this->result('target_logical_refs', $check, self::SKIP, 'Tabel atau kolom calendar_plans/kpis/options belum lengkap');
+        if (! $this->hasColumns($schema, 'calendar_plans', ['platform_id', 'type'])
+            || ! $this->hasColumns($schema, 'kpis', ['platform_id', 'type', 'kpi_type'])
+            || ! $this->hasColumns($schema, 'platforms', ['id'])) {
+            return $this->result('target_logical_refs', $check, self::SKIP, 'Tabel atau kolom calendar_plans/kpis/platforms belum lengkap');
         }
 
         $issues = [];
 
-        $orphanPlanApps = $db->table('calendar_plans')
-            ->whereNotExists(fn ($q) => $q->from('options')
-                ->whereColumn('options.id', 'calendar_plans.app')
-                ->where('options.key', 'app'))
+        $orphanPlanPlatforms = $db->table('calendar_plans')
+            ->whereNotExists(fn ($q) => $q->from('platforms')
+                ->whereColumn('platforms.id', 'calendar_plans.platform_id'))
             ->count();
-        if ($orphanPlanApps > 0) {
-            $issues[] = "calendar_plans.app tidak ditemukan di options(key=app): {$orphanPlanApps}";
+        if ($orphanPlanPlatforms > 0) {
+            $issues[] = "calendar_plans.platform_id tidak ditemukan di platforms: {$orphanPlanPlatforms}";
         }
 
-        $orphanKpiApps = $db->table('kpis')
-            ->whereNotExists(fn ($q) => $q->from('options')
-                ->whereColumn('options.id', 'kpis.app')
-                ->where('options.key', 'app'))
+        $orphanKpiPlatforms = $db->table('kpis')
+            ->whereNotExists(fn ($q) => $q->from('platforms')
+                ->whereColumn('platforms.id', 'kpis.platform_id'))
             ->count();
-        if ($orphanKpiApps > 0) {
-            $issues[] = "kpis.app tidak ditemukan di options(key=app): {$orphanKpiApps}";
+        if ($orphanKpiPlatforms > 0) {
+            $issues[] = "kpis.platform_id tidak ditemukan di platforms: {$orphanKpiPlatforms}";
         }
 
         $invalidPlanTypes = $db->table('calendar_plans')->whereNotIn('type', self::CONTENT_TYPES)->count();
@@ -671,7 +670,7 @@ class CreativeDeskDashboardDataValidator
             'target_logical_refs',
             $check,
             self::PASS,
-            "calendar_plans ({$planCount} baris) dan kpis ({$kpiCount} baris) seluruhnya merujuk options(key=app) dan tipe valid",
+            "calendar_plans ({$planCount} baris) dan kpis ({$kpiCount} baris) seluruhnya merujuk platforms.id dan tipe valid",
         );
     }
 
@@ -720,8 +719,8 @@ class CreativeDeskDashboardDataValidator
     {
         $check = 'Keunikan grain dan deteksi record duplikat';
 
-        if (! $this->hasColumns($schema, 'calendar_plans', ['app', 'type', 'date'])
-            || ! $this->hasColumns($schema, 'kpis', ['user_id', 'kpi_type', 'app', 'type', 'work_date'])
+        if (! $this->hasColumns($schema, 'calendar_plans', ['platform_id', 'type', 'date'])
+            || ! $this->hasColumns($schema, 'kpis', ['user_id', 'kpi_type', 'platform_id', 'type', 'work_date'])
             || ! $this->hasColumns($schema, 'contents', ['type', 'type_no'])) {
             return $this->result('duplicate_grain', $check, self::SKIP, 'Tabel atau kolom grain calendar_plans/kpis/contents belum lengkap');
         }
@@ -729,23 +728,23 @@ class CreativeDeskDashboardDataValidator
         $duplicates = [];
 
         $planDupes = $db->table('calendar_plans')
-            ->select('app', 'type', 'date')
-            ->groupBy('app', 'type', 'date')
+            ->select('platform_id', 'type', 'date')
+            ->groupBy('platform_id', 'type', 'date')
             ->havingRaw('COUNT(*) > 1')
             ->get()
             ->count();
         if ($planDupes > 0) {
-            $duplicates[] = "calendar_plans(app,type,date): {$planDupes} grup";
+            $duplicates[] = "calendar_plans(platform_id,type,date): {$planDupes} grup";
         }
 
         $kpiDupes = $db->table('kpis')
-            ->select('user_id', 'kpi_type', 'app', 'type', 'work_date')
-            ->groupBy('user_id', 'kpi_type', 'app', 'type', 'work_date')
+            ->select('user_id', 'kpi_type', 'platform_id', 'type', 'work_date')
+            ->groupBy('user_id', 'kpi_type', 'platform_id', 'type', 'work_date')
             ->havingRaw('COUNT(*) > 1')
             ->get()
             ->count();
         if ($kpiDupes > 0) {
-            $duplicates[] = "kpis(user_id,kpi_type,app,type,work_date): {$kpiDupes} grup";
+            $duplicates[] = "kpis(user_id,kpi_type,platform_id,type,work_date): {$kpiDupes} grup";
         }
 
         $contentDupes = $db->table('contents')
@@ -768,45 +767,45 @@ class CreativeDeskDashboardDataValidator
     {
         $check = 'Sinkronisasi target calendar_plans vs SUM KPI Marketing (asumsi DECISION-01)';
 
-        if (! $this->hasColumns($schema, 'calendar_plans', ['app', 'type', 'date', 'amount'])
-            || ! $this->hasColumns($schema, 'kpis', ['user_id', 'kpi_type', 'app', 'type', 'work_date', 'amount'])) {
+        if (! $this->hasColumns($schema, 'calendar_plans', ['platform_id', 'type', 'date', 'amount'])
+            || ! $this->hasColumns($schema, 'kpis', ['user_id', 'kpi_type', 'platform_id', 'type', 'work_date', 'amount'])) {
             return $this->result('kpi_plan_overlap', $check, self::SKIP, 'Tabel atau kolom calendar_plans/kpis belum lengkap');
         }
 
         // Pre-aggregate Marketing KPIs by stored kpi_type so staff division transfers never skew historical sync checks.
         $marketingKpiSlots = $db->table('kpis as k')
             ->where('k.kpi_type', CreativeDeskDashboardFilter::KPI_TYPE_MARKETING)
-            ->select('k.app', 'k.type', 'k.work_date', DB::raw('SUM(k.amount) as marketing_kpi_sum'))
-            ->groupBy('k.app', 'k.type', 'k.work_date');
+            ->select('k.platform_id', 'k.type', 'k.work_date', DB::raw('SUM(k.amount) as marketing_kpi_sum'))
+            ->groupBy('k.platform_id', 'k.type', 'k.work_date');
 
         $slots = $db->query()
             ->fromSub($marketingKpiSlots, 'mk')
             ->leftJoin('calendar_plans as cp', function ($join) {
-                $join->on('cp.app', '=', 'mk.app')
+                $join->on('cp.platform_id', '=', 'mk.platform_id')
                     ->on('cp.type', '=', 'mk.type')
                     ->on('cp.date', '=', 'mk.work_date');
             })
             ->orderBy('mk.work_date')
-            ->orderBy('mk.app')
+            ->orderBy('mk.platform_id')
             ->orderBy('mk.type')
             ->get([
-                'mk.app',
+                'mk.platform_id',
                 'mk.type',
                 'mk.work_date',
                 'mk.marketing_kpi_sum',
-                'cp.app as plan_app',
+                'cp.platform_id as plan_platform_id',
                 'cp.amount as plan_amount',
             ]);
 
         $drifted = [];
         foreach ($slots as $slot) {
             $kpiSum = (int) $slot->marketing_kpi_sum;
-            $hasPlan = $slot->plan_app !== null;
+            $hasPlan = $slot->plan_platform_id !== null;
             $planAmount = $slot->plan_amount !== null ? (int) $slot->plan_amount : null;
 
             if (! $hasPlan || $planAmount !== $kpiSum) {
                 $planLabel = ! $hasPlan ? 'tidak ada' : ($planAmount === null ? 'NULL' : (string) $planAmount);
-                $drifted[] = "{$slot->app}/{$slot->type}/{$slot->work_date} (plan={$planLabel}, kpi_mkt={$kpiSum})";
+                $drifted[] = "{$slot->platform_id}/{$slot->type}/{$slot->work_date} (plan={$planLabel}, kpi_mkt={$kpiSum})";
             }
         }
 

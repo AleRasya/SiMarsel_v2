@@ -91,9 +91,9 @@ class CreativeDeskDashboardProductionQueueTest extends TestCase
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['date_to']);
 
-        $this->getJson(self::ENDPOINT.'?apps[]=unknown:1&types[]=Reels&statuses[]=talent:1&division_ids[]=999&pic_ids[]=999')
+        $this->getJson(self::ENDPOINT.'?platform_ids[]=999999&types[]=Reels&statuses[]=talent:1&division_ids[]=999&pic_ids[]=999')
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['apps.0', 'types.0', 'statuses.0', 'division_ids.0', 'pic_ids.0']);
+            ->assertJsonValidationErrors(['platform_ids.0', 'types.0', 'statuses.0', 'division_ids.0', 'pic_ids.0']);
     }
 
     public function test_empty_dataset_returns_200_with_five_zero_groups_and_zero_totals(): void
@@ -450,9 +450,11 @@ class CreativeDeskDashboardProductionQueueTest extends TestCase
             array_column($customRange['groups'], 'count', 'key'),
         );
 
-        // Filter apps[] + types[] + pic_ids[] (inactive account retained).
+        $jadiasnId = (int) Platform::where('slug', 'jadiasn')->value('id');
+
+        // Filter platform_ids[] + types[] + pic_ids[] (inactive account retained).
         $filtered = $this->actingAs($this->admin)
-            ->getJson(self::ENDPOINT.'?month=2026-12&apps[]=app:1&types[]=Video&pic_ids[]='.$this->picInactive->id)
+            ->getJson(self::ENDPOINT.'?month=2026-12&platform_ids[]='.$jadiasnId.'&types[]=Video&pic_ids[]='.$this->picInactive->id)
             ->assertOk()
             ->json('data');
 
@@ -521,7 +523,8 @@ class CreativeDeskDashboardProductionQueueTest extends TestCase
             $this->insertContent(array_merge(['title' => 'Queue SQL #'.$i], $row));
         }
 
-        $query = '?month=2026-12&apps[]=app:1&types[]=Video&division_ids[]='.$this->creative->id;
+        $jadiasnId = (int) Platform::where('slug', 'jadiasn')->value('id');
+        $query = '?month=2026-12&platform_ids[]='.$jadiasnId.'&types[]=Video&division_ids[]='.$this->creative->id;
         $api = $this->actingAs($this->admin)->getJson(self::ENDPOINT.$query)->assertOk()->json('data');
 
         $sql = DB::selectOne(

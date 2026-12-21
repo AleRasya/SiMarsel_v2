@@ -183,7 +183,6 @@ export function createKonten(initial = {}) {
         deepLinkMaster() {
             const ids = (list, key = 'id') => new Set(list.map((item) => String(item[key])));
             return {
-                apps: new Set(Object.keys(this.archivedLabels.apps)),
                 platforms: ids(this.options.apps),
                 statuses: new Set([...ids(this.options.productionStatuses), ...Object.keys(this.archivedLabels.productionStatuses)]),
                 divisions: ids(this.options.divisions),
@@ -218,14 +217,11 @@ export function createKonten(initial = {}) {
             }
             const asList = (value) => (value === 'all' || value === null || value === undefined ? [] : [].concat(value));
             const deadline = { overdue: 'overdue', today: 'due_today', upcoming: 'upcoming' }[this.filters.deadline];
-            const appValues = asList(this.filters.app);
-            const platformIds = appValues.filter((v) => typeof v === 'number' || /^\d+$/.test(String(v))).map(Number);
-            const legacyApps = appValues.filter((v) => typeof v === 'string' && /^app:\d+$/.test(v));
+            const platformIds = asList(this.filters.app).filter((v) => typeof v === 'number' || /^\d+$/.test(String(v))).map(Number);
             const params = {
                 deadline,
                 queue_group: deadline ? null : this.queueGroup,
                 pic_metric: deadline || this.queueGroup ? null : this.picMetric,
-                apps: legacyApps,
                 platform_ids: platformIds,
                 types: asList(this.filters.type),
                 statuses: asList(this.filters.productionStatus),

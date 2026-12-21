@@ -63,9 +63,10 @@ class CreativeDeskDashboardDataValidatorTest extends TestCase
     public function test_validator_passes_on_healthy_schema_and_stays_read_only(): void
     {
         $contentId = $this->insertContent();
+        $platformId = (int) Platform::where('slug', 'jadiasn')->value('id');
 
         DB::table('calendar_plans')->insert([
-            'app' => 'app:1',
+            'platform_id' => $platformId,
             'type' => 'Video',
             'date' => '2026-11-30',
             'amount' => 3,
@@ -75,7 +76,7 @@ class CreativeDeskDashboardDataValidatorTest extends TestCase
         DB::table('kpis')->insert([
             'user_id' => $this->creativeAccount->id,
             'kpi_type' => 'creative',
-            'app' => 'app:1',
+            'platform_id' => $platformId,
             'type' => 'Video',
             'work_date' => '2026-11-30',
             'upload_date' => '2026-12-01',
@@ -142,8 +143,8 @@ class CreativeDeskDashboardDataValidatorTest extends TestCase
         Schema::table('kpis', function (Blueprint $table) {
             // MySQL keeps the composite unique as the index behind the user_id foreign key, so give the key its own index first.
             $table->index('user_id');
-            $table->dropUnique('kpis_user_kpi_type_app_type_work_date_unique');
-            $table->dropIndex('kpis_app_type_work_date_index');
+            $table->dropUnique('kpis_user_kpi_type_platform_type_work_date_unique');
+            $table->dropIndex('kpis_platform_type_work_date_index');
             $table->dropColumn('work_date');
         });
 
@@ -209,14 +210,16 @@ class CreativeDeskDashboardDataValidatorTest extends TestCase
 
     public function test_validator_detects_cross_key_option_mismatch_invalid_type_and_logical_app_orphans(): void
     {
+        $platformId = (int) Platform::where('slug', 'jadiasn')->value('id');
+
         $this->insertContent([
             'type' => 'Story',
             'priority' => 'priority:999',
         ]);
 
         DB::table('calendar_plans')->insert([
-            'app' => 'app:999',
-            'type' => 'Video',
+            'platform_id' => $platformId,
+            'type' => 'Reels',
             'date' => '2026-11-30',
             'amount' => 3,
         ]);
@@ -224,8 +227,8 @@ class CreativeDeskDashboardDataValidatorTest extends TestCase
         DB::table('kpis')->insert([
             'user_id' => $this->creativeAccount->id,
             'kpi_type' => 'unknown',
-            'app' => 'talent:1',
-            'type' => 'Carousel',
+            'platform_id' => $platformId,
+            'type' => 'Story',
             'work_date' => '2026-11-30',
             'upload_date' => '2026-12-01',
             'amount' => 2,
@@ -241,8 +244,8 @@ class CreativeDeskDashboardDataValidatorTest extends TestCase
         $this->assertStringContainsString('contents.priority', $byKey['contents_domain']['detail']);
 
         $this->assertSame(CreativeDeskDashboardDataValidator::FAIL, $byKey['target_logical_refs']['status']);
-        $this->assertStringContainsString('calendar_plans.app', $byKey['target_logical_refs']['detail']);
-        $this->assertStringContainsString('kpis.app', $byKey['target_logical_refs']['detail']);
+        $this->assertStringContainsString('calendar_plans.type', $byKey['target_logical_refs']['detail']);
+        $this->assertStringContainsString('kpis.type', $byKey['target_logical_refs']['detail']);
         $this->assertStringContainsString('kpis.kpi_type', $byKey['target_logical_refs']['detail']);
     }
 
@@ -307,14 +310,14 @@ class CreativeDeskDashboardDataValidatorTest extends TestCase
                 $table->id();
                 $table->unsignedBigInteger('user_id');
                 $table->string('kpi_type', 20);
-                $table->string('app', 64);
+                $table->unsignedBigInteger('platform_id');
                 $table->string('type', 20);
                 $table->date('work_date');
                 $table->date('upload_date');
                 $table->unsignedInteger('amount');
             });
             $schema->create('calendar_plans', function (Blueprint $table) {
-                $table->string('app', 64);
+                $table->unsignedBigInteger('platform_id');
                 $table->string('type', 20);
                 $table->date('date');
                 $table->unsignedInteger('amount')->nullable();
@@ -369,15 +372,15 @@ class CreativeDeskDashboardDataValidatorTest extends TestCase
             ]);
 
             $db->table('calendar_plans')->insert([
-                ['app' => 'app:1', 'type' => 'Video', 'date' => '2026-11-30', 'amount' => 2],
-                ['app' => 'app:1', 'type' => 'Video', 'date' => '2026-11-30', 'amount' => 3],
+                ['platform_id' => 99999, 'type' => 'Video', 'date' => '2026-11-30', 'amount' => 2],
+                ['platform_id' => 99999, 'type' => 'Video', 'date' => '2026-11-30', 'amount' => 3],
             ]);
 
             $db->table('kpis')->insert([
                 [
                     'user_id' => 99999,
                     'kpi_type' => 'marketing',
-                    'app' => 'app:1',
+                    'platform_id' => 99999,
                     'type' => 'Video',
                     'work_date' => '2026-11-30',
                     'upload_date' => '2026-12-01',
@@ -386,7 +389,7 @@ class CreativeDeskDashboardDataValidatorTest extends TestCase
                 [
                     'user_id' => 99999,
                     'kpi_type' => 'marketing',
-                    'app' => 'app:1',
+                    'platform_id' => 99999,
                     'type' => 'Video',
                     'work_date' => '2026-11-30',
                     'upload_date' => '2026-12-02',
@@ -420,6 +423,10 @@ class CreativeDeskDashboardDataValidatorTest extends TestCase
             $this->assertStringContainsString('calendar_plans', $byKey['duplicate_grain']['detail']);
             $this->assertStringContainsString('kpis', $byKey['duplicate_grain']['detail']);
             $this->assertStringContainsString('contents', $byKey['duplicate_grain']['detail']);
+
+            $this->assertSame(CreativeDeskDashboardDataValidator::FAIL, $byKey['target_logical_refs']['status']);
+            $this->assertStringContainsString('calendar_plans.platform_id', $byKey['target_logical_refs']['detail']);
+            $this->assertStringContainsString('kpis.platform_id', $byKey['target_logical_refs']['detail']);
 
             $this->assertSame(CreativeDeskDashboardDataValidator::WARN, $byKey['master_options']['status']);
         } finally {
@@ -511,8 +518,10 @@ class CreativeDeskDashboardDataValidatorTest extends TestCase
             'is_active' => true,
         ]);
 
+        $platformId = (int) Platform::where('slug', 'jadiasn')->value('id');
+
         DB::table('calendar_plans')->insert([
-            'app' => 'app:1',
+            'platform_id' => $platformId,
             'type' => 'Video',
             'date' => '2026-11-30',
             'amount' => 5,
@@ -522,7 +531,7 @@ class CreativeDeskDashboardDataValidatorTest extends TestCase
             [
                 'user_id' => $this->marketingAccount->id,
                 'kpi_type' => 'marketing',
-                'app' => 'app:1',
+                'platform_id' => $platformId,
                 'type' => 'Video',
                 'work_date' => '2026-11-30',
                 'upload_date' => '2026-12-01',
@@ -531,7 +540,7 @@ class CreativeDeskDashboardDataValidatorTest extends TestCase
             [
                 'user_id' => $secondMarketing->id,
                 'kpi_type' => 'marketing',
-                'app' => 'app:1',
+                'platform_id' => $platformId,
                 'type' => 'Video',
                 'work_date' => '2026-11-30',
                 'upload_date' => '2026-12-01',
@@ -540,7 +549,7 @@ class CreativeDeskDashboardDataValidatorTest extends TestCase
             [
                 'user_id' => $this->creativeAccount->id,
                 'kpi_type' => 'creative',
-                'app' => 'app:1',
+                'platform_id' => $platformId,
                 'type' => 'Video',
                 'work_date' => '2026-11-30',
                 'upload_date' => '2026-12-01',
@@ -571,8 +580,11 @@ class CreativeDeskDashboardDataValidatorTest extends TestCase
             'is_active' => true,
         ]);
 
+        $platformId = (int) Platform::where('slug', 'jadiasn')->value('id');
+        $secondPlatformId = (int) Platform::where('id', '!=', $platformId)->orderBy('id')->value('id');
+
         DB::table('calendar_plans')->insert([
-            'app' => 'app:1',
+            'platform_id' => $platformId,
             'type' => 'Video',
             'date' => '2026-11-30',
             'amount' => 4,
@@ -582,7 +594,7 @@ class CreativeDeskDashboardDataValidatorTest extends TestCase
             [
                 'user_id' => $this->marketingAccount->id,
                 'kpi_type' => 'marketing',
-                'app' => 'app:1',
+                'platform_id' => $platformId,
                 'type' => 'Video',
                 'work_date' => '2026-11-30',
                 'upload_date' => '2026-12-01',
@@ -591,7 +603,7 @@ class CreativeDeskDashboardDataValidatorTest extends TestCase
             [
                 'user_id' => $secondMarketing->id,
                 'kpi_type' => 'marketing',
-                'app' => 'app:1',
+                'platform_id' => $platformId,
                 'type' => 'Video',
                 'work_date' => '2026-11-30',
                 'upload_date' => '2026-12-01',
@@ -600,7 +612,7 @@ class CreativeDeskDashboardDataValidatorTest extends TestCase
             [
                 'user_id' => $this->creativeAccount->id,
                 'kpi_type' => 'creative',
-                'app' => 'app:1',
+                'platform_id' => $platformId,
                 'type' => 'Video',
                 'work_date' => '2026-11-30',
                 'upload_date' => '2026-12-01',
@@ -609,7 +621,7 @@ class CreativeDeskDashboardDataValidatorTest extends TestCase
             [
                 'user_id' => $this->marketingAccount->id,
                 'kpi_type' => 'marketing',
-                'app' => 'app:2',
+                'platform_id' => $secondPlatformId,
                 'type' => 'Carousel',
                 'work_date' => '2026-12-01',
                 'upload_date' => '2026-12-02',
@@ -625,14 +637,16 @@ class CreativeDeskDashboardDataValidatorTest extends TestCase
         $this->assertSame(CreativeDeskDashboardDataValidator::WARN, $byKey['kpi_plan_overlap']['status']);
         $this->assertStringContainsString('2 dari 2 slot', $byKey['kpi_plan_overlap']['detail']);
         $this->assertStringContainsString('asumsi DECISION-01', $byKey['kpi_plan_overlap']['detail']);
-        $this->assertStringContainsString('app:1/Video/2026-11-30 (plan=4, kpi_mkt=5)', $byKey['kpi_plan_overlap']['detail']);
-        $this->assertStringContainsString('app:2/Carousel/2026-12-01 (plan=tidak ada, kpi_mkt=3)', $byKey['kpi_plan_overlap']['detail']);
+        $this->assertStringContainsString("{$platformId}/Video/2026-11-30 (plan=4, kpi_mkt=5)", $byKey['kpi_plan_overlap']['detail']);
+        $this->assertStringContainsString("{$secondPlatformId}/Carousel/2026-12-01 (plan=tidak ada, kpi_mkt=3)", $byKey['kpi_plan_overlap']['detail']);
     }
 
     public function test_kpi_calendar_plan_sync_uses_stored_kpi_type_even_after_staff_transfers_division(): void
     {
+        $platformId = (int) Platform::where('slug', 'jadiasn')->value('id');
+
         DB::table('calendar_plans')->insert([
-            'app' => 'app:1',
+            'platform_id' => $platformId,
             'type' => 'Video',
             'date' => '2026-11-30',
             'amount' => 5,
@@ -641,7 +655,7 @@ class CreativeDeskDashboardDataValidatorTest extends TestCase
         DB::table('kpis')->insert([
             'user_id' => $this->marketingAccount->id,
             'kpi_type' => 'marketing',
-            'app' => 'app:1',
+            'platform_id' => $platformId,
             'type' => 'Video',
             'work_date' => '2026-11-30',
             'upload_date' => '2026-12-01',
@@ -682,15 +696,18 @@ class CreativeDeskDashboardDataValidatorTest extends TestCase
             'pic_account_id' => $this->creativeAccount->id,
         ]);
 
+        $platformId = (int) Platform::where('slug', 'jadiasn')->value('id');
+        $secondPlatformId = (int) Platform::where('id', '!=', $platformId)->orderBy('id')->value('id');
+
         DB::table('calendar_plans')->insert([
             [
-                'app' => 'app:1',
+                'platform_id' => $platformId,
                 'type' => 'Video',
                 'date' => '2026-11-30',
                 'amount' => 2,
             ],
             [
-                'app' => 'app:2',
+                'platform_id' => $secondPlatformId,
                 'type' => 'Carousel',
                 'date' => '2026-11-30',
                 'amount' => null,
@@ -701,7 +718,7 @@ class CreativeDeskDashboardDataValidatorTest extends TestCase
             [
                 'user_id' => $this->marketingAccount->id,
                 'kpi_type' => 'marketing',
-                'app' => 'app:1',
+                'platform_id' => $platformId,
                 'type' => 'Video',
                 'work_date' => '2026-11-30',
                 'upload_date' => '2026-12-01',
@@ -710,7 +727,7 @@ class CreativeDeskDashboardDataValidatorTest extends TestCase
             [
                 'user_id' => $this->creativeAccount->id,
                 'kpi_type' => 'creative',
-                'app' => 'app:1',
+                'platform_id' => $platformId,
                 'type' => 'Video',
                 'work_date' => '2026-11-30',
                 'upload_date' => '2026-12-01',

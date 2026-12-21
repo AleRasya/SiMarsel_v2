@@ -617,7 +617,7 @@ class AccountCrudTest extends TestCase
                 'at' => '2026-11-30 09:00:00',
             ]),
             'footage.uploaded_by' => DB::table('footage')->insert([
-                'app' => 'app:1',
+                'platform_id' => $platformId,
                 'type' => 'Video',
                 'kind' => 'link',
                 'title' => 'Footage Uji',
@@ -627,7 +627,7 @@ class AccountCrudTest extends TestCase
             'kpis.user_id' => DB::table('kpis')->insert([
                 'user_id' => $accountId,
                 'kpi_type' => 'marketing',
-                'app' => 'app:1',
+                'platform_id' => $platformId,
                 'type' => 'Video',
                 'work_date' => '2026-11-30',
                 'upload_date' => '2026-12-01',
@@ -635,7 +635,7 @@ class AccountCrudTest extends TestCase
             ]),
             'user_apps.user_id' => DB::table('user_apps')->insert([
                 'user_id' => $accountId,
-                'app' => 'app:1',
+                'platform_id' => $platformId,
             ]),
         };
     }

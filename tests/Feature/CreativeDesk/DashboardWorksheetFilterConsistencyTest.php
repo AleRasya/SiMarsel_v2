@@ -54,14 +54,16 @@ class DashboardWorksheetFilterConsistencyTest extends TestCase
 
     public function test_deadline_counts_match_worksheet_under_shared_dimension_filters(): void
     {
+        $jadiasnId = (int) Platform::where('slug', 'jadiasn')->value('id');
+
         $filters = [
             '',
-            '&apps[]=app:1',
+            '&platform_ids[]='.$jadiasnId,
             '&types[]=Video',
             '&pic_ids[]='.$this->ayu->id,
             '&division_ids[]='.$this->creative->id,
             '&statuses[]=creative:1&statuses[]=creative:3',
-            '&apps[]=app:1&types[]=Video&division_ids[]='.$this->creative->id.'&pic_ids[]='.$this->ayu->id,
+            '&platform_ids[]='.$jadiasnId.'&types[]=Video&division_ids[]='.$this->creative->id.'&pic_ids[]='.$this->ayu->id,
         ];
 
         foreach ($filters as $filter) {
@@ -91,13 +93,16 @@ class DashboardWorksheetFilterConsistencyTest extends TestCase
 
     public function test_queue_counts_match_worksheet_under_shared_dimension_filters(): void
     {
+        $jadiasnId = (int) Platform::where('slug', 'jadiasn')->value('id');
+        $jadisekdinId = (int) Platform::where('slug', 'jadisekdin')->value('id');
+
         $filters = [
             '',
-            '&apps[]=app:2',
+            '&platform_ids[]='.$jadisekdinId,
             '&types[]=Carousel',
             '&pic_ids[]='.$this->bima->id,
             '&division_ids[]='.$this->marketing->id,
-            '&apps[]=app:1&types[]=Video&pic_ids[]='.$this->ayu->id.'&division_ids[]='.$this->creative->id,
+            '&platform_ids[]='.$jadiasnId.'&types[]=Video&pic_ids[]='.$this->ayu->id.'&division_ids[]='.$this->creative->id,
         ];
 
         foreach ($filters as $filter) {

@@ -67,7 +67,7 @@ Dokumen ini merangkum arsitektur komponen, aturan pemisahan field form, kontrol 
 
 Daftar, detail, Create, dan Update Worksheet membaca/menulis ke backend (`/api/creative-desk/contents`, kontrak di [docs/api/create-konten-worksheet.md](api/create-konten-worksheet.md)). Fixture hanya dipakai test (`createKonten({ contents })`).
 
-- **Daftar:** `GET /contents?month|date_from&date_to&platform_ids[]|apps[]&types[]&statuses[]&pic_ids[]&division_ids[]&page&per_page=10`. Filter Apps (`platform_ids[]` dari Worksheet, `apps[]` dari tautan Dashboard), Tipe, Status Produksi, PIC, Divisi, dan Periode dikirim ke backend; ganti filter kembali ke halaman 1. Respons lama yang terlambat diabaikan (token request).
+- **Daftar:** `GET /contents?month|date_from&date_to&platform_ids[]&types[]&statuses[]&pic_ids[]&division_ids[]&page&per_page=10`. Filter Apps (`platform_ids[]`), Tipe, Status Produksi, PIC, Divisi, dan Periode dikirim ke backend; ganti filter kembali ke halaman 1. Respons lama yang terlambat diabaikan (token request).
 - **Periode:** preset (Hari ini, 7 hari terakhir, Bulan ini, Bulan lalu) dihitung dari tanggal WIB hari ini; kalender mendukung rentang custom (klik dua tanggal). Periode backend memakai `created_date`.
 - **Opsi filter:** `GET /api/platforms` untuk seluruh pilihan Apps dari Master Platform SiMarsel (`id`, `slug`, `name`), serta `GET /dashboard/filters` untuk Status Produksi, Divisi, PIC, Talent, dan Status Talent. Nama Apps pada konten mengikuti `platform.name` terbaru.
 - **Detail & Riwayat:** `GET /contents/{id}`; `404` menampilkan state *tidak ditemukan*.

@@ -9,6 +9,7 @@ use App\Models\Platform;
 use App\Models\Role;
 use Carbon\CarbonImmutable;
 use Database\Seeders\CreativeDeskOptionSeeder;
+use Database\Seeders\PlatformSeeder;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -43,6 +44,7 @@ class OptionIdCaseSensitivityMysqlTest extends TestCase
         $this->seed([
             RoleSeeder::class,
             CreativeDeskOptionSeeder::class,
+            PlatformSeeder::class,
         ]);
 
         $this->creativeDivision = Division::create(['code_division' => 'CRT', 'name' => 'Creative']);
@@ -83,13 +85,15 @@ class OptionIdCaseSensitivityMysqlTest extends TestCase
             '/api/creative-desk/contents/summary',
         ];
 
-        foreach ($filterEndpoints as $endpoint) {
-            $this->getJson($endpoint.'?month=2026-12&apps[]=app:1&statuses[]=creative:7')->assertOk();
+        $jadiasnId = (int) Platform::where('slug', 'jadiasn')->value('id');
 
-            foreach (['APP:1', 'App:1', 'JadiASN'] as $badApp) {
-                $this->getJson($endpoint.'?month=2026-12&apps[]='.urlencode($badApp))
+        foreach ($filterEndpoints as $endpoint) {
+            $this->getJson($endpoint.'?month=2026-12&platform_ids[]='.$jadiasnId.'&statuses[]=creative:7')->assertOk();
+
+            foreach (['APP:1', 'JadiASN', 999999] as $badPlatform) {
+                $this->getJson($endpoint.'?month=2026-12&platform_ids[]='.urlencode((string) $badPlatform))
                     ->assertUnprocessable()
-                    ->assertJsonValidationErrors(['apps.0' => 'Apps tidak ditemukan.']);
+                    ->assertJsonValidationErrors(['platform_ids.0']);
             }
 
             foreach (['CREATIVE:7', 'Creative:7', 'Posted'] as $badStatus) {
@@ -104,8 +108,10 @@ class OptionIdCaseSensitivityMysqlTest extends TestCase
     {
         $this->actingAs($this->supervisorMarketing);
 
+        $jadiasnId = (int) Platform::where('slug', 'jadiasn')->value('id');
+
         $this->putJson('/api/creative-desk/targets/shared', [
-            'app' => 'app:1',
+            'platform_id' => $jadiasnId,
             'type' => 'Video',
             'date' => '2026-12-10',
             'amount' => 10,
@@ -124,33 +130,33 @@ class OptionIdCaseSensitivityMysqlTest extends TestCase
         $this->putJson('/api/creative-desk/targets/individual', [
             'account_id' => $marketingStaff->id,
             'kpi_type' => 'marketing',
-            'app' => 'app:1',
+            'platform_id' => $jadiasnId,
             'type' => 'Video',
             'work_date' => '2026-12-10',
             'amount' => 5,
         ])->assertOk();
 
-        foreach (['APP:1', 'App:1', 'JadiASN'] as $badApp) {
+        foreach (['app:1', 'JadiASN', 999999] as $badPlatform) {
             $this->putJson('/api/creative-desk/targets/shared', [
-                'app' => $badApp,
+                'platform_id' => $badPlatform,
                 'type' => 'Video',
                 'date' => '2026-12-10',
                 'amount' => 10,
                 'divisions' => [],
             ])
                 ->assertUnprocessable()
-                ->assertJsonValidationErrors(['app' => 'Apps target tidak ditemukan.']);
+                ->assertJsonValidationErrors(['platform_id']);
 
             $this->putJson('/api/creative-desk/targets/individual', [
                 'account_id' => $marketingStaff->id,
                 'kpi_type' => 'marketing',
-                'app' => $badApp,
+                'platform_id' => $badPlatform,
                 'type' => 'Video',
                 'work_date' => '2026-12-10',
                 'amount' => 5,
             ])
                 ->assertUnprocessable()
-                ->assertJsonValidationErrors(['app' => 'Apps target tidak ditemukan.']);
+                ->assertJsonValidationErrors(['platform_id']);
         }
     }
 

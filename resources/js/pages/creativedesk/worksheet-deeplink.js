@@ -10,13 +10,11 @@ export const QUEUE_GROUPS = Object.freeze(['script', 'editing', 'qc', 'revision'
 export const CONTRIBUTION_METRICS = Object.freeze(['assigned', 'completed']);
 export const NON_DRILLDOWN_INDICATORS = Object.freeze(['calendar_target', 'individual_kpi']);
 
-const APP_ID_PATTERN = /^app:\d+$/;
 const STATUS_ID_PATTERN = /^creative:\d+$/;
 const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const ISO_MONTH_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 const isPositiveInt = (value) => Number.isInteger(value) && value > 0;
-const isAppId = (value) => typeof value === 'string' && APP_ID_PATTERN.test(value);
 const isStatusId = (value) => typeof value === 'string' && STATUS_ID_PATTERN.test(value);
 const isType = (value) => CONTENT_TYPES.includes(value);
 const isDate = (value) => typeof value === 'string' && ISO_DATE_PATTERN.test(value);
@@ -32,13 +30,13 @@ function uniqueValid(values, predicate) {
 // contentsQuery), so all of them are forwarded; only empty ones are left out.
 function dimensionParams(globalFilter = {}) {
     const params = {};
-    const apps = uniqueValid(globalFilter.apps, isAppId);
+    const platformIds = uniqueValid(globalFilter.platformIds ?? globalFilter.platform_ids, isPositiveInt);
     const types = uniqueValid(globalFilter.types, isType);
     const statuses = uniqueValid(globalFilter.statuses, isStatusId);
     const divisionIds = uniqueValid(globalFilter.divisionIds ?? globalFilter.division_ids, isPositiveInt);
     const picIds = uniqueValid(globalFilter.picIds ?? globalFilter.pic_ids, isPositiveInt);
 
-    if (apps.length > 0) params.apps = apps;
+    if (platformIds.length > 0) params.platform_ids = platformIds;
     if (types.length > 0) params.types = types;
     if (statuses.length > 0) params.statuses = statuses;
     if (divisionIds.length > 0) params.division_ids = divisionIds;
@@ -90,10 +88,6 @@ export function toWorksheetQuery(params = {}) {
     } else {
         if (isDate(params.date_from)) query.set('date_from', params.date_from);
         if (isDate(params.date_to)) query.set('date_to', params.date_to);
-    }
-
-    for (const app of uniqueValid(params.apps, isAppId)) {
-        query.append('apps[]', app);
     }
 
     for (const platformId of uniqueValid(params.platform_ids, isPositiveInt)) {

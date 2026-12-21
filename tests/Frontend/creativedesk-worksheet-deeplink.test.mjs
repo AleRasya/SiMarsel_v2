@@ -15,7 +15,7 @@ const {
 const decode = (value) => decodeURIComponent(value);
 
 test('deadline indicators map Upcoming, Due Today, open-ended Overdue (SAV-56), and return null when no overlap', () => {
-    const globalFilter = { apps: ['app:1', 'app:1'], types: ['Video'], dateFrom: '2026-12-01', dateTo: '2026-12-31' };
+    const globalFilter = { platformIds: [1, 1], types: ['Video'], dateFrom: '2026-12-01', dateTo: '2026-12-31' };
 
     const upcoming = plain(buildDeadlineDeepLink(
         { key: 'upcoming', label: 'Upcoming', count: 5, deadline_from: '2026-12-02', deadline_to: '2026-12-04' },
@@ -24,18 +24,18 @@ test('deadline indicators map Upcoming, Due Today, open-ended Overdue (SAV-56), 
     assert.equal(upcoming.path, WORKSHEET_PATH);
     assert.equal(
         decode(upcoming.url),
-        '/creative-desk/create-konten?deadline=upcoming&date_from=2026-12-02&date_to=2026-12-04&apps[]=app:1&types[]=Video',
+        '/creative-desk/create-konten?deadline=upcoming&date_from=2026-12-02&date_to=2026-12-04&platform_ids[]=1&types[]=Video',
     );
-    assert.deepEqual(Object.keys(upcoming.params), ['deadline', 'date_from', 'date_to', 'apps', 'types']);
+    assert.deepEqual(Object.keys(upcoming.params), ['deadline', 'date_from', 'date_to', 'platform_ids', 'types']);
 
     // Overdue (SAV-56): deadline_from is null, only deadline_to (yesterday WIB) is sent.
     const overdue = plain(buildDeadlineDeepLink(
         { key: 'overdue', label: 'Overdue', count: 3, deadline_from: null, deadline_to: '2026-11-30' },
-        { apps: ['app:2'], types: [] },
+        { platformIds: [2], types: [] },
     ));
     assert.equal(
         decode(overdue.url),
-        '/creative-desk/create-konten?deadline=overdue&date_to=2026-11-30&apps[]=app:2',
+        '/creative-desk/create-konten?deadline=overdue&date_to=2026-11-30&platform_ids[]=2',
     );
     assert.equal('date_from' in overdue.params, false);
 
@@ -49,12 +49,12 @@ test('deadline indicators map Upcoming, Due Today, open-ended Overdue (SAV-56), 
 test('production queue indicators forward exact SAV-26 group keys and active period without fabricating status mappings', () => {
     const link = plain(buildQueueDeepLink(
         { key: 'revision', label: 'Revisi', count: 4 },
-        { dateFrom: '2026-12-01', dateTo: '2026-12-31', apps: ['app:3'], types: ['Carousel'] },
+        { dateFrom: '2026-12-01', dateTo: '2026-12-31', platformIds: [3], types: ['Carousel'] },
     ));
 
     assert.equal(
         decode(link.url),
-        '/creative-desk/create-konten?queue_group=revision&date_from=2026-12-01&date_to=2026-12-31&apps[]=app:3&types[]=Carousel',
+        '/creative-desk/create-konten?queue_group=revision&date_from=2026-12-01&date_to=2026-12-31&platform_ids[]=3&types[]=Carousel',
     );
     assert.equal('statuses' in link.params, false);
     assert.equal('deadline' in link.params, false);
@@ -68,11 +68,11 @@ test('production queue indicators forward exact SAV-26 group keys and active per
 test('PIC Produksi contribution carries the clicked row (accounts.id + division.id) and a pic_metric', () => {
     const assigned = plain(buildPicContributionDeepLink(
         { metric: 'assigned', accountId: 7, divisionId: 1 },
-        { dateFrom: '2026-12-01', dateTo: '2026-12-31', apps: ['app:1'], types: ['Video'] },
+        { dateFrom: '2026-12-01', dateTo: '2026-12-31', platformIds: [1], types: ['Video'] },
     ));
     assert.equal(
         decode(assigned.url),
-        '/creative-desk/create-konten?pic_ids[]=7&pic_metric=assigned&date_from=2026-12-01&date_to=2026-12-31&apps[]=app:1&types[]=Video&division_ids[]=1',
+        '/creative-desk/create-konten?pic_ids[]=7&pic_metric=assigned&date_from=2026-12-01&date_to=2026-12-31&platform_ids[]=1&types[]=Video&division_ids[]=1',
     );
     assert.equal(decode(assigned.url).includes('date_basis'), false);
     assert.equal(decode(assigned.url).includes('editor_metric'), false);
@@ -81,11 +81,11 @@ test('PIC Produksi contribution carries the clicked row (accounts.id + division.
     // statuses[] is not forwarded because the contribution endpoint ignores it.
     const completed = plain(buildPicContributionDeepLink(
         { metric: 'completed', accountId: 7, divisionId: 3 },
-        { month: '2026-12', apps: ['app:2'], statuses: ['creative:1'], divisionIds: [2], picIds: [9] },
+        { month: '2026-12', platformIds: [2], statuses: ['creative:1'], divisionIds: [2], picIds: [9] },
     ));
     assert.equal(
         decode(completed.url),
-        '/creative-desk/create-konten?pic_ids[]=7&pic_metric=completed&month=2026-12&apps[]=app:2&division_ids[]=3',
+        '/creative-desk/create-konten?pic_ids[]=7&pic_metric=completed&month=2026-12&platform_ids[]=2&division_ids[]=3',
     );
     assert.equal('statuses' in completed.params, false);
 });
@@ -109,13 +109,13 @@ test('contribution links reject display names, missing or non-integer ids, unkno
 test('deadline and queue drilldowns forward every active global dimension filter so Worksheet matches the Dashboard count', () => {
     const globalFilter = {
         month: '2026-12',
-        apps: ['app:1'],
+        platformIds: [1],
         types: ['Video'],
         statuses: ['creative:1'],
         divisionIds: [2],
         picIds: [7],
     };
-    const dimensions = '&apps[]=app:1&types[]=Video&statuses[]=creative:1&division_ids[]=2';
+    const dimensions = '&platform_ids[]=1&types[]=Video&statuses[]=creative:1&division_ids[]=2';
 
     const deadline = plain(buildDeadlineDeepLink(
         { key: 'due_today', deadline_from: '2026-12-08', deadline_to: '2026-12-08' },
@@ -146,7 +146,7 @@ test('SAV-5 target indicators (calendar_plans and kpis) never produce Worksheet 
 
 test('display labels and invalid identifiers are dropped instead of replacing source IDs', () => {
     const url = decode(toWorksheetUrl({
-        apps: ['JadiASN', 'app:1', 'app:1'],
+        platform_ids: ['JadiASN', 1, 1],
         types: ['Video', 'Reel'],
         statuses: ['Belum diedit', 'creative:2'],
         pic_ids: ['Budi', 0, -1, 5],
@@ -157,6 +157,6 @@ test('display labels and invalid identifiers are dropped instead of replacing so
 
     assert.equal(
         url,
-        '/creative-desk/create-konten?pic_ids[]=5&date_from=2026-12-01&date_to=2026-12-31&apps[]=app:1&types[]=Video&statuses[]=creative:2&division_ids[]=3',
+        '/creative-desk/create-konten?pic_ids[]=5&date_from=2026-12-01&date_to=2026-12-31&platform_ids[]=1&types[]=Video&statuses[]=creative:2&division_ids[]=3',
     );
 });

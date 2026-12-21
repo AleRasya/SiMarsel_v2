@@ -89,7 +89,7 @@ class CreativeDeskDashboardFilterTest extends TestCase
             ->assertOk()
             ->assertJsonStructure([
                 'data' => [
-                    'apps',
+                    'platforms',
                     'types',
                     'statuses',
                     'status_label',
@@ -107,21 +107,9 @@ class CreativeDeskDashboardFilterTest extends TestCase
             ->assertJsonPath('data.status_label', 'Status Produksi');
     }
 
-    public function test_master_filters_isolate_apps_from_platforms_and_handle_empty_divisions_and_pics(): void
+    public function test_master_filters_include_master_platforms_and_handle_empty_divisions_and_pics(): void
     {
-        Platform::factory()->create(['slug' => 'markaz-only', 'name' => 'Markaz Platform']);
-
-        DB::table('options')->insert([
-            'id' => 'app:99',
-            'key' => 'app',
-            'label' => 'Arsip App',
-            'semantic' => '',
-            'sort' => 99,
-            'archived' => true,
-            'category' => 'Arsip App',
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
+        $extraPlatform = Platform::factory()->create(['slug' => 'markaz-only', 'name' => 'Markaz Platform']);
 
         DB::table('options')->insert([
             'id' => 'creative:99',
@@ -165,12 +153,11 @@ class CreativeDeskDashboardFilterTest extends TestCase
             ->assertOk()
             ->json('data');
 
-        $appIds = array_column($data['apps'], 'id');
-        $this->assertCount(10, $appIds);
-        $this->assertContains('app:1', $appIds);
-        $this->assertNotContains('app:99', $appIds);
-        $this->assertNotContains('talent:1', $appIds);
-        $this->assertNotContains('markaz-only', $appIds);
+        $platformSlugs = array_column($data['platforms'], 'slug');
+        $this->assertCount(14, $platformSlugs);
+        $this->assertContains('jadiasn', $platformSlugs);
+        $this->assertContains('psikoteskerja', $platformSlugs);
+        $this->assertContains($extraPlatform->slug, $platformSlugs);
 
         $this->assertSame(['Video', 'Carousel', 'Singlepost'], $data['types']);
 
@@ -370,14 +357,14 @@ class CreativeDeskDashboardFilterTest extends TestCase
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['month' => 'Bulan harus berformat YYYY-MM.']);
 
-        // Unknown / cross-key master values.
-        $this->getJson(self::TEST_FILTER_ROUTE.'?apps[]=unknown:1')
+        // Unknown / invalid master values.
+        $this->getJson(self::TEST_FILTER_ROUTE.'?platform_ids[]=999999')
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['apps.0' => 'Apps tidak ditemukan.']);
+            ->assertJsonValidationErrors(['platform_ids.0' => 'Apps tidak ditemukan.']);
 
-        $this->getJson(self::TEST_FILTER_ROUTE.'?apps[]=talent:1')
+        $this->getJson(self::TEST_FILTER_ROUTE.'?platform_ids[]=abc')
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['apps.0' => 'Apps tidak ditemukan.']);
+            ->assertJsonValidationErrors(['platform_ids.0' => 'Apps harus berupa angka.']);
 
         $this->getJson(self::TEST_FILTER_ROUTE.'?types[]=Reels')
             ->assertUnprocessable()
@@ -411,14 +398,16 @@ class CreativeDeskDashboardFilterTest extends TestCase
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['pic_ids.0' => 'PIC Produksi harus berupa angka.']);
 
-        // Duplicate values and non-array shapes.
-        $this->getJson(self::TEST_FILTER_ROUTE.'?apps[]=app:1&apps[]=app:1')
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors(['apps.0' => 'Apps tidak boleh dipilih lebih dari sekali.']);
+        $jadiasnId = (int) Platform::where('slug', 'jadiasn')->value('id');
 
-        $this->getJson(self::TEST_FILTER_ROUTE.'?apps=app:1')
+        // Duplicate values and non-array shapes.
+        $this->getJson(self::TEST_FILTER_ROUTE."?platform_ids[]={$jadiasnId}&platform_ids[]={$jadiasnId}")
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['apps' => 'Apps harus berupa daftar.']);
+            ->assertJsonValidationErrors(['platform_ids.0' => 'Apps tidak boleh dipilih lebih dari sekali.']);
+
+        $this->getJson(self::TEST_FILTER_ROUTE."?platform_ids={$jadiasnId}")
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['platform_ids' => 'Apps harus berupa daftar.']);
     }
 
     public function test_asia_jakarta_period_boundaries_include_00_00_and_23_59_edges(): void
@@ -505,14 +494,16 @@ class CreativeDeskDashboardFilterTest extends TestCase
 
     public function test_empty_dataset_returns_200_with_zero_counts_and_empty_arrays(): void
     {
+        $jadiasnId = (int) Platform::where('slug', 'jadiasn')->value('id');
+
         $response = $this->actingAs($this->admin)
-            ->getJson(self::TEST_FILTER_ROUTE.'?date_from=2026-08-01&date_to=2026-08-31&apps[]=app:1')
+            ->getJson(self::TEST_FILTER_ROUTE."?date_from=2026-08-01&date_to=2026-08-31&platform_ids[]={$jadiasnId}")
             ->assertOk()
             ->json('data');
 
         $this->assertSame('date_range', $response['filter']['mode']);
         $this->assertNull($response['filter']['month']);
-        $this->assertSame(['app:1'], $response['filter']['apps']);
+        $this->assertSame([$jadiasnId], $response['filter']['platform_ids']);
         $this->assertSame([
             'contents' => 0,
             'kpis' => 0,
@@ -574,9 +565,11 @@ class CreativeDeskDashboardFilterTest extends TestCase
             'is_active' => true,
         ]);
 
-        // Single calendar_plans slot paired with 3 KPI rows on the same (app, type, date).
+        $jadiasnId = (int) Platform::where('slug', 'jadiasn')->value('id');
+
+        // Single calendar_plans slot paired with 3 KPI rows on the same (platform_id, type, date).
         DB::table('calendar_plans')->insert([
-            'app' => 'app:1',
+            'platform_id' => $jadiasnId,
             'type' => 'Video',
             'date' => '2026-11-15',
             'amount' => 5,
@@ -589,7 +582,7 @@ class CreativeDeskDashboardFilterTest extends TestCase
             [
                 'user_id' => $marketingOne->id,
                 'kpi_type' => 'marketing',
-                'app' => 'app:1',
+                'platform_id' => $jadiasnId,
                 'type' => 'Video',
                 'work_date' => '2026-11-15',
                 'upload_date' => '2026-11-16',
@@ -600,7 +593,7 @@ class CreativeDeskDashboardFilterTest extends TestCase
             [
                 'user_id' => $marketingTwo->id,
                 'kpi_type' => 'marketing',
-                'app' => 'app:1',
+                'platform_id' => $jadiasnId,
                 'type' => 'Video',
                 'work_date' => '2026-11-15',
                 'upload_date' => '2026-11-16',
@@ -611,7 +604,7 @@ class CreativeDeskDashboardFilterTest extends TestCase
             [
                 'user_id' => $inactiveCreative->id,
                 'kpi_type' => 'creative',
-                'app' => 'app:1',
+                'platform_id' => $jadiasnId,
                 'type' => 'Video',
                 'work_date' => '2026-11-15',
                 'upload_date' => '2026-11-16',
@@ -622,7 +615,7 @@ class CreativeDeskDashboardFilterTest extends TestCase
             [
                 'user_id' => $noDivisionPic->id,
                 'kpi_type' => 'creative',
-                'app' => 'app:1',
+                'platform_id' => $jadiasnId,
                 'type' => 'Video',
                 'work_date' => '2026-11-15',
                 'upload_date' => '2026-11-16',
@@ -785,26 +778,26 @@ class CreativeDeskDashboardFilterTest extends TestCase
     public function test_archived_option_id_remains_valid_for_historical_filter_requests(): void
     {
         DB::table('options')->insert([
-            'id' => 'app:99',
-            'key' => 'app',
-            'label' => 'Arsip App',
-            'semantic' => '',
+            'id' => 'creative:99',
+            'key' => 'creative',
+            'label' => 'Arsip Status',
+            'semantic' => 'Arsip',
             'sort' => 99,
             'archived' => true,
-            'category' => 'Arsip App',
+            'category' => 'Arsip Status',
             'created_at' => now(),
             'updated_at' => now(),
         ]);
 
         $contentId = $this->insertContent([
-            'title' => 'Konten app arsip',
-            'app' => 'app:99',
+            'title' => 'Konten status arsip',
+            'production_status' => 'creative:99',
         ]);
 
         $this->actingAs($this->admin)
-            ->getJson(self::TEST_FILTER_ROUTE.'?month=2026-11&apps[]=app:99')
+            ->getJson(self::TEST_FILTER_ROUTE.'?month=2026-11&statuses[]=creative:99')
             ->assertOk()
-            ->assertJsonPath('data.filter.apps', ['app:99'])
+            ->assertJsonPath('data.filter.statuses', ['creative:99'])
             ->assertJsonPath('data.items', [$contentId]);
     }
 
@@ -829,11 +822,12 @@ class CreativeDeskDashboardFilterTest extends TestCase
     public function test_dashboard_filter_rejects_case_variants_and_display_labels_for_option_ids(): void
     {
         $this->actingAs($this->admin);
+        $jadiasnId = (int) Platform::where('slug', 'jadiasn')->value('id');
 
-        foreach (['APP:1', 'App:1', 'JadiASN', 'creative:1'] as $invalidApp) {
-            $this->getJson(self::TEST_FILTER_ROUTE.'?apps[]='.urlencode($invalidApp))
+        foreach (['JadiASN', 'app:1', '999999'] as $invalidPlatform) {
+            $this->getJson(self::TEST_FILTER_ROUTE.'?platform_ids[]='.urlencode($invalidPlatform))
                 ->assertUnprocessable()
-                ->assertJsonValidationErrors(['apps.0' => 'Apps tidak ditemukan.']);
+                ->assertJsonValidationErrors(['platform_ids.0']);
         }
 
         foreach (['CREATIVE:7', 'Creative:7', 'Posted', 'Script', 'app:1'] as $invalidStatus) {
@@ -842,7 +836,7 @@ class CreativeDeskDashboardFilterTest extends TestCase
                 ->assertJsonValidationErrors(['statuses.0' => 'Status Produksi tidak ditemukan.']);
         }
 
-        $this->getJson(self::TEST_FILTER_ROUTE.'?apps[]=app:1&statuses[]=creative:7')->assertOk();
+        $this->getJson(self::TEST_FILTER_ROUTE."?platform_ids[]={$jadiasnId}&statuses[]=creative:7")->assertOk();
     }
 
     /**
