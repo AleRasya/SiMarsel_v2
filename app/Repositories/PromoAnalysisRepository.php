@@ -27,7 +27,7 @@ class PromoAnalysisRepository
      */
     private const NORMALIZED_PAYMENT_METHOD = "LOWER(TRIM(COALESCE(payment_method, '')))";
 
-    private const REVENUE = 'CASE WHEN transactions.is_claim_coupon = 1 THEN 0 ELSE COALESCE(transactions.net_nominal, 0) END';
+    private const REVENUE = 'CASE WHEN transactions.is_claim_coupon = 1 THEN 0 ELSE '.Transaction::NET_NOMINAL_EXPRESSION.' END';
 
     /**
      * A transaction uses a promo when it has at least one promo code usage row.
@@ -186,6 +186,7 @@ class PromoAnalysisRepository
             ->when($filter->hasSearch(), fn (QueryBuilder $query) => $this->whereCodeMatches($query, $filter->search))
             ->selectRaw(
                 'transaction_promo_codes.transaction_id, transactions.trx_id, transactions.paid_date, transactions.paid_time, transactions.nominal, '
+                .Transaction::NET_NOMINAL_EXPRESSION.' as net_nominal, '
                 .'transaction_promo_codes.code_position, transaction_promo_codes.raw_code, '
                 .'transaction_promo_codes.platform_id_snapshot as platform_id, transaction_promo_codes.code_snapshot as code, '
                 .'transaction_promo_codes.funnel_id_snapshot as funnel_id, transaction_promo_codes.funnel_name_snapshot, '

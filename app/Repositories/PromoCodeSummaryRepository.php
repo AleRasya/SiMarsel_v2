@@ -167,14 +167,14 @@ class PromoCodeSummaryRepository
      * The transactions that used one code, newest first; a transaction using the code twice is one row with two usages.
      *
      * @param  array{funnel_id: int|null, funnel_name: string|null, source_id: int|null, source_name: string|null}|null  $group
-     * @return LengthAwarePaginator<int, object{transaction_id: int, trx_id: string, paid_date: string, paid_time: string|null, nominal: string|float, usages: int, revenue: string|float}>
+     * @return LengthAwarePaginator<int, object{transaction_id: int, trx_id: string, paid_date: string, paid_time: string|null, nominal: string|float, net_nominal: string|float, usages: int, revenue: string|float}>
      */
     public function usageTransactions(PromoAnalysisFilter $filter, int $platformId, string $code, ?array $group, int $perPage): LengthAwarePaginator
     {
         return DB::query()
             ->fromSub($this->codeUsages($filter, $platformId, $code, $group), 'usages')
-            ->groupBy('transaction_id', 'trx_id', 'paid_date', 'paid_time', 'nominal')
-            ->selectRaw('transaction_id, trx_id, paid_date, paid_time, nominal, COUNT(*) as usages, COALESCE(SUM(revenue), 0) as revenue')
+            ->groupBy('transaction_id', 'trx_id', 'paid_date', 'paid_time', 'nominal', 'net_nominal')
+            ->selectRaw('transaction_id, trx_id, paid_date, paid_time, nominal, net_nominal, COUNT(*) as usages, COALESCE(SUM(revenue), 0) as revenue')
             ->orderByDesc('paid_date')
             ->orderByDesc('paid_time')
             ->orderByDesc('transaction_id')

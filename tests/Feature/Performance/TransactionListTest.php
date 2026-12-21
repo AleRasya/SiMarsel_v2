@@ -58,7 +58,7 @@ class TransactionListTest extends TestCase
         $this->assertSame('created', $response->json('meta.date_basis'));
         $this->assertSame(2, $response->json('meta.total'));
         $this->assertSame(
-            ['id', 'trx_id', 'created_at', 'paid_date', 'paid_time', 'platform', 'product', 'customer_name', 'payment_method', 'nominal', 'status', 'is_claim_coupon', 'group_member_count'],
+            ['id', 'trx_id', 'created_at', 'paid_date', 'paid_time', 'platform', 'product', 'customer_name', 'payment_method', 'nominal', 'net_nominal', 'status', 'is_claim_coupon', 'group_member_count'],
             array_keys($response->json('data.0')),
         );
         $this->assertSame('2026-11-10T09:00:00+07:00', $response->json('data.0.created_at'));
@@ -220,6 +220,7 @@ class TransactionListTest extends TestCase
             'voucher_discount' => 20000,
             'admin_fee' => 3000,
             'nominal' => 183000,
+            'net_nominal' => 180000,
             'revenue_contribution' => 180000,
         ], $this->detail($success)->assertOk()->json('data.financials'));
 

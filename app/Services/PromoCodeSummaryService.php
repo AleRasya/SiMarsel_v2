@@ -94,6 +94,7 @@ class PromoCodeSummaryService
             'source' => $row->source_name,
             'revenue' => round((float) $row->revenue, 2),
             'transaction_nominal' => round((float) $row->nominal, 2),
+            'transaction_net_nominal' => round((float) $row->net_nominal, 2),
         ]);
     }
 
@@ -195,6 +196,7 @@ class PromoCodeSummaryService
                         'usages' => (int) $row->usages,
                         'revenue' => round((float) $row->revenue, 2),
                         'transaction_nominal' => round((float) $row->nominal, 2),
+                        'transaction_net_nominal' => round((float) $row->net_nominal, 2),
                     ];
                 })->values()->all(),
             ])

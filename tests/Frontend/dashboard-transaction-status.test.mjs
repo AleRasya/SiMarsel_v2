@@ -76,8 +76,8 @@ test('parent AC-01 / FE AC-01: five bars in order with count, share, nominal det
 
     assert.deepEqual(bars.map(({ label }) => label), ['Success', 'Pending', 'Expired', 'Canceled', 'Failed']);
     assert.deepEqual(bars.map(({ value, share }) => [value, share]), [['70', '70%'], ['10', '10%'], ['10', '10%'], ['6', '6%'], ['4', '4%']]);
-    assert.deepEqual(bars.map(({ nominal }) => nominal), ['Rp 12.240.000', 'Rp 1.800.000', 'Rp 1.620.000', 'Rp 1.080.000', 'Rp 720.000']);
-    assert.equal(component.statusNominalLabel, 'Total Nominal Tagihan');
+    assert.deepEqual(bars.map(({ nominal }) => nominal), ['Rp 12.120.000', 'Rp 1.780.000', 'Rp 1.600.000', 'Rp 1.060.000', 'Rp 700.000'], 'the bar reads Nominal Bersih');
+    assert.equal(component.statusNominalLabel, 'Nilai Pesanan (Nominal Bersih)');
 
     const subtotal = plain(component.statusSubtotal);
     assert.deepEqual([subtotal.label, subtotal.value, subtotal.share], ['Tidak Berhasil', '20', '20%'], 'the subtotal includes the Expired claim');

@@ -53,8 +53,9 @@ class TransactionSeeder extends Seeder
                 foreach (range(1, fake()->numberBetween(2, 15)) as $ignored) {
                     $promoCode = $this->promoCode($codes, $day);
                     $customer = fake()->randomElement($customers);
+                    $adminFee = fake()->randomElement([0, 2000, 3000, 4000, 5500]);
 
-                    $rows[] = [
+                    $row = [
                         ...Transaction::factory()
                             ->forPlatform($platform)
                             ->when(fake()->boolean(10), fn (TransactionFactory $factory) => $factory->failed())
@@ -63,11 +64,17 @@ class TransactionSeeder extends Seeder
                                 'paid_date' => $day->toDateString(),
                                 'markaz_customer_id' => $customer['id'],
                                 'customer_email' => $customer['email'],
+                                'admin_fee' => $adminFee,
                             ]),
                         'promo_code' => $promoCode === null ? null : json_encode($promoCode),
                         'created_at' => $now,
                         'updated_at' => $now,
                     ];
+
+                    // Like Markaz: Nominal Bersih is Nominal Tagihan less the admin fee, and an older row can still
+                    // arrive without it, which is what the Nominal Bersih fallback is for.
+                    $row['net_nominal'] = fake()->boolean(10) ? null : round($row['nominal'] - $adminFee, 2);
+                    $rows[] = $row;
                 }
             }
 

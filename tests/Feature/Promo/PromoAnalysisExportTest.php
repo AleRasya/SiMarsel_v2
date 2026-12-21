@@ -194,12 +194,12 @@ class PromoAnalysisExportTest extends TestCase
 
         // Detail: one row per code usage of the filter, newest first, with the same attribution as the code detail.
         $detail = $sheets['Detail Penggunaan'];
-        $this->assertSame(['Tanggal', 'Jam', 'ID Transaksi', 'Platform', 'Kode Promo', 'Posisi Kode', 'Status', 'Funnel', 'Source', 'Jumlah Penggunaan', 'Revenue', 'Nominal Transaksi'], $detail[0]);
+        $this->assertSame(['Tanggal', 'Jam', 'ID Transaksi', 'Platform', 'Kode Promo', 'Posisi Kode', 'Status', 'Funnel', 'Source', 'Jumlah Penggunaan', 'Revenue', 'Nominal Tagihan', 'Nominal Bersih'], $detail[0]);
         $this->assertCount(1 + 25, $detail);
         $twoCodes = array_values(array_filter($detail, fn (array $row) => $row[0] === '2026-09-08'));
         $this->assertEquals([
-            ['APP26', 1, 'Terdaftar', 'Aplikasi', 'Instagram', 1, 0, 200000],
-            ['RESELLER01', 2, 'Terdaftar', 'Sales', 'Reseller', 1, 200000, 200000],
+            ['APP26', 1, 'Terdaftar', 'Aplikasi', 'Instagram', 1, 0, 200000, 200000],
+            ['RESELLER01', 2, 'Terdaftar', 'Sales', 'Reseller', 1, 200000, 200000, 200000],
         ], array_map(fn (array $row) => array_slice($row, 4), $twoCodes));
         $this->assertEquals(
             collect($rekap)->sum('revenue'),

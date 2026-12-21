@@ -40,7 +40,7 @@ class TransactionExportTest extends TestCase
         $this->platformA = Platform::factory()->create(['slug' => 'app-a', 'name' => 'App A']);
     }
 
-    public function test_the_file_has_the_13_headers_in_order_and_every_row_of_the_list_filter_in_the_list_order(): void
+    public function test_the_file_has_the_14_headers_in_order_and_every_row_of_the_list_filter_in_the_list_order(): void
     {
         foreach (range(1, 100) as $i) {
             $this->trx('T-'.$i, ['markaz_created_at' => '2026-11-'.str_pad((string) (($i % 4) + 1), 2, '0', STR_PAD_LEFT).' 10:00:00']);
@@ -50,7 +50,7 @@ class TransactionExportTest extends TestCase
         $rows = $this->sheetRows($this->download($query));
 
         $this->assertSame(TransactionListExportService::HEADERS, $rows[0]);
-        $this->assertCount(13, $rows[0]);
+        $this->assertCount(14, $rows[0]);
         $this->assertCount(101, $rows, 'One header row and one row per checkout.');
 
         $listed = $this->listedTrxIds($query.'&per_page=100');
@@ -100,7 +100,8 @@ class TransactionExportTest extends TestCase
         $this->assertSame('+62 Rina', $formula[5]);
 
         $claim = collect($rows)->firstWhere(0, 'CLAIM-1');
-        $this->assertSame('', $claim[11], 'A claim adds no revenue.');
+        $this->assertSame('0', $claim[11], 'A claim has a Nominal Bersih of 0.');
+        $this->assertSame('', $claim[12], 'A claim adds no revenue.');
     }
 
     public function test_the_workbook_has_one_sheet_and_formula_like_text_stays_text(): void

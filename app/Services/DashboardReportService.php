@@ -326,6 +326,7 @@ class DashboardReportService
             $values['claim_count'] ?? null,
             $values['share_percentage'] ?? null,
             $values['nominal'] ?? null,
+            $values['net_nominal'] ?? null,
         ];
 
         $rows = [
@@ -333,8 +334,8 @@ class DashboardReportService
             ...$this->sideMetaRows($dataset),
             [],
             [
-                'Status', 'Jumlah', 'Pembelian', 'Klaim', 'Porsi (%)', $dataset['nominal_label'],
-                'Jumlah Pembanding', 'Pembelian Pembanding', 'Klaim Pembanding', 'Porsi Pembanding (%)', $dataset['nominal_label'].' Pembanding',
+                'Status', 'Jumlah', 'Pembelian', 'Klaim', 'Porsi (%)', 'Nominal Tagihan', 'Nominal Bersih',
+                'Jumlah Pembanding', 'Pembelian Pembanding', 'Klaim Pembanding', 'Porsi Pembanding (%)', 'Nominal Bersih Pembanding',
                 'Perubahan Porsi (poin persen)',
             ],
         ];
@@ -343,7 +344,8 @@ class DashboardReportService
             $rows[] = [
                 $item['key'] === 'unsuccessful' ? 'Subtotal Tidak Berhasil (Expired + Canceled + Failed)' : $item['label'],
                 ...$side($item['active']),
-                ...$side($item['comparison']),
+                ...array_slice($side($item['comparison']), 0, 4),
+                $item['comparison'] === null ? null : $item['comparison']['net_nominal'],
                 $item['share_change_percentage_point'],
             ];
         }
