@@ -43,6 +43,7 @@ const safeMonth = (value, fallback) => (
 export function createCreativeDeskDashboard(today) {
     let onThemeChange = null;
     let onFilterError = null;
+    let onVisible = null;
     const defaults = defaultState(today);
     const initial = fromUrlQuery(window.location.search, defaults);
 
@@ -83,12 +84,19 @@ export function createCreativeDeskDashboard(today) {
                 () => [this.type, this.app, this.from, this.to, this.picking].join('|'),
                 () => this.apply({ syncUrl: true }),
             );
+            // Kembali ke tab ini: panel memuat ulang data dengan filter yang sedang aktif.
+            onVisible = () => document.visibilityState === 'visible' && this.apply({ syncUrl: false });
+            document.addEventListener?.('visibilitychange', onVisible);
             this.loadOptions();
             // Dispatch initial filter without rewriting URL so invalid URL params stay intact for backend 422.
             this.$nextTick(() => this.apply({ syncUrl: false }));
         },
 
         destroy() {
+            if (onVisible) {
+                document.removeEventListener?.('visibilitychange', onVisible);
+                onVisible = null;
+            }
             if (onThemeChange) {
                 window.removeEventListener('creative-desk:theme-changed', onThemeChange);
                 onThemeChange = null;
