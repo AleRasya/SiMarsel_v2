@@ -31,7 +31,7 @@ class PlatformContributionRepository
     }
 
     /**
-     * Revenue, transactions, and unique paying accounts per platform.
+     * Omzet (Transaction::REVENUE_EXPRESSION), transactions, and unique paying accounts per platform.
      * Selected platforms (or every platform) are returned even without successful transactions in the period.
      *
      * @return Collection<int, object{slug: string, name: string, revenue: string|float, transactions: int, users: int}>
@@ -49,7 +49,7 @@ class PlatformContributionRepository
             ->toBase()
             ->selectRaw(
                 'platforms.slug, platforms.name, '
-                .'COALESCE(SUM(transactions.nominal), 0) as revenue, '
+                .'COALESCE(SUM('.Transaction::REVENUE_EXPRESSION.'), 0) as revenue, '
                 .'COUNT(transactions.id) as transactions, '
                 .'COUNT(DISTINCT transactions.markaz_customer_id) as users'
             )

@@ -155,4 +155,27 @@ class PerformanceExportTest extends TestCase
         $this->assertCount(1, $sheets['Metode Pembayaran']);
         $this->assertSame([1, 'App A', 0, 0, 0, 'N/A'], $sheets['Kontribusi Platform'][1]);
     }
+
+    public function test_platform_contribution_revenue_is_the_kpi_omzet(): void
+    {
+        // Nominal Tagihan 183.000 with admin 3.000: Omzet counts the Nominal Bersih 180.000; a coupon claim adds 0.
+        $platform = Platform::where('slug', 'app-a')->firstOrFail();
+        Transaction::factory()->for($platform)->create(['paid_date' => '2026-08-10', 'nominal' => 183000, 'net_nominal' => 180000]);
+        Transaction::factory()->for($platform)->create(['paid_date' => '2026-08-11', 'nominal' => 50000, 'net_nominal' => 50000, 'is_claim_coupon' => true]);
+
+        $response = $this->actingAs($this->manager)
+            ->get(self::URL.'?format=xlsx&year=2026&month=8')
+            ->assertOk();
+
+        $path = $this->exportedFile($response);
+        $sheets = $this->readXlsx($path);
+        unlink($path);
+
+        $kpiRevenue = $sheets['Ringkasan KPI'][4][1];
+        $contribution = array_slice($sheets['Kontribusi Platform'], 1);
+
+        $this->assertEquals(180000, $kpiRevenue);
+        $this->assertEquals($kpiRevenue, array_sum(array_column($contribution, 2)));
+        $this->assertEquals(['App A', 180000, 100], [$contribution[0][1], $contribution[0][2], $contribution[0][5]]);
+    }
 }
