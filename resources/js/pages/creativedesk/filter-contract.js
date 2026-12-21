@@ -1,12 +1,12 @@
 // Shared filter contract of the CreativeDesk Dashboard (SAV-17), following SAV-16
 // (docs/api/creative-desk-dashboard.md, "Parameter Filter Bersama"). Pure: no DOM, no fetch.
 //
-// A filter is { month, dateFrom, dateTo, apps, types, statuses, divisionIds, picIds } with contract values:
-// apps 'app:<id>', types 'Video' | 'Carousel' | 'Singlepost', statuses 'creative:<id>', ids as integers.
+// A filter is { month, dateFrom, dateTo, platformIds, types, statuses, divisionIds, picIds } with contract values:
+// platformIds as integers (platforms.id), types 'Video' | 'Carousel' | 'Singlepost', statuses 'creative:<id>', ids as integers.
 // Filter state and how the UI fills it belong to SAV-19.
 
 const ARRAYS = [
-    ['apps', 'apps[]'],
+    ['platformIds', 'platform_ids[]'],
     ['types', 'types[]'],
     ['statuses', 'statuses[]'],
     ['divisionIds', 'division_ids[]'],
@@ -56,7 +56,10 @@ export function toQueryString(filter = {}) {
 // /filters `data` mapped to { value, label } options for the controls; ids are kept as the contract sends them.
 export function mapFilterOptions(data) {
     return {
-        apps: (data?.apps ?? []).map((app) => ({ value: app.id, label: app.label })),
+        apps: (data?.platforms ?? []).map((platform) => ({
+            value: Number(platform.id),
+            label: platform.name ?? platform.label ?? '',
+        })),
         types: (data?.types ?? []).map((type) => ({ value: type, label: type })),
         statuses: (data?.statuses ?? []).map((status) => ({ value: status.id, label: status.label })),
         statusLabel: data?.status_label ?? 'Status Produksi',

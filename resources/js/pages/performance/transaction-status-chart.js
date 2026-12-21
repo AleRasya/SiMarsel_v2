@@ -8,7 +8,7 @@ import { barWidth, comparisonShare, fieldOf, formatShare, isSideAvailable } from
 import { STATUS_UNAVAILABLE, formatCount, formatRupiah } from './formatters';
 
 export const UNSUCCESSFUL_LABEL = 'Tidak Berhasil';
-export const NOMINAL_LABEL = 'Total Nominal Tagihan';
+export const NOMINAL_LABEL = 'Nilai Pesanan (Nominal Bersih)';
 
 const hasNumber = (metric) => metric.available && metric.value !== null;
 
@@ -19,6 +19,9 @@ function groupOf(response, item) {
     const purchases = field('purchase_count');
     const claims = field('claim_count');
     const comparison = fieldOf(item?.comparison, 'share_percentage', isSideAvailable(response?.comparison));
+    // The bar value is Nominal Bersih (net_nominal, nominal for older rows), labelled so.
+    const netNominal = field('net_nominal');
+    const nominal = field('nominal');
 
     return {
         key: item?.key ?? '',
@@ -30,7 +33,7 @@ function groupOf(response, item) {
         claims: formatCount(claims),
         // "1 pembelian · 1 klaim" shown next to the bar, without opening its detail.
         breakdown: hasNumber(purchases) && hasNumber(claims) ? `${formatCount(purchases)} pembelian · ${formatCount(claims)} klaim` : '',
-        nominal: formatRupiah(field('nominal')),
+        nominal: formatRupiah({ value: netNominal.value ?? nominal.value, available: netNominal.available }),
         comparison: comparisonShare(comparison, item?.share_change_percentage_point),
     };
 }

@@ -67,7 +67,7 @@ Satu file Excel (`laporan_dashboard_{date_from}_{date_to}.xlsx`) berisi sembilan
 | 2 | Tren dan Performa | `/trend/sales` dengan `granularity`: Omzet, Transaksi Berhasil, Total Transaksi, aktif dan pembanding |
 | 3 | Kontribusi Platform | `PlatformContributionService::transactionMetrics()` (STEAM-299): mode transaksi dan omzet, rincian status, kontribusi, omzet pembanding, Downloader |
 | 4 | Downloader | `/trend/downloaders` dengan `granularity`, total, dan platform |
-| 5 | Status Transaksi | `/transaction-statuses`: lima status, pembelian/klaim, porsi, nominal, subtotal Tidak Berhasil, Status belum tersedia |
+| 5 | Status Transaksi | `/transaction-statuses`: lima status, pembelian/klaim, porsi, Nominal Tagihan, Nominal Bersih, Nominal Bersih Pembanding, subtotal Tidak Berhasil, Status belum tersedia |
 | 6 | Metode Pembayaran | `method_comparison` (`/payment-methods`): tujuh kolom dengan pembanding, perubahan, unit perubahan, klaim, Status belum tersedia, rincian Tidak Berhasil |
 | 7 | Performa Produk | `ProductPerformanceService::all()`: delapan kolom tabel, lalu Expired, Canceled, Failed, Klaim Kupon, Status belum tersedia |
 | 8 | Jam Ramai Pembelian | `hourly` (`/purchase-times`) dengan `day_of_week`: 24 jam WIB, aktif dan pembanding |

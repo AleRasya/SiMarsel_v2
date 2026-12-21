@@ -9,7 +9,7 @@ const decode = (query) => decodeURIComponent(query);
 
 const ALPINE_STUB = 'export default { data() {} };';
 
-async function mountDashboard({ search = '', apps = [{ id: 'app:1', label: 'JadiASN' }], onPanelFetch = null } = {}) {
+async function mountDashboard({ search = '', platforms = [{ id: 1, slug: 'jadiasn', name: 'JADIASN' }], onPanelFetch = null } = {}) {
     const listeners = new Map();
     const dispatched = [];
     const replaceCalls = [];
@@ -71,7 +71,7 @@ async function mountDashboard({ search = '', apps = [{ id: 'app:1', label: 'Jadi
             return {
                 ok: true,
                 status: 200,
-                json: async () => ({ data: { apps, types: ['Video', 'Carousel', 'Singlepost'] } }),
+                json: async () => ({ data: { platforms, types: ['Video', 'Carousel', 'Singlepost'] } }),
             };
         }
 
@@ -146,29 +146,29 @@ test('the default view is all types, all Apps and the current month', () => {
 });
 
 test('the URL and the API share the SAV-16 parameters; "Semua" and the default period stay out', () => {
-    const chosen = { type: 'Video', app: 'app:1', from: '2026-11-01', to: '2026-11-30' };
+    const chosen = { type: 'Video', app: 1, from: '2026-11-01', to: '2026-11-30' };
 
-    assert.equal(decode(state.toUrlQuery(chosen, defaults)), 'date_from=2026-11-01&date_to=2026-11-30&apps[]=app:1&types[]=Video');
+    assert.equal(decode(state.toUrlQuery(chosen, defaults)), 'date_from=2026-11-01&date_to=2026-11-30&platform_ids[]=1&types[]=Video');
     assert.equal(decode(state.toUrlQuery({ ...defaults, type: 'Carousel' }, defaults)), 'types[]=Carousel');
-    assert.deepEqual(plain(state.toContractFilter(chosen)), { dateFrom: '2026-11-01', dateTo: '2026-11-30', apps: ['app:1'], types: ['Video'] });
-    assert.deepEqual(plain(state.toContractFilter(defaults)), { dateFrom: '2026-12-01', dateTo: '2026-12-31', apps: [], types: [] });
+    assert.deepEqual(plain(state.toContractFilter(chosen)), { dateFrom: '2026-11-01', dateTo: '2026-11-30', platformIds: [1], types: ['Video'] });
+    assert.deepEqual(plain(state.toContractFilter(defaults)), { dateFrom: '2026-12-01', dateTo: '2026-12-31', platformIds: [], types: [] });
 });
 
 test('reset counts only Tipe, Apps and Periode (plus unresolved 422 errors)', () => {
     assert.equal(state.activeCount({ ...defaults, type: 'Video' }, defaults), 1);
-    assert.equal(state.activeCount({ type: 'Video', app: 'app:1', from: '2026-11-01', to: '2026-11-30' }, defaults), 3);
+    assert.equal(state.activeCount({ type: 'Video', app: 1, from: '2026-11-01', to: '2026-11-30' }, defaults), 3);
     assert.equal(state.activeCount(defaults, defaults, { period: 'Tanggal mulai tidak valid.' }), 1);
-    assert.equal(state.activeCount({ ...defaults, app: 'app:999' }, defaults, { app: 'App tidak tersedia. Pilih ulang.' }), 1);
+    assert.equal(state.activeCount({ ...defaults, app: 999 }, defaults, { app: 'App tidak tersedia. Pilih ulang.' }), 1);
 });
 
 test('fromUrlQuery preserves URL parameters as-is so backend 422 validates dates and Apps', () => {
     assert.deepEqual(
-        plain(state.fromUrlQuery('?date_from=2026-11-01&date_to=2026-11-30&apps[]=app:1&types[]=Video', defaults)),
-        { type: 'Video', app: 'app:1', from: '2026-11-01', to: '2026-11-30' },
+        plain(state.fromUrlQuery('?date_from=2026-11-01&date_to=2026-11-30&platform_ids[]=1&types[]=Video', defaults)),
+        { type: 'Video', app: 1, from: '2026-11-01', to: '2026-11-30' },
     );
     assert.deepEqual(
-        plain(state.fromUrlQuery('?date_from=2026-02-30&date_to=2026-03-05&apps[]=app:999', defaults)),
-        { type: 'all', app: 'app:999', from: '2026-02-30', to: '2026-03-05' },
+        plain(state.fromUrlQuery('?date_from=2026-02-30&date_to=2026-03-05&platform_ids[]=999', defaults)),
+        { type: 'all', app: 999, from: '2026-02-30', to: '2026-03-05' },
     );
     assert.deepEqual(
         plain(state.fromUrlQuery('?date_from=2026-02-01', defaults)),
@@ -186,7 +186,7 @@ test('extractValidationErrors maps backend 422 responses for date and App fields
         { period: 'Tanggal akhir tidak boleh sebelum tanggal mulai.', app: null },
     );
     assert.deepEqual(
-        plain(state.extractValidationErrors({ kind: 'validation', fields: { 'apps.0': 'Apps tidak ditemukan.' } })),
+        plain(state.extractValidationErrors({ kind: 'validation', fields: { 'platform_ids.0': 'Apps tidak ditemukan.' } })),
         { period: null, app: 'App tidak tersedia. Pilih ulang.' },
     );
     assert.deepEqual(
@@ -243,41 +243,41 @@ test('422 invalid date shows concise message, keeps filter and URL intact, and a
 });
 
 test('422 unavailable App shows concise message, keeps selection and URL intact, and allows recovery via selectApp or Reset', async () => {
-    const search = '?apps[]=app:999';
-    const ctx = await mountDashboard({ search, apps: [{ id: 'app:1', label: 'JadiASN' }] });
+    const search = '?platform_ids[]=999';
+    const ctx = await mountDashboard({ search, platforms: [{ id: 1, slug: 'jadiasn', name: 'JADIASN' }] });
 
     // Loading /filters options does NOT auto-reset the App or set client-side errors.
     assert.equal(ctx.vm.optionsLoaded, true);
-    assert.equal(ctx.vm.app, 'app:999');
+    assert.equal(ctx.vm.app, 999);
     assert.equal(ctx.vm.appError, null);
     assert.equal(ctx.replaceCalls.length, 0);
     assert.equal(ctx.getUrl(), `/creative-desk/dashboard${search}`);
 
-    ctx.emit422({ kind: 'validation', fields: { 'apps.0': 'Apps tidak ditemukan.' } });
+    ctx.emit422({ kind: 'validation', fields: { 'platform_ids.0': 'Apps tidak ditemukan.' } });
 
     assert.equal(ctx.vm.appError, 'App tidak tersedia. Pilih ulang.');
     assert.equal(ctx.vm.hasFilterError, true);
     assert.deepEqual(plain(ctx.vm.filterErrors), ['App tidak tersedia. Pilih ulang.']);
-    assert.equal(ctx.vm.app, 'app:999');
+    assert.equal(ctx.vm.app, 999);
     assert.equal(ctx.vm.appLabel, 'App tidak tersedia');
     assert.equal(ctx.replaceCalls.length, 0);
     assert.equal(ctx.getUrl(), `/creative-desk/dashboard${search}`);
     assert.equal(ctx.vm.activeFilters, 1);
 
     // User fixes selection by choosing a valid App.
-    ctx.vm.selectApp('app:1');
+    ctx.vm.selectApp(1);
     ctx.flushWatchers();
 
     assert.equal(ctx.vm.appError, null);
     assert.equal(ctx.vm.hasFilterError, false);
-    assert.equal(ctx.vm.app, 'app:1');
-    assert.equal(ctx.vm.appLabel, 'JadiASN');
+    assert.equal(ctx.vm.app, 1);
+    assert.equal(ctx.vm.appLabel, 'JADIASN');
     assert.equal(ctx.replaceCalls.length, 1);
-    assert.equal(decode(ctx.getUrl()), '/creative-desk/dashboard?apps[]=app:1');
+    assert.equal(decode(ctx.getUrl()), '/creative-desk/dashboard?platform_ids[]=1');
     assert.equal(ctx.dispatched.filter((e) => e.type === ctx.mod.FILTER_EVENT).length, 2);
 
     // Trigger 422 again and recover via Reset filter.
-    ctx.emit422({ status: 422, data: { errors: { 'apps.0': ['Apps tidak ditemukan.'] } } });
+    ctx.emit422({ status: 422, data: { errors: { 'platform_ids.0': ['Apps tidak ditemukan.'] } } });
     assert.equal(ctx.vm.appError, 'App tidak tersedia. Pilih ulang.');
 
     ctx.vm.reset();

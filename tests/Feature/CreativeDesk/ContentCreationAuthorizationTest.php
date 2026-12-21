@@ -6,6 +6,7 @@ use App\Models\Account;
 use App\Models\Content;
 use App\Models\Division;
 use App\Models\Option;
+use App\Models\Platform;
 use App\Models\Role;
 use Database\Seeders\CreativeDeskOptionSeeder;
 use Database\Seeders\RoleSeeder;
@@ -62,9 +63,11 @@ class ContentCreationAuthorizationTest extends TestCase
      */
     private function basePayload(array $extra = []): array
     {
+        $platformId = Platform::firstOrCreate(['slug' => 'jadiasn'], ['name' => 'JADIASN'])->id;
+
         return [
             'title' => 'Konten Uji',
-            'app' => 'app:1',
+            'platform_id' => $platformId,
             'type' => 'Video',
             'marketing_user_id' => $this->picMarketing->id,
             'pic_division_id' => $this->creative->id,

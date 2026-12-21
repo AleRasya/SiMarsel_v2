@@ -15,7 +15,7 @@ Seluruh endpoint berada di bawah middleware `auth` existing SiMarsel (**wajib lo
 
 ## 2. `PUT /api/creative-desk/targets/shared`
 
-Menyimpan target bersama per slot `(app, type, date)` ke `calendar_plans` sekaligus mengganti seluruh pembagian divisi pada slot tersebut di `calendar_plan_divisions` dalam satu `DB::transaction()`. Nilai kolom `calendar_plans.color` yang sudah ada tidak pernah diubah oleh endpoint ini.
+Menyimpan target bersama per slot `(platform_id, type, date)` ke `calendar_plans` sekaligus mengganti seluruh pembagian divisi pada slot tersebut di `calendar_plan_divisions` dalam satu `DB::transaction()`. Nilai kolom `calendar_plans.color` yang sudah ada tidak pernah diubah oleh endpoint ini.
 
 ### Hak Akses
 
@@ -27,7 +27,7 @@ Menyimpan target bersama per slot `(app, type, date)` ke `calendar_plans` sekali
 
 ```json
 {
-    "app": "app:1",
+    "platform_id": 1,
     "type": "Video",
     "date": "2026-12-10",
     "amount": 100,
@@ -38,7 +38,7 @@ Menyimpan target bersama per slot `(app, type, date)` ke `calendar_plans` sekali
 }
 ```
 
-- `app`: wajib, string, ID persis di tabel `options` dengan `key = 'app'` (peka huruf besar/kecil, mis. `app:1`; varian kapital seperti `APP:1` atau label tampilan seperti `JadiASN` ditolak `422`).
+- `platform_id`: wajib, integer valid (`>= 1`) yang merujuk baris pada tabel `platforms` (Master Platform SiMarsel).
 - `type`: wajib, string, salah satu dari `CreativeDeskDashboardFilter::CONTENT_TYPES` (`Video`, `Carousel`, `Singlepost`).
 - `date`: wajib, string, format `YYYY-MM-DD`.
 - `amount`: wajib, integer `>= 0`.
@@ -50,15 +50,15 @@ Menyimpan target bersama per slot `(app, type, date)` ke `calendar_plans` sekali
 
 - Apabila total jumlah `divisions[].amount` tidak sama dengan `amount`, data **tetap disimpan** dan response mengembalikan status `200 OK` disertai array `warnings`, misalnya:
   `"Total pembagian divisi (90) tidak sama dengan target bersama (100)."`
-- Jika slot tersebut sudah memiliki target individu (`kpis` dengan `work_date` = `date`, `app`, dan `type` yang sama), total target individu per jenis KPI dibandingkan dengan alokasi divisinya setelah penyimpanan. Selisih menghasilkan peringatan (tetap `200 OK`), misalnya `"Total target individu Creative (6) tidak sama dengan alokasi divisi Creative (7)."`. Slot tanpa target individu tidak menghasilkan peringatan ini.
-- Pengiriman ulang slot `(app, type, date)` yang sama memperbarui `calendar_plans.amount` (tanpa menyentuh `color`) dan mengganti seluruh baris `calendar_plan_divisions` pada slot tersebut.
+- Jika slot tersebut sudah memiliki target individu (`kpis` dengan `work_date` = `date`, `platform_id`, dan `type` yang sama), total target individu per jenis KPI dibandingkan dengan alokasi divisinya setelah penyimpanan. Selisih menghasilkan peringatan (tetap `200 OK`), misalnya `"Total target individu Creative (6) tidak sama dengan alokasi divisi Creative (7)."`. Slot tanpa target individu tidak menghasilkan peringatan ini.
+- Pengiriman ulang slot `(platform_id, type, date)` yang sama memperbarui `calendar_plans.amount` (tanpa menyentuh `color`) dan mengganti seluruh baris `calendar_plan_divisions` pada slot tersebut.
 
 ### Contoh Response `200 OK`
 
 ```json
 {
     "data": {
-        "app": "app:1",
+        "platform_id": 1,
         "type": "Video",
         "date": "2026-12-10",
         "amount": 100,
@@ -90,7 +90,7 @@ Menyimpan target bersama per slot `(app, type, date)` ke `calendar_plans` sekali
 
 ## 3. `PUT /api/creative-desk/targets/individual`
 
-Menyimpan atau memperbarui target KPI individu staff pada tabel `kpis` menggunakan kunci unik `(user_id, kpi_type, app, type, work_date)` dalam satu `DB::transaction()`.
+Menyimpan atau memperbarui target KPI individu staff pada tabel `kpis` menggunakan kunci unik `(user_id, kpi_type, platform_id, type, work_date)` dalam satu `DB::transaction()`.
 
 ### Hak Akses
 
@@ -105,7 +105,7 @@ Menyimpan atau memperbarui target KPI individu staff pada tabel `kpis` menggunak
 {
     "account_id": 3,
     "kpi_type": "creative",
-    "app": "app:1",
+    "platform_id": 1,
     "type": "Video",
     "work_date": "2026-12-10",
     "amount": 15
@@ -114,7 +114,7 @@ Menyimpan atau memperbarui target KPI individu staff pada tabel `kpis` menggunak
 
 - `account_id`: wajib, integer `>= 1`, harus ada di tabel `accounts`.
 - `kpi_type`: wajib, string, salah satu dari `marketing` atau `creative`.
-- `app`: wajib, string, ID persis di `options(key = 'app')` (peka huruf besar/kecil, mis. `app:1`; varian kapital seperti `APP:1` atau label tampilan seperti `JadiASN` ditolak `422`).
+- `platform_id`: wajib, integer valid (`>= 1`) yang merujuk baris pada tabel `platforms` (Master Platform SiMarsel).
 - `type`: wajib, string, salah satu dari `Video`, `Carousel`, `Singlepost`.
 - `work_date`: wajib, string, format `YYYY-MM-DD`. Artinya **tanggal slot target** (grain yang sama dengan `calendar_plans.date` dan `calendar_plan_divisions.date`), bukan tanggal pekerjaan aktual. Target dibandingkan dengan realisasi konten berdasarkan bulan deadline (`contents.upload_date`).
 - `upload_date` tidak diterima dari klien (diabaikan bila dikirim). Kolom `kpis.upload_date` bersifat `NOT NULL`, sehingga backend mengisinya sama dengan `work_date` agar hanya ada satu acuan periode target.
@@ -128,7 +128,7 @@ Menyimpan atau memperbarui target KPI individu staff pada tabel `kpis` menggunak
         "id": 12,
         "account_id": 3,
         "kpi_type": "creative",
-        "app": "app:1",
+        "platform_id": 1,
         "type": "Video",
         "work_date": "2026-12-10",
         "amount": 15
@@ -141,7 +141,7 @@ Menyimpan atau memperbarui target KPI individu staff pada tabel `kpis` menggunak
 
 ### Peringatan Non-Blocking
 
-Setelah penyimpanan (nilai lama yang diperbarui tidak ikut dihitung), total `kpis.amount` untuk `kpi_type`, `app`, `type`, dan `work_date` yang sama dibandingkan dengan `calendar_plan_divisions.amount` divisi terkait (`creative` -> `CRT`, `marketing` -> `MKT`) pada slot yang sama:
+Setelah penyimpanan (nilai lama yang diperbarui tidak ikut dihitung), total `kpis.amount` untuk `kpi_type`, `platform_id`, `type`, dan `work_date` yang sama dibandingkan dengan `calendar_plan_divisions.amount` divisi terkait (`creative` -> `CRT`, `marketing` -> `MKT`) pada slot yang sama:
 
 - Total berbeda: `"Total target individu <Divisi> (<total>) tidak sama dengan alokasi divisi <Divisi> (<alokasi>)."`
 - Alokasi divisi belum diatur: `"Alokasi divisi <Divisi> untuk slot target ini belum diatur, sehingga total target individu (<total>) belum dapat dibandingkan."`

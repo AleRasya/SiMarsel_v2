@@ -32,14 +32,8 @@ class CreativeDeskDashboardFilterRequest extends FormRequest
             'month' => ['bail', 'nullable', 'string', 'regex:/^\d{4}-(0[1-9]|1[0-2])$/', 'date_format:Y-m'],
             'date_from' => ['bail', 'required_with:date_to', 'nullable', 'string', 'regex:/^\d{4}-\d{2}-\d{2}$/', 'date_format:Y-m-d'],
             'date_to' => ['bail', 'required_with:date_from', 'nullable', 'string', 'regex:/^\d{4}-\d{2}-\d{2}$/', 'date_format:Y-m-d', 'after_or_equal:date_from'],
-            'apps' => ['nullable', 'array'],
-            'apps.*' => [
-                'bail',
-                'required',
-                'string',
-                'distinct',
-                new ExactOptionExists(CreativeDeskDashboardFilter::OPTION_KEY_APP, 'Apps tidak ditemukan.'),
-            ],
+            'platform_ids' => ['nullable', 'array'],
+            'platform_ids.*' => ['bail', 'required', 'integer', 'distinct', Rule::exists('platforms', 'id')],
             'types' => ['nullable', 'array'],
             'types.*' => ['bail', 'required', 'string', 'distinct', Rule::in(CreativeDeskDashboardFilter::CONTENT_TYPES)],
             'statuses' => ['nullable', 'array'],
@@ -86,7 +80,7 @@ class CreativeDeskDashboardFilterRequest extends FormRequest
         }
 
         $validated = $this->validated();
-        $apps = array_values(array_map('strval', $validated['apps'] ?? []));
+        $platformIds = array_values(array_map('intval', $validated['platform_ids'] ?? []));
         $types = array_values(array_map('strval', $validated['types'] ?? []));
         $statuses = array_values(array_map('strval', $validated['statuses'] ?? []));
         $divisionIds = array_values(array_map('intval', $validated['division_ids'] ?? []));
@@ -95,7 +89,7 @@ class CreativeDeskDashboardFilterRequest extends FormRequest
         if (isset($validated['month'])) {
             return $this->resolvedFilter = CreativeDeskDashboardFilter::month(
                 (string) $validated['month'],
-                $apps,
+                $platformIds,
                 $types,
                 $statuses,
                 $divisionIds,
@@ -107,7 +101,7 @@ class CreativeDeskDashboardFilterRequest extends FormRequest
             return $this->resolvedFilter = CreativeDeskDashboardFilter::dateRange(
                 CarbonImmutable::createFromFormat('!Y-m-d', (string) $validated['date_from'], CreativeDeskDashboardFilter::TIMEZONE),
                 CarbonImmutable::createFromFormat('!Y-m-d', (string) $validated['date_to'], CreativeDeskDashboardFilter::TIMEZONE),
-                $apps,
+                $platformIds,
                 $types,
                 $statuses,
                 $divisionIds,
@@ -116,7 +110,7 @@ class CreativeDeskDashboardFilterRequest extends FormRequest
         }
 
         return $this->resolvedFilter = CreativeDeskDashboardFilter::currentMonth(
-            $apps,
+            $platformIds,
             $types,
             $statuses,
             $divisionIds,
@@ -157,8 +151,8 @@ class CreativeDeskDashboardFilterRequest extends FormRequest
             'month' => 'Bulan',
             'date_from' => 'Tanggal mulai',
             'date_to' => 'Tanggal akhir',
-            'apps' => 'Apps',
-            'apps.*' => 'Apps',
+            'platform_ids' => 'Apps',
+            'platform_ids.*' => 'Apps',
             'types' => 'Tipe konten',
             'types.*' => 'Tipe konten',
             'statuses' => CreativeDeskDashboardFilter::STATUS_UI_LABEL,

@@ -372,7 +372,6 @@ class WorksheetContentSummaryTest extends TestCase
     private function makeContent(array $overrides = []): Content
     {
         return Content::factory()->create([
-            'app' => 'app:1',
             'type' => 'Video',
             'created_date' => '2026-12-05',
             'production_status' => 'creative:1',

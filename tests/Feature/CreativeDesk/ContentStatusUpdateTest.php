@@ -341,7 +341,6 @@ class ContentStatusUpdateTest extends TestCase
     public function test_production_done_at_lifecycle_and_creative_kpi_realization(): void
     {
         $content = Content::factory()->create([
-            'app' => 'app:1',
             'type' => 'Video',
             'created_date' => '2026-12-03',
             'upload_date' => '2026-12-10',

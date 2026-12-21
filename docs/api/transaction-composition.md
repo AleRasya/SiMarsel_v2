@@ -16,11 +16,13 @@ Kelompok **tanggal transaksi dibuat** (`markaz_created_at`, WIB). Semua checkout
 
 | Field | Isi |
 |---|---|
+| `nominal_label` | Label nilai pesanan pada grafik status: `"Nilai Pesanan (Nominal Bersih)"` |
 | `statuses[]` | Lima batang berurutan `success`, `pending`, `expired`, `canceled`, `failed` |
 | `statuses[].active.count` | Pembelian + klaim pada status itu |
 | `statuses[].active.purchase_count` / `claim_count` | Rincian pembelian dan klaim, untuk ditampilkan di dekat batang |
 | `statuses[].active.share_percentage` | `count` ÷ `active.totals.total_checkouts` × 100, 2 desimal. `null` jika total 0 |
-| `statuses[].active.nominal` | **Total Nominal Tagihan** (`nominal_label`): jumlah `nominal` pada status itu |
+| `statuses[].active.nominal` | **Nominal Tagihan** (jumlah `nominal` pada status itu) |
+| `statuses[].active.net_nominal` | **Nominal Bersih** (`nominal_label`): jumlah `nominal` − `admin_fee`; baris lama tanpa `net_nominal` memakai `nominal` (masih mengandung biaya admin). Nilai ini yang ditampilkan sebagai Nilai Pesanan pada grafik. |
 | `statuses[].share_change_percentage_point` | Porsi aktif − porsi pembanding (poin persen). `null` jika salah satu tidak diketahui |
 | `unsuccessful` | Subtotal **Tidak Berhasil** = Expired + Canceled + Failed, dengan bentuk yang sama |
 | `unknown_status` | Checkout tanpa status (`Status belum tersedia`), untuk keterangan di bawah grafik |
@@ -38,7 +40,7 @@ Klaim kupon dan baris anggota grup dikeluarkan dari ketiga metrik. Transaksi tan
 |---|---|
 | `product_types[]` | `Perdana` (`first_purchase`) dan `Perpanjangan` (`renewal`) selalu ada. Tipe lain (`other`, A-Z per nama) dan tipe kosong (`unknown`, `Tidak diketahui`) muncul sebagai kelompok tersendiri jika ada pembelian atau pembayaran |
 | `active.success_payments` | Pembayaran Success dengan tanggal bayar valid di periode (kelompok **tanggal bayar**) |
-| `active.revenue` | Jumlah `net_nominal` pembayaran tersebut |
+| `active.revenue` | Jumlah `net_nominal` pembayaran tersebut (atau `nominal` bila `net_nominal` kosong pada baris lama) |
 | `active.value` | Nilai metrik terpilih (`metric`) |
 | `active.share_percentage` | `value` ÷ total metrik terpilih semua tipe × 100. `null` jika total 0 |
 | `active.conversion.value` | Pembelian Success ÷ seluruh percobaan pembelian (termasuk status kosong) pada kelompok **tanggal dibuat**. Tidak bergantung pada `metric` |

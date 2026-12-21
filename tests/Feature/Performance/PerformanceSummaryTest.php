@@ -4,10 +4,12 @@ namespace Tests\Feature\Performance;
 
 use App\Enums\MarkazTransactionStatus;
 use App\Models\Account;
+use App\Models\DashboardSnapshot;
 use App\Models\Downloader;
 use App\Models\Platform;
 use App\Models\Role;
 use App\Models\Transaction;
+use Carbon\CarbonImmutable;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -250,5 +252,60 @@ class PerformanceSummaryTest extends TestCase
         $this->assertEquals(100000, $this->getJson(self::URL.'?'.$range)->json('data.kpis.total_revenue.value'));
         $this->assertEquals(100000, $this->getJson('/api/performance/payment-methods?'.$range)->json('data.totals.revenue'));
         $this->assertEquals(100000, array_sum($this->getJson('/api/performance/trend?metric=revenue&period=daily&'.$range)->json('data.datasets.0.data')));
+    }
+
+    public function test_fallback_with_filled_and_null_net_nominal_matches_cards_and_kpis(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-11-11T14:30:00+07:00'));
+
+        DashboardSnapshot::factory()->for($this->platformA)->create([
+            'date_from' => '2026-11-04',
+            'date_to' => '2026-11-10',
+            'cutoff_at' => '2026-11-11 00:00:00',
+            'is_complete' => true,
+            'payload' => [],
+            'recorded_at' => '2026-11-11 00:00:00',
+        ]);
+
+        Transaction::factory()->forPlatform($this->platformA)->create([
+            'markaz_created_at' => '2026-11-05 09:00:00',
+            'markaz_paid_at' => '2026-11-05 09:05:00',
+            'paid_date' => '2026-11-05',
+            'paid_time' => '09:05:00',
+            'nominal' => 184000,
+            'admin_fee' => 4000,
+            'net_nominal' => 180000,
+        ]);
+
+        Transaction::factory()->forPlatform($this->platformA)->create([
+            'markaz_created_at' => '2026-11-05 09:00:00',
+            'markaz_paid_at' => '2026-11-05 09:05:00',
+            'paid_date' => '2026-11-05',
+            'paid_time' => '09:05:00',
+            'nominal' => 150000,
+            'admin_fee' => null,
+            'net_nominal' => null,
+        ]);
+
+        Transaction::factory()->forPlatform($this->platformA)->create([
+            'markaz_created_at' => '2026-11-05 09:00:00',
+            'markaz_paid_at' => '2026-11-05 09:05:00',
+            'paid_date' => '2026-11-05',
+            'paid_time' => '09:05:00',
+            'nominal' => 50000,
+            'admin_fee' => null,
+            'net_nominal' => null,
+            'is_claim_coupon' => true,
+        ]);
+
+        $response = $this->actingAs($this->manager)
+            ->getJson(self::URL.'?platforms[]=app-a&preset=last_7_days')
+            ->assertOk();
+
+        $sales = array_column($response->json('data.sales_summary.metrics'), null, 'key');
+
+        $this->assertEquals(330000, $response->json('data.kpis.total_revenue.value'));
+        $this->assertEquals(330000, $sales['revenue']['active']['value']);
+        $this->assertEquals(165000, $sales['average_order_value']['active']['value']);
     }
 }

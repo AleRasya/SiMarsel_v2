@@ -4,6 +4,7 @@ namespace Tests\Feature\Account;
 
 use App\Models\Account;
 use App\Models\Division;
+use App\Models\Platform;
 use App\Models\Role;
 use App\Models\Task;
 use Database\Seeders\DatabaseSeeder;
@@ -586,9 +587,11 @@ class AccountCrudTest extends TestCase
 
     private function seedCreateKontenReference(string $reference, int $accountId): void
     {
+        $platformId = Platform::firstOrCreate(['slug' => 'jadiasn'], ['name' => 'JADIASN'])->id;
+
         $baseContent = [
             'title' => 'Konten Uji',
-            'app' => 'app:1',
+            'platform_id' => $platformId,
             'type' => 'Video',
             'created_date' => '2026-11-30',
             'production_status' => 'creative:1',
@@ -614,7 +617,7 @@ class AccountCrudTest extends TestCase
                 'at' => '2026-11-30 09:00:00',
             ]),
             'footage.uploaded_by' => DB::table('footage')->insert([
-                'app' => 'app:1',
+                'platform_id' => $platformId,
                 'type' => 'Video',
                 'kind' => 'link',
                 'title' => 'Footage Uji',
@@ -624,7 +627,7 @@ class AccountCrudTest extends TestCase
             'kpis.user_id' => DB::table('kpis')->insert([
                 'user_id' => $accountId,
                 'kpi_type' => 'marketing',
-                'app' => 'app:1',
+                'platform_id' => $platformId,
                 'type' => 'Video',
                 'work_date' => '2026-11-30',
                 'upload_date' => '2026-12-01',
@@ -632,7 +635,7 @@ class AccountCrudTest extends TestCase
             ]),
             'user_apps.user_id' => DB::table('user_apps')->insert([
                 'user_id' => $accountId,
-                'app' => 'app:1',
+                'platform_id' => $platformId,
             ]),
         };
     }

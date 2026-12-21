@@ -18,7 +18,7 @@ class UpdateWorksheetContentRequest extends FormRequest
     /**
      * Fields only Admin, Manager, and Supervisor may change; the assigned PICs edit title, notes, and sheet.
      */
-    public const MANAGER_ONLY_FIELDS = ['app', 'priority', 'created_date', 'type_no', 'production_start_date'];
+    public const MANAGER_ONLY_FIELDS = ['platform_id', 'priority', 'created_date', 'type_no', 'production_start_date'];
 
     public function authorize(): Response
     {
@@ -43,7 +43,7 @@ class UpdateWorksheetContentRequest extends FormRequest
 
         return [
             'title' => ['sometimes', 'required', 'string', 'max:5000'],
-            'app' => ['sometimes', 'required', 'string', 'max:64'],
+            'platform_id' => ['sometimes', 'required', 'integer', 'min:1', Rule::exists('platforms', 'id')],
             'type_no' => [
                 'sometimes',
                 'nullable',
@@ -81,10 +81,6 @@ class UpdateWorksheetContentRequest extends FormRequest
                     'talent_status',
                 ]);
 
-                if ($this->exists('app')) {
-                    $this->validateActiveOption($validator, 'app', 'app', 'Apps');
-                }
-
                 if ($this->exists('priority')) {
                     $this->validateActiveOption($validator, 'priority', 'priority', 'Prioritas');
                 }
@@ -107,7 +103,10 @@ class UpdateWorksheetContentRequest extends FormRequest
     {
         return [
             'title.required' => 'Judul konten wajib diisi.',
-            'app.required' => 'Apps wajib dipilih.',
+            'platform_id.required' => 'Apps wajib dipilih.',
+            'platform_id.integer' => 'Apps tidak valid.',
+            'platform_id.min' => 'Apps tidak valid.',
+            'platform_id.exists' => 'Apps tidak ditemukan di Master Platform.',
             'type_no.integer' => 'Nomor konten harus berupa angka.',
             'type_no.min' => 'Nomor konten minimal 1.',
             'type_no.unique' => 'Nomor konten sudah digunakan pada tipe yang sama.',

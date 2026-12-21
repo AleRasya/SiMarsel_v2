@@ -7,6 +7,7 @@ use App\Models\Content;
 use App\Models\ContentEvent;
 use App\Models\Division;
 use App\Models\Option;
+use App\Models\Platform;
 use App\Models\Role;
 use Carbon\CarbonInterface;
 use Database\Seeders\CreativeDeskOptionSeeder;
@@ -96,9 +97,11 @@ class CreateKontenModelAlignmentTest extends TestCase
 
     public function test_content_resolves_all_option_account_and_event_relations_and_casts(): void
     {
+        $platform = Platform::firstOrCreate(['slug' => 'jadiasn'], ['name' => 'JADIASN']);
+
         $content = Content::factory()->create([
             'title' => 'Video Tips UTBK',
-            'app' => 'app:1',
+            'platform_id' => $platform->id,
             'type' => 'Video',
             'type_no' => 1,
             'created_date' => '2026-12-01',
@@ -141,7 +144,7 @@ class CreateKontenModelAlignmentTest extends TestCase
         ]);
 
         $loaded = Content::with([
-            'appOption',
+            'platform',
             'talentStatusOption',
             'talentNameOption',
             'productionStatusOption',
@@ -152,7 +155,7 @@ class CreateKontenModelAlignmentTest extends TestCase
             'events.actor',
         ])->findOrFail($content->id);
 
-        $this->assertSame('JadiASN', $loaded->appOption->label);
+        $this->assertSame('JADIASN', $loaded->platform->name);
         $this->assertSame('Dijadwalkan', $loaded->talentStatusOption->label);
         $this->assertSame('Talent 1', $loaded->talentNameOption->label);
         $this->assertSame('Execution', $loaded->productionStatusOption->label);
@@ -180,8 +183,8 @@ class CreateKontenModelAlignmentTest extends TestCase
         // Raw FK strings remain intact alongside serialized relations.
         $serialized = $loaded->toArray();
         $this->assertSame('2026-12-04', $serialized['production_start_date']);
-        $this->assertSame('app:1', $serialized['app']);
-        $this->assertSame('JadiASN', $serialized['app_option']['label']);
+        $this->assertSame($platform->id, $serialized['platform_id']);
+        $this->assertSame('JADIASN', $serialized['platform']['name']);
     }
 
     public function test_content_and_event_handle_nullable_relations_and_empty_history(): void
@@ -242,7 +245,7 @@ class CreateKontenModelAlignmentTest extends TestCase
     public static function invalidContentForeignKeysProvider(): array
     {
         return [
-            'nonexistent app option' => [['app' => 'app:does-not-exist']],
+            'nonexistent platform' => [['platform_id' => 999999]],
             'nonexistent talent_status option' => [['talent_status' => 'talent:999']],
             'nonexistent talent_name option' => [['talent_name' => 'talentName:999']],
             'nonexistent production_status option' => [['production_status' => 'creative:999']],
@@ -308,7 +311,7 @@ class CreateKontenModelAlignmentTest extends TestCase
         $this->assertSame([$first->id, $second->id], $worksheetRows->pluck('id')->all());
         $this->assertNotContains($archived->id, $worksheetRows->pluck('id')->all());
 
-        $this->assertTrue($worksheetRows->first()->relationLoaded('appOption'));
+        $this->assertTrue($worksheetRows->first()->relationLoaded('platform'));
         $this->assertTrue($worksheetRows->first()->relationLoaded('pic'));
         $this->assertTrue($worksheetRows->first()->relationLoaded('events'));
         $this->assertCount(4, $worksheetRows->first()->events);

@@ -194,12 +194,12 @@ class PromoAnalysisExportTest extends TestCase
 
         // Detail: one row per code usage of the filter, newest first, with the same attribution as the code detail.
         $detail = $sheets['Detail Penggunaan'];
-        $this->assertSame(['Tanggal', 'Jam', 'ID Transaksi', 'Platform', 'Kode Promo', 'Posisi Kode', 'Status', 'Funnel', 'Source', 'Jumlah Penggunaan', 'Revenue', 'Nominal Transaksi'], $detail[0]);
+        $this->assertSame(['Tanggal', 'Jam', 'ID Transaksi', 'Platform', 'Kode Promo', 'Posisi Kode', 'Status', 'Funnel', 'Source', 'Jumlah Penggunaan', 'Revenue', 'Nominal Tagihan', 'Nominal Bersih'], $detail[0]);
         $this->assertCount(1 + 25, $detail);
         $twoCodes = array_values(array_filter($detail, fn (array $row) => $row[0] === '2026-09-08'));
         $this->assertEquals([
-            ['APP26', 1, 'Terdaftar', 'Aplikasi', 'Instagram', 1, 0, 200000],
-            ['RESELLER01', 2, 'Terdaftar', 'Sales', 'Reseller', 1, 200000, 200000],
+            ['APP26', 1, 'Terdaftar', 'Aplikasi', 'Instagram', 1, 0, 200000, 200000],
+            ['RESELLER01', 2, 'Terdaftar', 'Sales', 'Reseller', 1, 200000, 200000, 200000],
         ], array_map(fn (array $row) => array_slice($row, 4), $twoCodes));
         $this->assertEquals(
             collect($rekap)->sum('revenue'),
@@ -341,5 +341,39 @@ class PromoAnalysisExportTest extends TestCase
         $this->actingAs($this->manager)->getJson(self::URL.self::SEPTEMBER)
             ->assertUnprocessable()
             ->assertExactJson(['message' => 'Data terlalu besar untuk diekspor: sheet Detail Penggunaan berisi 5 baris, maksimal 3 baris. Persempit periode atau filter, lalu coba lagi.']);
+    }
+
+    public function test_export_writes_billed_and_net_nominal_columns_with_null_fallback(): void
+    {
+        Transaction::factory()->for($this->jadiasn)->create([
+            'paid_date' => '2026-09-10',
+            'paid_time' => '10:00:00',
+            'promo_code' => ['APP26'],
+            'nominal' => 204000,
+            'admin_fee' => 4000,
+            'net_nominal' => 200000,
+            'product_type' => Transaction::TYPE_FIRST,
+        ]);
+
+        Transaction::factory()->for($this->jadiasn)->create([
+            'paid_date' => '2026-09-10',
+            'paid_time' => '09:00:00',
+            'promo_code' => ['APP26'],
+            'nominal' => 150000,
+            'admin_fee' => null,
+            'net_nominal' => null,
+            'product_type' => Transaction::TYPE_FIRST,
+        ]);
+
+        $sheets = $this->sheets($this->export()->assertOk());
+        $detail = $sheets['Detail Penggunaan'];
+
+        $this->assertCount(13, $detail[0]);
+        $this->assertSame(['Revenue', 'Nominal Tagihan', 'Nominal Bersih'], array_slice($detail[0], -3));
+        $this->assertEquals([200000, 204000, 200000], array_slice($detail[1], -3));
+        $this->assertEquals([150000, 150000, 150000], array_slice($detail[2], -3));
+
+        $rekap = collect($sheets['Rekap Kode Promo'])->firstWhere(0, 'APP26');
+        $this->assertEquals(350000, $rekap[6]);
     }
 }

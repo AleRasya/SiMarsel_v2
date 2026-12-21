@@ -277,11 +277,12 @@ class TransactionAggregationService
     {
         $breakdown = [];
         foreach (MarkazTransactionStatus::cases() as $status) {
-            $breakdown[$this->statusKey($status)] = ['count' => 0, 'nominal' => 0.0];
+            $breakdown[$this->statusKey($status)] = ['count' => 0, 'nominal' => 0.0, 'net_nominal' => 0.0];
         }
 
         $claims = $purchases = $unknown = 0;
         $unknownNominal = 0.0;
+        $unknownNetNominal = 0.0;
 
         foreach ($records as $record) {
             if ($record->isClaimCoupon) {
@@ -295,12 +296,14 @@ class TransactionAggregationService
             if ($record->reportStatus === null) {
                 $unknown++;
                 $unknownNominal += $record->nominal;
+                $unknownNetNominal += $record->netNominal;
 
                 continue;
             }
 
             $breakdown[$this->statusKey($record->reportStatus)]['count']++;
             $breakdown[$this->statusKey($record->reportStatus)]['nominal'] += $record->nominal;
+            $breakdown[$this->statusKey($record->reportStatus)]['net_nominal'] += $record->netNominal;
         }
 
         $success = $breakdown['success']['count'];
@@ -313,6 +316,7 @@ class TransactionAggregationService
             'unsuccessful_purchases' => $breakdown['expired']['count'] + $breakdown['failed']['count'] + $breakdown['canceled']['count'],
             'unknown_status_count' => $unknown,
             'unknown_status_nominal' => $unknownNominal,
+            'unknown_status_net_nominal' => $unknownNetNominal,
             'conversion_percentage' => Ratio::percentage($success, $purchases),
             'is_provisional' => $unknown > 0,
             'status_breakdown' => $breakdown,

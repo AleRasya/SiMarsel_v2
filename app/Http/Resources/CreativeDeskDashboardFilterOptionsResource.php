@@ -13,7 +13,7 @@ class CreativeDeskDashboardFilterOptionsResource extends JsonResource
     public function toArray(Request $request): array
     {
         return [
-            'apps' => $this->resource['apps'],
+            'platforms' => $this->resource['platforms'],
             'types' => $this->resource['types'],
             'statuses' => $this->resource['statuses'],
             'status_label' => $this->resource['status_label'],

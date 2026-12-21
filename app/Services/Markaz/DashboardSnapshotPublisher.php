@@ -143,9 +143,8 @@ class DashboardSnapshotPublisher
             ->whereBetween('markaz_created_at', [$day->startOfDay()->toDateTimeString(), $day->endOfDay()->toDateTimeString()])
             ->orWhereDate('paid_date', $day->toDateString()));
         foreach ($query->select($fields)->cursor() as $transaction) {
-            if ($transaction->markaz_transaction_id === null || $transaction->markaz_created_at === null
-                || $transaction->nominal === null || $transaction->net_nominal === null) {
-                throw new LogicException('Snapshot source identity, dates, or amounts are unavailable.');
+            if ($transaction->markaz_transaction_id === null || $transaction->markaz_created_at === null) {
+                throw new LogicException('Snapshot source identity or dates are unavailable.');
             }
             $row = [];
             foreach ($fields as $field) {
@@ -161,9 +160,10 @@ class DashboardSnapshotPublisher
         $paid = $this->aggregations->aggregate($rows, new AggregationFilter(
             [$platformId], $day, $day, TransactionDateBasis::Paid, $day->addDay(),
         ))['metrics'];
-        $claims = array_fill_keys(array_map(fn ($status) => strtolower($status->name), MarkazTransactionStatus::cases()), ['count' => 0, 'nominal' => 0.0]);
+        $claims = array_fill_keys(array_map(fn ($status) => strtolower($status->name), MarkazTransactionStatus::cases()), ['count' => 0, 'nominal' => 0.0, 'net_nominal' => 0.0]);
         $unknownClaims = 0;
         $unknownClaimNominal = 0.0;
+        $unknownClaimNetNominal = 0.0;
         foreach ($this->aggregations->buyerRows($rows) as $record) {
             if (! $record->isClaimCoupon || $record->createdDate() !== $day->toDateString()) {
                 continue;
@@ -171,21 +171,25 @@ class DashboardSnapshotPublisher
             if ($record->reportStatus === null) {
                 $unknownClaims++;
                 $unknownClaimNominal += $record->nominal;
+                $unknownClaimNetNominal += $record->netNominal;
             } else {
                 $key = strtolower($record->reportStatus->name);
                 $claims[$key]['count']++;
                 $claims[$key]['nominal'] += $record->nominal;
+                $claims[$key]['net_nominal'] += $record->netNominal;
             }
         }
         $status = $created['status_breakdown'];
         foreach ($claims as $key => $values) {
             $status[$key]['count'] += $values['count'];
             $status[$key]['nominal'] += $values['nominal'];
+            $status[$key]['net_nominal'] += $values['net_nominal'];
         }
 
         return [...$created, ...$paid, 'purchase_status_breakdown' => $created['status_breakdown'],
             'claim_status_breakdown' => $claims, 'status_breakdown' => $status,
             'unknown_claim_count' => $unknownClaims, 'unknown_total_status_count' => $created['unknown_status_count'] + $unknownClaims,
-            'unknown_total_status_nominal' => $created['unknown_status_nominal'] + $unknownClaimNominal];
+            'unknown_total_status_nominal' => $created['unknown_status_nominal'] + $unknownClaimNominal,
+            'unknown_total_status_net_nominal' => $created['unknown_status_net_nominal'] + $unknownClaimNetNominal];
     }
 }

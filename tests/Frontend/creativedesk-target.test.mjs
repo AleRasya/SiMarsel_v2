@@ -51,7 +51,7 @@ const calendar = (values = {}) => ({
 });
 
 const response = {
-    filter: { mode: 'current_month', date_from: '2026-12-01', date_to: '2026-12-31', apps: [], types: [] },
+    filter: { mode: 'current_month', date_from: '2026-12-01', date_to: '2026-12-31', platform_ids: [], types: [] },
     calendar: calendar(),
     individual: [
         {
@@ -170,14 +170,14 @@ test('load fetches GET /api/creative-desk/dashboard/kpi with SAV-16 params and m
     reply = async () => ({ ok: true, status: 200, json: async () => ({ data: response }) });
 
     const panel = createTargetPanel();
-    const filter = { dateFrom: '2026-12-01', dateTo: '2026-12-31', apps: ['app:1'], types: ['Video'] };
+    const filter = { dateFrom: '2026-12-01', dateTo: '2026-12-31', platformIds: [1], types: ['Video'] };
 
     const pending = panel.load(filter);
     assert.equal(panel.state, 'loading');
     await pending;
 
     assert.equal(calls.length, 1);
-    assert.equal(decode(calls[0].url), '/api/creative-desk/dashboard/kpi?date_from=2026-12-01&date_to=2026-12-31&apps[]=app:1&types[]=Video');
+    assert.equal(decode(calls[0].url), '/api/creative-desk/dashboard/kpi?date_from=2026-12-01&date_to=2026-12-31&platform_ids[]=1&types[]=Video');
     assert.equal(panel.state, 'ready');
     assert.equal(panel.calendar.realization, 48);
     assert.equal(panel.individual.length, 2);
@@ -245,16 +245,16 @@ test('API errors (422, network) and malformed payloads enter error state without
     reply = async () => ({
         ok: false,
         status: 422,
-        json: async () => ({ message: 'Apps tidak ditemukan.', errors: { 'apps.0': ['Apps tidak ditemukan.'] } }),
+        json: async () => ({ message: 'Apps tidak ditemukan.', errors: { 'platform_ids.0': ['Apps tidak ditemukan.'] } }),
     });
-    await panel.load({ apps: ['app:999'] });
+    await panel.load({ platformIds: [999] });
     assert.equal(panel.state, 'error');
     assert.equal(panel.calendar, null);
     assert.equal(panel.individual.length, 0);
     assert.equal(panel.error.kind, 'validation');
     assert.equal(targetBus.dispatched.length, 1);
     assert.equal(targetBus.dispatched[0].type, FILTER_ERROR_EVENT);
-    assert.deepEqual(plain(targetBus.dispatched[0].detail.fields), { 'apps.0': 'Apps tidak ditemukan.' });
+    assert.deepEqual(plain(targetBus.dispatched[0].detail.fields), { 'platform_ids.0': 'Apps tidak ditemukan.' });
 
     reply = async () => {
         throw new TypeError('Failed to fetch');

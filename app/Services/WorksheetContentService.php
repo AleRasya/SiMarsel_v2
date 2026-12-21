@@ -21,7 +21,7 @@ class WorksheetContentService
      */
     private const UPDATABLE_FIELDS = [
         'title',
-        'app',
+        'platform_id',
         'type_no',
         'created_date',
         'production_start_date',
@@ -254,15 +254,18 @@ class WorksheetContentService
             $this->applyCreatedDatePeriod($query, $filter);
         }
 
-        return $query
+        $query
             ->when($assigneeId !== null, fn (Builder $q) => $q->where(fn (Builder $mine) => $mine
                 ->where('contents.marketing_user_id', $assigneeId)
                 ->orWhere('contents.pic_account_id', $assigneeId)))
             ->when($search !== null, fn (Builder $q) => $q->whereRaw(
                 "contents.title LIKE ? ESCAPE '!'",
                 ['%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $search).'%'],
-            ))
-            ->when($filter->apps !== [], fn (Builder $q) => $q->whereIn('contents.app', $filter->apps))
+            ));
+
+        $this->dashboardRepository->applyContentPlatformFilter($query->getQuery(), $filter);
+
+        return $query
             ->when($filter->types !== [], fn (Builder $q) => $q->whereIn('contents.type', $filter->types))
             ->when($filter->statuses !== [], fn (Builder $q) => $q->whereIn('contents.production_status', $filter->statuses))
             ->when($filter->picIds !== [] && $picMetric !== 'assigned', fn (Builder $q) => $q->whereIn('contents.pic_account_id', $filter->picIds))
@@ -349,7 +352,7 @@ class WorksheetContentService
     public function show(Content $content): Content
     {
         $content->load([
-            'appOption',
+            'platform',
             'talentStatusOption',
             'talentNameOption',
             'productionStatusOption',
@@ -400,7 +403,7 @@ class WorksheetContentService
 
         $attributes = [
             'title' => trim((string) $data['title']),
-            'app' => (string) $data['app'],
+            'platform_id' => (int) $data['platform_id'],
             'type' => $type,
             'type_no' => $data['type_no'] ?? ((int) Content::query()->where('type', $type)->max('type_no') + 1),
             'created_date' => $data['created_date']
@@ -533,7 +536,7 @@ class WorksheetContentService
         $values = [];
         $columns = [
             'title' => $content->title,
-            'app' => $content->app,
+            'platform_id' => $content->platform_id === null ? null : (string) $content->platform_id,
             'priority' => $content->priority,
             'notes' => $content->notes,
             'type_no' => (string) $content->type_no,

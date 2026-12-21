@@ -21,6 +21,7 @@ use App\Support\TransactionAggregation\TransactionRecord;
  * Status Transaksi (created group, markaz_created_at): every checkout of a buyer row, coupon claims included, in
  * the bar of its report status (effective_status, otherwise source_status). Each bar keeps purchases and claims
  * apart, and checkouts without a status are reported under the chart. Shares divide by every checkout of the group.
+ * The bar value is Nominal Bersih (net_nominal, nominal for older rows), labelled so; Nominal Tagihan stays in the payload.
  *
  * Perdana vs Perpanjangan: Transaksi Berhasil and Omzet (net_nominal) use the paid group (last valid paid date of a
  * Success); Konversi divides Success purchases by every purchase attempt of the created group, unknown statuses
@@ -40,7 +41,7 @@ class TransactionCompositionService
         self::METRIC_REVENUE => 'Omzet',
     ];
 
-    public const NOMINAL_LABEL = 'Total Nominal Tagihan';
+    public const NOMINAL_LABEL = 'Nilai Pesanan (Nominal Bersih)';
 
     public const PROVISIONAL_LABEL = 'Sementara';
 
@@ -187,13 +188,14 @@ class TransactionCompositionService
         $counts = [];
 
         foreach ([...array_map($this->statusKey(...), self::STATUS_ORDER), self::UNKNOWN_STATUS] as $key) {
-            $counts[$key] = ['purchase_count' => 0, 'claim_count' => 0, 'nominal' => 0.0];
+            $counts[$key] = ['purchase_count' => 0, 'claim_count' => 0, 'nominal' => 0.0, 'net_nominal' => 0.0];
         }
 
         foreach ($records as $record) {
             $key = $record->reportStatus === null ? self::UNKNOWN_STATUS : $this->statusKey($record->reportStatus);
             $counts[$key][$record->isClaimCoupon ? 'claim_count' : 'purchase_count']++;
             $counts[$key]['nominal'] += $record->nominal;
+            $counts[$key]['net_nominal'] += $record->netNominal;
         }
 
         $counts['unsuccessful'] = array_reduce(
@@ -202,8 +204,9 @@ class TransactionCompositionService
                 'purchase_count' => $carry['purchase_count'] + $counts[$key]['purchase_count'],
                 'claim_count' => $carry['claim_count'] + $counts[$key]['claim_count'],
                 'nominal' => $carry['nominal'] + $counts[$key]['nominal'],
+                'net_nominal' => $carry['net_nominal'] + $counts[$key]['net_nominal'],
             ],
-            ['purchase_count' => 0, 'claim_count' => 0, 'nominal' => 0.0],
+            ['purchase_count' => 0, 'claim_count' => 0, 'nominal' => 0.0, 'net_nominal' => 0.0],
         );
 
         $total = count($records);
@@ -218,6 +221,7 @@ class TransactionCompositionService
                 'claim_count' => $count['claim_count'],
                 'share_percentage' => Ratio::percentage($count['purchase_count'] + $count['claim_count'], $total),
                 'nominal' => round($count['nominal'], 2),
+                'net_nominal' => round($count['net_nominal'], 2),
             ], $counts),
         ];
     }
@@ -419,7 +423,7 @@ class TransactionCompositionService
      */
     private function emptyStatusValues(): array
     {
-        return ['count' => null, 'purchase_count' => null, 'claim_count' => null, 'share_percentage' => null, 'nominal' => null];
+        return ['count' => null, 'purchase_count' => null, 'claim_count' => null, 'share_percentage' => null, 'nominal' => null, 'net_nominal' => null];
     }
 
     private function pointChange(?float $active, ?float $comparison): ?float
