@@ -6,8 +6,10 @@ use App\Models\Account;
 use App\Models\ContentEvent;
 use App\Models\Division;
 use App\Models\Option;
+use App\Models\Platform;
 use App\Models\Role;
 use Database\Seeders\CreativeDeskOptionSeeder;
+use Database\Seeders\PlatformSeeder;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -30,7 +32,7 @@ class ContentChangeHistoryTest extends TestCase
     {
         parent::setUp();
 
-        $this->seed([RoleSeeder::class, CreativeDeskOptionSeeder::class]);
+        $this->seed([RoleSeeder::class, CreativeDeskOptionSeeder::class, PlatformSeeder::class]);
 
         $marketingDivision = Division::create(['code_division' => 'MKT', 'name' => 'Marketing']);
         $this->creativeDivision = Division::create(['code_division' => 'CRT', 'name' => 'Creative']);
@@ -96,16 +98,57 @@ class ContentChangeHistoryTest extends TestCase
     {
         $id = $this->createContent();
         $label = fn (string $option): string => Option::findOrFail($option)->label;
+        $jadisekdinId = $this->platformId('jadisekdin');
 
         $this->patchJson("/api/creative-desk/contents/{$id}/talent", ['talent_name' => 'talentName:1'])->assertOk();
         $this->patchJson("/api/creative-desk/contents/{$id}/talent-status", ['talent_status' => 'talent:1'])->assertOk();
-        $data = $this->patchJson("/api/creative-desk/contents/{$id}", ['app' => 'app:2', 'priority' => 'priority:3'])->assertOk()->json('data');
+        $data = $this->patchJson("/api/creative-desk/contents/{$id}", ['platform_id' => $jadisekdinId, 'priority' => 'priority:3'])->assertOk()->json('data');
         $history = collect($data['change_history'])->keyBy('field');
 
         $this->assertSame($label('talentName:1'), $history['talent_name']['to_value']);
         $this->assertSame($label('talent:1'), $history['talent_status']['to_value']);
-        $this->assertSame([$label('app:1'), $label('app:2')], [$history['app']['from_value'], $history['app']['to_value']]);
+        $this->assertSame('Apps', $history['platform_id']['field_label']);
+        $this->assertSame(['JADIASN', 'JADISEKDIN'], [$history['platform_id']['from_value'], $history['platform_id']['to_value']]);
         $this->assertSame($label('priority:3'), $history['priority']['to_value']);
+    }
+
+    public function test_apps_change_history_uses_platform_names_and_preserves_legacy_app_events(): void
+    {
+        $id = $this->createContent();
+        $jadisekdin = Platform::where('slug', 'jadisekdin')->firstOrFail();
+
+        $this->patchJson("/api/creative-desk/contents/{$id}", ['platform_id' => $jadisekdin->id])->assertOk();
+        $eventCountAfterChange = ContentEvent::where('content_id', $id)->where('field', 'platform_id')->count();
+        $this->assertSame(1, $eventCountAfterChange);
+
+        // Resaving the same platform_id adds no duplicate history row.
+        $this->patchJson("/api/creative-desk/contents/{$id}", ['platform_id' => $jadisekdin->id])->assertOk();
+        $this->assertSame(1, ContentEvent::where('content_id', $id)->where('field', 'platform_id')->count());
+
+        // Renaming the platform reflects the current Master Platform name in History.
+        $jadisekdin->update(['name' => 'JadiSekdin Baru']);
+
+        // Legacy History row with field = 'app' remains readable with option labels alongside new platform_id rows.
+        ContentEvent::create([
+            'content_id' => $id,
+            'user_id' => $this->admin->id,
+            'field' => 'app',
+            'from_value' => 'app:1',
+            'to_value' => 'app:2',
+            'at' => now()->subMinute(),
+        ]);
+
+        $history = collect($this->getJson("/api/creative-desk/contents/{$id}")->assertOk()->json('data.change_history'));
+        $platformEvent = $history->firstWhere('field', 'platform_id');
+        $legacyAppEvent = $history->firstWhere('field', 'app');
+
+        $this->assertNotNull($platformEvent);
+        $this->assertSame('Apps', $platformEvent['field_label']);
+        $this->assertSame(['JADIASN', 'JadiSekdin Baru'], [$platformEvent['from_value'], $platformEvent['to_value']]);
+
+        $this->assertNotNull($legacyAppEvent);
+        $this->assertSame('Apps', $legacyAppEvent['field_label']);
+        $this->assertSame(['JadiASN', 'JadiSEKDIN'], [$legacyAppEvent['from_value'], $legacyAppEvent['to_value']]);
     }
 
     public function test_renaming_or_reordering_a_stage_records_only_that_change(): void
@@ -144,12 +187,17 @@ class ContentChangeHistoryTest extends TestCase
     {
         return (int) $this->actingAs($this->admin)->postJson('/api/creative-desk/contents', [
             'title' => 'Judul awal',
-            'app' => 'app:1',
+            'platform_id' => $this->platformId('jadiasn'),
             'type' => 'Video',
             'pic_division_id' => $this->creativeDivision->id,
             'pic_account_id' => $this->creative->id,
             'marketing_user_id' => $this->marketing->id,
         ])->assertCreated()->json('data.id');
+    }
+
+    private function platformId(string $slug): int
+    {
+        return (int) Platform::where('slug', $slug)->value('id');
     }
 
     private function account(string $name, Division $division, string $role = Role::EMPLOYEE): Account

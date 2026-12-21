@@ -346,7 +346,7 @@ export function describeCreateKontenError(error, fallback = 'Terjadi kesalahan s
         if (rawFields.marketing_user_id) {
             fields.marketing_user_id = rawFields.marketing_user_id;
         }
-        for (const key of ['talent_name', 'talent_status', 'link', 'production_status', 'published_date', 'title', 'app', 'priority', 'notes', 'type', 'type_no']) {
+        for (const key of ['talent_name', 'talent_status', 'link', 'production_status', 'published_date', 'title', 'platform_id', 'priority', 'notes', 'type', 'type_no']) {
             if (rawFields[key]) {
                 fields[key] = rawFields[key];
             }
@@ -359,7 +359,7 @@ export function describeCreateKontenError(error, fallback = 'Terjadi kesalahan s
         const message =
             rawFields.content ||
             fields.title ||
-            fields.app ||
+            fields.platform_id ||
             fields.type ||
             fields.type_no ||
             fields.priority ||
@@ -410,7 +410,14 @@ export function mapWorksheetContent(item, referenceDate = getTodayWibDate()) {
         code: `#${prefix}-${String(item.type_no ?? item.id).padStart(3, '0')}`,
         type: item.type,
         type_no: item.type_no ?? null,
-        app: item.app,
+        platform_id: toNullableNumber(item.platform_id),
+        platform: item.platform
+            ? {
+                  id: Number(item.platform.id),
+                  slug: item.platform.slug ?? null,
+                  name: item.platform.name ?? '',
+              }
+            : null,
         title: item.title,
         priority: item.priority,
         created_date: item.created_date ?? null,
@@ -466,7 +473,7 @@ export function buildWorksheetQuery({ filters = {}, period = {}, link = {}, scop
             }
         }
     };
-    append('apps', filters.app);
+    append('platform_ids', filters.app);
     append('types', filters.type);
     append('statuses', filters.productionStatus);
     append('pic_ids', filters.editorId);
@@ -528,10 +535,22 @@ export async function updateWorksheetContent(contentId, payload) {
     return response?.data ?? null;
 }
 
-/** Master options for the Worksheet filters (Apps, Status Produksi, Divisi, PIC, Talent) from the shared Dashboard filter endpoint. */
+/** Master options for the Worksheet filters (Status Produksi, Divisi, PIC, Talent) from the shared Dashboard filter endpoint. */
 export async function fetchWorksheetFilterOptions() {
     const response = await http('/api/creative-desk/dashboard/filters');
     return response?.data ?? response ?? {};
+}
+
+/** All Master Platforms for Create Konten Apps dropdown and Worksheet platform filter. */
+export async function fetchPlatforms() {
+    const response = await http('/api/platforms');
+    const items = Array.isArray(response?.data) ? response.data : [];
+    return items.map((platform) => ({
+        id: Number(platform.id),
+        slug: platform.slug ?? null,
+        name: platform.name ?? '',
+        label: platform.name ?? '',
+    }));
 }
 
 // Presentation only: the badge color of a Status Produksi follows its backend semantic (the status values themselves are not remapped).
@@ -547,14 +566,12 @@ function statusUiSemantic(semantic, index) {
 
 /** Turn the /dashboard/filters response into the option lists the Worksheet uses. Archived options only keep their label. */
 export function mapWorksheetFilterOptions(data = {}) {
-    const apps = Array.isArray(data.apps) ? data.apps : [];
     const statuses = (Array.isArray(data.statuses) ? data.statuses : []).slice().sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0));
     const labelsOf = (list) => Object.fromEntries(list.map((item) => [item.id, item.label]));
     const activeStatuses = statuses.filter((st) => !st.archived);
     const activeOptions = (list) => (Array.isArray(list) ? list : []).filter((item) => !item.archived).map(({ id, label }) => ({ id, label }));
 
     return {
-        apps: apps.filter((app) => !app.archived).map(({ id, label }) => ({ id, label })),
         productionStatuses: activeStatuses.map((st, index) => ({
             id: st.id,
             label: st.label,
@@ -567,6 +584,6 @@ export function mapWorksheetFilterOptions(data = {}) {
         talentStatuses: activeOptions(data.talent_statuses),
         divisions: (Array.isArray(data.divisions) ? data.divisions : []).map(({ id, name }) => ({ id, name })),
         editors: (Array.isArray(data.pics) ? data.pics : []).map(normalizeEditorAccount).filter(Boolean),
-        labels: { apps: labelsOf(apps), productionStatuses: labelsOf(statuses) },
+        labels: { productionStatuses: labelsOf(statuses) },
     };
 }

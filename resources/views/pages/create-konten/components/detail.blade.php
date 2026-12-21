@@ -44,7 +44,7 @@
                         <span x-text="selectedContent.type"></span>
                     </span>
                     <span class="text-tile-sub" aria-hidden="true">·</span>
-                    <span class="text-tile-sub" x-text="optionLabel('apps', selectedContent.app)"></span>
+                    <span class="text-tile-sub" x-text="contentAppLabel(selectedContent)"></span>
                     <span class="text-tile-sub" aria-hidden="true">·</span>
                     <span class="inline-flex items-center gap-1.5 font-medium">
                         <span class="inline-flex items-center gap-0.5">
@@ -689,7 +689,7 @@
                 <dl class="mt-4 space-y-2.5 border-y py-3.5 text-xs" :class="darkMode ? 'border-tile-line' : 'border-tile-line'">
                     <div class="flex items-center justify-between gap-2">
                         <dt :class="darkMode ? 'text-[#94A3B8]' : 'text-[#64748B]'">Apps</dt>
-                        <dd class="font-medium" x-text="optionLabel('apps', selectedContent.app)"></dd>
+                        <dd class="font-medium" x-text="contentAppLabel(selectedContent)"></dd>
                     </div>
                     <div class="flex items-center justify-between gap-2">
                         <dt :class="darkMode ? 'text-[#94A3B8]' : 'text-[#64748B]'">Prioritas</dt>

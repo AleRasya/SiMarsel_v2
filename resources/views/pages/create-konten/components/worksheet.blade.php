@@ -698,7 +698,7 @@
                                         <span class="font-semibold" x-text="item.title"></span>
                                     </div>
                                     <div class="mt-0.5 flex items-center gap-1.5 text-[11px]" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">
-                                        <span x-text="optionLabel('apps', item.app)"></span>
+                                        <span x-text="contentAppLabel(item)"></span>
                                         <span>·</span>
                                         <span x-text="item.type"></span>
                                         <template x-if="item.priority === 'priority:3'">
@@ -956,7 +956,7 @@
                     :class="darkMode ? 'border-tile-line bg-[#151B22]' : 'border-tile-line bg-white'"
                 >
                     <div class="flex items-center justify-between gap-2 text-[11px]">
-                        <span class="font-semibold" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'" x-text="`${item.code} · ${optionLabel('apps', item.app)} · ${item.type}`"></span>
+                        <span class="font-semibold" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'" x-text="`${item.code} · ${contentAppLabel(item)} · ${item.type}`"></span>
                         <div
                             class="relative"
                             @click.stop

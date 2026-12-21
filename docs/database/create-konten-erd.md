@@ -15,7 +15,7 @@ Modul Create Konten dibangun dari awal (greenfield) dengan pusat data langsung d
 1. **Langsung memakai tabel `accounts` SiMarsel:** seluruh referensi aktor (`marketing_user_id`, `pic_account_id`, `published_by`, `events.user_id`, `kpis.user_id`, `user_apps.user_id`, `footage.uploaded_by`) langsung mengacu pada `accounts.id` (`bigint unsigned`) dengan `ON DELETE RESTRICT`.
 2. **Tanpa tabel mapping akun terpisah:** tidak diperlukan karena modul dibangun dari awal tanpa backfill data akun eksternal.
 3. **Tanpa duplikasi autentikasi atau sesi:** login, session, role, dan divisi memakai tabel `accounts`, `roles`, `divisions`, dan `sessions` eksisting SiMarsel V2.
-4. **Master Apps tetap di `options` (`key = 'app'`):** terpisah dari `platforms` SiMarsel agar tidak mencampur platform transaksi Markaz dengan daftar Apps produksi konten.
+4. **Apps pada `contents` terintegrasi ke Master Platform (`platforms.id`):** kolom `contents.platform_id` (`bigint unsigned NOT NULL`, FK -> `platforms.id` `RESTRICT`) menggantikan `contents.app` (`2026_12_21_000001_migrate_contents_app_to_platform_id.php`) sesuai ERD Create Konten v1.1. Target Dashboard (`calendar_plans`, `calendar_plan_divisions`, `kpis`) dan filter dimensi Dashboard tetap memakai `options` (`key = 'app'`) yang dipetakan ke `platforms` saat query ke `contents`.
 5. **Timezone diseragamkan ke `Asia/Jakarta` (`APP_TIMEZONE`):** semua kolom tanggal (`date`) memakai format `YYYY-MM-DD` dan kolom waktu (`datetime`/`timestamp`) memakai standar waktu SiMarsel.
 
 ## 2. Desain ERD To-Be & Resolusi Gap PR #151 (SAV-53)
@@ -50,7 +50,7 @@ Modul Create Konten dibangun dari awal (greenfield) dengan pusat data langsung d
 #### `contents`
 - `id` `bigint unsigned` PK auto_increment
 - `title` `text` NOT NULL
-- `app` `varchar(64)` NOT NULL, FK -> `options(id)` `RESTRICT`
+- `platform_id` `bigint unsigned` NOT NULL, FK -> `platforms(id)` `RESTRICT` (menggantikan `app` melalui migrasi integrasi Master Platform)
 - `type` `varchar(20)` NOT NULL (`Video`, `Carousel`, `Singlepost`)
 - `type_no` `int unsigned` NULL
 - `created_date` `date` NOT NULL
@@ -72,7 +72,7 @@ Modul Create Konten dibangun dari awal (greenfield) dengan pusat data langsung d
 - `revision` `int unsigned` NOT NULL default `1`
 - `created_at`, `updated_at` `timestamp` NULL
 - Unique: `(type, type_no)` (`contents_type_no_unique`)
-- Index: `upload_date`, `created_date`, `(app, type, archived)`, `(pic_account_id, archived)`, `(pic_division_id, archived)`, `(production_status, archived)`
+- Index: `upload_date`, `created_date`, `(platform_id, type, archived)` (`contents_platform_type_archived_index`), `(pic_account_id, archived)`, `(pic_division_id, archived)`, `(production_status, archived)`
 
 #### `events`
 - `id` `bigint unsigned` PK auto_increment
@@ -86,71 +86,71 @@ Modul Create Konten dibangun dari awal (greenfield) dengan pusat data langsung d
 - Index: `(content_id, at)` (`events_content_at_index`), `(content_id, field)` (`events_content_field_index`)
 
 #### `calendar_plans`
-- `app` `varchar(64)` NOT NULL (relasi logis ke `options(id)` `key='app'`, tanpa FK)
+- `platform_id` `bigint unsigned` NOT NULL, FK -> `platforms(id)` `RESTRICT` (menggantikan `app` melalui migrasi integrasi Master Platform `2026_12_21_000002`)
 - `type` `varchar(20)` NOT NULL
 - `date` `date` NOT NULL
 - `amount` `int unsigned` NULL
 - `color` `varchar(30)` NULL
 - `created_at`, `updated_at` `timestamp` NULL
-- PK: `(app, type, date)`
+- PK: `(platform_id, type, date)`
 - Index: `date` (`calendar_plans_date_index`)
 
 #### `calendar_plan_divisions`
 - `id` `bigint unsigned` PK auto_increment
-- `app` `varchar(64)` NOT NULL (relasi logis ke `options(id)` `key='app'`, tanpa FK)
+- `platform_id` `bigint unsigned` NOT NULL, FK -> `platforms(id)` `RESTRICT`
 - `type` `varchar(20)` NOT NULL
 - `date` `date` NOT NULL
 - `division_id` `bigint unsigned` NOT NULL, FK -> `divisions(id)` `RESTRICT`
 - `amount` `int unsigned` NOT NULL
 - `created_at`, `updated_at` `timestamp` NULL
-- Unique: `(app, type, date, division_id)` (`calendar_plan_divisions_slot_division_unique`)
+- Unique: `(platform_id, type, date, division_id)` (`calendar_plan_divisions_slot_division_unique`)
 - Index: `(date, division_id)` (`calendar_plan_divisions_date_division_index`)
-- Model: `App\Models\CalendarPlanDivision` (`division()` -> `BelongsTo` `Division`)
+- Model: `App\Models\CalendarPlanDivision` (`platform()` -> `BelongsTo` `Platform`, `division()` -> `BelongsTo` `Division`)
 
 #### `kpis`
 - `id` `bigint unsigned` PK auto_increment
 - `user_id` `bigint unsigned` NOT NULL, FK -> `accounts(id)` **`RESTRICT`**
 - `kpi_type` `varchar(20)` NOT NULL (`marketing` | `creative`), disimpan saat target dibuat agar perhitungan realisasi historis tidak berubah saat staff berpindah divisi
-- `app` `varchar(64)` NOT NULL (relasi logis ke `options(id)` `key='app'`, tanpa FK)
+- `platform_id` `bigint unsigned` NOT NULL, FK -> `platforms(id)` `RESTRICT`
 - `type` `varchar(20)` NOT NULL
 - `work_date` `date` NOT NULL (tanggal slot target, satu-satunya acuan periode target individu)
 - `upload_date` `date` NOT NULL (diisi sama dengan `work_date` oleh `PUT /api/creative-desk/targets/individual`; bukan acuan periode terpisah)
 - `amount` `int unsigned` NOT NULL
 - `created_at`, `updated_at` `timestamp` NULL
-- Unique: `(user_id, kpi_type, app, type, work_date)` (`kpis_user_kpi_type_app_type_work_date_unique`)
-- Index: `(app, type, work_date)`, `upload_date`
+- Unique: `(user_id, kpi_type, platform_id, type, work_date)` (`kpis_user_kpi_type_platform_type_work_date_unique`)
+- Index: `(platform_id, type, work_date)` (`kpis_platform_type_work_date_index`), `upload_date`
 - Aturan agregasi Dashboard (`SAV-15`): `kpis` dan `calendar_plans` memiliki grain berbeda; jangan langsung di-join untuk menjumlahkan target agar tidak terjadi double-counting.
 
 #### `user_apps`
 - `user_id` `bigint unsigned` NOT NULL, FK -> `accounts(id)` `RESTRICT`
-- `app` `varchar(64)` NOT NULL, FK -> `options(id)` `RESTRICT`
-- PK: `(user_id, app)`; Index: `app`
+- `platform_id` `bigint unsigned` NOT NULL, FK -> `platforms(id)` `RESTRICT`
+- PK: `(user_id, platform_id)`; Index: `platform_id` (`user_apps_platform_id_index`)
 
 #### `footage`
 - `id` `bigint unsigned` PK auto_increment
 - `content_id` `bigint unsigned` NULL, FK -> `contents(id)` `SET NULL`
-- `app` `varchar(64)` NOT NULL, FK -> `options(id)` `RESTRICT`
+- `platform_id` `bigint unsigned` NOT NULL, FK -> `platforms(id)` `RESTRICT`
 - `type` `varchar(20)` NOT NULL
 - `kind` `varchar(10)` NOT NULL (`file` | `link`)
 - `title` `text` NOT NULL
 - `url` `text` NULL, `file_path` `varchar(500)` NULL, `mime` `varchar(100)` NULL, `size` `bigint unsigned` NULL
 - `uploaded_by` `bigint unsigned` NULL, FK -> `accounts(id)` `RESTRICT`
 - `created_at`, `updated_at` `timestamp` NULL
-- Index: `(app, type)`, `content_id`
+- Index: `(platform_id, type)` (`footage_scope_index`), `content_id`
 
 #### `drive_folders`
-- `app` `varchar(64)` NOT NULL, FK -> `options(id)` `RESTRICT`
+- `platform_id` `bigint unsigned` NOT NULL, FK -> `platforms(id)` `RESTRICT`
 - `type` `varchar(20)` NOT NULL
 - `url` `text` NOT NULL
 - `created_at`, `updated_at` `timestamp` NULL
-- PK: `(app, type)`
+- PK: `(platform_id, type)`
 
 ## 3. Checklist Review Teknis & Migration Readiness (SAV-54)
 
 - [x] Seluruh PK dan FK akun memakai `bigint unsigned` selaras dengan `accounts.id` (`$table->id()`).
 - [x] Tidak ada `ON DELETE CASCADE` pada `events.content_id`, `events.user_id`, `kpis.user_id`, maupun kolom akun di `contents`.
-- [x] Grain unik `kpis(user_id, kpi_type, app, type, work_date)`, `calendar_plans(app, type, date)`, dan `contents(type, type_no)` terjaga.
-- [x] Master Apps terisolasi pada `options(key = 'app')`, tidak tercampur dengan `platforms.id`.
+- [x] Grain unik `kpis(user_id, kpi_type, platform_id, type, work_date)`, `calendar_plans(platform_id, type, date)`, `calendar_plan_divisions(platform_id, type, date, division_id)`, dan `contents(type, type_no)` terjaga.
+- [x] Seluruh referensi Apps pada CreativeDesk (`contents`, `calendar_plans`, `calendar_plan_divisions`, `kpis`, `user_apps`, `footage`, `drive_folders`) terintegrasi langsung ke `platforms.id` (Master Platform SiMarsel).
 - [x] Tidak mengubah tabel eksisting SiMarsel (`accounts`, `roles`, `divisions`, `tasks`, `transactions`, `promo_codes`, `calendar_events`).
 - [x] Urutan migration aman terhadap dependensi FK:
   1. `options`
@@ -174,7 +174,7 @@ Modul Create Konten dibangun dari awal (greenfield) dengan pusat data langsung d
 | `SAV-11` / `SAV-51` (Worksheet & 3 tipe konten) | `contents` (`type`, `type_no`, `sheet`, `options` FK), `CreativeDeskOptionSeeder` | Terverifikasi desain |
 | `SAV-12` / `SAV-39` (PIC Produksi, divisi, Talent, 1 Link Hasil, Status Produksi) | `contents.pic_account_id` -> `accounts.id` (+ `divisions`), `contents.talent_name` -> `options(key='talentName')`, `contents.link`, `contents.production_status` | Terverifikasi desain |
 | `SAV-13` / `SAV-42` / `SAV-43` (Deadline reason & History integrity) | `contents.upload_date` nullable, `events.reason` nullable, `events.content_id` `ON DELETE RESTRICT`, `events.user_id` `RESTRICT`, `contents.archived` | Terverifikasi desain |
-| `SAV-14` / `SAV-45` (Filter konsisten Dashboard-Worksheet) | Index `contents(app, type, archived)`, `(pic_account_id, archived)`, `(production_status, archived)`, `upload_date`, `created_date` | Terverifikasi desain |
+| `SAV-14` / `SAV-45` (Filter konsisten Dashboard-Worksheet) | Index `contents(platform_id, type, archived)`, `(pic_account_id, archived)`, `(production_status, archived)`, `upload_date`, `created_date` | Terverifikasi desain |
 | `SAV-3` / `SAV-15` PR #151 (`GAP-01`..`GAP-07`) | Seluruh 5 tabel Dashboard (`options`, `contents`, `kpis`, `calendar_plans`, `events`), `pic_account_id`, `events.reason`, `RESTRICT` FK, `Asia/Jakarta` datetime | Selaras 100% dengan `CreativeDeskDashboardDataValidator` |
 
 ## 5. Penyelarasan Model Eloquent, Relasi & Query Worksheet (`SAV-10` / `SAV-36`)
@@ -186,13 +186,13 @@ Fondasi model Eloquent untuk modul Create Konten diimplementasikan pada tiga tab
 | Model | Tabel | Konfigurasi Khusus | Relasi (Kolom -> Tujuan) | Scope Dasar |
 |---|---|---|---|---|
 | `App\Models\Option` | `options` | PK string non-incrementing (`id`), cast `sort` (`integer`), `archived` (`boolean`) | - | `forKey(string $key)`, `active()`, `archived(bool $archived = true)` |
-| `App\Models\Content` | `contents` | Cast `created_date`, `upload_date`, `production_start_date`, `published_date` (`date:Y-m-d`); `sheet` (`array`, JSON); `script_ready_at`, `talent_done_at`, `production_done_at`, `link_at` (`datetime`); `archived` (`boolean`); `type_no`, `revision` (`integer`) | `appOption` (`app` -> `Option`), `talentStatusOption` (`talent_status` -> `Option`), `talentNameOption` (`talent_name` -> `Option`), `productionStatusOption` (`production_status` -> `Option`), `marketingUser` (`marketing_user_id` -> `Account`), `pic` (`pic_account_id` -> `Account`), `picDivision` (`pic_division_id` -> `Division`), `publisher` (`published_by` -> `Account`), `events` (`hasMany` `ContentEvent`, urutan terbaru `at DESC, id DESC`) | `active()`, `archived(bool $archived = true)`, `withWorksheetRelations()`, `forWorksheet()` |
+| `App\Models\Content` | `contents` | Cast `created_date`, `upload_date`, `production_start_date`, `published_date` (`date:Y-m-d`); `sheet` (`array`, JSON); `script_ready_at`, `talent_done_at`, `production_done_at`, `link_at` (`datetime`); `archived` (`boolean`); `platform_id`, `type_no`, `revision` (`integer`) | `platform` (`platform_id` -> `Platform`), `talentStatusOption` (`talent_status` -> `Option`), `talentNameOption` (`talent_name` -> `Option`), `productionStatusOption` (`production_status` -> `Option`), `marketingUser` (`marketing_user_id` -> `Account`), `pic` (`pic_account_id` -> `Account`), `picDivision` (`pic_division_id` -> `Division`), `publisher` (`published_by` -> `Account`), `events` (`hasMany` `ContentEvent`, urutan terbaru `at DESC, id DESC`) | `active()`, `archived(bool $archived = true)`, `withWorksheetRelations()`, `forWorksheet()` |
 | `App\Models\ContentEvent` | `events` | `$table = 'events'`, `$timestamps = false` (tabel hanya punya kolom `at`), cast `at` (`datetime`) | `content` (`content_id` -> `Content`), `actor` (`user_id` -> `Account`) | - |
 
 ### 5.2 Asumsi Terkonfirmasi & Catatan Desain
 
 1. **Penamaan `ContentEvent`:** dipilih untuk menghindari bentrok dengan facade `Illuminate\Support\Facades\Event` dan membedakan dari `App\Models\CalendarEvent` (fitur jadwal terpisah).
-2. **Penamaan relasi `Option` (`*Option`) dan `publisher`:** menghindari konflik nama atribut dan mencegah `toArray()` menimpa nilai kolom FK mentah (`app`, `talent_status`, `talent_name`, `production_status`, `published_by`).
+2. **Penamaan relasi `Option` (`*Option`), `platform`, dan `publisher`:** menghindari konflik nama atribut dan mencegah `toArray()` menimpa nilai kolom FK mentah (`platform_id`, `talent_status`, `talent_name`, `production_status`, `published_by`).
 3. **Referensi akun terverifikasi:** hanya kolom yang memiliki FK langsung ke `accounts.id` di migration (`marketing_user_id`, `pic_account_id`, `published_by`, `events.user_id`) yang dipetakan ke `Account`. Kolom `talent_name` dipetakan ke `Option`, bukan `Account`.
 4. **Kolom `priority`:** dipertahankan sebagai string default `'priority:1'` tanpa relasi FK karena di schema `contents.priority` merupakan referensi logis tanpa foreign key.
 5. **Anti-duplikasi Worksheet:** `Content::forWorksheet()` memakai `where('archived', false)` dan Eloquent eager loading (`with(...)` via query `WHERE IN` terpisah) tanpa `JOIN`, sehingga jumlah baris konten tidak pernah terduplikasi meski satu konten memiliki banyak `events`.

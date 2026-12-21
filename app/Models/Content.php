@@ -15,7 +15,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable([
     'title',
-    'app',
+    'platform_id',
     'type',
     'type_no',
     'created_date',
@@ -70,6 +70,7 @@ class Content extends Model
     protected function casts(): array
     {
         return [
+            'platform_id' => 'integer',
             'type_no' => 'integer',
             'created_date' => 'date:Y-m-d',
             'upload_date' => 'date:Y-m-d',
@@ -85,11 +86,12 @@ class Content extends Model
         ];
     }
 
-    // Option relation names carry the Option suffix so toArray() never overwrites the raw string FK columns.
-    public function appOption(): BelongsTo
+    public function platform(): BelongsTo
     {
-        return $this->belongsTo(Option::class, 'app', 'id');
+        return $this->belongsTo(Platform::class, 'platform_id');
     }
+
+    // Option relation names carry the Option suffix so toArray() never overwrites the raw string FK columns.
 
     public function talentStatusOption(): BelongsTo
     {
@@ -145,7 +147,7 @@ class Content extends Model
     public function scopeWithWorksheetRelations(Builder $query): void
     {
         $query->with([
-            'appOption',
+            'platform',
             'talentStatusOption',
             'talentNameOption',
             'productionStatusOption',

@@ -67,9 +67,9 @@ Dokumen ini merangkum arsitektur komponen, aturan pemisahan field form, kontrol 
 
 Daftar, detail, Create, dan Update Worksheet membaca/menulis ke backend (`/api/creative-desk/contents`, kontrak di [docs/api/create-konten-worksheet.md](api/create-konten-worksheet.md)). Fixture hanya dipakai test (`createKonten({ contents })`).
 
-- **Daftar:** `GET /contents?month|date_from&date_to&apps[]&types[]&statuses[]&pic_ids[]&division_ids[]&page&per_page=10`. Filter Apps, Tipe, Status Produksi, PIC, Divisi, dan Periode dikirim ke backend; ganti filter kembali ke halaman 1. Respons lama yang terlambat diabaikan (token request).
+- **Daftar:** `GET /contents?month|date_from&date_to&platform_ids[]&types[]&statuses[]&pic_ids[]&division_ids[]&page&per_page=10`. Filter Apps (`platform_ids[]`), Tipe, Status Produksi, PIC, Divisi, dan Periode dikirim ke backend; ganti filter kembali ke halaman 1. Respons lama yang terlambat diabaikan (token request).
 - **Periode:** preset (Hari ini, 7 hari terakhir, Bulan ini, Bulan lalu) dihitung dari tanggal WIB hari ini; kalender mendukung rentang custom (klik dua tanggal). Periode backend memakai `created_date`.
-- **Opsi filter:** `GET /dashboard/filters` (Apps, Status Produksi, Divisi, PIC). Opsi terarsip hanya dipakai untuk label konten lama.
+- **Opsi filter:** `GET /api/platforms` untuk seluruh pilihan Apps dari Master Platform SiMarsel (`id`, `slug`, `name`), serta `GET /dashboard/filters` untuk Status Produksi, Divisi, PIC, Talent, dan Status Talent. Nama Apps pada konten mengikuti `platform.name` terbaru.
 - **Detail & Riwayat:** `GET /contents/{id}`; `404` menampilkan state *tidak ditemukan*.
 - **Create:** tombol **Buat Konten** hanya tampil untuk Admin, Manager, dan Supervisor divisi Marketing/Creative. `POST /contents` selalu memulai konten pada status `Script` (PIC Marketing dan PIC Produksi wajib). Talent dan Status Talent yang dipilih dikirim setelahnya lewat `PATCH /talent` dan `/talent-status`; bila gagal, konten tetap tersimpan dan user diberi tahu.
 - **Update:** `PATCH /contents/{id}` hanya berisi field Worksheet yang berubah (judul, Apps, prioritas, catatan, sheet); PIC, Talent, Link, Deadline, dan Status tetap lewat endpoint khususnya. Nilai tersimpan diambil dari respons server.
@@ -78,14 +78,14 @@ Daftar, detail, Create, dan Update Worksheet membaca/menulis ke backend (`/api/c
 
 ## 3b-1. Perbaikan hasil QA End-to-End (SAV-47)
 
-- **Data contoh:** Apps, Divisi, dan PIC hanya berasal dari backend (`fixtures.js` tidak lagi ditawarkan). Bila `/dashboard/filters` gagal, muncul pesan dengan tombol **Coba lagi**.
+- **Data contoh:** Apps (dari Master Platform `/api/platforms`), Divisi, dan PIC hanya berasal dari backend (`fixtures.js` tidak lagi ditawarkan). Bila `/api/platforms` atau `/dashboard/filters` gagal, muncul pesan dengan tombol **Coba lagi** tanpa membuang daftar yang berhasil dimuat.
 - **Label tanpa pil berwarna:** divisi PIC dan status "Nonaktif" ditulis sebagai teks (`· Creative`, `· Nonaktif`); badge tipe di samping judul form dihapus. Keputusan mentor; menggantikan tampilan "badge divisi" di bawah.
 - **Ringkasan:** rincian (tipe, status, terlambat, tanpa deadline) berasal dari `GET /contents/summary` dengan filter yang sama dengan daftar, sehingga mencakup semua halaman. Bila gagal dimuat, daftar tetap tampil dan strip ringkasan menampilkan pesannya.
 - **Talent:** pilihan Talent dan Status Talent berasal dari `talents` dan `talent_statuses` pada `/dashboard/filters`. Talent yang sudah diarsipkan tidak ikut dikirim backend, sehingga namanya tidak bisa ditampilkan.
 - **Kelengkapan Video:** footage dihitung siap hanya bila setiap tahapan punya tautan.
 - **Form:** Back/refresh/tutup tab pada form berisi perubahan meminta konfirmasi browser; Escape menutup dialog konfirmasi.
 - **Tampilan:** popover periode tidak keluar layar, pemilih tipe selebar tombolnya, skeleton mengikuti bentuk halaman.
-- Apps tidak lagi terisi otomatis `app:1`. Bila daftar pilihan gagal dimuat, form menampilkan pesan dan "Coba lagi" tanpa menghapus isian, dan Apps wajib dipilih.
+- Apps tidak lagi terisi otomatis. Bila daftar pilihan gagal dimuat, form menampilkan pesan dan "Coba lagi" tanpa menghapus isian, dan Apps (`platform_id`) wajib dipilih.
 - Ringkasan "belum ditetapkan deadline" tidak menghitung konten Posted, sama seperti filter `deadline=none` (dihitung backend).
 - Chip "Dari Dashboard" tampil sebagai teks biasa (bukan pil), dan konten baru tidak lagi memilih Talent secara otomatis.
 

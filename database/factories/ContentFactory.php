@@ -6,6 +6,7 @@ use App\Models\Account;
 use App\Models\Content;
 use App\Models\Division;
 use App\Models\Option;
+use App\Models\Platform;
 use App\Models\Role;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
@@ -21,9 +22,9 @@ class ContentFactory extends Factory
     {
         return [
             'title' => fake()->sentence(4),
-            'app' => fn () => Option::firstOrCreate(
-                ['id' => 'app:1'],
-                ['key' => 'app', 'label' => 'JadiASN', 'semantic' => '', 'sort' => 0, 'archived' => false],
+            'platform_id' => fn () => Platform::firstOrCreate(
+                ['slug' => 'jadiasn'],
+                ['name' => 'JADIASN'],
             )->id,
             'type' => 'Video',
             'type_no' => null,

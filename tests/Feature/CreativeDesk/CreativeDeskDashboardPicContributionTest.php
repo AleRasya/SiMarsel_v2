@@ -5,9 +5,11 @@ namespace Tests\Feature\CreativeDesk;
 use App\Models\Account;
 use App\Models\Content;
 use App\Models\Division;
+use App\Models\Platform;
 use App\Models\Role;
 use Carbon\CarbonImmutable;
 use Database\Seeders\CreativeDeskOptionSeeder;
+use Database\Seeders\PlatformSeeder;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -38,7 +40,7 @@ class CreativeDeskDashboardPicContributionTest extends TestCase
         config(['app.timezone' => 'Asia/Jakarta']);
         $this->travelTo(CarbonImmutable::create(2026, 12, 9, 10, 0, 0, 'Asia/Jakarta'));
 
-        $this->seed([RoleSeeder::class, CreativeDeskOptionSeeder::class]);
+        $this->seed([RoleSeeder::class, CreativeDeskOptionSeeder::class, PlatformSeeder::class]);
 
         $this->marketing = Division::create(['code_division' => Division::CODE_MARKETING, 'name' => 'Marketing']);
         $this->creative = Division::create(['code_division' => Division::CODE_CREATIVE, 'name' => 'Creative']);
@@ -162,9 +164,11 @@ class CreativeDeskDashboardPicContributionTest extends TestCase
 
     public function test_apps_filter_and_invalid_assignment_events_are_reported_not_credited(): void
     {
-        $content = $this->content($this->ayu, $this->creative, ['app' => 'app:1']);
+        $jadiasnId = (int) Platform::where('slug', 'jadiasn')->value('id');
+        $jadisekdinId = (int) Platform::where('slug', 'jadisekdin')->value('id');
+        $content = $this->content($this->ayu, $this->creative, ['platform_id' => $jadiasnId]);
         $this->assignPic($content, $this->creative, $this->bima);
-        $other = $this->content($this->ayu, $this->creative, ['app' => 'app:2']);
+        $other = $this->content($this->ayu, $this->creative, ['platform_id' => $jadisekdinId]);
         $this->assignPic($other, $this->marketing, $this->citra);
 
         foreach (['abc', '999999'] as $badTarget) {
@@ -179,7 +183,7 @@ class CreativeDeskDashboardPicContributionTest extends TestCase
             ]);
         }
 
-        $data = $this->fetch('?month=2026-12&apps[]=app:1');
+        $data = $this->fetch('?month=2026-12&platform_ids[]='.$jadiasnId);
         $this->assertSame([$this->bima->id], array_column($data['items'], 'account_id'));
         $this->assertSame(2, $data['data_limitations']['invalid_assignment_event_count']);
     }

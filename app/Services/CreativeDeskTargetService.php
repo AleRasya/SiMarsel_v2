@@ -17,17 +17,17 @@ class CreativeDeskTargetService
      */
     public function upsertSharedTarget(array $validated): array
     {
-        $app = (string) $validated['app'];
+        $platformId = (int) $validated['platform_id'];
         $type = (string) $validated['type'];
         $date = (string) $validated['date'];
         $amount = (int) $validated['amount'];
         $divisions = array_values($validated['divisions']);
 
-        return DB::transaction(function () use ($app, $type, $date, $amount, $divisions): array {
+        return DB::transaction(function () use ($platformId, $type, $date, $amount, $divisions): array {
             $now = now();
 
             $existingPlan = DB::table('calendar_plans')
-                ->where('app', $app)
+                ->where('platform_id', $platformId)
                 ->where('type', $type)
                 ->where('date', $date)
                 ->lockForUpdate()
@@ -35,7 +35,7 @@ class CreativeDeskTargetService
 
             if ($existingPlan !== null) {
                 DB::table('calendar_plans')
-                    ->where('app', $app)
+                    ->where('platform_id', $platformId)
                     ->where('type', $type)
                     ->where('date', $date)
                     ->update([
@@ -44,7 +44,7 @@ class CreativeDeskTargetService
                     ]);
             } else {
                 DB::table('calendar_plans')->insert([
-                    'app' => $app,
+                    'platform_id' => $platformId,
                     'type' => $type,
                     'date' => $date,
                     'amount' => $amount,
@@ -55,14 +55,14 @@ class CreativeDeskTargetService
             }
 
             CalendarPlanDivision::query()
-                ->where('app', $app)
+                ->where('platform_id', $platformId)
                 ->where('type', $type)
                 ->where('date', $date)
                 ->delete();
 
             foreach ($divisions as $row) {
                 CalendarPlanDivision::query()->create([
-                    'app' => $app,
+                    'platform_id' => $platformId,
                     'type' => $type,
                     'date' => $date,
                     'division_id' => (int) $row['division_id'],
@@ -71,14 +71,14 @@ class CreativeDeskTargetService
             }
 
             $plan = DB::table('calendar_plans')
-                ->where('app', $app)
+                ->where('platform_id', $platformId)
                 ->where('type', $type)
                 ->where('date', $date)
                 ->first();
 
             $savedDivisions = CalendarPlanDivision::query()
                 ->with('division')
-                ->where('app', $app)
+                ->where('platform_id', $platformId)
                 ->where('type', $type)
                 ->where('date', $date)
                 ->orderBy('division_id')
@@ -91,14 +91,14 @@ class CreativeDeskTargetService
 
             // Only slots that already have individual targets are compared, so setting the shared target first stays quiet.
             foreach (CreativeDeskDashboardFilter::KPI_TYPES as $kpiType) {
-                if ($this->individualTargetTotal($kpiType, $app, $type, $date) !== null) {
-                    array_push($warnings, ...$this->individualAllocationWarnings($kpiType, $app, $type, $date));
+                if ($this->individualTargetTotal($kpiType, $platformId, $type, $date) !== null) {
+                    array_push($warnings, ...$this->individualAllocationWarnings($kpiType, $platformId, $type, $date));
                 }
             }
 
             return [
                 'data' => [
-                    'app' => $app,
+                    'platform_id' => $platformId,
                     'type' => $type,
                     'date' => $date,
                     'amount' => $amount,
@@ -128,7 +128,7 @@ class CreativeDeskTargetService
 
         $accountId = (int) $validated['account_id'];
         $kpiType = (string) $validated['kpi_type'];
-        $app = (string) $validated['app'];
+        $platformId = (int) $validated['platform_id'];
         $type = (string) $validated['type'];
         $workDate = (string) $validated['work_date'];
         $amount = (int) $validated['amount'];
@@ -160,13 +160,13 @@ class CreativeDeskTargetService
             throw new AuthorizationException('Supervisor Creative hanya dapat mengatur target individu untuk staff divisi Creative dengan kpi_type creative.');
         }
 
-        return DB::transaction(function () use ($accountId, $kpiType, $app, $type, $workDate, $amount): array {
+        return DB::transaction(function () use ($accountId, $kpiType, $platformId, $type, $workDate, $amount): array {
             $now = now();
 
             $existing = DB::table('kpis')
                 ->where('user_id', $accountId)
                 ->where('kpi_type', $kpiType)
-                ->where('app', $app)
+                ->where('platform_id', $platformId)
                 ->where('type', $type)
                 ->where('work_date', $workDate)
                 ->lockForUpdate()
@@ -186,7 +186,7 @@ class CreativeDeskTargetService
                 $kpiId = (int) DB::table('kpis')->insertGetId([
                     'user_id' => $accountId,
                     'kpi_type' => $kpiType,
-                    'app' => $app,
+                    'platform_id' => $platformId,
                     'type' => $type,
                     'work_date' => $workDate,
                     // kpis.upload_date is NOT NULL; it mirrors the target slot so work_date stays the only period reference.
@@ -202,12 +202,12 @@ class CreativeDeskTargetService
                     'id' => $kpiId,
                     'account_id' => $accountId,
                     'kpi_type' => $kpiType,
-                    'app' => $app,
+                    'platform_id' => $platformId,
                     'type' => $type,
                     'work_date' => $workDate,
                     'amount' => $amount,
                 ],
-                'warnings' => $this->individualAllocationWarnings($kpiType, $app, $type, $workDate),
+                'warnings' => $this->individualAllocationWarnings($kpiType, $platformId, $type, $workDate),
             ];
         });
     }
@@ -215,11 +215,11 @@ class CreativeDeskTargetService
     /**
      * Sum of individual targets for one KPI type on a target slot, or null when none exist.
      */
-    private function individualTargetTotal(string $kpiType, string $app, string $type, string $date): ?int
+    private function individualTargetTotal(string $kpiType, int $platformId, string $type, string $date): ?int
     {
         $query = DB::table('kpis')
             ->where('kpi_type', $kpiType)
-            ->where('app', $app)
+            ->where('platform_id', $platformId)
             ->where('type', $type)
             ->where('work_date', $date);
 
@@ -231,7 +231,7 @@ class CreativeDeskTargetService
      *
      * @return list<string>
      */
-    private function individualAllocationWarnings(string $kpiType, string $app, string $type, string $date): array
+    private function individualAllocationWarnings(string $kpiType, int $platformId, string $type, string $date): array
     {
         $divisionCode = $kpiType === CreativeDeskDashboardFilter::KPI_TYPE_CREATIVE
             ? Division::CODE_CREATIVE
@@ -240,13 +240,13 @@ class CreativeDeskTargetService
 
         $allocationRows = CalendarPlanDivision::query()
             ->join('divisions', 'divisions.id', '=', 'calendar_plan_divisions.division_id')
-            ->where('calendar_plan_divisions.app', $app)
+            ->where('calendar_plan_divisions.platform_id', $platformId)
             ->where('calendar_plan_divisions.type', $type)
             ->where('calendar_plan_divisions.date', $date)
             ->get(['divisions.code_division', 'calendar_plan_divisions.amount'])
             ->filter(fn ($row): bool => strtoupper(trim((string) $row->code_division)) === $divisionCode);
 
-        $individualTotal = (int) $this->individualTargetTotal($kpiType, $app, $type, $date);
+        $individualTotal = (int) $this->individualTargetTotal($kpiType, $platformId, $type, $date);
 
         if ($allocationRows->isEmpty()) {
             return ["Alokasi divisi {$divisionLabel} untuk slot target ini belum diatur, sehingga total target individu ({$individualTotal}) belum dapat dibandingkan."];

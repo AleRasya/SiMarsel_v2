@@ -6,9 +6,11 @@ use App\Models\Account;
 use App\Models\CalendarPlanDivision;
 use App\Models\Content;
 use App\Models\Division;
+use App\Models\Platform;
 use App\Models\Role;
 use Carbon\CarbonImmutable;
 use Database\Seeders\CreativeDeskOptionSeeder;
+use Database\Seeders\PlatformSeeder;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -48,6 +50,8 @@ class CreativeDeskTargetManagementTest extends TestCase
 
     private Account $manager;
 
+    private int $platformId;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -58,7 +62,10 @@ class CreativeDeskTargetManagementTest extends TestCase
         $this->seed([
             RoleSeeder::class,
             CreativeDeskOptionSeeder::class,
+            PlatformSeeder::class,
         ]);
+
+        $this->platformId = (int) Platform::where('slug', 'jadiasn')->value('id');
 
         $supervisorRoleId = (int) Role::where('code_role', Role::SUPERVISOR)->value('id');
         $employeeRoleId = (int) Role::where('code_role', Role::EMPLOYEE)->value('id');
@@ -147,7 +154,7 @@ class CreativeDeskTargetManagementTest extends TestCase
         // (a) Marketing Supervisor sets shared 100 = Creative 60 + Marketing 40 -> 200, warnings: [].
         $response = $this->actingAs($this->marketingSupervisor)
             ->putJson(self::SHARED_ENDPOINT, [
-                'app' => 'app:1',
+                'platform_id' => $this->platformId,
                 'type' => 'Video',
                 'date' => '2026-12-10',
                 'amount' => 100,
@@ -158,27 +165,27 @@ class CreativeDeskTargetManagementTest extends TestCase
             ]);
 
         $response->assertOk()
-            ->assertJsonPath('data.app', 'app:1')
+            ->assertJsonPath('data.platform_id', $this->platformId)
             ->assertJsonPath('data.type', 'Video')
             ->assertJsonPath('data.date', '2026-12-10')
             ->assertJsonPath('data.amount', 100)
             ->assertJsonPath('warnings', []);
 
         $this->assertDatabaseHas('calendar_plans', [
-            'app' => 'app:1',
+            'platform_id' => $this->platformId,
             'type' => 'Video',
             'date' => '2026-12-10',
             'amount' => 100,
         ]);
         $this->assertDatabaseHas('calendar_plan_divisions', [
-            'app' => 'app:1',
+            'platform_id' => $this->platformId,
             'type' => 'Video',
             'date' => '2026-12-10',
             'division_id' => $this->creativeDivision->id,
             'amount' => 60,
         ]);
         $this->assertDatabaseHas('calendar_plan_divisions', [
-            'app' => 'app:1',
+            'platform_id' => $this->platformId,
             'type' => 'Video',
             'date' => '2026-12-10',
             'division_id' => $this->marketingDivision->id,
@@ -192,7 +199,7 @@ class CreativeDeskTargetManagementTest extends TestCase
         // (b) Division allocation 50 + 40 = 90 vs total 100 returns 200 with clear warning and persists data.
         $response = $this->actingAs($this->creativeSupervisor)
             ->putJson(self::SHARED_ENDPOINT, [
-                'app' => 'app:1',
+                'platform_id' => $this->platformId,
                 'type' => 'Carousel',
                 'date' => '2026-12-11',
                 'amount' => 100,
@@ -209,19 +216,19 @@ class CreativeDeskTargetManagementTest extends TestCase
             ]);
 
         $this->assertDatabaseHas('calendar_plans', [
-            'app' => 'app:1',
+            'platform_id' => $this->platformId,
             'type' => 'Carousel',
             'date' => '2026-12-11',
             'amount' => 100,
         ]);
-        $this->assertSame(2, CalendarPlanDivision::where('app', 'app:1')->where('type', 'Carousel')->count());
+        $this->assertSame(2, CalendarPlanDivision::where('platform_id', $this->platformId)->where('type', 'Carousel')->count());
     }
 
     public function test_resubmitting_shared_target_replaces_old_division_rows_and_preserves_calendar_plan_color(): void
     {
         // (c) Resubmitting the same slot replaces existing division rows cleanly and keeps calendar_plans.color untouched.
         DB::table('calendar_plans')->insert([
-            'app' => 'app:1',
+            'platform_id' => $this->platformId,
             'type' => 'Video',
             'date' => '2026-12-12',
             'amount' => 50,
@@ -232,7 +239,7 @@ class CreativeDeskTargetManagementTest extends TestCase
 
         $this->actingAs($this->marketingSupervisor)
             ->putJson(self::SHARED_ENDPOINT, [
-                'app' => 'app:1',
+                'platform_id' => $this->platformId,
                 'type' => 'Video',
                 'date' => '2026-12-12',
                 'amount' => 50,
@@ -245,7 +252,7 @@ class CreativeDeskTargetManagementTest extends TestCase
         // Resubmit replacing 2 divisions with 1 division (Marketing 80 for total 80).
         $second = $this->actingAs($this->marketingSupervisor)
             ->putJson(self::SHARED_ENDPOINT, [
-                'app' => 'app:1',
+                'platform_id' => $this->platformId,
                 'type' => 'Video',
                 'date' => '2026-12-12',
                 'amount' => 80,
@@ -260,10 +267,10 @@ class CreativeDeskTargetManagementTest extends TestCase
             ->assertJsonCount(1, 'data.divisions')
             ->assertJsonPath('warnings', []);
 
-        $this->assertSame(1, CalendarPlanDivision::where('app', 'app:1')->where('type', 'Video')->where('date', '2026-12-12')->count());
+        $this->assertSame(1, CalendarPlanDivision::where('platform_id', $this->platformId)->where('type', 'Video')->where('date', '2026-12-12')->count());
         $this->assertSame(
             '#3A5A40',
-            DB::table('calendar_plans')->where('app', 'app:1')->where('type', 'Video')->where('date', '2026-12-12')->value('color'),
+            DB::table('calendar_plans')->where('platform_id', $this->platformId)->where('type', 'Video')->where('date', '2026-12-12')->value('color'),
         );
     }
 
@@ -271,7 +278,7 @@ class CreativeDeskTargetManagementTest extends TestCase
     {
         // (d) Regular staff, Operations SPV, null-division SPV receive 403; guest receives 401.
         $payload = [
-            'app' => 'app:1',
+            'platform_id' => $this->platformId,
             'type' => 'Video',
             'date' => '2026-12-10',
             'amount' => 10,
@@ -298,7 +305,7 @@ class CreativeDeskTargetManagementTest extends TestCase
         // (e) Validation 422 on non-CRT/MKT division, duplicate division_id, negative amounts, invalid app/type/date.
         $this->actingAs($this->marketingSupervisor)
             ->putJson(self::SHARED_ENDPOINT, [
-                'app' => 'app:999',
+                'platform_id' => 999999,
                 'type' => 'Reels',
                 'date' => '10-12-2026',
                 'amount' => -1,
@@ -307,11 +314,11 @@ class CreativeDeskTargetManagementTest extends TestCase
                 ],
             ])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['app', 'type', 'date', 'amount', 'divisions.0.division_id', 'divisions.0.amount']);
+            ->assertJsonValidationErrors(['platform_id', 'type', 'date', 'amount', 'divisions.0.division_id', 'divisions.0.amount']);
 
         $this->actingAs($this->marketingSupervisor)
             ->putJson(self::SHARED_ENDPOINT, [
-                'app' => 'app:1',
+                'platform_id' => $this->platformId,
                 'type' => 'Singlepost',
                 'date' => '2026-12-10',
                 'amount' => 20,
@@ -345,7 +352,7 @@ class CreativeDeskTargetManagementTest extends TestCase
         $this->assertDatabaseHas('kpis', [
             'user_id' => $this->creativeStaff->id,
             'kpi_type' => 'creative',
-            'app' => 'app:1',
+            'platform_id' => $this->platformId,
             'type' => 'Video',
             'work_date' => '2026-12-10',
             'upload_date' => '2026-12-10',
@@ -361,7 +368,7 @@ class CreativeDeskTargetManagementTest extends TestCase
             ->putJson(self::INDIVIDUAL_ENDPOINT, [
                 'account_id' => $this->marketingStaff->id,
                 'kpi_type' => 'creative',
-                'app' => 'app:1',
+                'platform_id' => $this->platformId,
                 'type' => 'Video',
                 'work_date' => '2026-12-10',
                 'amount' => 10,
@@ -373,7 +380,7 @@ class CreativeDeskTargetManagementTest extends TestCase
             ->putJson(self::INDIVIDUAL_ENDPOINT, [
                 'account_id' => $this->creativeStaff->id,
                 'kpi_type' => 'marketing',
-                'app' => 'app:1',
+                'platform_id' => $this->platformId,
                 'type' => 'Video',
                 'work_date' => '2026-12-10',
                 'amount' => 10,
@@ -385,7 +392,7 @@ class CreativeDeskTargetManagementTest extends TestCase
             ->putJson(self::INDIVIDUAL_ENDPOINT, [
                 'account_id' => $this->creativeStaff->id,
                 'kpi_type' => 'marketing',
-                'app' => 'app:1',
+                'platform_id' => $this->platformId,
                 'type' => 'Video',
                 'work_date' => '2026-12-10',
                 'amount' => 10,
@@ -398,7 +405,7 @@ class CreativeDeskTargetManagementTest extends TestCase
                 ->putJson(self::INDIVIDUAL_ENDPOINT, [
                     'account_id' => $this->marketingStaff->id,
                     'kpi_type' => 'marketing',
-                    'app' => 'app:1',
+                    'platform_id' => $this->platformId,
                     'type' => 'Video',
                     'work_date' => '2026-12-10',
                     'amount' => 10,
@@ -412,7 +419,7 @@ class CreativeDeskTargetManagementTest extends TestCase
         foreach ([$this->admin, $this->manager] as $i => $actor) {
             $this->actingAs($actor)
                 ->putJson(self::SHARED_ENDPOINT, [
-                    'app' => 'app:1',
+                    'platform_id' => $this->platformId,
                     'type' => 'Video',
                     'date' => '2026-12-10',
                     'amount' => 50 + $i,
@@ -529,7 +536,7 @@ class CreativeDeskTargetManagementTest extends TestCase
     {
         // Review #2 point 4: a November target is compared with content whose deadline is November, even if Posted in December.
         $this->actingAs($this->marketingSupervisor)->putJson(self::SHARED_ENDPOINT, [
-            'app' => 'app:1',
+            'platform_id' => $this->platformId,
             'type' => 'Video',
             'date' => '2026-11-30',
             'amount' => 1,
@@ -542,7 +549,6 @@ class CreativeDeskTargetManagementTest extends TestCase
         ])->assertOk()->assertJsonPath('warnings', []);
 
         Content::factory()->create([
-            'app' => 'app:1',
             'type' => 'Video',
             'upload_date' => '2026-11-30',
             'published_date' => '2026-12-04',
@@ -571,7 +577,7 @@ class CreativeDeskTargetManagementTest extends TestCase
         return [
             'account_id' => $staff->id,
             'kpi_type' => $kpiType,
-            'app' => 'app:1',
+            'platform_id' => $this->platformId,
             'type' => 'Video',
             'work_date' => '2026-12-10',
             'amount' => $amount,
@@ -584,7 +590,7 @@ class CreativeDeskTargetManagementTest extends TestCase
     private function putShared(int $amount, array $divisions): TestResponse
     {
         return $this->actingAs($this->marketingSupervisor)->putJson(self::SHARED_ENDPOINT, [
-            'app' => 'app:1',
+            'platform_id' => $this->platformId,
             'type' => 'Video',
             'date' => '2026-12-10',
             'amount' => $amount,
@@ -609,7 +615,7 @@ class CreativeDeskTargetManagementTest extends TestCase
         // (i) divisions summarizes calendar_plan_divisions target vs Posted pic_division_id realization (archived included, >100% allowed).
         $this->actingAs($this->marketingSupervisor)
             ->putJson(self::SHARED_ENDPOINT, [
-                'app' => 'app:1',
+                'platform_id' => $this->platformId,
                 'type' => 'Video',
                 'date' => '2026-12-10',
                 'amount' => 5,
@@ -622,7 +628,6 @@ class CreativeDeskTargetManagementTest extends TestCase
         // Creative gets 3 Posted contents (including 1 archived) -> exceeds target 2 (achievement 150%, remaining 0).
         foreach ([false, false, true] as $archived) {
             Content::factory()->create([
-                'app' => 'app:1',
                 'type' => 'Video',
                 'upload_date' => '2026-12-10',
                 'production_status' => 'creative:7',
@@ -634,7 +639,6 @@ class CreativeDeskTargetManagementTest extends TestCase
 
         // Marketing gets 1 Posted content + 1 Ready (non-Posted, ignored).
         Content::factory()->create([
-            'app' => 'app:1',
             'type' => 'Video',
             'upload_date' => '2026-12-12',
             'production_status' => 'creative:7',
@@ -642,7 +646,6 @@ class CreativeDeskTargetManagementTest extends TestCase
             'pic_division_id' => $this->marketingDivision->id,
         ]);
         Content::factory()->create([
-            'app' => 'app:1',
             'type' => 'Video',
             'upload_date' => '2026-12-12',
             'production_status' => 'creative:6',
@@ -704,7 +707,7 @@ class CreativeDeskTargetManagementTest extends TestCase
         // (j) Existing filter, calendar, individual keys retain their exact schema and key structure alongside divisions.
         $this->actingAs($this->marketingSupervisor)
             ->putJson(self::SHARED_ENDPOINT, [
-                'app' => 'app:1',
+                'platform_id' => $this->platformId,
                 'type' => 'Video',
                 'date' => '2026-12-10',
                 'amount' => 10,
@@ -718,7 +721,7 @@ class CreativeDeskTargetManagementTest extends TestCase
             ->putJson(self::INDIVIDUAL_ENDPOINT, [
                 'account_id' => $this->creativeStaff->id,
                 'kpi_type' => 'creative',
-                'app' => 'app:1',
+                'platform_id' => $this->platformId,
                 'type' => 'Video',
                 'work_date' => '2026-12-10',
                 'upload_date' => '2026-12-15',
@@ -726,7 +729,6 @@ class CreativeDeskTargetManagementTest extends TestCase
             ])->assertOk();
 
         Content::factory()->create([
-            'app' => 'app:1',
             'type' => 'Video',
             'upload_date' => '2026-12-10',
             'production_status' => 'creative:7',
@@ -756,17 +758,21 @@ class CreativeDeskTargetManagementTest extends TestCase
         // (k) calendar_plan_divisions exists with expected columns and down() drops the table cleanly.
         $this->assertTrue(Schema::hasTable('calendar_plan_divisions'));
         $this->assertEqualsCanonicalizing(
-            ['id', 'app', 'type', 'date', 'division_id', 'amount', 'created_at', 'updated_at'],
+            ['id', 'platform_id', 'type', 'date', 'division_id', 'amount', 'created_at', 'updated_at'],
             Schema::getColumnListing('calendar_plan_divisions'),
         );
 
+        $platformMigration = require database_path('migrations/2026_12_21_000002_migrate_creative_desk_targets_and_kpis_to_platform_id.php');
         $migration = require database_path('migrations/2026_12_07_150000_create_calendar_plan_divisions_table.php');
 
+        $platformMigration->down();
         $migration->down();
         $this->assertFalse(Schema::hasTable('calendar_plan_divisions'));
 
         $migration->up();
+        $platformMigration->up();
         $this->assertTrue(Schema::hasTable('calendar_plan_divisions'));
+        $this->assertTrue(Schema::hasColumn('calendar_plan_divisions', 'platform_id'));
     }
 
     public function test_supervisor_in_ops_division_named_marketing_is_forbidden_from_shared_target(): void
@@ -777,7 +783,7 @@ class CreativeDeskTargetManagementTest extends TestCase
 
         $this->actingAs($this->operationsSupervisor)
             ->putJson(self::SHARED_ENDPOINT, [
-                'app' => 'app:1',
+                'platform_id' => $this->platformId,
                 'type' => 'Video',
                 'date' => '2026-12-10',
                 'amount' => 10,
@@ -810,31 +816,31 @@ class CreativeDeskTargetManagementTest extends TestCase
         $this->assertNotContains($this->operationsDivision->id, $divisionIds);
     }
 
-    public function test_targets_reject_case_variants_and_display_labels_for_app_option_id(): void
+    public function test_targets_reject_invalid_or_non_numeric_platform_ids(): void
     {
         $this->actingAs($this->creativeSupervisor);
 
-        foreach (['APP:1', 'App:1', 'JadiASN', 'creative:1'] as $invalidApp) {
+        foreach (['APP:1', 'JadiASN', 'creative:1', 999999, 0] as $invalidPlatform) {
             $this->putJson(self::SHARED_ENDPOINT, [
-                'app' => $invalidApp,
+                'platform_id' => $invalidPlatform,
                 'type' => 'Video',
                 'date' => '2026-12-10',
                 'amount' => 10,
                 'divisions' => [],
             ])
                 ->assertUnprocessable()
-                ->assertJsonValidationErrors(['app' => 'Apps target tidak ditemukan.']);
+                ->assertJsonValidationErrors(['platform_id']);
 
             $this->putJson(self::INDIVIDUAL_ENDPOINT, [
                 'account_id' => $this->creativeStaff->id,
                 'kpi_type' => 'creative',
-                'app' => $invalidApp,
+                'platform_id' => $invalidPlatform,
                 'type' => 'Video',
                 'work_date' => '2026-12-10',
                 'amount' => 10,
             ])
                 ->assertUnprocessable()
-                ->assertJsonValidationErrors(['app' => 'Apps target tidak ditemukan.']);
+                ->assertJsonValidationErrors(['platform_id']);
         }
     }
 }

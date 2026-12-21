@@ -17,13 +17,11 @@ class CreativeDeskDashboardFilterService
     public function options(): array
     {
         return [
-            'apps' => $this->repository->appOptions()
-                ->map(fn (object $option) => [
-                    'id' => (string) $option->id,
-                    'label' => (string) $option->label,
-                    'category' => $option->category !== null ? (string) $option->category : null,
-                    'sort' => (int) $option->sort,
-                    'archived' => (bool) $option->archived,
+            'platforms' => $this->repository->platformOptions()
+                ->map(fn (object $platform) => [
+                    'id' => (int) $platform->id,
+                    'slug' => (string) $platform->slug,
+                    'name' => (string) $platform->name,
                 ])
                 ->values()
                 ->all(),

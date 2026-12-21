@@ -193,16 +193,16 @@ export function createCreativeDeskDashboard(today) {
         get appLabel() {
             if (this.app === null) return 'Semua Apps';
 
-            const found = this.apps.find((item) => item.value === this.app);
+            const found = this.apps.find((item) => String(item.value) === String(this.app));
             if (found) return found.label;
             if (this.appError) return 'App tidak tersedia';
 
-            return this.optionsLoaded ? this.app : 'Memuat Apps…';
+            return this.optionsLoaded ? String(this.app) : 'Memuat Apps…';
         },
 
         selectApp(value) {
             this.appError = null;
-            this.app = value;
+            this.app = value === null || value === undefined || value === '' ? null : Number(value);
             // Return focus to the trigger so keyboard users stay in place.
             this.close(true);
         },

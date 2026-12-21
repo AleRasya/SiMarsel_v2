@@ -31,17 +31,17 @@ test('hasActiveFilters tells default filters from a chosen one', () => {
 
 test('validateContentForm rejects missing app, empty title, and malformed deadline', () => {
     const form = createEmptyForm('Video');
-    form.app = '';
+    form.platform_id = null;
     form.title = '   ';
     form.upload_date = '30-11-2026';
 
     const errors = validateContentForm(form);
-    assert.ok(errors.app);
+    assert.ok(errors.platform_id);
     assert.ok(errors.title);
     assert.ok(errors.upload_date);
     assert.match(errors.editor_account_id, /PIC Produksi wajib/, 'Create requires a PIC (backend contract)');
 
-    form.app = 'app:1';
+    form.platform_id = 1;
     form.title = 'Judul Valid';
     form.upload_date = '2026-12-01';
     form.editor_account_id = 201;
@@ -108,7 +108,7 @@ test('computeCompletion calculates accurate percentages for all 3 types', () => 
     assert.equal(emptyResult.total, 4);
     assert.equal(emptyResult.percent, 0); // no footage yet, so nothing is complete
 
-    emptyVideo.app = 'app:1';
+    emptyVideo.platform_id = 1;
     emptyVideo.title = 'Video Lengkap';
     emptyVideo.video.stages.forEach((s) => {
         s.script = 'Isi naskah';

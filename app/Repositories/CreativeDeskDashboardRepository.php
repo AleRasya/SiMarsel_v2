@@ -44,17 +44,14 @@ class CreativeDeskDashboardRepository
     private const POSTED_STATUS_SEMANTIC = 'Posted';
 
     /**
-     * Active Apps options from options(key=app), isolated from platforms.
+     * Master Platforms from platforms table used across Dashboard, Targets, KPIs, and Create Konten.
      *
      * @return Collection<int, object>
      */
-    public function appOptions(): Collection
+    public function platformOptions(): Collection
     {
-        return DB::table('options')
-            ->select(['id', 'label', 'category', 'sort', 'archived'])
-            ->where('key', CreativeDeskDashboardFilter::OPTION_KEY_APP)
-            ->where('archived', false)
-            ->orderBy('sort')
+        return DB::table('platforms')
+            ->select(['id', 'slug', 'name'])
             ->orderBy('id')
             ->get();
     }
@@ -188,7 +185,7 @@ class CreativeDeskDashboardRepository
         }
 
         return $query
-            ->when($filter->apps !== [], fn (Builder $q) => $q->whereIn('kpis.app', $filter->apps))
+            ->when($filter->platformIds !== [], fn (Builder $q) => $q->whereIn('kpis.platform_id', $filter->platformIds))
             ->when($filter->types !== [], fn (Builder $q) => $q->whereIn('kpis.type', $filter->types))
             ->when($filter->picIds !== [], fn (Builder $q) => $q->whereIn('kpis.user_id', $filter->picIds))
             ->when($filter->divisionIds !== [], function (Builder $q) use ($filter) {
@@ -216,7 +213,7 @@ class CreativeDeskDashboardRepository
         }
 
         return $query
-            ->when($filter->apps !== [], fn (Builder $q) => $q->whereIn('calendar_plans.app', $filter->apps))
+            ->when($filter->platformIds !== [], fn (Builder $q) => $q->whereIn('calendar_plans.platform_id', $filter->platformIds))
             ->when($filter->types !== [], fn (Builder $q) => $q->whereIn('calendar_plans.type', $filter->types));
     }
 
@@ -234,7 +231,7 @@ class CreativeDeskDashboardRepository
         }
 
         return $query
-            ->when($filter->apps !== [], fn (Builder $q) => $q->whereIn('calendar_plan_divisions.app', $filter->apps))
+            ->when($filter->platformIds !== [], fn (Builder $q) => $q->whereIn('calendar_plan_divisions.platform_id', $filter->platformIds))
             ->when($filter->types !== [], fn (Builder $q) => $q->whereIn('calendar_plan_divisions.type', $filter->types))
             ->when($filter->divisionIds !== [], fn (Builder $q) => $q->whereIn('calendar_plan_divisions.division_id', $filter->divisionIds));
     }
@@ -253,7 +250,7 @@ class CreativeDeskDashboardRepository
             $this->applyDateTimePeriod($query, 'events.at', $filter);
         }
 
-        $needsContentScope = $filter->apps !== []
+        $needsContentScope = $filter->platformIds !== []
             || $filter->types !== []
             || $filter->statuses !== []
             || $filter->picIds !== []
@@ -388,9 +385,9 @@ class CreativeDeskDashboardRepository
             ->whereNotNull("contents.{$dateColumn}");
 
         $this->applyContentPeriod($query, $dateColumn, $filter);
+        $this->applyContentPlatformFilter($query, $filter);
 
         $query
-            ->when($filter->apps !== [], fn (Builder $q) => $q->whereIn('contents.app', $filter->apps))
             ->when($filter->types !== [], fn (Builder $q) => $q->whereIn('contents.type', $filter->types));
 
         if ($staffColumn !== null) {
@@ -421,9 +418,9 @@ class CreativeDeskDashboardRepository
             ->whereNotNull('events.to_value');
 
         $this->applyDateTimePeriod($query, 'events.at', $filter);
+        $this->applyContentPlatformFilter($query, $filter);
 
         return $query
-            ->when($filter->apps !== [], fn (Builder $q) => $q->whereIn('contents.app', $filter->apps))
             ->when($filter->types !== [], fn (Builder $q) => $q->whereIn('contents.type', $filter->types))
             ->when($filter->picIds !== [], fn (Builder $q) => $q->whereIn('events.to_value', array_map('strval', $filter->picIds)))
             ->when($filter->divisionIds !== [], fn (Builder $q) => $q->whereIn('contents.pic_division_id', $filter->divisionIds));
@@ -435,8 +432,10 @@ class CreativeDeskDashboardRepository
      */
     public function countContentsWithoutPicAssignmentHistory(CreativeDeskDashboardFilter $filter): int
     {
-        $query = DB::table('contents')
-            ->when($filter->apps !== [], fn (Builder $q) => $q->whereIn('contents.app', $filter->apps))
+        $query = DB::table('contents');
+        $this->applyContentPlatformFilter($query, $filter);
+
+        $query
             ->when($filter->types !== [], fn (Builder $q) => $q->whereIn('contents.type', $filter->types))
             ->when($filter->picIds !== [], fn (Builder $q) => $q->whereIn('contents.pic_account_id', $filter->picIds))
             ->when($filter->divisionIds !== [], fn (Builder $q) => $q->whereIn('contents.pic_division_id', $filter->divisionIds))
@@ -468,12 +467,20 @@ class CreativeDeskDashboardRepository
 
     private function applyContentDimensions(Builder $query, CreativeDeskDashboardFilter $filter): Builder
     {
+        $this->applyContentPlatformFilter($query, $filter);
+
         return $query
-            ->when($filter->apps !== [], fn (Builder $q) => $q->whereIn('contents.app', $filter->apps))
             ->when($filter->types !== [], fn (Builder $q) => $q->whereIn('contents.type', $filter->types))
             ->when($filter->statuses !== [], fn (Builder $q) => $q->whereIn('contents.production_status', $filter->statuses))
             ->when($filter->picIds !== [], fn (Builder $q) => $q->whereIn('contents.pic_account_id', $filter->picIds))
             ->when($filter->divisionIds !== [], fn (Builder $q) => $q->whereIn('contents.pic_division_id', $filter->divisionIds));
+    }
+
+    public function applyContentPlatformFilter(Builder $query, CreativeDeskDashboardFilter $filter): void
+    {
+        if ($filter->platformIds !== []) {
+            $query->whereIn('contents.platform_id', $filter->platformIds);
+        }
     }
 
     /**

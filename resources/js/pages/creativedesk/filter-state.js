@@ -1,7 +1,7 @@
 // Global filter state of the CreativeDesk Dashboard (SAV-19): URL state, defaults, backend 422 error
 // mapping, reset count, and the contract filter sent to every panel. Pure: no DOM, no fetch.
 // Parameter names follow SAV-16 so the page URL and the API query are the same, e.g.
-// ?date_from=2026-12-01&date_to=2026-12-31&apps[]=app:1&types[]=Video.
+// ?date_from=2026-12-01&date_to=2026-12-31&platform_ids[]=1&types[]=Video.
 import { PRESETS, presetRange } from './period';
 import { toQueryString } from './filter-contract';
 
@@ -32,7 +32,7 @@ export function presetOf(from, to, today) {
 export const toContractFilter = ({ type, app, from, to }) => ({
     dateFrom: from,
     dateTo: to,
-    apps: app ? [app] : [],
+    platformIds: app !== null && app !== undefined && app !== '' ? [app] : [],
     types: type === ALL ? [] : [type],
 });
 
@@ -69,8 +69,10 @@ export function fromUrlQuery(search, defaults) {
     const type = params.getAll('types[]').find((value) => TYPES.includes(value));
     if (type) state.type = type;
 
-    const rawApp = params.getAll('apps[]').find((value) => value !== '');
-    if (rawApp !== undefined) state.app = rawApp;
+    const rawApp = params.getAll('platform_ids[]').find((value) => value !== '');
+    if (rawApp !== undefined) {
+        state.app = /^[1-9]\d*$/.test(rawApp) ? Number(rawApp) : rawApp;
+    }
 
     return state;
 }
@@ -100,7 +102,7 @@ export function extractValidationErrors(error) {
         period = PERIOD_INVALID_MESSAGE;
     }
 
-    const hasAppError = 'apps' in fields || Object.keys(fields).some((key) => key.startsWith('apps.'));
+    const hasAppError = 'platform_ids' in fields || Object.keys(fields).some((key) => key.startsWith('platform_ids.'));
     const app = hasAppError ? APP_UNAVAILABLE_MESSAGE : null;
 
     return { period, app };

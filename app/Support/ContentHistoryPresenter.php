@@ -6,10 +6,11 @@ use App\Models\Account;
 use App\Models\ContentEvent;
 use App\Models\Division;
 use App\Models\Option;
+use App\Models\Platform;
 use Illuminate\Support\Collection;
 
 /**
- * Readable History rows: field names in Indonesian and stored ids replaced by account, division, or option names.
+ * Readable History rows: field names in Indonesian and stored ids replaced by account, division, platform, or option names.
  * Inactive accounts keep their names.
  */
 class ContentHistoryPresenter
@@ -22,6 +23,7 @@ class ContentHistoryPresenter
         'talent_status' => 'Status Talent',
         'title' => 'Judul Konten',
         'app' => 'Apps',
+        'platform_id' => 'Apps',
         'priority' => 'Prioritas',
         'notes' => 'Catatan Produksi',
         'type_no' => 'Nomor Konten',
@@ -64,6 +66,7 @@ class ContentHistoryPresenter
         $names = [
             'marketing_user_id' => Account::query()->whereIn('id', $values(['marketing_user_id']))->pluck('fullname', 'id'),
             'pic_division_id' => Division::query()->whereIn('id', $values(['pic_division_id']))->pluck('name', 'id'),
+            'platform_id' => Platform::query()->whereIn('id', $values(['platform_id']))->pluck('name', 'id'),
         ];
         $options = Option::query()->whereIn('id', $values(['app', 'priority', 'talent_name', 'talent_status']))->pluck('label', 'id');
 

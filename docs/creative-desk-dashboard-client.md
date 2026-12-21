@@ -15,7 +15,7 @@ try {
     const deadlines = await fetchDashboard('deadlines', {
         dateFrom: '2026-12-01',
         dateTo: '2026-12-31',
-        apps: ['app:1'],
+        platformIds: [1],
         types: ['Video'],
     });
 } catch (error) {
@@ -42,7 +42,7 @@ Setiap endpoint Dashboard menerima objek filter yang diserialisasi oleh `toQuery
 | `month` | `month` | `YYYY-MM` (WIB) | Tidak boleh digabung dengan `dateFrom`/`dateTo` |
 | `dateFrom` | `date_from` | `YYYY-MM-DD` (WIB) | Diteruskan ke backend apa adanya jika terisi (termasuk tanpa `dateTo`, agar backend mengembalikan `422`) |
 | `dateTo` | `date_to` | `YYYY-MM-DD` (WIB) | Diteruskan ke backend apa adanya jika terisi (termasuk tanpa `dateFrom`, agar backend mengembalikan `422`) |
-| `apps` | `apps[]` | `string[]` (`options.id`, mis. `app:1`) | Duplikat dibuang |
+| `platformIds` | `platform_ids[]` | `number[]` (`platforms.id`, mis. `1`) | Duplikat dibuang |
 | `types` | `types[]` | `'Video' \| 'Carousel' \| 'Singlepost'` | Duplikat dibuang |
 | `statuses` | `statuses[]` | `string[]` (`options.id`, mis. `creative:1`) | Duplikat dibuang |
 | `divisionIds` | `division_ids[]` | `number[]` (`divisions.id`) | Duplikat dibuang |
@@ -59,7 +59,7 @@ Aturan serialisasi:
 
 ```js
 {
-    apps: [{ value: 'app:1', label: 'JadiASN' }],
+    platforms: [{ value: 1, slug: 'jadiasn', label: 'JADIASN' }],
     types: [{ value: 'Video', label: 'Video' }],
     statuses: [{ value: 'creative:1', label: 'Belum diedit' }],
     statusLabel: 'Status Produksi',

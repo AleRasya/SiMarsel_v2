@@ -3,6 +3,7 @@ import {
     createWorksheetContent,
     describeCreateKontenError,
     fetchEditorCandidates,
+    fetchPlatforms,
     fetchWorksheetContent,
     fetchWorksheetContents,
     fetchWorksheetFilterOptions,
@@ -182,7 +183,7 @@ export function createKonten(initial = {}) {
         deepLinkMaster() {
             const ids = (list, key = 'id') => new Set(list.map((item) => String(item[key])));
             return {
-                apps: new Set([...ids(this.options.apps), ...Object.keys(this.archivedLabels.apps)]),
+                platforms: ids(this.options.apps),
                 statuses: new Set([...ids(this.options.productionStatuses), ...Object.keys(this.archivedLabels.productionStatuses)]),
                 divisions: ids(this.options.divisions),
                 pics: ids(this.options.editors),
@@ -216,11 +217,12 @@ export function createKonten(initial = {}) {
             }
             const asList = (value) => (value === 'all' || value === null || value === undefined ? [] : [].concat(value));
             const deadline = { overdue: 'overdue', today: 'due_today', upcoming: 'upcoming' }[this.filters.deadline];
+            const platformIds = asList(this.filters.app).filter((v) => typeof v === 'number' || /^\d+$/.test(String(v))).map(Number);
             const params = {
                 deadline,
                 queue_group: deadline ? null : this.queueGroup,
                 pic_metric: deadline || this.queueGroup ? null : this.picMetric,
-                apps: asList(this.filters.app),
+                platform_ids: platformIds,
                 types: asList(this.filters.type),
                 statuses: asList(this.filters.productionStatus),
                 pic_ids: asList(this.filters.editorId).map(Number),
@@ -607,11 +609,20 @@ export function createKonten(initial = {}) {
         },
 
         async loadFilterOptions() {
-            try {
-                const mapped = mapWorksheetFilterOptions(await fetchWorksheetFilterOptions());
-                if (mapped.apps.length > 0) {
-                    this.options.apps = mapped.apps;
-                }
+            const [filterResult, platformsResult] = await Promise.allSettled([
+                fetchWorksheetFilterOptions(),
+                fetchPlatforms(),
+            ]);
+            let hasError = false;
+
+            if (platformsResult.status === 'fulfilled') {
+                this.options.apps = platformsResult.value;
+            } else {
+                hasError = true;
+            }
+
+            if (filterResult.status === 'fulfilled') {
+                const mapped = mapWorksheetFilterOptions(filterResult.value);
                 if (mapped.productionStatuses.length > 0) {
                     this.options.productionStatuses = mapped.productionStatuses;
                 }
@@ -620,12 +631,12 @@ export function createKonten(initial = {}) {
                 this.options.talentStatuses = mapped.talentStatuses;
                 this.upsertEditorOptions(mapped.editors);
                 this.archivedLabels = mapped.labels;
-                this.optionsError = false;
-                return true;
-            } catch {
-                this.optionsError = true;
-                return false;
+            } else {
+                hasError = true;
             }
+
+            this.optionsError = hasError;
+            return !hasError;
         },
 
         openWorksheet(force = false) {
@@ -695,7 +706,6 @@ export function createKonten(initial = {}) {
                 return;
             }
             this.form = createEmptyForm(type);
-            this.form.app = this.options.apps[0]?.id ?? this.form.app;
             this.formErrors = {};
             this.formSubmitError = '';
             this.formDirty = false;
@@ -1588,7 +1598,7 @@ export function createKonten(initial = {}) {
                     } catch (error) {
                         const info = describeCreateKontenError(error, 'Gagal menyimpan perubahan kontrol produksi. Silakan coba lagi.');
                         this.saving = false;
-                        const fieldKeys = ['editor_account_id', 'marketing_user_id', 'talent_name', 'talent_status', 'link', 'production_status', 'published_date', 'title', 'app', 'priority', 'notes', 'sheet'];
+                        const fieldKeys = ['editor_account_id', 'marketing_user_id', 'talent_name', 'talent_status', 'link', 'production_status', 'published_date', 'title', 'platform_id', 'priority', 'notes', 'sheet'];
                         this.formErrors = {
                             ...this.formErrors,
                             ...Object.fromEntries(fieldKeys.filter((key) => info.fields[key]).map((key) => [key, info.fields[key]])),
@@ -1747,7 +1757,32 @@ export function createKonten(initial = {}) {
             if (!id) {
                 return fallback;
             }
-            return this.options[group]?.find((opt) => opt.id === id)?.label ?? this.archivedLabels[group]?.[id] ?? fallback;
+            return this.options[group]?.find((opt) => String(opt.id) === String(id))?.label ?? this.archivedLabels[group]?.[id] ?? fallback;
+        },
+
+        contentAppLabel(content) {
+            if (!content) {
+                return '-';
+            }
+            return content.platform?.name || this.optionLabel('apps', content.platform_id);
+        },
+
+        formAppLabel(fallback = 'Pilih Apps') {
+            if (!this.form.platform_id) {
+                return fallback;
+            }
+            const fromMaster = this.optionLabel('apps', this.form.platform_id, '');
+            if (fromMaster) {
+                return fromMaster;
+            }
+            if (
+                this.form.mode === 'edit'
+                && String(this.editingContent?.platform_id) === String(this.form.platform_id)
+                && this.editingContent?.platform?.name
+            ) {
+                return this.editingContent.platform.name;
+            }
+            return fallback;
         },
 
         productionStatusObj(id) {

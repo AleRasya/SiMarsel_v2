@@ -24,9 +24,9 @@ Memakai role akun yang sudah ada (`roles.code_role`) dan divisi akun (`code_divi
 
 Audit sebelum implementasi pada backend dan UI Worksheet FE di upstream:
 
-- **Model & Relasi (`SAV-36`, `SAV-48`):** `App\Models\Content` sudah menyediakan scope `active()`, `archived()`, `withWorksheetRelations()`, dan `forWorksheet()`, serta relasi ke `Option` (`appOption`, `talentStatusOption`, `talentNameOption`, `productionStatusOption`) `Account` (`marketingUser`, `pic`, `publisher`), dan `Division` (`picDivision`).
+- **Model & Relasi (`SAV-36`, `SAV-48`, Integrasi Master Platform):** `App\Models\Content` menyediakan scope `active()`, `archived()`, `withWorksheetRelations()`, dan `forWorksheet()`, relasi ke `Platform` (`platform` via `platform_id`), `Option` (`talentStatusOption`, `talentNameOption`, `productionStatusOption`), `Account` (`marketingUser`, `pic`, `publisher`), dan `Division` (`picDivision`).
 - **Endpoint Workflow Existing (`SAV-39`, `SAV-43`, PR `#198` `SAV-55`):** `ContentWorkflowController` dan `ContentWorkflowService` sudah menangani `GET /contents/{content}/workflow`, `PATCH /pic`, `PATCH /talent`, `PATCH /result-link`, `PATCH /deadline`, `PATCH /production-status`, dan `PATCH /talent-status`. Seluruh mutasi menggunakan `DB::transaction()` + `lockForUpdate()` dan menolak konten arsip dengan `422`.
-- **Kontrak Filter Bersama (`SAV-3` / `SAV-16`):** `App\Support\CreativeDeskDashboardFilter` dan `App\Http\Requests\CreativeDesk\CreativeDeskDashboardFilterRequest` menyediakan kontrak parameter `month` atau `date_from` + `date_to`, `apps[]`, `types[]`, `statuses[]`, `pic_ids[]` (`contents.pic_account_id`), `division_ids[]` (`contents.pic_division_id`) (timezone `Asia/Jakarta`). `WorksheetContentIndexRequest` mewarisi langsung `CreativeDeskDashboardFilterRequest` dan menambahkan `page` + `per_page` tanpa mengubah satu pun file modul Dashboard.
+- **Kontrak Filter Bersama (`SAV-3` / `SAV-16`):** `App\Support\CreativeDeskDashboardFilter` dan `App\Http\Requests\CreativeDesk\CreativeDeskDashboardFilterRequest` menyediakan kontrak parameter `month` atau `date_from` + `date_to`, `platform_ids[]` (filter Master Platform SiMarsel), `types[]`, `statuses[]`, `pic_ids[]` (`contents.pic_account_id`), `division_ids[]` (`contents.pic_division_id`) (timezone `Asia/Jakarta`). `WorksheetContentIndexRequest` mewarisi `CreativeDeskDashboardFilterRequest` serta menambahkan `page` dan `per_page`.
 - **Sumber Aturan Form per Tipe:** `docs/create-konten-ui.md` (Bagian 2), `resources/js/pages/create-konten/state.js` (`createEmptyForm`, `validateContentForm`, `buildContentPayload`), dan schema `database/migrations/2026_11_25_100001_create_contents_table.php`.
 
 ## 2. Keputusan Desain
@@ -65,7 +65,7 @@ Audit sebelum implementasi pada backend dan UI Worksheet FE di upstream:
 | Field | Video | Carousel | Singlepost | Sumber |
 |---|---|---|---|---|
 | `title` | Wajib (Create), opsional (Update), string max 5000 | Sama | Sama | Schema `NOT NULL` + FE `validateContentForm` |
-| `app` | Wajib (Create), opsi aktif `options.key = 'app'` | Sama | Sama | Schema FK + FE `validateContentForm` |
+| `platform_id` | Wajib (Create), integer valid pada `platforms.id` (Master Platform SiMarsel) | Sama | Sama | Schema FK + FE `validateContentForm` |
 | `type` | Wajib (Create: `Video`/`Carousel`/`Singlepost`), dilarang diubah saat Update | Sama | Sama | Schema + `docs/create-konten-ui.md` |
 | `type_no` | Opsional integer >= 1, unik per `(type, type_no)`; kosong = nomor berikutnya per tipe | Sama | Sama | Schema `contents_type_no_unique` |
 | `created_date` | Opsional `YYYY-MM-DD` (default hari ini WIB) | Sama | Sama | Schema `NOT NULL` |
@@ -84,7 +84,7 @@ Key `sheet` milik tipe lain ditolak dengan HTTP `422`. Pada `sheet.stages.*.foot
 
 ### 5.1 `GET /api/creative-desk/contents`
 
-Query parameter: `month=2026-12` (atau `date_from=2026-12-01&date_to=2026-12-31`), `apps[]=app:1`, `types[]=Video`, `statuses[]=creative:1`, `pic_ids[]=2`, `division_ids[]=1`, `search=promo` (pencarian judul), `scope=my_tasks` (hanya konten tempat akun login menjadi PIC), `per_page=15`, `page=1`. Tautan Dashboard: `deadline=overdue&date_to=2026-12-06` atau `queue_group=qc&date_from=2026-12-01&date_to=2026-12-31` (salah satu saja).
+Query parameter: `month=2026-12` (atau `date_from=2026-12-01&date_to=2026-12-31`), `platform_ids[]=1` (filter Master Platform), `types[]=Video`, `statuses[]=creative:1`, `pic_ids[]=2`, `division_ids[]=1`, `search=promo` (pencarian judul), `scope=my_tasks` (hanya konten tempat akun login menjadi PIC), `per_page=15`, `page=1`. Tautan Dashboard: `deadline=overdue&date_to=2026-12-06` atau `queue_group=qc&date_from=2026-12-01&date_to=2026-12-31` (salah satu saja).
 
 Response `200 OK`:
 ```json
@@ -93,8 +93,8 @@ Response `200 OK`:
         {
             "id": 1,
             "title": "Video Tips Belajar",
-            "app": "app:1",
-            "app_option": { "id": "app:1", "label": "JadiASN", "semantic": "" },
+            "platform_id": 1,
+            "platform": { "id": 1, "slug": "jadiasn", "name": "JADIASN" },
             "type": "Video",
             "type_no": 1,
             "created_date": "2026-12-07",
@@ -175,7 +175,7 @@ Request (`Video`):
 ```json
 {
     "title": "Video Tips Belajar",
-    "app": "app:1",
+    "platform_id": 1,
     "type": "Video",
     "type_no": 1,
     "pic_division_id": 2,
@@ -209,10 +209,10 @@ Response: `200 OK` dengan `WorksheetContentDetailResource` terbaru; field di lua
 ## 6. Error Response
 
 - `401 Unauthorized`: guest tanpa sesi login.
-- `403 Forbidden`: Create oleh akun selain Admin, Manager, atau Supervisor Marketing/Creative; Update oleh akun selain mereka dan PIC Marketing konten (`"Anda hanya memiliki akses lihat pada konten ini."`); Update `app`, `priority`, `created_date`, `type_no`, atau `production_start_date` oleh akun selain Admin, Manager, atau Supervisor (`UpdateWorksheetContentRequest::MANAGER_ONLY_FIELDS`).
+- `403 Forbidden`: Create oleh akun selain Admin, Manager, atau Supervisor Marketing/Creative; Update oleh akun selain mereka dan PIC Marketing konten (`"Anda hanya memiliki akses lihat pada konten ini."`); Update `platform_id`, `priority`, `created_date`, `type_no`, atau `production_start_date` oleh akun selain Admin, Manager, atau Supervisor (`UpdateWorksheetContentRequest::MANAGER_ONLY_FIELDS`).
 - `404 Not Found`: `{content}` tidak ditemukan.
 - `419 Page Expired`: request tulis tanpa token CSRF valid.
-- `422 Unprocessable Entity`: validasi filter/pagination gagal; field wajib kosong; opsi `app`/status/prioritas tidak aktif atau salah `key`; `type` tidak dikenal atau dicoba diubah saat update; `type_no` duplikat pada tipe sama; `talent_status` bukan opsi aktif `options.key = 'talent'`; key `sheet` tidak sesuai tipe konten; `sheet.stages.*.footage_url` bukan URL `http://`/`https://` valid (selain tautan lama non-berbahaya yang tidak diubah saat Update); field milik endpoint workflow lain disertakan; `production_status` awal bukan ber-semantic `Script`; `production_start_date` tidak berformat `YYYY-MM-DD`; atau konten berstatus `archived = true` (`"Konten sudah diarsipkan dan tidak dapat diubah."`).
+- `422 Unprocessable Entity`: validasi filter/pagination gagal; field wajib kosong; `platform_id` tidak terdaftar di Master Platform; opsi status/prioritas tidak aktif atau salah `key`; `type` tidak dikenal atau dicoba diubah saat update; `type_no` duplikat pada tipe sama; `talent_status` bukan opsi aktif `options.key = 'talent'`; key `sheet` tidak sesuai tipe konten; `sheet.stages.*.footage_url` bukan URL `http://`/`https://` valid (selain tautan lama non-berbahaya yang tidak diubah saat Update); field milik endpoint workflow lain disertakan; `production_status` awal bukan ber-semantic `Script`; `production_start_date` tidak berformat `YYYY-MM-DD`; atau konten berstatus `archived = true` (`"Konten sudah diarsipkan dan tidak dapat diubah."`).
 
 ## 7. Skenario Pengujian (`tests/Feature/CreativeDesk/WorksheetContentTest.php`)
 

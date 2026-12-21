@@ -4,11 +4,13 @@ namespace Tests\Feature\CreativeDesk;
 
 use App\Models\Account;
 use App\Models\Division;
+use App\Models\Platform;
 use App\Models\Role;
 use App\Repositories\CreativeDeskDashboardRepository;
 use App\Support\CreativeDeskDashboardFilter;
 use Carbon\CarbonImmutable;
 use Database\Seeders\DatabaseSeeder;
+use Database\Seeders\PlatformSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -47,7 +49,7 @@ class CreativeDeskDashboardKpiTest extends TestCase
         config(['app.timezone' => 'Asia/Jakarta']);
         $this->travelTo(CarbonImmutable::create(2026, 12, 15, 10, 0, 0, 'Asia/Jakarta'));
 
-        $this->seed(DatabaseSeeder::class);
+        $this->seed([DatabaseSeeder::class, PlatformSeeder::class]);
 
         $this->admin = Account::where('username', 'admin')->firstOrFail();
 
@@ -128,9 +130,9 @@ class CreativeDeskDashboardKpiTest extends TestCase
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['date_to']);
 
-        $this->getJson(self::ENDPOINT.'?apps[]=unknown:1&types[]=Reels&statuses[]=talent:1&division_ids[]=999&pic_ids[]=999')
+        $this->getJson(self::ENDPOINT.'?platform_ids[]=999&types[]=Reels&statuses[]=talent:1&division_ids[]=999&pic_ids[]=999')
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['apps.0', 'types.0', 'statuses.0', 'division_ids.0', 'pic_ids.0']);
+            ->assertJsonValidationErrors(['platform_ids.0', 'types.0', 'statuses.0', 'division_ids.0', 'pic_ids.0']);
     }
 
     public function test_empty_dataset_returns_200_with_complete_structure(): void
@@ -761,7 +763,11 @@ class CreativeDeskDashboardKpiTest extends TestCase
         ]);
 
         // Multi-app and multi-type filter + statuses[] (statuses[] must NOT alter calendar or individual metrics).
-        $baseQuery = '?month=2026-12&apps[]=app:1&apps[]=app:2&types[]=Video&types[]=Carousel';
+        $platformIds = [
+            $this->resolvePlatformIdForApp('app:1'),
+            $this->resolvePlatformIdForApp('app:2'),
+        ];
+        $baseQuery = '?month=2026-12&platform_ids[]='.$platformIds[0].'&platform_ids[]='.$platformIds[1].'&types[]=Video&types[]=Carousel';
         $withoutStatus = $this->actingAs($this->admin)->getJson(self::ENDPOINT.$baseQuery)->assertOk()->json('data');
         $withStatus = $this->actingAs($this->admin)->getJson(self::ENDPOINT.$baseQuery.'&statuses[]=creative:1')->assertOk()->json('data');
 
@@ -832,7 +838,10 @@ class CreativeDeskDashboardKpiTest extends TestCase
             'archived' => true,
         ]);
 
-        $query = '?month=2026-12&apps[]=app:1&apps[]=app:2&types[]=Video&division_ids[]='.$this->creative->id;
+        $jadiasnId = $this->resolvePlatformIdForApp('app:1');
+        $jadisekdinId = $this->resolvePlatformIdForApp('app:2');
+
+        $query = '?month=2026-12&platform_ids[]='.$jadiasnId.'&platform_ids[]='.$jadisekdinId.'&types[]=Video&division_ids[]='.$this->creative->id;
         $api = $this->actingAs($this->admin)->getJson(self::ENDPOINT.$query)->assertOk()->json('data');
 
         // Independent SQL baseline directly on source tables under F8 rules (Posted, upload_date, include archived).
@@ -840,40 +849,42 @@ class CreativeDeskDashboardKpiTest extends TestCase
             "SELECT SUM(amount) AS total
             FROM calendar_plans
             WHERE date >= '2026-12-01' AND date < '2027-01-01'
-              AND app IN ('app:1', 'app:2')
-              AND type = 'Video'"
+              AND platform_id IN (?, ?)
+              AND type = 'Video'",
+            [$jadiasnId, $jadisekdinId],
         )->total;
 
         $sqlCalReal = (int) DB::selectOne(
             "SELECT COUNT(DISTINCT c.id) AS total
             FROM contents c
             WHERE c.upload_date >= '2026-12-01' AND c.upload_date < '2027-01-01'
-              AND c.app IN ('app:1', 'app:2')
+              AND c.platform_id IN (?, ?)
               AND c.type = 'Video'
-              AND c.production_status IN (SELECT id FROM options WHERE `key` = 'creative' AND semantic = 'Posted')"
+              AND c.production_status IN (SELECT id FROM options WHERE `key` = 'creative' AND semantic = 'Posted')",
+            [$jadiasnId, $jadisekdinId],
         )->total;
 
         $sqlKpis = collect(DB::select(
             "SELECT k.user_id, k.kpi_type, SUM(k.amount) AS total
             FROM kpis k
             WHERE k.work_date >= '2026-12-01' AND k.work_date < '2027-01-01'
-              AND k.app IN ('app:1', 'app:2')
+              AND k.platform_id IN (?, ?)
               AND k.type = 'Video'
               AND EXISTS (SELECT 1 FROM accounts a WHERE a.id = k.user_id AND a.division_id = ?)
             GROUP BY k.user_id, k.kpi_type",
-            [$this->creative->id],
+            [$jadiasnId, $jadisekdinId, $this->creative->id],
         ))->keyBy(fn (object $r) => "{$r->user_id}:{$r->kpi_type}");
 
         $sqlCrtReal = collect(DB::select(
             "SELECT c.pic_account_id AS user_id, COUNT(DISTINCT c.id) AS total
             FROM contents c
             WHERE c.upload_date >= '2026-12-01' AND c.upload_date < '2027-01-01'
-              AND c.app IN ('app:1', 'app:2')
+              AND c.platform_id IN (?, ?)
               AND c.type = 'Video'
               AND c.production_status IN (SELECT id FROM options WHERE `key` = 'creative' AND semantic = 'Posted')
               AND c.pic_division_id = ?
             GROUP BY c.pic_account_id",
-            [$this->creative->id],
+            [$jadiasnId, $jadisekdinId, $this->creative->id],
         ))->pluck('total', 'user_id')->map(fn ($v) => (int) $v)->all();
 
         $this->assertSame($sqlCalTarget, $api['calendar']['target']);
@@ -905,8 +916,10 @@ class CreativeDeskDashboardKpiTest extends TestCase
      */
     private function insertCalendarPlan(array $overrides = []): void
     {
+        $this->normalizeAppOverride($overrides);
+
         DB::table('calendar_plans')->insert(array_merge([
-            'app' => 'app:1',
+            'platform_id' => $this->resolvePlatformIdForApp('app:1'),
             'type' => 'Video',
             'date' => '2026-12-10',
             'amount' => 5,
@@ -921,10 +934,12 @@ class CreativeDeskDashboardKpiTest extends TestCase
      */
     private function insertKpi(array $overrides = []): void
     {
+        $this->normalizeAppOverride($overrides);
+
         DB::table('kpis')->insert(array_merge([
             'user_id' => $this->mktOne->id,
             'kpi_type' => CreativeDeskDashboardFilter::KPI_TYPE_MARKETING,
-            'app' => 'app:1',
+            'platform_id' => $this->resolvePlatformIdForApp('app:1'),
             'type' => 'Video',
             'work_date' => '2026-12-10',
             'upload_date' => '2026-12-12',
@@ -939,9 +954,11 @@ class CreativeDeskDashboardKpiTest extends TestCase
      */
     private function insertContent(array $overrides = []): int
     {
+        $this->normalizeAppOverride($overrides);
+
         return (int) DB::table('contents')->insertGetId(array_merge([
             'title' => 'Konten KPI Uji',
-            'app' => 'app:1',
+            'platform_id' => $this->resolvePlatformIdForApp('app:1'),
             'type' => 'Video',
             'type_no' => null,
             'created_date' => '2026-12-10',
@@ -961,5 +978,27 @@ class CreativeDeskDashboardKpiTest extends TestCase
             'created_at' => now(),
             'updated_at' => now(),
         ], $overrides));
+    }
+
+    /**
+     * @param  array<string, mixed>  $overrides
+     */
+    private function normalizeAppOverride(array &$overrides): void
+    {
+        if (! array_key_exists('app', $overrides)) {
+            return;
+        }
+
+        $appId = (string) $overrides['app'];
+        unset($overrides['app']);
+        $overrides['platform_id'] = $this->resolvePlatformIdForApp($appId);
+    }
+
+    private function resolvePlatformIdForApp(string $appId): int
+    {
+        $label = (string) (DB::table('options')->where('id', $appId)->value('label') ?: $appId);
+        $slug = strtolower((string) preg_replace('/[^a-z0-9]/i', '', $label));
+
+        return (int) Platform::firstOrCreate(['slug' => $slug], ['name' => strtoupper($slug)])->id;
     }
 }

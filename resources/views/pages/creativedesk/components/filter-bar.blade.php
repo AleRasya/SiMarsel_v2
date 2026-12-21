@@ -95,13 +95,13 @@
                         <button
                             type="button"
                             role="option"
-                            :aria-selected="app === item.value"
+                            :aria-selected="String(app) === String(item.value)"
                             class="{{ $optionBase }}"
                             :class="darkMode ? 'text-[#E8EDF2] hover:bg-[#1E2A38] focus-visible:outline-[#8FB0D6]' : 'text-[#17212B] hover:bg-[#F0F4F8] focus-visible:outline-[#3D5A80]'"
                             @click="selectApp(item.value)"
                         >
                             <span x-text="item.label"></span>
-                            <x-icon name="check" class="size-4" ::class="darkMode ? 'text-[#8FB0D6]' : 'text-[#3D5A80]'" x-show="app === item.value" />
+                            <x-icon name="check" class="size-4" ::class="darkMode ? 'text-[#8FB0D6]' : 'text-[#3D5A80]'" x-show="String(app) === String(item.value)" />
                         </button>
                     </template>
                 </div>
