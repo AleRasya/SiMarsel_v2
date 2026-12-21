@@ -120,6 +120,28 @@ test('computeCompletion calculates accurate percentages for all 3 types', () => 
     assert.equal(fullResult.percent, 100);
 });
 
+test('Video footage is complete only when every stage has an attachment (BUG-04)', () => {
+    const form = createEmptyForm('Video');
+    const footage = () => computeCompletion(form).items[3].status;
+    const fill = (stage) => { stage.footage_url = 'https://drive.google.com/file/d/x'; };
+
+    assert.equal(footage(), 'pending');
+    fill(form.video.stages[0]);
+    assert.equal(footage(), 'pending');
+    form.video.stages.forEach(fill);
+    assert.equal(footage(), 'ok');
+    assert.equal(computeCompletion(form).percent, 25);
+    for (const invalid of ['   ', 'abc', 'drive.google.com/x', 'ftp://example.com/x']) {
+        form.video.stages[0].footage_url = invalid;
+        assert.equal(footage(), 'pending', invalid);
+    }
+    fill(form.video.stages[0]);
+    form.video.stages.push({ id: 'baru', script: '', footage_url: '', footage_status: 'empty' });
+    assert.equal(footage(), 'pending');
+    form.video.stages.pop();
+    assert.equal(footage(), 'ok');
+});
+
 test('formatReadableDate formats YYYY-MM-DD and handles empty deadline', () => {
     assert.equal(formatReadableDate(''), 'Belum ditetapkan');
     assert.equal(formatReadableDate(null), 'Belum ditetapkan');
