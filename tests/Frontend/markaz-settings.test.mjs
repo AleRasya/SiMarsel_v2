@@ -3,8 +3,8 @@ import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import vm from 'node:vm';
 
-async function fixture(http, requestsHttp = async (url) => url.includes('?') ? ({ data: [], active_requests: [], meta: { current_page: 1, last_page: 1, total: 0 } }) : ({ data: { id: 42, units: [] } })) {
-    const context = vm.createContext({ URLSearchParams, Intl, Date });
+async function fixture(http, requestsHttp = async (url) => url.includes('?') ? ({ data: [], active_requests: [], meta: { current_page: 1, last_page: 1, total: 0 } }) : ({ data: { id: 42, units: [] } }), globals = {}) {
+    const context = vm.createContext({ URLSearchParams, Intl, Date, setInterval: () => 0, clearInterval() {}, ...globals });
     const module = new vm.SourceTextModule(await readFile(new URL('../../resources/js/pages/settings/markaz.js', import.meta.url), 'utf8'), { context });
     const mocks = { http: (url, options) => url.startsWith('/api/markaz/requests') ? requestsHttp(url, options) : http(url, options), errorMessage: (error, fallback) => error.data?.message ?? fallback,
         validationErrors: (error) => Object.fromEntries(Object.entries(error.data.errors).map(([key, values]) => [key, values[0]])) };
@@ -119,4 +119,69 @@ test('request pagination and filters retain rows on error, and stale detail cann
     page.filterRequests();
     assert.equal(page.requestsPage, 1);
     assert.ok(calls.some((url) => url.includes('platform_id=3')));
+});
+
+function visibleTab() {
+    const listeners = {};
+    const document = {
+        hidden: false,
+        addEventListener: (type, fn) => { listeners[type] = fn; },
+        removeEventListener: (type) => { delete listeners[type]; },
+    };
+    return { document, show: () => { document.hidden = false; listeners.visibilitychange?.(); }, hide: () => { document.hidden = true; listeners.visibilitychange?.(); }, listeners };
+}
+
+test('returning to the tab shows the finished status at once, keeps the filters, and shares a request already in flight', async () => {
+    const tab = visibleTab();
+    let status = 'running';
+    const calls = [];
+    const page = await fixture(async (url) => { calls.push(url); return monitoring; }, async (url) => {
+        calls.push(url);
+        return url.includes('?') ? { data: [{ id: 7, platform_id: 1, status }], active_requests: status === 'running' ? [{ id: 7, platform_id: 1 }] : [], meta: { current_page: 2, last_page: 3, total: 25 } } : { data: { id: 7, units: [] } };
+    }, { document: tab.document });
+    page.active = true;
+    page.init();
+    page.filters.status = 'failed';
+    page.requestsPlatform = '1';
+    page.requestsPage = 2;
+    await page.load();
+    assert.equal(page.requests[0].status, 'running');
+    assert.equal(page.activeRequests.length, 1);
+
+    tab.hide();
+    status = 'success';
+    const before = calls.length;
+    assert.equal(calls.length, before, 'a hidden tab does not poll');
+
+    tab.show();
+    tab.show();
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(page.requests[0].status, 'success', 'the finished status is shown on return, without a click');
+    assert.equal(page.activeRequests.length, 0);
+    assert.equal(calls.filter((url) => url.startsWith('/api/markaz?')).length, 3, 'open, the filtered load, and exactly one shared load for two visibility events');
+    assert.equal(page.requestStatus('success'), 'Selesai');
+    assert.ok(calls.some((url) => url.startsWith('/api/markaz?') && url.includes('status=failed')), 'the active monitoring filter is kept');
+    assert.ok(calls.some((url) => url.startsWith('/api/markaz/requests?') && url.includes('platform_id=1') && url.includes('page=2')), 'the request filter and page are kept');
+    page.destroy();
+    assert.equal(tab.listeners.visibilitychange, undefined);
+});
+
+test('a failed refresh on return reports the load error and never shows a finished status', async () => {
+    const tab = visibleTab();
+    let fail = false;
+    const page = await fixture(async () => { if (fail) throw { status: 500, data: {} }; return monitoring; }, async (url) => {
+        if (fail) throw { status: 500, data: {} };
+        return url.includes('?') ? { data: [{ id: 7, platform_id: 1, status: 'running' }], active_requests: [{ id: 7, platform_id: 1 }], meta: { current_page: 1, last_page: 1, total: 1 } } : { data: { id: 7, units: [] } };
+    }, { document: tab.document });
+    page.active = true;
+    page.init();
+    await page.load();
+    fail = true;
+
+    tab.show();
+    await new Promise((resolve) => setImmediate(resolve));
+
+    assert.equal(page.loadError, 'Monitoring belum dapat dimuat. Coba refresh.');
+    assert.equal(page.requestsError, 'Daftar permintaan belum dapat dimuat. Coba lagi.');
+    assert.equal(page.requests[0].status, 'running', 'the last known status is not replaced by a success');
 });
