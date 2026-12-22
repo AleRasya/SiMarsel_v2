@@ -52,14 +52,15 @@ class DivisionCrudTest extends TestCase
             ->assertSee('id="edit-division-code_division"', false)
             ->assertSee('aria-describedby="edit-division-name-help edit-division-name-error"', false)
             ->assertSee('Perbarui kode atau nama divisi. Anggota divisi tidak berubah.')
-            ->assertSee('akun masih berada di divisi ini. Pindahkan akunnya dulu sebelum menghapus divisi.')
+            ->assertSee('akun di divisi ini. Pindahkan dulu.', false)
+            ->assertSee('tugas yang sudah dihapus ikut terhapus permanen, beserta riwayat dan filenya.', false)
             ->assertSee('Ringkasan Divisi')
             ->assertSee('Keanggotaan divisi')
             ->assertSee('Identitas divisi')
             ->assertSee('id="discard-division-title"', false)
             ->assertSee('id="discard-account-title"', false)
             ->assertSee('aria-describedby="delete-division-identity delete-division-desc delete-division-impact delete-division-trashed"', false)
-            ->assertSee('Divisi ini belum memiliki anggota.');
+            ->assertSee('Tindakan ini tidak bisa dibatalkan.');
 
         $this->actingAs($this->employee)->get('/settings?tab=divisions')
             ->assertOk()

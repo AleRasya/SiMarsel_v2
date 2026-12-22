@@ -16,25 +16,25 @@
         x-transition
         class="relative max-h-[calc(100dvh-2rem)] w-full overflow-y-auto max-w-md rounded-panel border border-line bg-surface p-5 shadow-lg sm:p-6 motion-reduce:transition-none! motion-reduce:transform-none!"
     >
-        <h2 id="delete-division-title" class="text-xl font-semibold text-navy">Hapus Divisi?</h2>
-        <div id="delete-division-identity" class="mt-4 min-w-0 space-y-1 wrap-anywhere">
-            <p class="text-base font-semibold text-ink" x-text="deletingDivision?.name"></p>
-            <p class="text-sm text-muted" x-text="deletingDivision?.code_division"></p>
-        </div>
-        <p id="delete-division-desc" class="mt-4 text-sm text-ink">Penghapusan tidak dapat dibatalkan.</p>
+        <button type="button" class="absolute right-3 top-3 inline-flex size-8 items-center justify-center rounded-md text-muted hover:bg-soft hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50" aria-label="Tutup" :disabled="saving" @click="closeModal()">
+            <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+        <svg class="mx-auto size-11 text-[#EF4444]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9L2.4 17.6A2 2 0 0 0 4.1 20.6h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0zM12 9.5v4M12 17h.01"/></svg>
+        <h2 id="delete-division-title" class="mx-auto mt-4 max-w-xs text-center text-lg font-semibold text-navy wrap-anywhere">Hapus divisi <span id="delete-division-identity" x-text="deletingDivision?.name"></span>?</h2>
+        <p id="delete-division-desc" class="mt-6 text-sm text-ink">Tindakan ini tidak bisa dibatalkan.</p>
 
-        <p id="delete-division-impact" class="mt-3 rounded-lg border px-3 py-2 text-sm"
-            :class="deletingDivision?.accounts_count ? 'border-amber-200 bg-amber-50 text-amber-800' : 'border-line bg-soft text-muted'"
-            x-text="deletingDivision?.accounts_count ? deletingDivision.accounts_count + ' akun masih berada di divisi ini. Pindahkan akunnya dulu sebelum menghapus divisi.' : 'Divisi ini belum memiliki anggota.'"></p>
+        <ul class="mt-2 space-y-2 rounded-lg border border-line bg-soft px-4 py-3 text-sm" x-show="deletingDivision?.accounts_count || deletingDivision?.trashed_tasks_count" x-cloak>
+            <li id="delete-division-impact" x-show="deletingDivision?.accounts_count" x-cloak class="font-medium text-[#B91C1C]"
+                x-text="'Masih ada ' + deletingDivision?.accounts_count + ' akun di divisi ini. Pindahkan dulu.'"></li>
+            <li id="delete-division-trashed" x-show="deletingDivision?.trashed_tasks_count" x-cloak class="text-ink"
+                x-text="deletingDivision?.trashed_tasks_count + ' tugas yang sudah dihapus ikut terhapus permanen, beserta riwayat dan filenya.'"></li>
+        </ul>
 
-        <p id="delete-division-trashed" x-show="deletingDivision?.trashed_tasks_count" x-cloak class="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800"
-            x-text="deletingDivision?.trashed_tasks_count + ' tugas yang sudah dihapus di divisi ini ikut dihapus permanen, termasuk aktivitas, komentar, review, dan file buktinya.'"></p>
+        <p role="alert" x-show="formError" x-text="formError" class="mt-4 text-xs text-[#B91C1C]"></p>
 
-        <p role="alert" x-show="formError" x-text="formError" class="mt-4 text-xs text-red-600"></p>
-
-        <div class="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-            <button type="button" data-dialog-initial class="inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-line bg-surface px-3 text-sm font-semibold text-ink hover:bg-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50" :disabled="saving" @click="closeModal()">Batal</button>
-            <button type="button" class="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-red-600 px-4 text-sm font-semibold text-white hover:bg-red-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 disabled:cursor-not-allowed disabled:opacity-50" :disabled="saving" @click="confirmDelete()" x-text="saving ? 'Menghapus…' : 'Hapus divisi'"></button>
+        <div class="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+            <button type="button" data-dialog-initial class="inline-flex h-10 items-center justify-center rounded-lg border border-line bg-surface px-4 text-sm font-semibold text-ink hover:bg-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50" :disabled="saving" @click="closeModal()">Batal</button>
+            <button type="button" class="inline-flex h-10 items-center justify-center rounded-lg bg-[#EF4444] px-4 text-sm font-semibold text-white hover:bg-[#DC2626] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EF4444] disabled:cursor-not-allowed disabled:opacity-50" :disabled="saving || deletingDivision?.accounts_count > 0" @click="confirmDelete()" x-text="saving ? 'Menghapus…' : 'Ya, hapus divisi'"></button>
         </div>
     </div>
 </div>
