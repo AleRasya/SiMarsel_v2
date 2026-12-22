@@ -144,7 +144,7 @@ test('promo codes reload labels and options when a funnel or source changes, kee
     });
     const management = Object.assign(sync.namespace.default(), { $watch() {}, $root: {} });
     management.init();
-    assert.deepEqual(plain(sync.watch.resources), ['funnels', 'sources']);
+    assert.deepEqual(plain(sync.watch.resources), [], 'saves reach this panel through promo-codes-changed; the helper only covers tab return');
     management.filter.search = 'hemat';
     management.form.funnel_id = '2';
 
@@ -155,27 +155,3 @@ test('promo codes reload labels and options when a funnel or source changes, kee
     assert.equal(management.form.funnel_id, '', 'a removed funnel is cleared from the open form');
     assert.equal(management.filter.search, 'hemat');
 });
-
-for (const [type, resource] of [['funnel', 'funnels'], ['source', 'sources']]) {
-    test(`saving a ${type} tells the other promo panels to refresh`, async () => {
-        const sync = await load('promo/table.js', {
-            '../../http': { errorMessage: (error, fallback) => fallback, validationErrors: () => ({}) },
-            './api': {
-                fetchMasters: async () => ({ data: [{ id: 1, name: 'Lama' }] }), fetchPlatforms: async () => ({ data: [] }),
-                createMaster: async (_type, name) => ({ data: { id: 3, name } }),
-                updateMaster: async (_type, id, name) => ({ data: { id, name } }),
-                deleteMaster: async () => ({}),
-            },
-        });
-        const table = Object.assign(sync.namespace.promoMasterTable(type, 'Funnel'), { $root: {} });
-        table.init();
-        assert.deepEqual(plain(sync.watch.resources), ['promo-codes']);
-        await table.fetchItems();
-
-        table.openCreate(); table.name = 'Baru'; await table.submit();
-        table.openEdit(table.items[0]); table.name = 'Diubah'; await table.submit();
-        table.openDelete(table.items[0]); await table.confirmDelete();
-
-        assert.deepEqual(plain(sync.notified), [[resource], [resource], [resource]]);
-    });
-}

@@ -40,16 +40,17 @@ function sideOf(counts, { unknown = 0, availability = 'complete', source = 'late
     }
 
     const raw = Object.fromEntries(STATUSES.map(([key]) => {
-        const { purchases = 0, claims = 0, nominal = 0 } = counts[key] ?? {};
+        const { purchases = 0, claims = 0, nominal = 0, net_nominal = nominal } = counts[key] ?? {};
 
-        return [key, { purchases, claims, nominal }];
+        return [key, { purchases, claims, nominal, net_nominal }];
     }));
-    raw.unknown = { purchases: unknown, claims: 0, nominal: 0 };
+    raw.unknown = { purchases: unknown, claims: 0, nominal: 0, net_nominal: 0 };
     raw.unsuccessful = UNSUCCESSFUL.reduce((carry, key) => ({
         purchases: carry.purchases + raw[key].purchases,
         claims: carry.claims + raw[key].claims,
         nominal: carry.nominal + raw[key].nominal,
-    }), { purchases: 0, claims: 0, nominal: 0 });
+        net_nominal: carry.net_nominal + raw[key].net_nominal,
+    }), { purchases: 0, claims: 0, nominal: 0, net_nominal: 0 });
 
     const groups = [...STATUSES.map(([key]) => key), 'unknown'];
     const total = groups.reduce((sum, key) => sum + raw[key].purchases + raw[key].claims, 0);
@@ -63,6 +64,7 @@ function sideOf(counts, { unknown = 0, availability = 'complete', source = 'late
             claim_count: row.claims,
             share_percentage: share(row.purchases + row.claims, total),
             nominal: row.nominal,
+            net_nominal: row.net_nominal,
         }])),
     };
 }
@@ -83,7 +85,7 @@ function statusResponse({ active, comparison }) {
         period: null,
         date_basis: 'created',
         date_basis_label: 'Berdasarkan tanggal transaksi dibuat',
-        nominal_label: 'Total Nominal Transaksi',
+        nominal_label: 'Nilai Pesanan (Nominal Bersih)',
         is_empty: isEmpty,
         message: isEmpty ? 'Tidak ada data transaksi untuk filter yang dipilih.' : null,
         active: active.meta,
@@ -101,11 +103,11 @@ const comparisonSide = (counts) => sideOf(counts, { dateFrom: COMPARISON_DAY, da
  * The comparison has 80 checkouts with Tidak Berhasil 20 (25%): 20% vs 25% reads "Turun 5 poin persentase".
  */
 const HUNDRED = {
-    success: { purchases: 68, claims: 2, nominal: 12240000 },
-    pending: { purchases: 10, nominal: 1800000 },
-    expired: { purchases: 9, claims: 1, nominal: 1620000 },
-    canceled: { purchases: 6, nominal: 1080000 },
-    failed: { purchases: 4, nominal: 720000 },
+    success: { purchases: 68, claims: 2, nominal: 12240000, net_nominal: 12120000 },
+    pending: { purchases: 10, nominal: 1800000, net_nominal: 1780000 },
+    expired: { purchases: 9, claims: 1, nominal: 1620000, net_nominal: 1600000 },
+    canceled: { purchases: 6, nominal: 1080000, net_nominal: 1060000 },
+    failed: { purchases: 4, nominal: 720000, net_nominal: 700000 },
 };
 
 export const hundredStatus = statusResponse({

@@ -201,7 +201,6 @@ class TaskDeletionAndPreviewTest extends TestCase
             'manager' => [true, true],
             'supervisor' => [false, false],
             'staff' => [true, false],
-            'freelance' => [false, false],
         ];
 
         foreach ($expected as $role => [$canEdit, $canDelete]) {
@@ -211,6 +210,10 @@ class TaskDeletionAndPreviewTest extends TestCase
                 ->assertJsonPath('data.can_edit', $canEdit)
                 ->assertJsonPath('data.can_delete', $canDelete);
         }
+
+        $this->actingAs($this->accounts['freelance'])
+            ->getJson("/api/tasks/{$task->id}/preview")
+            ->assertForbidden();
     }
 
     public function test_the_preview_reads_the_latest_data(): void
@@ -235,6 +238,10 @@ class TaskDeletionAndPreviewTest extends TestCase
             ->update(['unassigned_at' => now(), 'unassigned_by' => $this->accounts['admin']->id]);
 
         $this->actingAs($this->accounts['freelance'])
+            ->getJson("/api/tasks/{$task->id}/preview")
+            ->assertForbidden();
+
+        $this->actingAs($this->accounts['staff'])
             ->getJson("/api/tasks/{$task->id}/preview")
             ->assertOk()
             ->assertJsonPath('data.pics', [
@@ -274,9 +281,10 @@ class TaskDeletionAndPreviewTest extends TestCase
         $before = $task->fresh()->getAttributes();
         $this->travel(1)->hour();
 
-        foreach (['admin', 'staff', 'freelance'] as $role) {
+        foreach (['admin', 'staff'] as $role) {
             $this->actingAs($this->accounts[$role])->getJson("/api/tasks/{$task->id}/preview")->assertOk();
         }
+        $this->actingAs($this->accounts['freelance'])->getJson("/api/tasks/{$task->id}/preview")->assertForbidden();
 
         $this->assertSame($before, $task->fresh()->getAttributes());
         $this->assertSame(0, $task->activities()->count());

@@ -29,7 +29,7 @@
         <section class="auth-hero" aria-label="Tentang SiMarsel">
             <div class="auth-hero-content">
                 <div class="auth-brand">
-                    <div class="auth-logo" aria-hidden="true">SM</div>
+                    <img class="auth-logo" src="{{ asset('images/logo-on-dark.svg') }}" alt="" width="64" height="45">
                     <div>
                         <p class="auth-brand-name">SiMarsel</p>
                         <p class="auth-brand-company">PT Cerebrum Edukanesia Nusantara</p>

@@ -50,6 +50,19 @@ class Transaction extends Model
 
     public const REPORT_STATUS_EXPRESSION = 'COALESCE(transactions.effective_status, transactions.source_status)';
 
+    /**
+     * Nominal Bersih of one row; an older row stored before net_nominal existed uses its nominal (Nominal Tagihan).
+     */
+    public const NET_NOMINAL_EXPRESSION = 'COALESCE(transactions.net_nominal, transactions.nominal)';
+
+    /**
+     * Omzet of one row: NET_NOMINAL_EXPRESSION of a buyer row; coupon claims and group members add 0.
+     * Sum it over Success rows with a paid date.
+     */
+    public const REVENUE_EXPRESSION = 'CASE WHEN transactions.is_claim_coupon = 1'
+        .' OR (transactions.markaz_ref_id IS NOT NULL AND transactions.markaz_ref_id <> transactions.markaz_transaction_id)'
+        .' THEN 0 ELSE '.self::NET_NOMINAL_EXPRESSION.' END';
+
     public const TYPE_FIRST = 'Perdana';
 
     public const TYPE_RENEWAL = 'Perpanjangan';
@@ -132,6 +145,14 @@ class Transaction extends Model
     public function reportStatus(): ?MarkazTransactionStatus
     {
         return MarkazTransactionStatus::forReport($this->effective_status, $this->source_status);
+    }
+
+    /**
+     * NET_NOMINAL_EXPRESSION for a loaded row.
+     */
+    public function effectiveNetNominal(): float
+    {
+        return (float) ($this->net_nominal ?? $this->nominal);
     }
 
     public function isSuccessful(): bool

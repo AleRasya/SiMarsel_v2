@@ -225,11 +225,10 @@ test('parent AC-05: the cards read data.sales_summary of the page request, and C
     assert.equal(component.salesCards.revenue.value, 'Rp 1.440.000');
 });
 
-test('parent AC-06: Omzet 360.000 shows its nominal 367.000 as the detail, and AOV 180.000', () => {
+test('parent AC-06: Omzet 360.000 has no billed nominal detail beside it, and AOV 180.000', () => {
     const result = cards(fixtures.revenueSalesSummary);
 
     assert.equal(result.revenue.value, 'Rp 360.000');
-    assert.equal(result.revenue.detail, 'Nominal Rp 367.000');
+    assert.equal(result.revenue.detail, '', 'the billed nominal 367.000 is not shown beside Omzet');
     assert.equal(result.average_order_value.value, 'Rp 180.000');
-    assert.equal(cards(fixtures.incompleteSalesSummary).revenue.detail, '', 'no nominal when the side is not available');
 });

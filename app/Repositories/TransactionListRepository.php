@@ -36,7 +36,7 @@ class TransactionListRepository
                 ->whereColumn('members.platform_id', 'transactions.platform_id')
                 ->whereColumn('members.markaz_ref_id', 'transactions.markaz_transaction_id')
                 ->whereColumn('members.id', '!=', 'transactions.id'), 'group_member_count')
-            ->when($filter->search !== null, fn (Builder $query) => $this->search($query, $filter->search))
+            ->when($filter->search !== null, fn (Builder $query) => $this->search($query, $filter->search, $filter->searchContact))
             ->when($filter->filtersStatus(), fn (Builder $query) => $query->where(fn (Builder $status) => $status
                 ->when($filter->statuses !== [], fn (Builder $known) => $known->whereRaw(
                     Transaction::REPORT_STATUS_EXPRESSION.' IN ('.implode(', ', array_fill(0, count($filter->statuses), '?')).')',
@@ -159,15 +159,21 @@ class TransactionListRepository
     /**
      * @param  Builder<Transaction>  $query
      */
-    private function search(Builder $query, string $search): void
+    private function search(Builder $query, string $search, bool $searchContact = false): void
     {
         $term = '%'.self::escapeLike($search).'%';
 
-        $query->where(fn (Builder $fields) => $fields
-            ->whereRaw("transactions.trx_id LIKE ? ESCAPE '!'", [$term])
-            ->orWhereRaw("transactions.customer_name LIKE ? ESCAPE '!'", [$term])
-            ->orWhereRaw("transactions.customer_email LIKE ? ESCAPE '!'", [$term])
-            ->orWhereRaw("transactions.customer_phone LIKE ? ESCAPE '!'", [$term]));
+        $query->where(function (Builder $fields) use ($term, $searchContact) {
+            $fields
+                ->whereRaw("transactions.trx_id LIKE ? ESCAPE '!'", [$term])
+                ->orWhereRaw("transactions.customer_name LIKE ? ESCAPE '!'", [$term]);
+
+            if ($searchContact) {
+                $fields
+                    ->orWhereRaw("transactions.customer_email LIKE ? ESCAPE '!'", [$term])
+                    ->orWhereRaw("transactions.customer_phone LIKE ? ESCAPE '!'", [$term]);
+            }
+        });
     }
 
     /**

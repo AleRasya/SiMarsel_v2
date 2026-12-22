@@ -11,7 +11,7 @@ use App\Support\TransactionList\TransactionListFilter;
 use Generator;
 
 /**
- * Ekspor Daftar Transaksi (FIX-14-BE-02): every row of the list filter, without pagination, in the 13 columns of the
+ * Ekspor Daftar Transaksi (FIX-14-BE-02): every row of the list filter, without pagination, in the 14 columns of the
  * ticket, as Excel. It reads the same base query as the list (TransactionListRepository::query()) and the same financial rules
  * (TransactionListService::revenueContribution()), so the file and the list pick the same rows in the same order.
  */
@@ -31,7 +31,8 @@ class TransactionListExportService
         'Harga Paket',
         'Potongan Voucher',
         'Biaya Admin',
-        'Nominal',
+        'Nominal Tagihan',
+        'Nominal Bersih',
         'Kontribusi Omzet',
         'Status',
     ];
@@ -91,6 +92,7 @@ class TransactionListExportService
             $this->money($transaction->voucher_discount),
             $this->money($transaction->admin_fee),
             $this->money($transaction->nominal),
+            $this->money($transaction->effectiveNetNominal()),
             // Blank cell (not 0) when the row does not count in Omzet: Pending, claims, and group members.
             $this->money($this->transactionListService->revenueContribution($transaction)),
             MarkazTransactionStatus::labelFor($status),

@@ -5,6 +5,7 @@ namespace Tests\Feature\Performance;
 use App\Enums\MarkazTransactionStatus;
 use App\Models\Account;
 use App\Models\Platform;
+use App\Models\Role;
 use App\Models\Transaction;
 use App\Services\TransactionListExportService;
 use Database\Seeders\DatabaseSeeder;
@@ -13,7 +14,7 @@ use OpenSpout\Reader\XLSX\Reader as XlsxReader;
 use Tests\TestCase;
 
 /**
- * FIX-14-BE-02: Ekspor Daftar Transaksi in Excel, with the list filter, 13 columns, and every row.
+ * FIX-14-BE-02: Ekspor Daftar Transaksi in Excel, with the list filter, 14 columns, and every row.
  */
 class TransactionExportTest extends TestCase
 {
@@ -39,7 +40,7 @@ class TransactionExportTest extends TestCase
         $this->platformA = Platform::factory()->create(['slug' => 'app-a', 'name' => 'App A']);
     }
 
-    public function test_the_file_has_the_13_headers_in_order_and_every_row_of_the_list_filter_in_the_list_order(): void
+    public function test_the_file_has_the_14_headers_in_order_and_every_row_of_the_list_filter_in_the_list_order(): void
     {
         foreach (range(1, 100) as $i) {
             $this->trx('T-'.$i, ['markaz_created_at' => '2026-11-'.str_pad((string) (($i % 4) + 1), 2, '0', STR_PAD_LEFT).' 10:00:00']);
@@ -49,7 +50,7 @@ class TransactionExportTest extends TestCase
         $rows = $this->sheetRows($this->download($query));
 
         $this->assertSame(TransactionListExportService::HEADERS, $rows[0]);
-        $this->assertCount(13, $rows[0]);
+        $this->assertCount(14, $rows[0]);
         $this->assertCount(101, $rows, 'One header row and one row per checkout.');
 
         $listed = $this->listedTrxIds($query.'&per_page=100');
@@ -71,14 +72,35 @@ class TransactionExportTest extends TestCase
         $this->assertSame('200000', $success['Harga Paket']);
         $this->assertSame('20000', $success['Potongan Voucher']);
         $this->assertSame('3000', $success['Biaya Admin']);
-        $this->assertSame('183000', $success['Nominal']);
+        $this->assertSame('183000', $success['Nominal Tagihan']);
+        $this->assertSame('180000', $success['Nominal Bersih']);
         $this->assertSame('180000', $success['Kontribusi Omzet']);
         $this->assertSame('Success', $success['Status']);
 
-        $this->assertSame('183000', $pending['Nominal']);
+        $this->assertSame('183000', $pending['Nominal Tagihan']);
+        $this->assertSame('180000', $pending['Nominal Bersih']);
         $this->assertSame('', $pending['Kontribusi Omzet'], 'Pending keeps its billed nominal and an empty revenue cell.');
         $this->assertSame('Pending', $pending['Status']);
         $this->assertSame('Belum tersedia', $pending['Tanggal Dibayar']);
+    }
+
+    public function test_export_falls_back_to_nominal_when_net_nominal_is_null(): void
+    {
+        $this->trx('FILLED', ['nominal' => 183000, 'admin_fee' => 3000, 'net_nominal' => 180000]);
+        $this->trx('LEGACY', ['nominal' => 150000, 'admin_fee' => null, 'net_nominal' => null]);
+
+        $rows = collect($this->sheetRows($this->download(self::RANGE)))->keyBy(0);
+        $header = TransactionListExportService::HEADERS;
+        $filled = array_combine($header, $rows['FILLED']);
+        $legacy = array_combine($header, $rows['LEGACY']);
+
+        $this->assertSame('183000', $filled['Nominal Tagihan']);
+        $this->assertSame('180000', $filled['Nominal Bersih']);
+        $this->assertSame('180000', $filled['Kontribusi Omzet']);
+
+        $this->assertSame('150000', $legacy['Nominal Tagihan']);
+        $this->assertSame('150000', $legacy['Nominal Bersih']);
+        $this->assertSame('150000', $legacy['Kontribusi Omzet']);
     }
 
     public function test_group_members_and_claims_follow_the_list_rules_and_text_is_not_a_formula(): void
@@ -99,7 +121,8 @@ class TransactionExportTest extends TestCase
         $this->assertSame('+62 Rina', $formula[5]);
 
         $claim = collect($rows)->firstWhere(0, 'CLAIM-1');
-        $this->assertSame('', $claim[11], 'A claim adds no revenue.');
+        $this->assertSame('0', $claim[11], 'A claim has a Nominal Bersih of 0.');
+        $this->assertSame('', $claim[12], 'A claim adds no revenue.');
     }
 
     public function test_the_workbook_has_one_sheet_and_formula_like_text_stays_text(): void
@@ -113,6 +136,58 @@ class TransactionExportTest extends TestCase
         $rows = $sheets[TransactionListExportService::SHEET];
         $this->assertCount(3, $rows);
         $this->assertSame('=SUM(1,1)', collect($rows)->firstWhere(0, 'XLSX-1')[4]);
+    }
+
+    public function test_export_never_contains_customer_contact_and_freelance_cannot_search_by_contact_via_export(): void
+    {
+        $this->trx('EXP-CONTACT', [
+            'customer_name' => 'Rina Export',
+            'customer_email' => 'rina.export@example.test',
+            'customer_phone' => '081277665544',
+        ]);
+
+        $freelance = Account::create([
+            'username' => 'freelance-export',
+            'role_id' => Role::where('code_role', Role::FREELANCE)->value('id'),
+            'fullname' => 'Freelance Export',
+            'password' => 'Rahasia123!',
+        ]);
+
+        // Export never includes email or phone for any role
+        foreach ([$this->manager, $freelance] as $actor) {
+            $content = $this->actingAs($actor)
+                ->get(self::EXPORT_URL.'?'.self::RANGE)
+                ->assertOk()
+                ->streamedContent();
+            $rows = $this->sheetRows($content);
+            $flat = implode(' ', array_merge(...$rows));
+            $this->assertStringNotContainsString('rina.export@example.test', $flat);
+            $this->assertStringNotContainsString('081277665544', $flat);
+            $this->assertCount(2, $rows);
+        }
+
+        // Freelance searching by email or phone via export gets 0 data rows
+        foreach (['rina.export@example.test', '081277665544'] as $contactTerm) {
+            $content = $this->actingAs($freelance)
+                ->get(self::EXPORT_URL.'?'.self::RANGE.'&search='.urlencode($contactTerm))
+                ->assertOk()
+                ->streamedContent();
+            $this->assertCount(1, $this->sheetRows($content), 'Only header row should exist.');
+        }
+
+        // Freelance searching by trx_id or name via export still gets the row
+        $byName = $this->actingAs($freelance)
+            ->get(self::EXPORT_URL.'?'.self::RANGE.'&search=Rina+Export')
+            ->assertOk()
+            ->streamedContent();
+        $this->assertCount(2, $this->sheetRows($byName));
+
+        // Admin/Manager searching by email via export still gets the row
+        $adminByEmail = $this->actingAs($this->manager)
+            ->get(self::EXPORT_URL.'?'.self::RANGE.'&search='.urlencode('rina.export@example.test'))
+            ->assertOk()
+            ->streamedContent();
+        $this->assertCount(2, $this->sheetRows($adminByEmail));
     }
 
     public function test_be03_the_detail_and_the_file_show_the_same_financial_details_and_report_statuses(): void
@@ -138,7 +213,7 @@ class TransactionExportTest extends TestCase
             $this->assertSame($expected[$trxId], $detail['status']['label'], $trxId);
             $this->assertSame($detail['status']['label'], $cells['Status'], $trxId);
 
-            foreach (['product_price' => 'Harga Paket', 'voucher_discount' => 'Potongan Voucher', 'admin_fee' => 'Biaya Admin', 'nominal' => 'Nominal'] as $field => $column) {
+            foreach (['product_price' => 'Harga Paket', 'voucher_discount' => 'Potongan Voucher', 'admin_fee' => 'Biaya Admin', 'nominal' => 'Nominal Tagihan', 'net_nominal' => 'Nominal Bersih'] as $field => $column) {
                 $this->assertEquals($detail['financials'][$field], $cells[$column], "{$trxId} {$column}");
             }
 

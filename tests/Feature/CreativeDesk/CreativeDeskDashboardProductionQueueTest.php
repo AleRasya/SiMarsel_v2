@@ -4,9 +4,11 @@ namespace Tests\Feature\CreativeDesk;
 
 use App\Models\Account;
 use App\Models\Division;
+use App\Models\Platform;
 use App\Models\Role;
 use Carbon\CarbonImmutable;
 use Database\Seeders\DatabaseSeeder;
+use Database\Seeders\PlatformSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -36,7 +38,7 @@ class CreativeDeskDashboardProductionQueueTest extends TestCase
         config(['app.timezone' => 'Asia/Jakarta']);
         $this->travelTo(CarbonImmutable::create(2026, 12, 10, 10, 0, 0, 'Asia/Jakarta'));
 
-        $this->seed(DatabaseSeeder::class);
+        $this->seed([DatabaseSeeder::class, PlatformSeeder::class]);
 
         $this->admin = Account::where('username', 'admin')->firstOrFail();
 
@@ -89,9 +91,9 @@ class CreativeDeskDashboardProductionQueueTest extends TestCase
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['date_to']);
 
-        $this->getJson(self::ENDPOINT.'?apps[]=unknown:1&types[]=Reels&statuses[]=talent:1&division_ids[]=999&pic_ids[]=999')
+        $this->getJson(self::ENDPOINT.'?platform_ids[]=999999&types[]=Reels&statuses[]=talent:1&division_ids[]=999&pic_ids[]=999')
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['apps.0', 'types.0', 'statuses.0', 'division_ids.0', 'pic_ids.0']);
+            ->assertJsonValidationErrors(['platform_ids.0', 'types.0', 'statuses.0', 'division_ids.0', 'pic_ids.0']);
     }
 
     public function test_empty_dataset_returns_200_with_five_zero_groups_and_zero_totals(): void
@@ -448,9 +450,11 @@ class CreativeDeskDashboardProductionQueueTest extends TestCase
             array_column($customRange['groups'], 'count', 'key'),
         );
 
-        // Filter apps[] + types[] + pic_ids[] (inactive account retained).
+        $jadiasnId = (int) Platform::where('slug', 'jadiasn')->value('id');
+
+        // Filter platform_ids[] + types[] + pic_ids[] (inactive account retained).
         $filtered = $this->actingAs($this->admin)
-            ->getJson(self::ENDPOINT.'?month=2026-12&apps[]=app:1&types[]=Video&pic_ids[]='.$this->picInactive->id)
+            ->getJson(self::ENDPOINT.'?month=2026-12&platform_ids[]='.$jadiasnId.'&types[]=Video&pic_ids[]='.$this->picInactive->id)
             ->assertOk()
             ->json('data');
 
@@ -519,7 +523,8 @@ class CreativeDeskDashboardProductionQueueTest extends TestCase
             $this->insertContent(array_merge(['title' => 'Queue SQL #'.$i], $row));
         }
 
-        $query = '?month=2026-12&apps[]=app:1&types[]=Video&division_ids[]='.$this->creative->id;
+        $jadiasnId = (int) Platform::where('slug', 'jadiasn')->value('id');
+        $query = '?month=2026-12&platform_ids[]='.$jadiasnId.'&types[]=Video&division_ids[]='.$this->creative->id;
         $api = $this->actingAs($this->admin)->getJson(self::ENDPOINT.$query)->assertOk()->json('data');
 
         $sql = DB::selectOne(
@@ -538,10 +543,10 @@ class CreativeDeskDashboardProductionQueueTest extends TestCase
                   (c.upload_date >= '2026-12-01' AND c.upload_date < '2027-01-01')
                   OR (c.upload_date IS NULL AND c.created_date >= '2026-12-01' AND c.created_date < '2027-01-01')
               )
-              AND c.app = 'app:1'
+              AND c.platform_id = ?
               AND c.type = 'Video'
               AND c.pic_division_id = ?",
-            [$this->creative->id],
+            [(int) Platform::where('slug', 'jadiasn')->value('id'), $this->creative->id],
         );
 
         $expectedGroups = [
@@ -649,9 +654,17 @@ class CreativeDeskDashboardProductionQueueTest extends TestCase
 
     private function insertContent(array $overrides = []): int
     {
+        if (array_key_exists('app', $overrides)) {
+            $appId = (string) $overrides['app'];
+            unset($overrides['app']);
+            $label = (string) (DB::table('options')->where('id', $appId)->value('label') ?: $appId);
+            $slug = strtolower((string) preg_replace('/[^a-z0-9]/i', '', $label));
+            $overrides['platform_id'] = (int) Platform::firstOrCreate(['slug' => $slug], ['name' => strtoupper($slug)])->id;
+        }
+
         return (int) DB::table('contents')->insertGetId(array_merge([
             'title' => 'Konten Antrean Uji',
-            'app' => 'app:1',
+            'platform_id' => Platform::firstOrCreate(['slug' => 'jadiasn'], ['name' => 'JADIASN'])->id,
             'type' => 'Video',
             'type_no' => null,
             'created_date' => '2026-12-05',

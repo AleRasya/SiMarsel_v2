@@ -33,14 +33,15 @@ Seluruh indikator Dashboard CreativeDesk membaca 7 tabel langsung pada database 
 |---|---|---|---|
 | `accounts` | Master akun staff/PIC Produksi (aktif dan nonaktif berhistori) | `id` (`bigint unsigned`), unique `username` | `division_id -> divisions.id` (`SET NULL`) |
 | `divisions` | Master divisi (`Marketing`, `Creative`, dst.) | `id` (`bigint unsigned`), unique `code_division`, `name` | Referensi target `accounts.division_id` |
-| `options` | Master dropdown Apps (`key = 'app'`) dan status workflow (`script`, `talent`, `talentName`, `creative`, `qc`, `priority`) | `id` (`varchar(64)`), index `(key, archived, sort)` | Terpisah dari tabel `platforms` SiMarsel |
-| `contents` | Sumber data konten (`Video`, `Carousel`, `Singlepost`), status produksi, deadline (`upload_date`), PIC Produksi (`pic_account_id`), dan publikasi | `id` (`bigint unsigned`), unique `(type, type_no)` | 6 FK ke `options.id` (`RESTRICT`), 3 FK ke `accounts.id` (`RESTRICT`), relasi logis `priority` ke `options(key='priority')` |
-| `calendar_plans` | Target rencana kalender per `(app, type, date)`. Asumsi sementara (menunggu `DECISION-01`): untuk slot yang terhubung KPI, `calendar_plans.amount` diharapkan sama dengan `SUM(kpis.amount)` divisi Marketing pada slot yang sama; kalender juga dapat diedit manual, dan KPI divisi Creative tidak masuk ke `calendar_plans` | Composite PK `(app, type, date)` | Relasi logis `app` ke `options(key='app')` (tanpa FK fisik) |
-| `kpis` | Target KPI individu per staff. Satu slot `(app, type, work_date)` memiliki lebih dari satu baris KPI (beberapa staff pada hari yang sama) adalah kondisi normal | `id` (`bigint unsigned`), unique `(user_id, app, type, work_date)` | FK `user_id -> accounts.id` (`RESTRICT`), relasi logis `app` ke `options(key='app')` |
+| `options` | Master dropdown status workflow (`script`, `talent`, `talentName`, `creative`, `qc`, `priority`) | `id` (`varchar(64)`), index `(key, archived, sort)` | Master platform pindah ke `platforms` |
+| `platforms` | Master Platform SiMarsel untuk filter dan target CreativeDesk | `id` (`bigint unsigned`), unique `slug` | Referensi target `contents`, `calendar_plans`, `kpis` |
+| `contents` | Sumber data konten (`Video`, `Carousel`, `Singlepost`), status produksi, deadline (`upload_date`), PIC Produksi (`pic_account_id`), dan publikasi | `id` (`bigint unsigned`), unique `(type, type_no)` | FK `platform_id -> platforms.id` (`RESTRICT`), FK opsi ke `options.id` (`RESTRICT`), FK akun ke `accounts.id` (`RESTRICT`) |
+| `calendar_plans` | Target rencana kalender per `(platform_id, type, date)`. Asumsi sementara (menunggu `DECISION-01`): untuk slot yang terhubung KPI, `calendar_plans.amount` diharapkan sama dengan `SUM(kpis.amount)` divisi Marketing pada slot yang sama; kalender juga dapat diedit manual, dan KPI divisi Creative tidak masuk ke `calendar_plans` | Composite PK `(platform_id, type, date)` | FK `platform_id -> platforms.id` (`RESTRICT`) |
+| `kpis` | Target KPI individu per staff. Satu slot `(platform_id, type, work_date)` memiliki lebih dari satu baris KPI (beberapa staff pada hari yang sama) adalah kondisi normal | `id` (`bigint unsigned`), unique `(user_id, kpi_type, platform_id, type, work_date)` | FK `user_id -> accounts.id` (`RESTRICT`), FK `platform_id -> platforms.id` (`RESTRICT`) |
 | `events` | Histori aktivitas dan perubahan field konten (termasuk penugasan dan perubahan deadline dengan kolom `reason` nullable) | `id` (`bigint unsigned`), index `(content_id, at)`, `(content_id, field)` | FK `content_id -> contents.id` (`RESTRICT`), `user_id -> accounts.id` (`RESTRICT`) |
 
 ### Aturan Isolasi, Identitas Aktor, dan Timezone
-- **Isolasi Apps:** Filter Apps Dashboard menggunakan `options.id` dengan `key = 'app'` (10 Apps default dari `CreativeDeskOptionSeeder`), terpisah dari `platforms.id` (13 baris pada `PlatformSeeder`).
+- **Master Platform Terintegrasi:** Filter Apps dan target Dashboard memakai `platforms.id` (Master Platform SiMarsel).
 - **Identitas Aktor dan Tanpa Mapping Akun Lama:** Mapping akun lama tidak diperlukan karena modul dibangun dari nol (greenfield) di database SiMarsel V2; seluruh referensi aktor (`contents.marketing_user_id`, `contents.pic_account_id`, `contents.published_by`, `kpis.user_id`, `events.user_id`) langsung merujuk ke `accounts.id` (`bigint unsigned`) tanpa tabel `users` terpisah maupun tabel mapping akun (rujuk [create-konten-erd.md](create-konten-erd.md) bagian 1 poin 2 dan `GAP-03`).
 - **Timezone:** `APP_TIMEZONE` terverifikasi `Asia/Jakarta` agar batas tanggal periode, KPI, dan klasifikasi deadline (`Upcoming`, `Due Today`, `Overdue`) konsisten di WIB.
 
@@ -55,34 +56,36 @@ Hasil pemeriksaan langsung pada `information_schema.REFERENTIAL_CONSTRAINTS` di 
 | Tabel | Kolom | Referensi | `DELETE_RULE` Aktual | Kesesuaian ERD To-Be |
 |---|---|---|---|---|
 | `accounts` | `division_id` | `divisions.id` | `SET NULL` | Sesuai |
-| `contents` | `app` | `options.id` | `RESTRICT` | Sesuai |
+| `contents` | `platform_id` | `platforms.id` | `RESTRICT` | Sesuai |
 | `contents` | `talent_status` | `options.id` | `RESTRICT` | Sesuai |
 | `contents` | `talent_name` | `options.id` | `RESTRICT` | Sesuai |
 | `contents` | `production_status` | `options.id` | `RESTRICT` | Sesuai |
 | `contents` | `marketing_user_id` | `accounts.id` | `RESTRICT` | Sesuai |
 | `contents` | `pic_account_id` | `accounts.id` | `RESTRICT` | Sesuai |
 | `contents` | `published_by` | `accounts.id` | `RESTRICT` | Sesuai |
+| `calendar_plans` | `platform_id` | `platforms.id` | `RESTRICT` | Sesuai |
 | `kpis` | `user_id` | `accounts.id` | `RESTRICT` | Sesuai |
+| `kpis` | `platform_id` | `platforms.id` | `RESTRICT` | Sesuai |
 | `events` | `content_id` | `contents.id` | `RESTRICT` | Sesuai |
 | `events` | `user_id` | `accounts.id` | `RESTRICT` | Sesuai |
 
 Tidak ditemukan aturan `ON DELETE CASCADE` pada seluruh relasi data Dashboard dan histori.
 
-### 3.2 Relasi Logis Tanpa Foreign Key Fisik (3 Relasi)
+### 3.2 Validasi Domain & Relasi Logis Tanpa Foreign Key Fisik
 
-Sesuai ERD To-Be `SAV-48`, tiga relasi berikut bersifat logis pada level aplikasi dan diperiksa secara eksplisit oleh validator:
+Sesuai ERD To-Be final dan integrasi Master Platform:
 1. `contents.priority` -> `options.id` dengan `key = 'priority'`
-2. `calendar_plans.app` -> `options.id` dengan `key = 'app'`
-3. `kpis.app` -> `options.id` dengan `key = 'app'`
+2. `calendar_plans.platform_id` dan `kpis.platform_id` -> `platforms.id`
+3. `kpis.kpi_type` in `('marketing', 'creative')` dan domain `type` pada `calendar_plans`/`kpis`
 
-Selain itu, validator memeriksa kecocokan domain `options.key` pada seluruh 6 kolom FK `contents` menuju `options.id` agar tidak terjadi referensi silang key (misalnya `contents.app` merujuk `script:1`).
+Selain itu, validator memeriksa kecocokan domain `options.key` pada kolom FK `contents` menuju `options.id`.
 
-### 3.3 Index dan Unique Constraint (14 Index Dasar + Index `events_content_field_index`)
+### 3.3 Index dan Unique Constraint
 
 - `options`: PK `(id)`, index `(key, archived, sort)`
-- `contents`: unique `(type, type_no)`, index `(upload_date)`, `(created_date)`, `(app, type, archived)`, `(pic_account_id, archived)`, `(production_status, archived)`
-- `kpis`: unique `(user_id, app, type, work_date)`, index `(app, type, work_date)`, `(upload_date)`
-- `calendar_plans`: PK `(app, type, date)`, index `(date)`
+- `contents`: unique `(type, type_no)`, index `(upload_date)`, `(created_date)`, `(platform_id, type, archived)`, `(pic_account_id, archived)`, `(production_status, archived)`
+- `kpis`: unique `(user_id, kpi_type, platform_id, type, work_date)`, index `(platform_id, type, work_date)`, `(upload_date)`
+- `calendar_plans`: PK `(platform_id, type, date)`, index `(date)`
 - `events`: index `(content_id, at)` (`events_content_at_index`) dan index `(content_id, field)` (`events_content_field_index`, diterapkan lewat PR #171 `SAV-13 / SAV-42` dan diverifikasi wajib ada bersama kolom `events.reason` nullable pada cek `events_reason`).
 
 ---

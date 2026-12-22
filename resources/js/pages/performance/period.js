@@ -10,6 +10,12 @@ const RECORD_BASIS = Object.freeze({
     latest: 'keadaan terbaru',
 });
 
+const COVERAGE_LABELS = Object.freeze({
+    complete: 'Lengkap',
+    partial: 'Data sebagian',
+    unavailable: 'Belum tersedia',
+});
+
 const wibParts = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Asia/Jakarta',
     year: 'numeric',
@@ -64,6 +70,34 @@ const days = (count) => `${count} hari`;
 const ranges = (list) => list.map(formatPeriodRange).join(', ');
 
 /**
+ * Note beside a change percentage: "Dibandingkan sampai 15.00 WIB" when the comparison is cut at an hour
+ * (`at_cutoff`), so the percentage is read against the same verified boundary. The hour alone names it when
+ * the comparison is that single day; otherwise the date and hour. Empty for a whole-period comparison.
+ */
+export function comparisonCutoffNote(period) {
+    const comparison = period?.comparison;
+
+    if (isUnavailable(comparison) || comparison?.state_basis !== 'at_cutoff' || !comparison.cutoff_at) return '';
+
+    const { date, hour } = wib(comparison.cutoff_at);
+
+    return `Dibandingkan sampai ${comparison.date_from === date ? `${hour} WIB` : formatWibDateTime(comparison.cutoff_at)}`;
+}
+
+/** Dates and platforms that keep the active period partial, or an empty string when it is complete. */
+function coverageNoteOf(active) {
+    const gaps = active?.coverage?.gaps ?? [];
+
+    if (active?.availability === 'unavailable' || gaps.length === 0) return '';
+
+    return `Belum tercakup: ${gaps.map((gap) => {
+        const platforms = gap.platforms?.length ? ` (${gap.platforms.join(', ')})` : '';
+
+        return `${formatWibDate(gap.date)}${platforms}`;
+    }).join(', ')}.`;
+}
+
+/**
  * Everything the period panel shows. `change` is set only when the change uses a trimmed equivalent part;
  * `durations` only when the custom comparison is not as long as the active range.
  */
@@ -76,6 +110,8 @@ export function describePeriod(period) {
         active: formatPeriodRange(active),
         provisional,
         provisionalLabel: provisional ? PROVISIONAL : '',
+        coverage: COVERAGE_LABELS[active?.availability] ?? '',
+        coverageNote: coverageNoteOf(active),
         comparison: formatPeriodRange(comparison),
         completeUntil: isUnavailable(active) || !active.cutoff_at ? UNAVAILABLE : formatWibDateTime(active.cutoff_at),
         snapshot: formatComparisonRecord(comparison),

@@ -84,7 +84,7 @@ class SalesSummaryService
     {
         $platformIds = $this->dashboardTransactions->platformIds($period->platforms);
         $activeRecords = $this->records($platformIds, $period->active);
-        $active = $this->latestSide($activeRecords, $platformIds, $period->active);
+        $active = $this->latestSide($activeRecords, $platformIds, $period->active, true);
 
         $comparisonRecords = [];
         $comparison = null;
@@ -96,7 +96,7 @@ class SalesSummaryService
                 : $this->latestSide($comparisonRecords, $platformIds, $period->comparison);
         }
 
-        [$activeBasis, $comparisonBasis] = $this->changeBasisValues($period, $platformIds, $activeRecords, $comparisonRecords, $active, $comparison);
+        [$activeBasis, $comparisonBasis] = $this->changeBasisValues($period, $platformIds, $activeRecords, $comparisonRecords, $comparison);
         $isTrimmed = $period->changeBasis?->isTrimmed ?? false;
 
         return [
@@ -235,13 +235,13 @@ class SalesSummaryService
 
     /**
      * The values both sides of the change are calculated from: the whole periods, or only the matched days when
-     * the change basis is trimmed. A recorded comparison can only give its whole period, so a trimmed recorded
-     * side has no change values.
+     * the change basis is trimmed. The active side is read at the verified cutoff, never past it, so both sides of
+     * the change share one bound while the metric itself still shows the latest stored state. A recorded comparison
+     * can only give its whole period, so a trimmed recorded side has no change values.
      *
      * @param  list<int>  $platformIds
      * @param  list<TransactionRecord>  $activeRecords
      * @param  list<TransactionRecord>  $comparisonRecords
-     * @param  array<string, mixed>  $active
      * @param  array<string, mixed>|null  $comparison
      * @return array{0: array<string, mixed>|null, 1: array<string, mixed>|null}
      */
@@ -250,7 +250,6 @@ class SalesSummaryService
         array $platformIds,
         array $activeRecords,
         array $comparisonRecords,
-        array $active,
         ?array $comparison,
     ): array {
         $basis = $period->changeBasis;
@@ -260,7 +259,7 @@ class SalesSummaryService
         }
 
         if (! $basis->isTrimmed) {
-            return [$active['values'], $comparison['values']];
+            return [$this->latestSide($activeRecords, $platformIds, $period->active, false)['values'], $comparison['values']];
         }
 
         $comparisonValues = match (true) {
@@ -269,7 +268,7 @@ class SalesSummaryService
             default => null,
         };
 
-        return [$this->rangeValues($activeRecords, $platformIds, $basis->activeRanges, $period->active), $comparisonValues];
+        return [$this->rangeValues($activeRecords, $platformIds, $basis->activeRanges, $period->active, true), $comparisonValues];
     }
 
     /**
@@ -287,27 +286,40 @@ class SalesSummaryService
      * @param  list<int>  $platformIds
      * @return array{availability: string, as_of: string|null, source: string|null, values: array<string, mixed>|null}
      */
-    private function latestSide(array $records, array $platformIds, PeriodWindow $window): array
+    private function latestSide(array $records, array $platformIds, PeriodWindow $window, bool $latest = false): array
     {
-        if ($platformIds === [] || $window->availability === DataAvailability::Unavailable) {
+        // A provisional active side reads its stored rows even without a coverage cutoff.
+        if ($platformIds === [] || ($window->availability === DataAvailability::Unavailable && ! ($latest && $window->stateBasis === PeriodStateBasis::Latest))) {
             return $this->unavailable(null);
         }
 
         $aggregate = fn (TransactionDateBasis $basis) => $this->aggregations->aggregate(
             $records,
-            AggregationFilter::forWindow($platformIds, $window->dateFrom, $window->dateTo->addDay(), $basis, $window->cutoffAt),
+            AggregationFilter::forWindow(
+                $platformIds,
+                $window->dateFrom,
+                $window->dateTo->addDay(),
+                $basis,
+                $window->cutoffAt,
+                $latest ? $window->availability : null,
+                $latest,
+            ),
         );
         $paid = $aggregate(TransactionDateBasis::Paid);
 
-        if ($paid['availability'] === DataAvailability::Unavailable->value) {
+        if ($paid['availability'] === DataAvailability::Unavailable->value && ! ($latest && $records !== [])) {
             return $this->unavailable(null);
         }
 
         return [
-            'availability' => $paid['availability'],
+            'availability' => $paid['availability'] === DataAvailability::Unavailable->value && $records !== []
+                ? DataAvailability::Partial->value
+                : $paid['availability'],
             'as_of' => $paid['as_of'],
             'source' => 'latest',
-            'values' => $this->rounded([...$aggregate(TransactionDateBasis::Created)['metrics'], ...$paid['metrics']]),
+            'values' => $paid['availability'] === DataAvailability::Unavailable->value && $records === []
+                ? null
+                : $this->rounded([...$aggregate(TransactionDateBasis::Created)['metrics'], ...$paid['metrics']]),
         ];
     }
 
@@ -349,10 +361,18 @@ class SalesSummaryService
      * @param  list<array{0: CarbonImmutable, 1: CarbonImmutable}>  $ranges
      * @return array<string, mixed>|null
      */
-    private function rangeValues(array $records, array $platformIds, array $ranges, PeriodWindow $window): ?array
+    private function rangeValues(array $records, array $platformIds, array $ranges, PeriodWindow $window, bool $latest = false): ?array
     {
         $aggregate = fn (TransactionDateBasis $basis) => $this->aggregations->aggregateWindows($records, array_map(
-            fn (array $range) => AggregationFilter::forWindow($platformIds, $range[0], $range[1], $basis, $window->cutoffAt),
+            fn (array $range) => AggregationFilter::forWindow(
+                $platformIds,
+                $range[0],
+                $range[1],
+                $basis,
+                $window->cutoffAt,
+                $latest ? $window->availability : null,
+                $latest,
+            ),
             $ranges,
         ));
 
@@ -368,7 +388,7 @@ class SalesSummaryService
      */
     private function records(array $platformIds, PeriodWindow $window): array
     {
-        if ($platformIds === [] || $window->availability === DataAvailability::Unavailable) {
+        if ($platformIds === [] || ($window->availability === DataAvailability::Unavailable && $window->stateBasis !== PeriodStateBasis::Latest)) {
             return [];
         }
 

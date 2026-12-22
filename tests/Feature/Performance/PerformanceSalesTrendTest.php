@@ -138,7 +138,7 @@ class PerformanceSalesTrendTest extends TestCase
 
         $this->assertSame('partial', $trend['totals']['availability']);
         $this->assertSame('2026-11-11T14:00:00+07:00', $trend['totals']['as_of']);
-        $this->assertEquals(150000.0, $trend['totals']['values']['revenue']);
+        $this->assertEquals(1149000.0, $trend['totals']['values']['revenue']);
     }
 
     public function test_ac02_the_equivalent_hour_comparison_reads_recorded_snapshots_and_leaves_missing_points_empty(): void
@@ -204,8 +204,8 @@ class PerformanceSalesTrendTest extends TestCase
         $before = $this->trend($query)['buckets'];
 
         $this->assertEquals(200000.0, $before[0]['active']['values']['revenue']);
-        $this->assertEquals(0.0, $before[2]['active']['values']['revenue']);
-        $this->assertSame('partial', $before[2]['active']['availability']);
+        $this->assertSame('unavailable', $before[2]['active']['availability'], 'an unverified final day with no stored rows stays empty');
+        $this->assertNull($before[2]['active']['values']);
         $this->assertSame('latest', $before[1]['comparison']['source']);
         $this->assertEquals(80000.0, $before[1]['comparison']['values']['revenue']);
         $this->assertSame('snapshot', $before[2]['comparison']['source']);
@@ -224,20 +224,20 @@ class PerformanceSalesTrendTest extends TestCase
         $failed = $this->trend($query)['buckets'];
 
         $this->assertEquals(['revenue' => 0.0, 'success_payments' => 0, 'total_checkouts' => 1], $failed[0]['active']['values']);
-        $this->assertEquals(['revenue' => 0.0, 'success_payments' => 0, 'total_checkouts' => 0], $failed[2]['active']['values']);
+        $this->assertSame('unavailable', $failed[2]['active']['availability'], 'a Failed payment on the unverified final day leaves no stored success rows');
+        $this->assertNull($failed[2]['active']['values']);
         $this->assertEquals($recorded, $failed[2]['comparison']['values']);
     }
 
-    public function test_unknown_coverage_returns_unavailable_buckets_instead_of_zero(): void
+    public function test_unknown_coverage_reports_stored_buckets_provisionally_and_keeps_unverified_comparisons_unavailable(): void
     {
         $this->travelTo(CarbonImmutable::parse('2026-11-11T14:30:00+07:00'));
         $this->transaction('2026-11-10 09:00:00', '2026-11-10 09:05:00', 300000);
 
         $trend = $this->trend('preset=yesterday');
 
-        $this->assertSame('unavailable', $trend['totals']['availability']);
-        $this->assertNull($trend['totals']['values']);
-        $this->assertSame([], array_filter(array_column(array_column($trend['buckets'], 'active'), 'values')));
+        $this->assertSame('partial', $trend['totals']['availability']);
+        $this->assertNotNull($trend['totals']['values']);
         $this->assertSame('unavailable', $trend['buckets'][0]['comparison']['availability']);
     }
 

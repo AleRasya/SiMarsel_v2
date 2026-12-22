@@ -356,14 +356,15 @@ class PeriodResolverServiceTest extends TestCase
         $this->assertSame('14:00', $cutoff(['app-a', 'app-b']));
     }
 
-    public function test_a_platform_without_metadata_makes_the_combined_period_unavailable(): void
+    public function test_a_selected_platform_without_metadata_leaves_the_combined_cutoff_unknown(): void
     {
         $coverage = (new InMemoryPeriodCoverage)->record('2026-11-11', '2026-11-11', '2026-11-11T14:00:00+07:00', 'app-a');
 
         $period = $this->resolve($coverage, new PeriodSelection(PeriodPreset::Today, platforms: ['app-a', 'app-b']));
 
-        $this->assertSame('unavailable', $period->active->availability->value);
+        $this->assertSame('partial', $period->active->availability->value);
         $this->assertNull($period->active->cutoffAt);
+        $this->assertSame(['2026-11-11'], array_column($period->active->coverage['gaps'], 'date'));
     }
 
     public function test_the_cutoff_is_read_for_the_selected_dataset_only(): void

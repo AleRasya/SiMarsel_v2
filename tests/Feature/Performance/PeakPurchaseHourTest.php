@@ -180,15 +180,16 @@ class PeakPurchaseHourTest extends TestCase
         $this->assertNull($hourly['slots'][0]['comparison']);
     }
 
-    public function test_unknown_coverage_gives_unavailable_hours_instead_of_zero(): void
+    public function test_unknown_coverage_counts_stored_hours_provisionally_instead_of_hiding_them(): void
     {
         $this->payment('2026-11-06 08:00:00', '2026-11-06 19:20:00', 100000);
 
         $hourly = $this->hourly('preset=last_7_days');
 
-        $this->assertSame('unavailable', $hourly['active']['availability']);
-        $this->assertNull($hourly['active']['totals']['success_payments']);
-        $this->assertNull($hourly['slots'][19]['active']['success_payments']);
+        $this->assertSame('partial', $hourly['active']['availability']);
+        $this->assertSame(1, $hourly['active']['totals']['success_payments']);
+        $this->assertSame(1, $hourly['slots'][19]['active']['success_payments']);
+        $this->assertNull($hourly['slots'][19]['active']['as_of']);
     }
 
     public function test_the_day_must_be_a_day_of_the_active_period(): void

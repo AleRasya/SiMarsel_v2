@@ -26,13 +26,7 @@ class UpsertSharedTargetRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'app' => [
-                'bail',
-                'required',
-                'string',
-                'max:64',
-                Rule::exists('options', 'id')->where('key', CreativeDeskDashboardFilter::OPTION_KEY_APP),
-            ],
+            'platform_id' => ['bail', 'required', 'integer', 'min:1', Rule::exists('platforms', 'id')],
             'type' => ['bail', 'required', 'string', Rule::in(CreativeDeskDashboardFilter::CONTENT_TYPES)],
             'date' => ['bail', 'required', 'string', 'regex:/^\d{4}-\d{2}-\d{2}$/', 'date_format:Y-m-d'],
             'amount' => ['bail', 'required', 'integer', 'min:0'],
@@ -87,8 +81,10 @@ class UpsertSharedTargetRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'app.required' => 'Apps target wajib dipilih.',
-            'app.exists' => 'Apps target tidak ditemukan.',
+            'platform_id.required' => 'Apps target wajib dipilih.',
+            'platform_id.integer' => 'Apps target tidak valid.',
+            'platform_id.min' => 'Apps target tidak valid.',
+            'platform_id.exists' => 'Apps target tidak ditemukan di Master Platform.',
             'type.required' => 'Tipe konten target wajib dipilih.',
             'type.in' => 'Tipe konten target tidak valid.',
             'date.required' => 'Tanggal target wajib diisi.',

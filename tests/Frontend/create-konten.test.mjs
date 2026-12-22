@@ -31,17 +31,17 @@ test('hasActiveFilters tells default filters from a chosen one', () => {
 
 test('validateContentForm rejects missing app, empty title, and malformed deadline', () => {
     const form = createEmptyForm('Video');
-    form.app = '';
+    form.platform_id = null;
     form.title = '   ';
     form.upload_date = '30-11-2026';
 
     const errors = validateContentForm(form);
-    assert.ok(errors.app);
+    assert.ok(errors.platform_id);
     assert.ok(errors.title);
     assert.ok(errors.upload_date);
     assert.match(errors.editor_account_id, /PIC Produksi wajib/, 'Create requires a PIC (backend contract)');
 
-    form.app = 'app:1';
+    form.platform_id = 1;
     form.title = 'Judul Valid';
     form.upload_date = '2026-12-01';
     form.editor_account_id = 201;
@@ -108,7 +108,7 @@ test('computeCompletion calculates accurate percentages for all 3 types', () => 
     assert.equal(emptyResult.total, 4);
     assert.equal(emptyResult.percent, 0); // no footage yet, so nothing is complete
 
-    emptyVideo.app = 'app:1';
+    emptyVideo.platform_id = 1;
     emptyVideo.title = 'Video Lengkap';
     emptyVideo.video.stages.forEach((s) => {
         s.script = 'Isi naskah';
@@ -118,6 +118,28 @@ test('computeCompletion calculates accurate percentages for all 3 types', () => 
     emptyVideo.video.caption_instagram = 'Cap IG';
     const fullResult = computeCompletion(emptyVideo);
     assert.equal(fullResult.percent, 100);
+});
+
+test('Video footage is complete only when every stage has an attachment (BUG-04)', () => {
+    const form = createEmptyForm('Video');
+    const footage = () => computeCompletion(form).items[3].status;
+    const fill = (stage) => { stage.footage_url = 'https://drive.google.com/file/d/x'; };
+
+    assert.equal(footage(), 'pending');
+    fill(form.video.stages[0]);
+    assert.equal(footage(), 'pending');
+    form.video.stages.forEach(fill);
+    assert.equal(footage(), 'ok');
+    assert.equal(computeCompletion(form).percent, 25);
+    for (const invalid of ['   ', 'abc', 'drive.google.com/x', 'ftp://example.com/x']) {
+        form.video.stages[0].footage_url = invalid;
+        assert.equal(footage(), 'pending', invalid);
+    }
+    fill(form.video.stages[0]);
+    form.video.stages.push({ id: 'baru', script: '', footage_url: '', footage_status: 'empty' });
+    assert.equal(footage(), 'pending');
+    form.video.stages.pop();
+    assert.equal(footage(), 'ok');
 });
 
 test('formatReadableDate formats YYYY-MM-DD and handles empty deadline', () => {

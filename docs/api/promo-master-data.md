@@ -2,7 +2,7 @@
 
 Pengelolaan master Funnel dan Source untuk tab **Master Data** di halaman Manajemen Promo, serta daftar Platform yang hanya bisa dibaca.
 
-Wajib login. **Semua user yang login** (Manager dan Employee) boleh melihat, membuat, mengubah, dan menghapus Funnel dan Source, karena master ini dikelola oleh tim Sales/Marketing. Aturan header dan kode error umum ada di [authentication.md](authentication.md).
+Wajib login. **Semua user yang login** boleh melihat daftar dan detail Funnel, Source, serta Platform. Membuat, mengubah, dan menghapus Funnel dan Source hanya untuk **Admin, Manager, Supervisor, dan Employee** (Freelance mendapat `403`). Aturan header dan kode error umum ada di [authentication.md](authentication.md).
 
 ## Objek Funnel / Source
 

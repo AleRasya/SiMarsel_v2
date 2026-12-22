@@ -136,7 +136,8 @@
                         @foreach ($columns as $column)
                             <th scope="col" class="{{ $th }}">{{ $column }}</th>
                         @endforeach
-                        <th scope="col" class="{{ $th }} text-right">Nominal</th>
+                        <th scope="col" class="{{ $th }} text-right">Nominal Tagihan</th>
+                        <th scope="col" class="{{ $th }} text-right">Nominal Bersih</th>
                         <th scope="col" class="{{ $th }}">Status</th>
                     </tr>
                 </thead>
@@ -164,6 +165,7 @@
                             <td class="{{ $td }} break-words" x-text="row.customer"></td>
                             <td class="{{ $td }} whitespace-nowrap" x-text="row.paymentMethod"></td>
                             <td class="{{ $td }} performance-value text-right font-semibold whitespace-nowrap text-ink" x-text="row.nominal"></td>
+                            <td class="{{ $td }} performance-value text-right whitespace-nowrap text-ink" x-text="row.netNominal"></td>
                             <td class="{{ $td }}">
                                 <span class="{{ $badge }}" :class="toneClass(row.statusTone)" x-text="row.status"></span>
                             </td>

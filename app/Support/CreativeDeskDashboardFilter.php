@@ -18,8 +18,6 @@ final class CreativeDeskDashboardFilter
 
     public const MODE_DATE_RANGE = 'date_range';
 
-    public const OPTION_KEY_APP = 'app';
-
     public const OPTION_KEY_STATUS = 'creative';
 
     public const OPTION_KEY_TALENT = 'talentName';
@@ -46,7 +44,7 @@ final class CreativeDeskDashboardFilter
     public const CONTENT_TYPES = ['Video', 'Carousel', 'Singlepost'];
 
     /**
-     * @param  list<string>  $apps  options.id values with key=app; empty means all apps.
+     * @param  list<int>  $platformIds  platforms.id values; empty means all platforms.
      * @param  list<string>  $types  contents.type values; empty means all types.
      * @param  list<string>  $statuses  options.id values with key=creative; empty means all statuses.
      * @param  list<int>  $divisionIds  divisions.id values; empty means all divisions.
@@ -57,7 +55,7 @@ final class CreativeDeskDashboardFilter
         public readonly CarbonImmutable $startAt,
         public readonly CarbonImmutable $endAt,
         public readonly ?string $month,
-        public readonly array $apps,
+        public readonly array $platformIds,
         public readonly array $types,
         public readonly array $statuses,
         public readonly array $divisionIds,
@@ -67,14 +65,14 @@ final class CreativeDeskDashboardFilter
     /**
      * Default dashboard period: the full current calendar month in Asia/Jakarta.
      *
-     * @param  list<string>  $apps
+     * @param  list<int>  $platformIds
      * @param  list<string>  $types
      * @param  list<string>  $statuses
      * @param  list<int>  $divisionIds
      * @param  list<int>  $picIds
      */
     public static function currentMonth(
-        array $apps = [],
+        array $platformIds = [],
         array $types = [],
         array $statuses = [],
         array $divisionIds = [],
@@ -90,7 +88,7 @@ final class CreativeDeskDashboardFilter
             $startAt,
             $endAt,
             $startAt->format('Y-m'),
-            self::normalizeStrings($apps),
+            self::normalizeInts($platformIds),
             self::normalizeStrings($types),
             self::normalizeStrings($statuses),
             self::normalizeInts($divisionIds),
@@ -101,7 +99,7 @@ final class CreativeDeskDashboardFilter
     /**
      * One full calendar month (YYYY-MM) in Asia/Jakarta.
      *
-     * @param  list<string>  $apps
+     * @param  list<int>  $platformIds
      * @param  list<string>  $types
      * @param  list<string>  $statuses
      * @param  list<int>  $divisionIds
@@ -109,7 +107,7 @@ final class CreativeDeskDashboardFilter
      */
     public static function month(
         string $month,
-        array $apps = [],
+        array $platformIds = [],
         array $types = [],
         array $statuses = [],
         array $divisionIds = [],
@@ -125,7 +123,7 @@ final class CreativeDeskDashboardFilter
             $startAt,
             $endAt,
             $startAt->format('Y-m'),
-            self::normalizeStrings($apps),
+            self::normalizeInts($platformIds),
             self::normalizeStrings($types),
             self::normalizeStrings($statuses),
             self::normalizeInts($divisionIds),
@@ -136,7 +134,7 @@ final class CreativeDeskDashboardFilter
     /**
      * Inclusive custom date range in Asia/Jakarta (00:00:00 to 23:59:59).
      *
-     * @param  list<string>  $apps
+     * @param  list<int>  $platformIds
      * @param  list<string>  $types
      * @param  list<string>  $statuses
      * @param  list<int>  $divisionIds
@@ -145,7 +143,7 @@ final class CreativeDeskDashboardFilter
     public static function dateRange(
         CarbonImmutable $from,
         CarbonImmutable $to,
-        array $apps = [],
+        array $platformIds = [],
         array $types = [],
         array $statuses = [],
         array $divisionIds = [],
@@ -159,7 +157,7 @@ final class CreativeDeskDashboardFilter
             $startAt,
             $endAt,
             null,
-            self::normalizeStrings($apps),
+            self::normalizeInts($platformIds),
             self::normalizeStrings($types),
             self::normalizeStrings($statuses),
             self::normalizeInts($divisionIds),
@@ -222,7 +220,7 @@ final class CreativeDeskDashboardFilter
     {
         return [
             ...$this->periodToArray(),
-            'apps' => $this->apps,
+            'platform_ids' => $this->platformIds,
             'types' => $this->types,
             'statuses' => $this->statuses,
             'division_ids' => $this->divisionIds,

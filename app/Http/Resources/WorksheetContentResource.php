@@ -22,8 +22,12 @@ class WorksheetContentResource extends JsonResource
         return [
             'id' => $this->id,
             'title' => $this->title,
-            'app' => $this->app,
-            'app_option' => $this->formatOption($this->appOption),
+            'platform_id' => $this->platform_id,
+            'platform' => $this->platform !== null ? [
+                'id' => $this->platform->id,
+                'slug' => $this->platform->slug,
+                'name' => $this->platform->name,
+            ] : null,
             'type' => $this->type,
             'type_no' => $this->type_no,
             'created_date' => $this->created_date?->toDateString(),

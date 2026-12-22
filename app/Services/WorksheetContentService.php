@@ -21,7 +21,7 @@ class WorksheetContentService
      */
     private const UPDATABLE_FIELDS = [
         'title',
-        'app',
+        'platform_id',
         'type_no',
         'created_date',
         'production_start_date',
@@ -31,11 +31,9 @@ class WorksheetContentService
     ];
 
     /**
-     * Status Produksi semantics owned by PATCH /production-status because they set production_done_at, published_date, and KPI credit.
-     *
-     * @var list<string>
+     * Required Status Produksi semantic for newly created contents.
      */
-    private const STATUS_ENDPOINT_ONLY_SEMANTICS = ['Ready', 'Posted'];
+    private const INITIAL_PRODUCTION_STATUS_SEMANTIC = 'Script';
 
     private const TYPE_NO_ATTEMPTS = 3;
 
@@ -256,15 +254,18 @@ class WorksheetContentService
             $this->applyCreatedDatePeriod($query, $filter);
         }
 
-        return $query
+        $query
             ->when($assigneeId !== null, fn (Builder $q) => $q->where(fn (Builder $mine) => $mine
                 ->where('contents.marketing_user_id', $assigneeId)
                 ->orWhere('contents.pic_account_id', $assigneeId)))
             ->when($search !== null, fn (Builder $q) => $q->whereRaw(
                 "contents.title LIKE ? ESCAPE '!'",
                 ['%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $search).'%'],
-            ))
-            ->when($filter->apps !== [], fn (Builder $q) => $q->whereIn('contents.app', $filter->apps))
+            ));
+
+        $this->dashboardRepository->applyContentPlatformFilter($query->getQuery(), $filter);
+
+        return $query
             ->when($filter->types !== [], fn (Builder $q) => $q->whereIn('contents.type', $filter->types))
             ->when($filter->statuses !== [], fn (Builder $q) => $q->whereIn('contents.production_status', $filter->statuses))
             ->when($filter->picIds !== [] && $picMetric !== 'assigned', fn (Builder $q) => $q->whereIn('contents.pic_account_id', $filter->picIds))
@@ -351,7 +352,7 @@ class WorksheetContentService
     public function show(Content $content): Content
     {
         $content->load([
-            'appOption',
+            'platform',
             'talentStatusOption',
             'talentNameOption',
             'productionStatusOption',
@@ -402,7 +403,7 @@ class WorksheetContentService
 
         $attributes = [
             'title' => trim((string) $data['title']),
-            'app' => (string) $data['app'],
+            'platform_id' => (int) $data['platform_id'],
             'type' => $type,
             'type_no' => $data['type_no'] ?? ((int) Content::query()->where('type', $type)->max('type_no') + 1),
             'created_date' => $data['created_date']
@@ -425,6 +426,7 @@ class WorksheetContentService
         $content->save();
 
         $this->workflowService->recordPicAssignment($content, null, $content->pic_account_id, $actor);
+        $this->workflowService->recordChange($content, 'marketing_user_id', null, $content->marketing_user_id, $actor);
 
         if (isset($data['upload_date'])) {
             $this->workflowService->updateDeadline($content, (string) $data['upload_date'], null, $actor);
@@ -482,7 +484,9 @@ class WorksheetContentService
             }
 
             if ($updates !== []) {
+                $before = $this->historyValues($locked);
                 $locked->forceFill($updates)->save();
+                $this->recordContentChanges($locked, $before, $this->historyValues($locked), $actor);
             }
 
             return $this->show($locked->fresh());
@@ -490,21 +494,110 @@ class WorksheetContentService
     }
 
     /**
-     * A new content may start at any Status Produksi except Ready/Posted, which belong to the status endpoint.
+     * @param  array<string, array{0: string, 1: ?string}>  $before
+     * @param  array<string, array{0: string, 1: ?string}>  $after
      */
-    private function assertInitialProductionStatusAllowed(string $productionStatus): ?string
+    private function recordContentChanges(Content $content, array $before, array $after, Account $actor): void
+    {
+        foreach (array_keys($before + $after) as $key) {
+            $field = ($after[$key] ?? $before[$key])[0];
+            $from = $before[$key][1] ?? null;
+            $to = $after[$key][1] ?? null;
+
+            // The form fills footage mode with a default, so only a switch between two modes is an edit.
+            if (($from === null || $to === null) && str_ends_with($field, '|footage_mode')) {
+                continue;
+            }
+
+            // Order rows compare only the items present on both sides; adding, removing, or renaming is not a reorder.
+            if (str_ends_with($field, '||order')) {
+                $old = json_decode($from ?? '[]', true);
+                $new = json_decode($to ?? '[]', true);
+
+                if (array_keys(array_intersect_key($old, $new)) === array_keys(array_intersect_key($new, $old))) {
+                    continue;
+                }
+
+                [$from, $to] = [implode(', ', $old), implode(', ', $new)];
+            }
+
+            $this->workflowService->recordChange($content, $field, $from, $to, $actor);
+        }
+    }
+
+    /**
+     * Editable values keyed by a stable identity, each with its History field and value. Sheet entries are named
+     * "sheet|key" or "sheet|list|item|prop"; list items are matched by their id, so a rename stays one change.
+     *
+     * @return array<string, array{0: string, 1: ?string}>
+     */
+    private function historyValues(Content $content): array
+    {
+        $values = [];
+        $columns = [
+            'title' => $content->title,
+            'platform_id' => $content->platform_id === null ? null : (string) $content->platform_id,
+            'priority' => $content->priority,
+            'notes' => $content->notes,
+            'type_no' => (string) $content->type_no,
+            'created_date' => $content->created_date?->toDateString(),
+            'production_start_date' => $content->production_start_date?->toDateString(),
+        ];
+
+        foreach ($columns as $field => $value) {
+            $values[$field] = [$field, $value];
+        }
+
+        foreach ((array) $content->sheet as $key => $value) {
+            if (! is_array($value)) {
+                $values["sheet|{$key}"] = ["sheet|{$key}", $value === null ? null : (string) $value];
+
+                continue;
+            }
+
+            $names = [];
+
+            foreach (array_values($value) as $index => $item) {
+                if (! is_array($item)) {
+                    continue;
+                }
+
+                $label = trim((string) ($item['label'] ?? '')) ?: 'Bagian '.($index + 1);
+                $name = mb_substr(str_replace('|', '/', $label), 0, 100);
+                $id = 'item:'.($item['id'] ?? $index);
+                $names[$id] = $name;
+
+                // Upload progress and status are transfer state, not content.
+                foreach (array_diff_key($item, array_flip(['id', 'upload_progress', 'footage_status'])) as $prop => $entry) {
+                    $values["sheet|{$key}|{$id}|{$prop}"] = [
+                        "sheet|{$key}|{$name}|{$prop}",
+                        is_scalar($entry) ? (string) $entry : null,
+                    ];
+                }
+            }
+
+            $values["sheet|{$key}||order"] = ["sheet|{$key}||order", json_encode($names)];
+        }
+
+        return $values;
+    }
+
+    /**
+     * A new content must start at Status Produksi semantic Script.
+     */
+    private function assertInitialProductionStatusAllowed(string $productionStatus): string
     {
         $semantic = Option::query()
             ->where('key', 'creative')
             ->where('id', $productionStatus)
             ->value('semantic');
 
-        if (in_array((string) $semantic, self::STATUS_ENDPOINT_ONLY_SEMANTICS, true)) {
+        if ((string) $semantic !== self::INITIAL_PRODUCTION_STATUS_SEMANTIC) {
             throw ValidationException::withMessages([
-                'production_status' => ['Konten baru tidak dapat langsung berstatus Ready atau Posted; ubah lewat PATCH /api/creative-desk/contents/{content}/production-status.'],
+                'production_status' => ['Status Produksi awal konten baru harus Script.'],
             ]);
         }
 
-        return $semantic === null ? null : (string) $semantic;
+        return (string) $semantic;
     }
 }

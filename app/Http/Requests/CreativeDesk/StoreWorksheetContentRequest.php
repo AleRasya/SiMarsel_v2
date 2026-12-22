@@ -33,7 +33,7 @@ class StoreWorksheetContentRequest extends FormRequest
 
         $rules = [
             'title' => ['required', 'string', 'max:5000'],
-            'app' => ['required', 'string', 'max:64'],
+            'platform_id' => ['required', 'integer', 'min:1', Rule::exists('platforms', 'id')],
             'type' => ['required', 'string', Rule::in(CreativeDeskDashboardFilter::CONTENT_TYPES)],
             'type_no' => [
                 'nullable',
@@ -71,7 +71,6 @@ class StoreWorksheetContentRequest extends FormRequest
 
                 $type = is_string($this->input('type')) ? $this->input('type') : null;
 
-                $this->validateActiveOption($validator, 'app', 'app', 'Apps');
                 if ($this->filled('production_status')) {
                     $this->validateActiveOption($validator, 'production_status', 'creative', 'Status Produksi');
                 }
@@ -87,6 +86,7 @@ class StoreWorksheetContentRequest extends FormRequest
                 $this->validatePic($validator, $workflowService);
                 $this->validateMarketingPic($validator, $workflowService);
                 $this->validateSheetKeysForType($validator, $type);
+                $this->validateStageFootageUrls($validator);
             },
         ];
     }
@@ -98,7 +98,10 @@ class StoreWorksheetContentRequest extends FormRequest
     {
         return [
             'title.required' => 'Judul konten wajib diisi.',
-            'app.required' => 'Apps wajib dipilih.',
+            'platform_id.required' => 'Apps wajib dipilih.',
+            'platform_id.integer' => 'Apps tidak valid.',
+            'platform_id.min' => 'Apps tidak valid.',
+            'platform_id.exists' => 'Apps tidak ditemukan di Master Platform.',
             'type.required' => 'Tipe konten wajib dipilih.',
             'type.in' => 'Tipe konten harus Video, Carousel, atau Singlepost.',
             'type_no.integer' => 'Nomor konten harus berupa angka.',

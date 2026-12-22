@@ -73,6 +73,7 @@ class PerformancePeriodContractTest extends TestCase
             'paid_time' => '10:00:00',
             'payment_method' => 'BNI',
             'nominal' => $nominal,
+            'net_nominal' => $nominal,
             'product_type' => Transaction::TYPE_FIRST,
         ]);
     }

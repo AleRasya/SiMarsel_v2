@@ -155,17 +155,22 @@ class PerformancePageTest extends TestCase
         $response->assertDontSee('Loading && contributionState', false);
     }
 
-    public function test_the_header_has_one_dashboard_report_export_that_follows_the_screen_choices(): void
+    public function test_the_filter_section_has_one_dashboard_report_export_that_follows_the_screen_choices(): void
     {
-        $this->actingAs($this->employee)
+        $response = $this->actingAs($this->employee)
             ->get('/dashboard')
             ->assertOk()
             ->assertSee('x-data="dashboardReportExport"', false)
             ->assertSee('@performance-trend-granularity.window="rememberGranularity($event.detail)"', false)
             ->assertSee('@performance-purchase-day.window="rememberDay($event.detail)"', false)
+            ->assertSee(':disabled="exporting || filterInvalid"', false)
             ->assertSee('@click="exportReport()"', false)
-            ->assertSee('Ekspor Laporan Dashboard')
+            ->assertSee('Export Data')
+            ->assertDontSee('Ekspor Laporan Dashboard')
             ->assertDontSee('CSV');
+
+        $html = $response->getContent();
+        $this->assertSame(1, substr_count($html, 'data-dashboard-slot="dashboard-export"'));
     }
 
     public function test_platform_filter_lists_platforms_from_database(): void
@@ -489,12 +494,18 @@ class PerformancePageTest extends TestCase
 
     public function test_export_actions_sit_in_their_own_sections(): void
     {
-        $this->actingAs($this->employee)
+        $response = $this->actingAs($this->employee)
             ->get('/dashboard')
             ->assertOk()
-            ->assertSeeInOrder(['x-ref="pageHeader"', 'aria-label="Ekspor Laporan Dashboard"', '</header>', 'data-dashboard-section="filter"'], false)
+            ->assertSeeInOrder(['x-ref="pageHeader"', '</header>', 'data-dashboard-section="filter"', 'data-dashboard-slot="dashboard-export"', 'Export Data', 'data-dashboard-section="sales-summary"'], false)
             ->assertSeeInOrder(['data-dashboard-section="transactions"', 'data-dashboard-slot="transactions-export"', 'Ekspor Daftar Transaksi'], false)
             ->assertSeeInOrder(['x-data="transactionExport"', '@click="exportList()"', 'Ekspor Daftar Transaksi', '</main>'], false);
+
+        $html = $response->getContent();
+        $headerStart = strpos($html, 'x-ref="pageHeader"');
+        $header = substr($html, $headerStart, strpos($html, '</header>', $headerStart) - $headerStart);
+        $this->assertStringNotContainsString('dashboard-export', $header);
+        $this->assertStringNotContainsString('Export Data', $header);
     }
 
     public function test_transaction_list_shows_nine_columns_in_order_with_its_local_filters(): void
@@ -504,7 +515,7 @@ class PerformancePageTest extends TestCase
         $response
             ->assertSee('x-data="performanceTransactions"', false)
             ->assertSeeInOrder(['data-dashboard-section="transactions"', 'id="dashboard-transactions-title"', 'role="search"', 'Cari ID, nama, email, atau telepon', 'aria-label="Dasar Tanggal"', 'Filter Lainnya'], false)
-            ->assertSeeInOrder(['>ID Transaksi</th>', '>Tanggal Dibuat</th>', '>Tanggal Dibayar</th>', '>Platform</th>', '>Produk</th>', '>Customer</th>', '>Metode Pembayaran</th>', '>Nominal</th>', '>Status</th>'], false)
+            ->assertSeeInOrder(['>ID Transaksi</th>', '>Tanggal Dibuat</th>', '>Tanggal Dibayar</th>', '>Platform</th>', '>Produk</th>', '>Customer</th>', '>Metode Pembayaran</th>', '>Nominal Tagihan</th>', '>Status</th>'], false)
             ->assertSee('Tidak Berhasil')
             ->assertSee('@click="resetLocal()"', false)
             ->assertSee('Reset Filter Daftar')

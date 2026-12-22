@@ -568,7 +568,7 @@ test('create flow resets prior History error and invalidates pending History req
             return pendingHistoryGet.promise;
         }
         if (url === '/api/creative-desk/contents') {
-            return { ok: true, status: 201, json: async () => ({ data: { id: 90, type: 'Video', type_no: 1, app: 'app:1', title: 'Baru', priority: 'priority:1', production_status: 'creative:1', pic_account_id: 7, pic_division_id: 1, sheet: {}, assignment_history: [], production_status_history: [] } }) };
+            return { ok: true, status: 201, json: async () => ({ data: { id: 90, type: 'Video', type_no: 1, platform_id: 1, platform: { id: 1, slug: 'jadiasn', name: 'JADIASN' }, title: 'Baru', priority: 'priority:1', production_status: 'creative:1', pic_account_id: 7, pic_division_id: 1, sheet: {}, assignment_history: [], production_status_history: [] } }) };
         }
         return { ok: true, status: 200, json: async () => ({ data: null }) };
     });
@@ -583,7 +583,7 @@ test('create flow resets prior History error and invalidates pending History req
     vmState.historyError = 'Gagal memuat riwayat dari konten sebelumnya.';
 
     vmState.openCreate();
-    vmState.form.app = 'app:1';
+    vmState.form.platform_id = 1;
     vmState.form.title = 'Konten Baru Setelah Error';
     vmState.form.editor_account_id = 7;
     vmState.form.marketing_user_id = 8;
@@ -599,7 +599,7 @@ test('create flow resets prior History error and invalidates pending History req
     assert.equal(vmState.historyState, 'loading');
 
     vmState.openCreate();
-    vmState.form.app = 'app:1';
+    vmState.form.platform_id = 1;
     vmState.form.title = 'Konten Baru Saat Request Lama Tertunda';
     vmState.form.editor_account_id = 7;
     vmState.form.marketing_user_id = 8;

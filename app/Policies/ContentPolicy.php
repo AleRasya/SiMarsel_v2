@@ -72,7 +72,15 @@ class ContentPolicy
 
     private function managesEverything(Account $actor): bool
     {
+        if (! $actor->is_active) {
+            return false;
+        }
+
         $actor->loadMissing(['role', 'division']);
+
+        if ($actor->role === null) {
+            return false;
+        }
 
         if ($actor->isAdmin() || $actor->isManager()) {
             return true;
@@ -83,6 +91,10 @@ class ContentPolicy
 
     private function worksOn(Account $actor, Content $content): bool
     {
+        if (! $actor->is_active) {
+            return false;
+        }
+
         return $this->managesEverything($actor)
             || $this->isMarketingPic($actor, $content)
             || $this->isProductionPic($actor, $content);

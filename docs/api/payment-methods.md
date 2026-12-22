@@ -2,7 +2,7 @@
 
 Distribusi transaksi dan revenue per metode pembayaran, untuk Pie Chart dan tabel Metode Pembayaran. Filter dan rumusnya sama dengan [Ringkasan Performa](performance.md), sehingga angkanya selalu konsisten dengan kartu KPI dan grafik.
 
-Wajib login. Semua role (Manager dan Employee) boleh mengakses. Aturan header dan kode error umum ada di [authentication.md](authentication.md).
+Wajib login. Semua role boleh mengakses. Aturan header dan kode error umum ada di [authentication.md](authentication.md).
 
 ## `GET /api/performance/payment-methods`
 
@@ -24,7 +24,7 @@ Hanya transaksi dengan status laporan `Success` yang dihitung. Status laporan me
 |---|---|
 | `name` | Nama metode pembayaran seperti tersimpan di transaksi (tanpa spasi di awal atau akhir) |
 | `transactions` | Jumlah transaksi |
-| `revenue` | Jumlah `nominal` |
+| `revenue` | Omzet: jumlah `net_nominal` baris pembeli utama, atau `nominal` bila `net_nominal` kosong; klaim kupon dan anggota grup menambah 0 (aturan sama dengan `total_revenue`) |
 | `transaction_percentage` | `transactions` ÷ total transaksi × 100, dibulatkan 2 desimal. `0` jika total = 0. |
 | `revenue_percentage` | `revenue` ÷ total revenue × 100, dibulatkan 2 desimal. `0` jika total = 0. Ini **Persentase Kontribusi** di pie chart. |
 

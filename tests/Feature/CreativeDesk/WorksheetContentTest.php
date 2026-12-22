@@ -7,9 +7,11 @@ use App\Models\Content;
 use App\Models\ContentEvent;
 use App\Models\Division;
 use App\Models\Option;
+use App\Models\Platform;
 use App\Models\Role;
 use Carbon\CarbonImmutable;
 use Database\Seeders\CreativeDeskOptionSeeder;
+use Database\Seeders\PlatformSeeder;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -40,6 +42,7 @@ class WorksheetContentTest extends TestCase
         $this->seed([
             RoleSeeder::class,
             CreativeDeskOptionSeeder::class,
+            PlatformSeeder::class,
         ]);
 
         $employeeRoleId = Role::where('code_role', Role::EMPLOYEE)->value('id');
@@ -99,9 +102,12 @@ class WorksheetContentTest extends TestCase
 
     public function test_index_returns_only_active_contents_without_duplication_and_supports_all_filters_and_pagination(): void
     {
+        $jadiasnId = (int) Platform::where('slug', 'jadiasn')->value('id');
+        $jadisekdinId = (int) Platform::where('slug', 'jadisekdin')->value('id');
+
         $c1 = Content::factory()->create([
             'title' => 'Video ASN Desember',
-            'app' => 'app:1',
+            'platform_id' => $jadiasnId,
             'type' => 'Video',
             'created_date' => '2026-12-05',
             'production_status' => 'creative:1',
@@ -119,7 +125,7 @@ class WorksheetContentTest extends TestCase
 
         $c2 = Content::factory()->create([
             'title' => 'Carousel BUMN Desember',
-            'app' => 'app:2',
+            'platform_id' => $jadisekdinId,
             'type' => 'Carousel',
             'created_date' => '2026-12-06',
             'production_status' => 'creative:3',
@@ -130,7 +136,7 @@ class WorksheetContentTest extends TestCase
 
         $c3 = Content::factory()->create([
             'title' => 'Singlepost November',
-            'app' => 'app:1',
+            'platform_id' => $jadiasnId,
             'type' => 'Singlepost',
             'created_date' => '2026-11-20',
             'production_status' => 'creative:1',
@@ -142,7 +148,7 @@ class WorksheetContentTest extends TestCase
         // Archived content must be excluded from list.
         Content::factory()->archived()->create([
             'title' => 'Konten Arsip Desember',
-            'app' => 'app:1',
+            'platform_id' => $jadiasnId,
             'type' => 'Video',
             'created_date' => '2026-12-05',
             'production_status' => 'creative:1',
@@ -162,8 +168,8 @@ class WorksheetContentTest extends TestCase
 
         $this->assertSame([$c2->id, $c1->id], array_column($defaultList, 'id'));
 
-        // Filter apps[].
-        $this->getJson(self::ENDPOINT.'?month=2026-12&apps[]=app:1')
+        // Filter platform_ids[].
+        $this->getJson(self::ENDPOINT.'?month=2026-12&platform_ids[]='.$jadiasnId)
             ->assertOk()
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.id', $c1->id);
@@ -205,7 +211,7 @@ class WorksheetContentTest extends TestCase
             ->assertJsonCount(2, 'data');
 
         // Combined filters.
-        $this->getJson(self::ENDPOINT.'?month=2026-12&apps[]=app:1&types[]=Video&statuses[]=creative:1&pic_ids[]='.$this->picCreative->id.'&division_ids[]='.$this->creativeDivision->id)
+        $this->getJson(self::ENDPOINT.'?month=2026-12&platform_ids[]='.$jadiasnId.'&types[]=Video&statuses[]=creative:1&pic_ids[]='.$this->picCreative->id.'&division_ids[]='.$this->creativeDivision->id)
             ->assertOk()
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.id', $c1->id);
@@ -238,16 +244,18 @@ class WorksheetContentTest extends TestCase
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['filter']);
 
-        $this->getJson(self::ENDPOINT.'?apps[]=app:unknown&types[]=Reels&per_page=500&page=0')
+        $this->getJson(self::ENDPOINT.'?platform_ids[]=999999&types[]=Reels&per_page=500&page=0')
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['apps.0', 'types.0', 'per_page', 'page']);
+            ->assertJsonValidationErrors(['platform_ids.0', 'types.0', 'per_page', 'page']);
     }
 
     public function test_show_returns_full_detail_with_relations_and_histories_including_archived_and_404_when_missing(): void
     {
+        $jadiasnId = (int) Platform::where('slug', 'jadiasn')->value('id');
+
         $content = Content::factory()->create([
             'title' => 'Detail Video Lengkap',
-            'app' => 'app:1',
+            'platform_id' => $jadiasnId,
             'type' => 'Video',
             'type_no' => 12,
             'upload_date' => '2026-12-15',
@@ -303,7 +311,9 @@ class WorksheetContentTest extends TestCase
         $this->getJson(self::ENDPOINT."/{$content->id}")
             ->assertOk()
             ->assertJsonPath('data.id', $content->id)
-            ->assertJsonPath('data.app_option.id', 'app:1')
+            ->assertJsonPath('data.platform_id', $jadiasnId)
+            ->assertJsonPath('data.platform.slug', 'jadiasn')
+            ->assertJsonPath('data.platform.name', 'JADIASN')
             ->assertJsonPath('data.pic.fullname', 'Dimas Creative')
             ->assertJsonPath('data.pic.division.code_division', 'CRT')
             ->assertJsonPath('data.talent.id', 'talentName:1')
@@ -364,10 +374,13 @@ class WorksheetContentTest extends TestCase
     {
         $this->actingAs($this->user);
 
+        $jadiasnId = (int) Platform::where('slug', 'jadiasn')->value('id');
+        $jadisekdinId = (int) Platform::where('slug', 'jadisekdin')->value('id');
+
         // 1. Video create (with talent_status and Video sheet).
         $this->postJson(self::ENDPOINT, [
             'title' => 'Video Tips Belajar',
-            'app' => 'app:1',
+            'platform_id' => $jadiasnId,
             'type' => 'Video',
             'type_no' => 1,
             'production_status' => 'creative:1',
@@ -394,7 +407,7 @@ class WorksheetContentTest extends TestCase
         // 2. Carousel create (same type_no=1 allowed for different type; no talent_status required).
         $this->postJson(self::ENDPOINT, [
             'title' => 'Carousel Ringkasan Materi',
-            'app' => 'app:2',
+            'platform_id' => $jadisekdinId,
             'type' => 'Carousel',
             'type_no' => 1,
             'production_status' => 'creative:1',
@@ -416,7 +429,7 @@ class WorksheetContentTest extends TestCase
         // 3. Singlepost create (no talent_status, no stages/slides required).
         $this->postJson(self::ENDPOINT, [
             'title' => 'Singlepost Pengumuman',
-            'app' => 'app:1',
+            'platform_id' => $jadiasnId,
             'type' => 'Singlepost',
             'type_no' => 1,
             'production_status' => 'creative:1',
@@ -437,11 +450,7 @@ class WorksheetContentTest extends TestCase
 
     public function test_store_rejects_invalid_fields_cross_type_sheet_archived_options_duplicate_type_no_and_dedicated_fields(): void
     {
-        Option::factory()->archived()->create([
-            'id' => 'app:archived',
-            'key' => 'app',
-            'label' => 'App Arsip',
-        ]);
+        $jadiasnId = (int) Platform::where('slug', 'jadiasn')->value('id');
         Option::factory()->archived()->create([
             'id' => 'creative:archived',
             'key' => 'creative',
@@ -455,21 +464,21 @@ class WorksheetContentTest extends TestCase
         // Missing required fields.
         $this->postJson(self::ENDPOINT, [])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['title', 'app', 'type', 'pic_division_id', 'pic_account_id']);
+            ->assertJsonValidationErrors(['title', 'platform_id', 'type', 'pic_division_id', 'pic_account_id']);
 
-        // Unknown type, archived options, duplicate (type, type_no).
+        // Unknown type, nonexistent platform, archived options, duplicate (type, type_no).
         $this->postJson(self::ENDPOINT, [
             'title' => 'Konten Gagal',
-            'app' => 'app:archived',
+            'platform_id' => 999999,
             'type' => 'Reels',
             'production_status' => 'creative:archived',
         ])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['app', 'type', 'production_status']);
+            ->assertJsonValidationErrors(['platform_id', 'type', 'production_status']);
 
         $this->postJson(self::ENDPOINT, [
             'title' => 'Nomor Bentrok',
-            'app' => 'app:1',
+            'platform_id' => $jadiasnId,
             'type' => 'Video',
             'type_no' => 7,
             'production_status' => 'creative:1',
@@ -480,7 +489,7 @@ class WorksheetContentTest extends TestCase
         // Carousel with a Video-only sheet key -> 422 (talent_status is allowed on every type).
         $this->postJson(self::ENDPOINT, [
             'title' => 'Carousel Salah Field',
-            'app' => 'app:1',
+            'platform_id' => $jadiasnId,
             'type' => 'Carousel',
             'production_status' => 'creative:1',
             'sheet' => ['caption_tiktok' => 'Tidak boleh di Carousel'],
@@ -492,7 +501,7 @@ class WorksheetContentTest extends TestCase
         // Dedicated-endpoint fields rejected on create -> 422.
         $this->postJson(self::ENDPOINT, [
             'title' => 'Konten Field Workflow',
-            'app' => 'app:1',
+            'platform_id' => $jadiasnId,
             'type' => 'Video',
             'production_status' => 'creative:1',
             ...$this->picPayload(),
@@ -510,7 +519,6 @@ class WorksheetContentTest extends TestCase
     {
         $content = Content::factory()->create([
             'title' => 'Judul Awal',
-            'app' => 'app:1',
             'type' => 'Carousel',
             'type_no' => 5,
             'notes' => 'Catatan awal',
@@ -629,8 +637,9 @@ class WorksheetContentTest extends TestCase
 
     public function test_production_start_date_and_script_ready_at_follow_create_and_update(): void
     {
+        $platformId = (int) Platform::where('slug', 'jadiasn')->value('id');
         $this->actingAs($this->user);
-        $base = ['title' => 'Konten H-3', 'app' => 'app:1', 'type' => 'Video', ...$this->picPayload()];
+        $base = ['title' => 'Konten H-3', 'platform_id' => $platformId, 'type' => 'Video', ...$this->picPayload()];
 
         $id = $this->postJson(self::ENDPOINT, [...$base, 'production_start_date' => '2026-12-20'])
             ->assertCreated()
@@ -647,11 +656,10 @@ class WorksheetContentTest extends TestCase
             ->assertJsonPath('data.production_start_date', '2026-12-22');
         $this->assertNull(Content::find($id)->script_ready_at);
 
-        // Created already past the Script stage (Execution): script_ready_at is stamped at creation (SAV-55 rule).
-        $past = $this->postJson(self::ENDPOINT, [...$base, 'production_status' => 'creative:2'])
-            ->assertCreated()
-            ->json('data.id');
-        $this->assertNotNull(Content::find($past)->script_ready_at);
+        // Creating with a non-Script initial status (Execution) is rejected with 422; script_ready_at is stamped via PATCH /production-status.
+        $this->postJson(self::ENDPOINT, [...$base, 'production_status' => 'creative:2'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['production_status']);
 
         $this->patchJson(self::ENDPOINT."/{$id}", ['production_start_date' => '20-12-2026'])
             ->assertUnprocessable()
@@ -660,11 +668,13 @@ class WorksheetContentTest extends TestCase
 
     public function test_store_rejects_ready_or_posted_initial_status(): void
     {
+        $platformId = (int) Platform::where('slug', 'jadiasn')->value('id');
+
         foreach (['creative:6', 'creative:7'] as $status) {
             $this->actingAs($this->user)
                 ->postJson(self::ENDPOINT, [
                     'title' => 'Langsung '.$status,
-                    'app' => 'app:1',
+                    'platform_id' => $platformId,
                     'type' => 'Carousel',
                     'production_status' => $status,
                     ...$this->picPayload(),
@@ -688,7 +698,7 @@ class WorksheetContentTest extends TestCase
         ]);
         $payload = [
             'title' => 'Konten Ops',
-            'app' => 'app:1',
+            'platform_id' => (int) Platform::where('slug', 'jadiasn')->value('id'),
             'type' => 'Carousel',
             ...$this->picPayload(),
         ];
@@ -705,7 +715,7 @@ class WorksheetContentTest extends TestCase
     public function test_store_requires_an_active_marketing_account_as_pic_marketing(): void
     {
         $this->actingAs($this->user);
-        $payload = ['title' => 'Konten PIC Marketing', 'app' => 'app:1', 'type' => 'Carousel', ...$this->picPayload()];
+        $payload = ['title' => 'Konten PIC Marketing', 'platform_id' => (int) Platform::where('slug', 'jadiasn')->value('id'), 'type' => 'Carousel', ...$this->picPayload()];
         unset($payload['marketing_user_id']);
 
         $this->postJson(self::ENDPOINT, $payload)->assertUnprocessable()->assertJsonValidationErrors('marketing_user_id');
@@ -722,7 +732,7 @@ class WorksheetContentTest extends TestCase
     public function test_store_defaults_production_status_by_master_semantic_leaves_status_talent_empty_and_blocks_ready_and_posted(): void
     {
         $this->actingAs($this->user);
-        $base = ['title' => 'Default Status', 'app' => 'app:1', ...$this->picPayload()];
+        $base = ['title' => 'Default Status', 'platform_id' => (int) Platform::where('slug', 'jadiasn')->value('id'), ...$this->picPayload()];
 
         $video = $this->postJson(self::ENDPOINT, [...$base, 'type' => 'Video'])
             ->assertCreated()
@@ -767,7 +777,7 @@ class WorksheetContentTest extends TestCase
         $this->actingAs($this->user);
         $id = $this->postJson(self::ENDPOINT, [
             'title' => 'Konsistensi Antar Endpoint',
-            'app' => 'app:1',
+            'platform_id' => (int) Platform::where('slug', 'jadiasn')->value('id'),
             'type' => 'Carousel',
             'production_start_date' => '2026-12-20',
             'upload_date' => '2026-12-28',
@@ -794,7 +804,7 @@ class WorksheetContentTest extends TestCase
 
     public function test_store_requires_pic_like_pic_endpoint_and_records_assignment_and_first_deadline(): void
     {
-        $payload = ['title' => 'Konten PIC', 'app' => 'app:1', 'type' => 'Video'];
+        $payload = ['title' => 'Konten PIC', 'platform_id' => (int) Platform::where('slug', 'jadiasn')->value('id'), 'type' => 'Video'];
         $inactive = Account::create([
             'role_id' => $this->user->role_id,
             'division_id' => $this->creativeDivision->id,
@@ -849,7 +859,7 @@ class WorksheetContentTest extends TestCase
     {
         Content::factory()->create(['type' => 'Video', 'type_no' => 13]);
         $this->actingAs($this->user);
-        $base = ['title' => 'Nomor Otomatis', 'app' => 'app:1', ...$this->picPayload()];
+        $base = ['title' => 'Nomor Otomatis', 'platform_id' => (int) Platform::where('slug', 'jadiasn')->value('id'), ...$this->picPayload()];
 
         $this->postJson(self::ENDPOINT, [...$base, 'type' => 'Video'])->assertCreated()->assertJsonPath('data.type_no', 14);
         $this->postJson(self::ENDPOINT, [...$base, 'type' => 'Video'])->assertCreated()->assertJsonPath('data.type_no', 15);
@@ -867,7 +877,7 @@ class WorksheetContentTest extends TestCase
     public function test_store_retries_a_colliding_auto_number_and_never_returns_a_server_error(): void
     {
         $this->actingAs($this->user);
-        $payload = ['title' => 'Balapan', 'app' => 'app:1', 'type' => 'Video', ...$this->picPayload()];
+        $payload = ['title' => 'Balapan', 'platform_id' => (int) Platform::where('slug', 'jadiasn')->value('id'), 'type' => 'Video', ...$this->picPayload()];
         $collisions = 0;
         $busy = false;
 
@@ -953,7 +963,6 @@ class WorksheetContentTest extends TestCase
 
         $make = function (array $attrs, array $events = []) {
             $content = Content::factory()->create([
-                'app' => 'app:1',
                 'type' => 'Video',
                 'created_date' => '2026-12-01',
                 'production_status' => 'creative:1',
@@ -1085,5 +1094,170 @@ class WorksheetContentTest extends TestCase
         foreach ($queue as $group) {
             $this->assertCount($group['count'], $titles('queue_group='.$group['key'].'&date_from=2026-12-01&date_to=2026-12-31'), "queue {$group['key']}");
         }
+    }
+
+    public function test_store_validates_footage_url_protocol_while_update_preserves_unmodified_legacy_links(): void
+    {
+        $this->actingAs($this->user);
+
+        $createPayload = fn (?string $footageUrl, array $extraStage = []) => [
+            'title' => 'Video Footage Validasi',
+            'platform_id' => (int) Platform::where('slug', 'jadiasn')->value('id'),
+            'type' => 'Video',
+            ...$this->picPayload(),
+            'sheet' => [
+                'concept' => 'Konsep',
+                'stages' => [
+                    [
+                        'id' => 'stage-1',
+                        'label' => 'Hook',
+                        'script' => 'Skrip hook',
+                        'footage_mode' => 'link',
+                        'footage_url' => $footageUrl,
+                        ...$extraStage,
+                    ],
+                ],
+                'caption_tiktok' => 'TikTok',
+                'caption_instagram' => 'Instagram',
+            ],
+        ];
+
+        // Invalid schemes or missing scheme are rejected on create with clear message.
+        foreach ([
+            'javascript:alert(1)',
+            'data:text/html,<script>alert(1)</script>',
+            'vbscript:msgbox(1)',
+            'ftp://files.example.com/clip.mp4',
+            'drive.google.com/abc',
+            'http:not-valid',
+        ] as $badUrl) {
+            $this->postJson(self::ENDPOINT, $createPayload($badUrl))
+                ->assertUnprocessable()
+                ->assertJsonPath('errors', fn ($errors) => ($errors['sheet.stages.0.footage_url'][0] ?? null) === 'Link footage harus berupa URL http:// atau https:// yang valid.');
+        }
+
+        // http://, https://, and null/empty succeed on create.
+        $this->postJson(self::ENDPOINT, $createPayload('http://example.com/clip.mp4'))->assertCreated();
+        $this->postJson(self::ENDPOINT, $createPayload('https://drive.google.com/file/d/ok'))->assertCreated();
+        $this->postJson(self::ENDPOINT, $createPayload(null))->assertCreated();
+
+        // Legacy row in DB with schemeless link (saved before H-11).
+        $legacy = Content::factory()->create([
+            'type' => 'Video',
+            'sheet' => [
+                'concept' => 'Lama',
+                'stages' => [
+                    ['id' => 'stage-1', 'label' => 'Hook', 'script' => 'Skrip awal', 'footage_mode' => 'link', 'footage_url' => 'drive.google.com/old-clip', 'editing_note' => ''],
+                ],
+                'caption_tiktok' => '',
+                'caption_instagram' => '',
+            ],
+        ]);
+
+        // Editing title, script, or adding another valid stage while keeping legacy footage_url unchanged succeeds.
+        $this->patchJson(self::ENDPOINT."/{$legacy->id}", [
+            'title' => 'Judul Legacy Diperbarui',
+            'sheet' => [
+                'concept' => 'Lama',
+                'stages' => [
+                    ['id' => 'stage-1', 'label' => 'Hook', 'script' => 'Skrip diubah', 'footage_mode' => 'link', 'footage_url' => 'drive.google.com/old-clip', 'editing_note' => 'Cut cepat'],
+                    ['id' => 'stage-2', 'label' => 'Body', 'script' => 'Isi baru', 'footage_mode' => 'link', 'footage_url' => 'https://drive.google.com/file/d/stage-2'],
+                ],
+            ],
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.title', 'Judul Legacy Diperbarui')
+            ->assertJsonPath('data.sheet.stages.0.footage_url', 'drive.google.com/old-clip');
+
+        // Putting the legacy link onto a brand-new stage is rejected.
+        $this->patchJson(self::ENDPOINT."/{$legacy->id}", [
+            'sheet' => [
+                'stages' => [
+                    ['id' => 'stage-1', 'label' => 'Hook', 'footage_url' => 'drive.google.com/old-clip'],
+                    ['id' => 'stage-new', 'label' => 'Body', 'footage_url' => 'drive.google.com/old-clip'],
+                ],
+            ],
+        ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['sheet.stages.1.footage_url']);
+
+        // Changing the legacy link to another invalid link or dangerous scheme is rejected.
+        foreach (['drive.google.com/baru', 'javascript:alert(1)'] as $changedInvalid) {
+            $this->patchJson(self::ENDPOINT."/{$legacy->id}", [
+                'sheet' => [
+                    'stages' => [
+                        ['id' => 'stage-1', 'label' => 'Hook', 'footage_url' => $changedInvalid],
+                    ],
+                ],
+            ])
+                ->assertUnprocessable()
+                ->assertJsonValidationErrors(['sheet.stages.0.footage_url']);
+        }
+
+        // Clearing the legacy link or replacing it with valid https:// succeeds.
+        $this->patchJson(self::ENDPOINT."/{$legacy->id}", [
+            'sheet' => [
+                'stages' => [
+                    ['id' => 'stage-1', 'label' => 'Hook', 'footage_url' => ''],
+                ],
+            ],
+        ])->assertOk();
+
+        $this->patchJson(self::ENDPOINT."/{$legacy->id}", [
+            'sheet' => [
+                'stages' => [
+                    ['id' => 'stage-1', 'label' => 'Hook', 'footage_url' => 'https://drive.google.com/file/d/replaced'],
+                ],
+            ],
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.sheet.stages.0.footage_url', 'https://drive.google.com/file/d/replaced');
+    }
+
+    public function test_create_konten_uses_master_platforms_filters_by_platform_ids_and_reflects_platform_renames(): void
+    {
+        $psikotes = Platform::where('slug', 'psikoteskerja')->firstOrFail();
+        $ojk = Platform::where('slug', 'jadiojk')->firstOrFail();
+
+        $this->actingAs($this->user);
+
+        // Create content with a Master Platform not in CreativeDeskOptionSeeder (PSIKOTESKERJA).
+        $created = $this->postJson(self::ENDPOINT, [
+            'title' => 'Konten Master Platform Baru',
+            'platform_id' => $psikotes->id,
+            'type' => 'Singlepost',
+            ...$this->picPayload(),
+        ])
+            ->assertCreated()
+            ->assertJsonPath('data.platform_id', $psikotes->id)
+            ->assertJsonPath('data.platform.slug', 'psikoteskerja')
+            ->assertJsonPath('data.platform.name', 'PSIKOTESKERJA')
+            ->json('data');
+
+        // Worksheet supports filtering via platform_ids[] for any Master Platform.
+        $this->getJson(self::ENDPOINT.'?platform_ids[]='.$psikotes->id)
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $created['id'])
+            ->assertJsonPath('data.0.platform.name', 'PSIKOTESKERJA');
+
+        // Invalid platform_ids[] returns 422.
+        $this->getJson(self::ENDPOINT.'?platform_ids[]=999999')
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['platform_ids.0']);
+
+        // Updating Master Platform name keeps the relation and reflects the new name immediately.
+        $psikotes->update(['name' => 'Psikotes Kerja Updated']);
+
+        $this->getJson(self::ENDPOINT."/{$created['id']}")
+            ->assertOk()
+            ->assertJsonPath('data.platform_id', $psikotes->id)
+            ->assertJsonPath('data.platform.name', 'Psikotes Kerja Updated');
+
+        // Manager/Supervisor can change platform_id to another Master Platform.
+        $this->patchJson(self::ENDPOINT."/{$created['id']}", ['platform_id' => $ojk->id])
+            ->assertOk()
+            ->assertJsonPath('data.platform_id', $ojk->id)
+            ->assertJsonPath('data.platform.name', 'JADIOJK');
     }
 }

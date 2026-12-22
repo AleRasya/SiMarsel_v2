@@ -1,9 +1,13 @@
 import { showToast } from '../../components/toast';
 import { errorMessage, validationErrors } from '../../http';
-import { notifyMasterDataChanged, syncMasterData } from '../../master-data-sync';
+import { syncMasterData } from '../../master-data-sync';
 import { createMaster, deleteMaster, fetchMasters, fetchPlatforms, updateMaster } from './api';
 
-const RESOURCE = { funnel: 'funnels', source: 'sources' };
+function notifyCodesChanged() {
+    if (typeof window !== 'undefined' && typeof CustomEvent === 'function') {
+        window.dispatchEvent(new CustomEvent('promo-codes-changed'));
+    }
+}
 
 /**
  * CRUD table for one promo master (Funnel or Source).
@@ -131,8 +135,8 @@ export function promoMasterTable(type, label) {
                 showToast({ title: `${label} Ditambahkan`, text: `${result.data.name} sudah ditambahkan.` });
             }
 
+            notifyCodesChanged();
             this.closeModal();
-            notifyMasterDataChanged(RESOURCE[type]);
         },
 
         async confirmDelete() {
@@ -143,8 +147,8 @@ export function promoMasterTable(type, label) {
             if (!result) return;
 
             this.items = this.items.filter((item) => item.id !== deleting.id);
+            notifyCodesChanged();
             this.closeModal();
-            notifyMasterDataChanged(RESOURCE[type]);
             showToast({ title: `${label} Dihapus`, text: `${deleting.name} sudah dihapus.` });
         },
     };

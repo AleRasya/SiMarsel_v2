@@ -4,6 +4,7 @@ namespace Tests\Feature\CreativeDesk;
 
 use App\Models\Account;
 use App\Models\Division;
+use App\Models\Platform;
 use App\Models\Role;
 use Carbon\CarbonImmutable;
 use Database\Seeders\CreativeDeskOptionSeeder;
@@ -207,10 +208,11 @@ class WorksheetContentSummaryMysqlTest extends TestCase
     private function insertRawContent(array $overrides = []): void
     {
         $now = now();
+        $platformId = Platform::firstOrCreate(['slug' => 'jadiasn'], ['name' => 'JADIASN'])->id;
 
         DB::table('contents')->insert([
             'title' => 'Konten Uji MySQL',
-            'app' => 'app:1',
+            'platform_id' => $platformId,
             'type' => 'Video',
             'type_no' => $this->nextTypeNo++,
             'created_date' => '2026-12-05',

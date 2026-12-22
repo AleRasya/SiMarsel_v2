@@ -42,13 +42,14 @@ export default function promoAnalysis() {
         errors: {},
         advancedOpen: false,
         filtersOpen: false,
+        refreshPending: false,
 
         init() {
             if (typeof window !== 'undefined') this.filter = filterFromUrl(window.location.search);
             this.loadOptions();
             this.apply();
             // Funnel and source names in every result follow the master data; reload them with the same filter.
-            this.stopSync = syncMasterData(this, ['funnels', 'sources'], () => this.refreshShared());
+            this.stopSync = syncMasterData(this, [], () => this.refreshShared());
         },
 
         destroy() {
@@ -56,8 +57,7 @@ export default function promoAnalysis() {
         },
 
         refreshShared() {
-            this.loadOptions();
-            if (this.query !== null) this.$dispatch('promo-analysis-filter', this.query);
+            this.refresh();
         },
 
         get maxDate() {
@@ -155,8 +155,32 @@ export default function promoAnalysis() {
 
             this.query = query;
             this.applied = cloneFilter(this.filter);
+            this.refreshPending = false;
             if (typeof window !== 'undefined') window.history.replaceState(null, '', reportUrl(window.location.href, this.applied));
             this.$nextTick(() => this.$dispatch('promo-analysis-filter', query));
+        },
+
+        /**
+         * Master data changed: reload the last applied filter now when the panel is visible, otherwise once
+         * when the user returns to the Analisis tab. Draft edits in the filter form stay untouched.
+         */
+        markStale() {
+            this.refreshPending = true;
+            if (this.isVisible) this.refresh();
+        },
+
+        onTabChange({ id, tab }) {
+            if (id === 'promo' && tab === 'analysis' && this.refreshPending) this.refresh();
+        },
+
+        get isVisible() {
+            return !this.$root || this.$root.offsetParent !== null;
+        },
+
+        refresh() {
+            this.refreshPending = false;
+            this.loadOptions();
+            if (this.query !== null) this.$dispatch('promo-analysis-filter', this.query);
         },
 
         showServerErrors(errors) {

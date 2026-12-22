@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import vm from 'node:vm';
 
-async function fixture(http = async () => ({ data: [] })) {
+async function fixture(http = async () => ({ data: [] }), sessionUser = { id: 1, role: { code_role: 'MGR' } }) {
     let factory;
     const context = vm.createContext({});
     const mocks = {
@@ -17,8 +17,8 @@ async function fixture(http = async () => ({ data: [] })) {
         for (const [key, value] of Object.entries(mocks[specifier])) this.setExport(key, value);
     }, { context }));
     await module.evaluate();
-    return Object.assign(factory([{ id: 1, code_role: 'MGR' }, { id: 2, code_role: 'EMP' }], [], true), {
-        $store: { session: { user: { id: 1 } } },
+    return Object.assign(factory([{ id: 1, code_role: 'ADM' }, { id: 2, code_role: 'MGR' }, { id: 3, code_role: 'EMP' }], [], true), {
+        $store: { session: { user: sessionUser } },
         $nextTick: (callback) => callback(),
     });
 }
@@ -54,7 +54,7 @@ test('server validation focuses the correct create/edit field and retains entere
     assert.equal(page.modal, 'create');
     assert.equal(page.draft.username, 'existing');
     assert.equal(focused.at(-1), '#create-username');
-    page.openEdit(users[1]);
+    await page.openEdit(users[1]);
     await page.submitEdit();
     assert.equal(page.modal, 'edit');
     assert.equal(focused.at(-1), '#edit-username');
@@ -62,7 +62,7 @@ test('server validation focuses the correct create/edit field and retains entere
 
 test('editing self omits role and unchanged password; rejected deletion preserves confirmation', async () => {
     const page = await fixture(async () => { throw { status: 409, data: { message: 'Akun memiliki riwayat tugas.' } }; });
-    page.openEdit(users[0]);
+    await page.openEdit(users[0]);
     const payload = page.payload(page.form, { isEdit: true });
     assert.equal('role_id' in payload, false);
     assert.equal('password' in payload, false);
@@ -116,7 +116,7 @@ test('unchanged forms close directly; edits require confirmation and reverting r
     page.draft.role_id = String(page.draft.role_id);
     assert.equal(page.hasUnsavedChanges, false, 'select value type changes alone are not edits');
     page.closeModal();
-    page.openEdit(users[1]);
+    await page.openEdit(users[1]);
     page.form.fullname = 'Updated';
     page.requestClose();
     assert.equal(page.discardConfirmation, true);
@@ -138,7 +138,7 @@ test('pending create/save cannot open discard confirmation or close the form', a
     assert.equal(page.discardConfirmation, false);
     page.creating = false;
     page.closeModal();
-    page.openEdit(users[1]);
+    await page.openEdit(users[1]);
     page.form.password = 'new-password';
     page.saving = true;
     page.requestClose();
@@ -149,12 +149,13 @@ test('pending create/save cannot open discard confirmation or close the form', a
 
 test('successful saves bypass discard confirmation and update global role counts', async () => {
     let calls = 0;
-    const page = await fixture(async (_url, options) => {
+    const page = await fixture(async (url, options) => {
+        if (url === '/api/divisions') return { data: [] };
         calls++;
         return { data: { ...users[1], fullname: options.body.fullname, role: { code_role: 'MGR', name: 'Manager' } } };
     });
     page.users = [...users];
-    page.openEdit(users[1]);
+    await page.openEdit(users[1]);
     page.form.fullname = 'New Manager';
     page.form.role_id = 1;
     assert.equal(page.hasUnsavedChanges, true);
@@ -168,9 +169,36 @@ test('successful saves bypass discard confirmation and update global role counts
     assert.equal(page.accountSummary.roleCounts.EMP, 0);
 });
 
+test('manager cannot edit or delete admin accounts and cannot assign admin role, while admin can', async () => {
+    const adminUser = { id: 10, fullname: 'Admin', username: 'admin', role: { code_role: 'ADM' }, division: null };
+    const otherAdmin = { id: 11, fullname: 'Admin 2', username: 'admin2', role: { code_role: 'ADM' }, division: null };
+
+    const managerPage = await fixture(undefined, { id: 1, role: { code_role: 'MGR' } });
+    managerPage.users = [adminUser, ...users];
+
+    assert.deepEqual(managerPage.assignableRoles.map((r) => r.code_role), ['MGR', 'EMP']);
+    assert.equal(managerPage.accountSummary.roleCounts.ADM, 1);
+    assert.equal(managerPage.canEdit(adminUser), false);
+    assert.equal(managerPage.canDelete(adminUser), false);
+    assert.equal(managerPage.canEdit(users[1]), true);
+    assert.equal(managerPage.canDelete(users[1]), true);
+
+    await managerPage.openEdit(adminUser);
+    assert.equal(managerPage.modal, null);
+    managerPage.openDelete(adminUser);
+    assert.equal(managerPage.modal, null);
+
+    const adminPage = await fixture(undefined, { id: 10, role: { code_role: 'ADM' } });
+    assert.deepEqual(adminPage.assignableRoles.map((r) => r.code_role), ['ADM', 'MGR', 'EMP']);
+    assert.equal(adminPage.canEdit(adminUser), true);
+    assert.equal(adminPage.canDelete(adminUser), false);
+    assert.equal(adminPage.canEdit(otherAdmin), true);
+    assert.equal(adminPage.canDelete(otherAdmin), true);
+});
+
 test('status filter combines with search, keeps overall totals, and follows saved changes', async () => {
     const rows = Array.from({ length: 11 }, (_, i) => ({ id: i + 1, fullname: `User ${i + 1}`, username: `user${i + 1}`, is_active: i !== 10, role: { code_role: 'EMP' }, division: null }));
-    const page = await fixture(async () => ({ data: { ...rows[10], is_active: true } }));
+    const page = await fixture(async (url) => (url === '/api/divisions' ? { data: [] } : { data: { ...rows[10], is_active: true } }));
     page.users = rows;
     const counts = () => [page.accountSummary.total, page.accountSummary.active, page.accountSummary.inactive];
 
@@ -184,11 +212,59 @@ test('status filter combines with search, keeps overall totals, and follows save
     assert.equal(page.filteredUsers.length, 10);
     assert.deepEqual(counts(), [11, 10, 1]);
 
-    page.openEdit({ ...rows[10] });
+    await page.openEdit({ ...rows[10] });
     await page.submitEdit();
     assert.equal(page.filteredUsers.length, 11);
     assert.deepEqual(counts(), [11, 11, 0]);
 
     page.resetFilters();
     assert.equal(page.filterStatus, '');
+});
+
+test('opening edit loads the latest divisions and only sends division_id when changed', async () => {
+    const ayu = { id: 3, fullname: 'Ayu', username: 'ayu', role: { code_role: 'EMP' }, division: { code_division: 'FIN', name: 'Finance' } };
+    const finance = { id: 9, code_division: 'FIN', name: 'Finance' };
+    const sales = { id: 2, code_division: 'SLS', name: 'Sales' };
+    const page = await fixture(async (url) => (url === '/api/divisions' ? { data: [sales, finance] } : { data: {} }));
+
+    await page.openEdit(ayu);
+    assert.equal(page.form.division_id, 9);
+    assert.equal(page.editDivisionUnresolved, false);
+    page.form.fullname = 'Ayu Lestari';
+    assert.equal('division_id' in page.payload(page.form, { isEdit: true }), false);
+    page.form.division_id = '';
+    assert.equal(page.payload(page.form, { isEdit: true }).division_id, null);
+    page.form.division_id = 2;
+    assert.equal(page.payload(page.form, { isEdit: true }).division_id, 2);
+});
+
+test('unresolved current division is preserved when the fresh option list cannot be read', async () => {
+    const ayu = { id: 3, fullname: 'Ayu', username: 'ayu', role: { code_role: 'EMP' }, division: { code_division: 'FIN', name: 'Finance' } };
+    const page = await fixture(async () => { throw { status: 500, data: { message: 'Server error.' } }; });
+
+    await page.openEdit(ayu);
+    assert.equal(page.modal, 'edit');
+    assert.equal(page.form.division_id, '__unresolved__');
+    assert.equal(page.editDivisionUnresolved, true);
+    assert.match(page.divisionNotice, /Finance/);
+    assert.equal('division_id' in page.payload(page.form, { isEdit: true }), false);
+});
+
+test('deleted division chosen on edit is rejected on the division field', async () => {
+    const ayu = { id: 3, fullname: 'Ayu', username: 'ayu', role: { code_role: 'EMP' }, division: { code_division: 'SLS', name: 'Sales' } };
+    const page = await fixture(async (url, options) => {
+        if (url === '/api/divisions') return { data: [{ id: 2, code_division: 'SLS', name: 'Sales' }] };
+        assert.equal(options.method, 'PUT');
+        assert.equal(options.body.division_id, 7);
+        throw { status: 422, data: { errors: { division_id: 'Divisi tidak ditemukan.' } } };
+    });
+    const focused = [];
+    page.$root = { querySelector: (selector) => ({ focus: () => focused.push(selector) }) };
+
+    await page.openEdit(ayu);
+    page.form.division_id = 7;
+    await page.submitEdit();
+    assert.equal(page.modal, 'edit');
+    assert.equal(page.errors.division_id, 'Divisi tidak ditemukan.');
+    assert.equal(focused.at(-1), '#edit-division_id');
 });

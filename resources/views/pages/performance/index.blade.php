@@ -31,34 +31,37 @@
                         </p>
                     </div>
 
-                    {{-- Ekspor Laporan Dashboard (FIX-14): follows the filter, the trend grouping and the Jam Ramai day. --}}
-                    <div
-                        x-data="dashboardReportExport"
-                        @performance-filter.window="resetReportChoices()"
-                        @performance-trend-granularity.window="rememberGranularity($event.detail)"
-                        @performance-purchase-day.window="rememberDay($event.detail)"
-                        data-dashboard-slot="dashboard-export"
-                        role="group"
-                        aria-label="Ekspor Laporan Dashboard"
-                        class="flex flex-col items-start gap-1 sm:items-end"
-                    >
-                        <div class="flex flex-wrap items-center gap-2">
-                            <button type="button" x-show="!loading && loadError" x-cloak class="{{ $exportButton }}" @click="load()">Muat Ulang</button>
-                            <button type="button" class="{{ $exportButton }} disabled:cursor-not-allowed disabled:opacity-50" :disabled="exporting || filterInvalid" :aria-busy="exporting.toString()" @click="exportReport()">Ekspor Laporan Dashboard</button>
-                        </div>
-                        <p x-show="exportMessage" x-cloak class="text-xs" :class="exportFailed ? 'font-semibold text-red-600' : 'text-muted'" :role="exportFailed ? 'alert' : 'status'" x-text="exportMessage"></p>
-                    </div>
+                    <button type="button" x-show="!loading && loadError" x-cloak class="{{ $exportButton }} self-start sm:self-auto" @click="load()">Muat Ulang</button>
                 </header>
 
                 <p x-show="loadError" x-cloak x-text="loadError" class="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-700" role="alert"></p>
 
-                <section data-dashboard-section="filter" class="{{ $card }} relative mt-5 p-5" aria-labelledby="filter-title">
-                    <div class="flex items-center justify-between gap-3">
+                {{-- Export Data (FIX-14 / Item 11): follows the filter, the trend grouping and the Jam Ramai day. --}}
+                <section
+                    x-data="dashboardReportExport"
+                    @performance-filter.window="resetReportChoices()"
+                    @performance-trend-granularity.window="rememberGranularity($event.detail)"
+                    @performance-purchase-day.window="rememberDay($event.detail)"
+                    data-dashboard-section="filter"
+                    class="{{ $card }} relative mt-5 p-5"
+                    aria-labelledby="filter-title"
+                >
+                    <div class="flex flex-wrap items-center justify-between gap-3">
                         <h2 id="filter-title" class="text-base font-semibold text-ink">Filter</h2>
-                        <button type="button" class="inline-flex h-9 items-center rounded-lg px-3 text-sm font-semibold text-muted hover:bg-soft hover:text-ink" @click="resetFilter()">
-                            Atur Ulang
-                        </button>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button type="button" class="inline-flex h-9 items-center rounded-lg px-3 text-sm font-semibold text-muted hover:bg-soft hover:text-ink" @click="resetFilter()">
+                                Atur Ulang
+                            </button>
+                            <div data-dashboard-slot="dashboard-export">
+                                <button type="button" class="{{ $exportButton }} gap-2 disabled:cursor-not-allowed disabled:opacity-50" :disabled="exporting || filterInvalid" :aria-busy="exporting.toString()" @click="exportReport()">
+                                    <x-icon name="download" class="size-4" />
+                                    Export Data
+                                </button>
+                            </div>
+                        </div>
                     </div>
+
+                    <p x-show="exportMessage" x-cloak class="mt-2 text-xs sm:text-right" :class="exportFailed ? 'font-semibold text-red-600' : 'text-muted'" :role="exportFailed ? 'alert' : 'status'" x-text="exportMessage"></p>
 
                     <div class="mt-4">
                         @include('pages.performance.components.performance-filter', ['prefix' => 'filter', 'statusShown' => '!filterPanelOpen'])

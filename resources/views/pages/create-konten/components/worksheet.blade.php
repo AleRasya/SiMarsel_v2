@@ -3,29 +3,31 @@
     <header class="flex flex-wrap items-end justify-between gap-3">
         <div class="min-w-0">
             <p class="text-xs font-semibold" :class="darkMode ? 'text-[#8FB0D6]' : 'text-[#3D5A80]'">
-                CreativeDesk / Create Konten
+                CreativeDesk / Manajemen Konten
             </p>
             <div class="mt-1 flex flex-wrap items-center gap-2.5">
                 <h1 class="text-2xl font-bold tracking-tight" :class="darkMode ? 'text-[#E8EDF2]' : 'text-[#17212B]'">
-                    Create Konten
+                    Manajemen Konten
                 </h1>
             </div>
         </div>
 
-        <div class="flex items-center gap-2">
-            <button
-                type="button"
-                x-show="canManage"
-                @click="openCreate('Video')"
-                class="inline-flex h-9 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold transition-all duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2"
-                :class="darkMode
-                    ? 'bg-[#8FB0D6] text-[#151B22] hover:bg-[#A6C1E0] focus-visible:outline-[#8FB0D6]'
-                    : 'bg-[#3D5A80] text-white hover:bg-[#324B6B] focus-visible:outline-[#3D5A80]'"
-            >
-                <x-icon name="plus" class="size-4" />
-                Buat Konten
-            </button>
-        </div>
+        @can('manage', \App\Models\Content::class)
+            <div class="flex items-center gap-2">
+                <button
+                    type="button"
+                    x-show="canManage"
+                    @click="openCreate('Video')"
+                    class="inline-flex h-9 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold transition-all duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2"
+                    :class="darkMode
+                        ? 'bg-[#8FB0D6] text-[#151B22] hover:bg-[#A6C1E0] focus-visible:outline-[#8FB0D6]'
+                        : 'bg-[#3D5A80] text-white hover:bg-[#324B6B] focus-visible:outline-[#3D5A80]'"
+                >
+                    <x-icon name="plus" class="size-4" />
+                    Buat Konten
+                </button>
+            </div>
+        @endcan
     </header>
 
         <div x-show="uiState === 'loading'" x-cloak aria-hidden="true" class="animate-pulse motion-reduce:animate-none grid grid-cols-2 gap-3 rounded-xl border border-tile-line p-3.5 sm:grid-cols-5">
@@ -77,7 +79,7 @@
 
     {{-- Filter Bar --}}
     <section
-        aria-label="Filter Worksheet Create Konten"
+        aria-label="Filter Worksheet Manajemen Konten"
         class="space-y-3 rounded-xl border p-3.5"
         :class="darkMode ? 'border-tile-line bg-[#18212B]' : 'border-tile-line bg-[#F0F4F8]'"
     >
@@ -602,16 +604,18 @@
             <p class="mt-1 text-xs" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">
                 Mulai buat konten Video, Carousel, atau Singlepost untuk periode ini
             </p>
-            <button
-                type="button"
-                x-show="canManage"
-                @click="openCreate('Video')"
-                class="mt-4 inline-flex h-9 items-center gap-1.5 rounded-lg px-4 text-xs font-semibold"
-                :class="darkMode ? 'bg-[#8FB0D6] text-[#151B22]' : 'bg-[#3D5A80] text-white'"
-            >
-                <x-icon name="plus" class="size-3.5" />
-                Buat Konten
-            </button>
+            @can('manage', \App\Models\Content::class)
+                <button
+                    type="button"
+                    x-show="canManage"
+                    @click="openCreate('Video')"
+                    class="mt-4 inline-flex h-9 items-center gap-1.5 rounded-lg px-4 text-xs font-semibold"
+                    :class="darkMode ? 'bg-[#8FB0D6] text-[#151B22]' : 'bg-[#3D5A80] text-white'"
+                >
+                    <x-icon name="plus" class="size-3.5" />
+                    Buat Konten
+                </button>
+            @endcan
         </div>
 
         {{-- Empty State: Tugas Saya without assigned contents --}}
@@ -694,7 +698,7 @@
                                         <span class="font-semibold" x-text="item.title"></span>
                                     </div>
                                     <div class="mt-0.5 flex items-center gap-1.5 text-[11px]" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">
-                                        <span x-text="optionLabel('apps', item.app)"></span>
+                                        <span x-text="contentAppLabel(item)"></span>
                                         <span>·</span>
                                         <span x-text="item.type"></span>
                                         <template x-if="item.priority === 'priority:3'">
@@ -952,7 +956,7 @@
                     :class="darkMode ? 'border-tile-line bg-[#151B22]' : 'border-tile-line bg-white'"
                 >
                     <div class="flex items-center justify-between gap-2 text-[11px]">
-                        <span class="font-semibold" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'" x-text="`${item.code} · ${optionLabel('apps', item.app)} · ${item.type}`"></span>
+                        <span class="font-semibold" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'" x-text="`${item.code} · ${contentAppLabel(item)} · ${item.type}`"></span>
                         <div
                             class="relative"
                             @click.stop

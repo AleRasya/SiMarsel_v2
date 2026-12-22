@@ -13,16 +13,15 @@
 
 .toast {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     gap: 0.75rem;
-    padding: 0.75rem 1rem;
-    border-left: 4px solid #16a34a;
+    padding: 0.875rem 0.75rem 0.875rem 1rem;
     border-radius: 0.75rem;
-    background: #f7f9fb;
-    color: #1e293b;
-    box-shadow: 0 12px 30px rgba(30, 41, 70, 0.3);
+    background: var(--color-primary);
+    color: #ffffff;
+    box-shadow: 0 10px 24px rgba(15, 35, 64, 0.22);
     pointer-events: auto;
-    animation: toast-in 0.25s ease-out;
+    animation: toast-in 0.2s ease-out;
 }
 
 .toast-icon {
@@ -31,9 +30,8 @@
     place-items: center;
     width: 1.75rem;
     height: 1.75rem;
-    border-radius: 50%;
-    background: #dcfce7;
-    color: #16a34a;
+    border-radius: 0.5rem;
+    background: rgba(255, 255, 255, 0.16);
 }
 
 .toast-icon svg {
@@ -46,25 +44,47 @@
     stroke-linejoin: round;
 }
 
-.toast-info {
-    border-left-color: #059669;
-}
-
-.toast-info .toast-icon {
-    background: #ecfdf5;
-    color: #059669;
+.toast-icon + div {
+    flex: 1;
+    min-width: 0;
 }
 
 .toast-title {
     margin: 0;
     font-size: 0.8125rem;
     font-weight: 600;
+    line-height: 1.75rem;
 }
 
 .toast-text {
-    margin: 0.125rem 0 0;
-    color: #5f7189;
+    margin: 0;
+    color: #e8eef5;
     font-size: 0.75rem;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+}
+
+.toast-close {
+    flex-shrink: 0;
+    width: 1.75rem;
+    height: 1.75rem;
+    border: 0;
+    border-radius: 0.5rem;
+    background: transparent;
+    color: #e8eef5;
+    font-size: 1.125rem;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.toast-close:hover {
+    background: rgba(255, 255, 255, 0.16);
+    color: #ffffff;
+}
+
+.toast-close:focus-visible {
+    outline: 2px solid #ffffff;
+    outline-offset: -2px;
 }
 
 @keyframes toast-in {
@@ -79,13 +99,6 @@
         right: 1rem;
         bottom: 1rem;
         width: calc(100% - 2rem);
-    }
-}
-
-@media (prefers-color-scheme: dark) {
-    .toast {
-        background: #e9eef3;
-        box-shadow: 0 12px 30px rgba(0, 0, 0, 0.4);
     }
 }
 

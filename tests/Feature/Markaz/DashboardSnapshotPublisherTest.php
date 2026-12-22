@@ -266,17 +266,44 @@ class DashboardSnapshotPublisherTest extends TestCase
         $this->assertTrue($payload['is_provisional']);
     }
 
-    public function test_legacy_rows_with_unknown_source_amounts_do_not_turn_into_complete_zero_revenue(): void
+    public function test_legacy_rows_without_net_nominal_use_their_nominal_in_a_complete_snapshot(): void
     {
-        Transaction::factory()->for($this->platform)->create(['markaz_created_at' => self::DAY.' 10:00:00', 'net_nominal' => null]);
+        Transaction::factory()->for($this->platform)->create([
+            'markaz_created_at' => self::DAY.' 09:00:00',
+            'paid_date' => self::DAY,
+            'paid_time' => '09:05:00',
+            'nominal' => 184000,
+            'admin_fee' => 4000,
+            'net_nominal' => 180000,
+        ]);
+        Transaction::factory()->for($this->platform)->create([
+            'markaz_created_at' => self::DAY.' 10:00:00',
+            'paid_date' => self::DAY,
+            'paid_time' => '10:00:00',
+            'nominal' => 150000,
+            'admin_fee' => 0,
+            'net_nominal' => null,
+        ]);
+        Transaction::factory()->for($this->platform)->create([
+            'markaz_created_at' => self::DAY.' 11:00:00',
+            'source_status' => 0,
+            'paid_date' => null,
+            'paid_time' => null,
+            'nominal' => 90000,
+            'admin_fee' => 0,
+            'net_nominal' => null,
+        ]);
         Http::fake(['*' => Http::response($this->page([]))]);
-        $this->expectException(LogicException::class);
-        try {
-            $this->sync();
-        } finally {
-            $this->assertDatabaseCount('dashboard_snapshots', 0);
-            $this->assertSame('partial', SyncLog::sole()->status);
-        }
+        $this->sync();
+
+        $snapshot = DashboardSnapshot::where('dataset', 'transactions')->sole();
+        $this->assertTrue($snapshot->is_complete);
+        $this->assertEquals(330000.0, $snapshot->payload['revenue']);
+        $this->assertEquals(334000.0, $snapshot->payload['status_breakdown']['success']['nominal']);
+        $this->assertEquals(330000.0, $snapshot->payload['status_breakdown']['success']['net_nominal']);
+        $this->assertEquals(330000.0, $snapshot->payload['purchase_status_breakdown']['success']['net_nominal']);
+        $this->assertEquals(90000.0, $snapshot->payload['status_breakdown']['pending']['nominal']);
+        $this->assertEquals(90000.0, $snapshot->payload['status_breakdown']['pending']['net_nominal']);
     }
 
     public function test_publisher_can_promote_partial_placeholder_but_never_overwrite_a_complete_one(): void

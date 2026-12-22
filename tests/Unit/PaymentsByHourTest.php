@@ -140,14 +140,19 @@ class PaymentsByHourTest extends TestCase
         $this->assertSame(1, $slots[15]['success_payments']);
     }
 
-    public function test_unknown_coverage_or_no_days_gives_only_unavailable_slots(): void
+    public function test_no_days_gives_only_unavailable_slots_and_unknown_coverage_counts_provisionally(): void
     {
         $rows = [$this->payment('TRX-1', '2026-11-06', '19:20:00', 100000)];
 
-        foreach ([$this->slots($rows, ['2026-11-06'], null), $this->slots($rows, [], '2026-11-08 00:00:00')] as $slots) {
-            $this->assertSame(['unavailable'], array_values(array_unique(array_column($slots, 'availability'))));
-            $this->assertSame([null], array_values(array_unique(array_column($slots, 'success_payments'), SORT_REGULAR)));
-        }
+        $noDays = $this->slots($rows, [], '2026-11-08 00:00:00');
+        $this->assertSame(['unavailable'], array_values(array_unique(array_column($noDays, 'availability'))));
+        $this->assertSame([null], array_values(array_unique(array_column($noDays, 'success_payments'), SORT_REGULAR)));
+
+        // No verified cutoff: stored hours are shown, the slot is provisional, and as_of stays null.
+        $unknown = $this->slots($rows, ['2026-11-06'], null);
+        $this->assertSame(['partial'], array_values(array_unique(array_column($unknown, 'availability'))));
+        $this->assertSame(1, $unknown[19]['success_payments']);
+        $this->assertNull($unknown[19]['as_of']);
     }
 
     public function test_other_platforms_are_left_out(): void

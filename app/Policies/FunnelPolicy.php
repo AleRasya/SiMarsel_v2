@@ -6,7 +6,7 @@ use App\Models\Account;
 use App\Models\Funnel;
 
 /**
- * Funnels are managed by the Sales/Marketing users of the promo module: every logged-in account.
+ * Every logged-in account may read funnels; only active Admin, Manager, Supervisor, and Employee accounts may manage them.
  */
 class FunnelPolicy
 {
@@ -22,16 +22,16 @@ class FunnelPolicy
 
     public function create(Account $user): bool
     {
-        return true;
+        return $user->canManagePromo();
     }
 
     public function update(Account $user, Funnel $funnel): bool
     {
-        return true;
+        return $user->canManagePromo();
     }
 
     public function delete(Account $user, Funnel $funnel): bool
     {
-        return true;
+        return $user->canManagePromo();
     }
 }

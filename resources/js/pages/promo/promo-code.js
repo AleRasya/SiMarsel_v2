@@ -38,7 +38,7 @@ export default function promoCodeManagement() {
             this.fetchOptions();
             this.$watch('filter.search', () => this.reload());
             // A renamed or removed funnel or source changes the labels in the list and the options in the form.
-            this.stopSync = syncMasterData(this, ['funnels', 'sources'], () => this.refreshShared());
+            this.stopSync = syncMasterData(this, [], () => this.refreshShared());
 
             const prefill = takePrefillFromUrl();
             if (prefill) this.openCreate(prefill);

@@ -22,6 +22,11 @@ export function placeList(button, list, viewport) {
     };
 }
 
+/** Opsi yang disembunyikan x-show tidak ikut tampil, sama seperti di dropdown bawaan. */
+export function isShown(option) {
+    return !option.hidden && option.style.display !== 'none';
+}
+
 /** Teks label tanpa isi kontrolnya (opsi, tombol pengganti, ikon). */
 function labelText(element) {
     const copy = element.cloneNode(true);
@@ -142,7 +147,8 @@ export function enhanceSelect(select) {
     function fill() {
         const focusedIndex = document.activeElement?.parentElement === list ? document.activeElement.dataset.index : null;
         list.replaceChildren(
-            ...[...select.options].map((option, index) => {
+            ...[...select.options].flatMap((option, index) => {
+                if (!isShown(option)) return [];
                 const item = document.createElement('button');
                 item.type = 'button';
                 item.dataset.index = String(index);
@@ -158,7 +164,7 @@ export function enhanceSelect(select) {
                 return item;
             }),
         );
-        if (!select.options.length) {
+        if (!list.childElementCount) {
             const empty = document.createElement('p');
             empty.textContent = 'Tidak ada pilihan';
             list.append(empty);

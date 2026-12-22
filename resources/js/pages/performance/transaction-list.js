@@ -158,6 +158,7 @@ export function paidAt(paidDate, paidTime) {
 }
 
 const text = (value) => (value === null || value === undefined || value === '' ? NO_VALUE : String(value));
+const money = (value) => (value === null || value === undefined ? NO_VALUE : formatRupiah(value));
 
 /** One table row in the column order of the ticket. */
 export function transactionRow(item) {
@@ -171,6 +172,7 @@ export function transactionRow(item) {
         customer: text(item.customer_name),
         paymentMethod: text(item.payment_method),
         nominal: formatRupiah(item.nominal),
+        netNominal: money(item.net_nominal ?? item.nominal),
         status: item.status?.label ?? 'Status belum tersedia',
         statusTone: statusTone(item.status?.code ?? null),
         isClaim: item.is_claim_coupon === true,
@@ -197,7 +199,6 @@ export function pageSummary(meta) {
     return `${formatCount(from)}–${formatCount(to)} dari ${formatCount(total)} transaksi`;
 }
 
-const money = (value) => (value === null || value === undefined ? NO_VALUE : formatRupiah(value));
 const contact = (value) => (value ? String(value) : CONTACT_UNAVAILABLE);
 
 function person(item) {
@@ -214,7 +215,7 @@ function person(item) {
 }
 
 /**
- * Detail panel text. The five financial rows follow the ticket; a missing Kontribusi Omzet (not counted in Omzet,
+ * Detail panel text. The six financial rows follow the ticket; a missing Kontribusi Omzet (not counted in Omzet,
  * e.g. Pending) is "—". Contact fields the account cannot see, or that are empty, read "Tidak tersedia".
  */
 export function transactionDetail(data) {
@@ -245,7 +246,8 @@ export function transactionDetail(data) {
             { key: 'product_price', label: 'Harga Paket', value: money(financials.product_price) },
             { key: 'voucher_discount', label: 'Potongan Voucher', value: money(financials.voucher_discount) },
             { key: 'admin_fee', label: 'Biaya Admin', value: money(financials.admin_fee) },
-            { key: 'nominal', label: 'Nominal', value: money(financials.nominal) },
+            { key: 'nominal', label: 'Nominal Tagihan', value: money(financials.nominal) },
+            { key: 'net_nominal', label: 'Nominal Bersih', value: money(financials.net_nominal ?? financials.nominal) },
             { key: 'revenue_contribution', label: 'Kontribusi Omzet', value: money(financials.revenue_contribution) },
         ],
         group: {

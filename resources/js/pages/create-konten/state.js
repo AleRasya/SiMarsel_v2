@@ -22,7 +22,7 @@ export function createEmptyForm(type = 'Video') {
         code: null,
         mode: 'create',
         type: safeType,
-        app: '',
+        platform_id: null,
         title: '',
         priority: 'priority:1',
         upload_date: '',
@@ -103,7 +103,7 @@ export function contentToForm(content) {
     form.code = content.code;
     form.mode = 'edit';
     form.type = content.type;
-    form.app = content.app;
+    form.platform_id = content.platform_id ?? null;
     form.title = content.title;
     form.priority = content.priority;
     form.upload_date = content.upload_date ?? '';
@@ -149,8 +149,8 @@ export function contentToForm(content) {
 export function validateContentForm(form) {
     const errors = {};
 
-    if (!form.app) {
-        errors.app = 'Apps wajib dipilih.';
+    if (!form.platform_id) {
+        errors.platform_id = 'Apps wajib dipilih.';
     }
 
     if (!String(form.title ?? '').trim()) {
@@ -238,7 +238,7 @@ export function buildSheet(form) {
 
 export function buildContentPayload(form) {
     return {
-        app: form.app,
+        platform_id: form.platform_id,
         type: form.type,
         title: String(form.title ?? '').trim(),
         priority: form.priority,
@@ -256,7 +256,7 @@ export function buildContentPayload(form) {
  */
 export function buildCreatePayload(form, picDivisionId) {
     const payload = {
-        app: form.app,
+        platform_id: form.platform_id,
         type: form.type,
         title: String(form.title ?? '').trim(),
         priority: form.priority,
@@ -289,14 +289,14 @@ export function buildUpdatePayload(form, previous) {
     const payload = {};
     const next = {
         title: String(form.title ?? '').trim(),
-        app: form.app,
+        platform_id: form.platform_id,
         priority: form.priority,
         notes: String(form.notes ?? '').trim() || null,
         sheet: buildSheet(form),
     };
     const before = {
         title: String(baseline.title ?? '').trim(),
-        app: baseline.app,
+        platform_id: baseline.platform_id,
         priority: baseline.priority,
         notes: String(baseline.notes ?? '').trim() || null,
         sheet: buildSheet(baseline),
@@ -310,7 +310,7 @@ export function buildUpdatePayload(form, previous) {
 }
 
 export function computeCompletion(form) {
-    const basicOk = Boolean(form.app && String(form.title ?? '').trim());
+    const basicOk = Boolean(form.platform_id && String(form.title ?? '').trim());
 
     if (form.type === 'Video') {
         const stages = form.video.stages ?? [];
@@ -319,7 +319,8 @@ export function computeCompletion(form) {
             String(form.video.caption_tiktok ?? '').trim() && String(form.video.caption_instagram ?? '').trim(),
         );
         const failedFootage = stages.filter((stage) => stage.footage_status === 'error').length;
-        const withFootage = stages.filter((stage) => String(stage.footage_url ?? '').trim().length > 0).length;
+        // Sama dengan syarat simpan di server: hanya URL http(s) yang dihitung sebagai lampiran.
+        const withFootage = stages.filter((stage) => String(stage.footage_url ?? '').trim() && !validateResultLink(stage.footage_url)).length;
 
         const items = [
             { label: 'Info dasar lengkap', status: basicOk ? 'ok' : 'pending' },

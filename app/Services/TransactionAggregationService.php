@@ -75,6 +75,11 @@ class TransactionAggregationService
         $availability = $filter->availability();
         $records = $availability === DataAvailability::Unavailable ? [] : $this->inScope($this->buyerRows($rows), $filter);
 
+        // A provisional range with no stored rows has nothing to show, so it stays unavailable (never 0).
+        if ($availability !== DataAvailability::Complete && $records === []) {
+            $availability = DataAvailability::Unavailable;
+        }
+
         $metrics = match ($filter->basis) {
             TransactionDateBasis::Created => $this->createdMetrics($records),
             TransactionDateBasis::Paid => $this->paidMetrics($records),
@@ -175,8 +180,7 @@ class TransactionAggregationService
                 || $record->isClaimCoupon
                 || ! in_array($record->platformId, $platformIds, true)
                 || ! isset($dayKeys[$paidAt->toDateString()])
-                || $completeUntil === null
-                || $paidAt->gte($completeUntil)) {
+                || ($completeUntil !== null && $paidAt->gte($completeUntil))) {
                 continue;
             }
 
@@ -187,13 +191,15 @@ class TransactionAggregationService
         $slots = [];
 
         for ($hour = 0; $hour < 24; $hour++) {
-            $availability = $this->hourAvailability($days, $hour, $completeUntil);
+            $availability = $platformIds === []
+                ? DataAvailability::Unavailable
+                : $this->hourAvailability($days, $hour, $completeUntil);
             $known = $availability !== DataAvailability::Unavailable;
 
             $slots[] = [
                 'hour' => $hour,
                 'availability' => $availability->value,
-                'as_of' => $known ? $this->hourAsOf($days, $hour, $completeUntil)->toIso8601String() : null,
+                'as_of' => $known && $completeUntil !== null ? $this->hourAsOf($days, $hour, $completeUntil)->toIso8601String() : null,
                 'success_payments' => $known ? $counts[$hour] : null,
                 'revenue' => $known ? round($revenue[$hour], 2) : null,
             ];
@@ -207,6 +213,11 @@ class TransactionAggregationService
      */
     private function hourAvailability(array $days, int $hour, ?CarbonImmutable $completeUntil): DataAvailability
     {
+        // No verified cutoff: the stored rows are readable, so the slot is provisional instead of hidden.
+        if ($completeUntil === null) {
+            return $days === [] ? DataAvailability::Unavailable : DataAvailability::Partial;
+        }
+
         $states = array_unique(array_map(
             fn (CarbonImmutable $day) => DataAvailability::forCoverage(
                 $completeUntil,
@@ -242,7 +253,7 @@ class TransactionAggregationService
     private function inScope(array $records, AggregationFilter $filter): array
     {
         $start = $filter->periodStart();
-        $cutoff = $filter->cutoff();
+        $cutoff = $filter->countedUntil();
 
         return array_values(array_filter($records, function (TransactionRecord $record) use ($filter, $start, $cutoff) {
             if (! in_array($record->platformId, $filter->platformIds, true)) {
@@ -266,11 +277,12 @@ class TransactionAggregationService
     {
         $breakdown = [];
         foreach (MarkazTransactionStatus::cases() as $status) {
-            $breakdown[$this->statusKey($status)] = ['count' => 0, 'nominal' => 0.0];
+            $breakdown[$this->statusKey($status)] = ['count' => 0, 'nominal' => 0.0, 'net_nominal' => 0.0];
         }
 
         $claims = $purchases = $unknown = 0;
         $unknownNominal = 0.0;
+        $unknownNetNominal = 0.0;
 
         foreach ($records as $record) {
             if ($record->isClaimCoupon) {
@@ -284,12 +296,14 @@ class TransactionAggregationService
             if ($record->reportStatus === null) {
                 $unknown++;
                 $unknownNominal += $record->nominal;
+                $unknownNetNominal += $record->netNominal;
 
                 continue;
             }
 
             $breakdown[$this->statusKey($record->reportStatus)]['count']++;
             $breakdown[$this->statusKey($record->reportStatus)]['nominal'] += $record->nominal;
+            $breakdown[$this->statusKey($record->reportStatus)]['net_nominal'] += $record->netNominal;
         }
 
         $success = $breakdown['success']['count'];
@@ -302,6 +316,7 @@ class TransactionAggregationService
             'unsuccessful_purchases' => $breakdown['expired']['count'] + $breakdown['failed']['count'] + $breakdown['canceled']['count'],
             'unknown_status_count' => $unknown,
             'unknown_status_nominal' => $unknownNominal,
+            'unknown_status_net_nominal' => $unknownNetNominal,
             'conversion_percentage' => Ratio::percentage($success, $purchases),
             'is_provisional' => $unknown > 0,
             'status_breakdown' => $breakdown,

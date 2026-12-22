@@ -3,6 +3,7 @@
 namespace App\Repositories;
 
 use App\Models\Account;
+use App\Models\Role;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -86,6 +87,24 @@ class AccountRepository
     }
 
     /**
+     * Lock the Admin role row to serialize operations that may remove an active Admin.
+     */
+    public function lockAdminRole(): ?Role
+    {
+        return Role::query()->where('code_role', Role::ADMIN)->lockForUpdate()->first();
+    }
+
+    public function hasOtherActiveAdmin(Account $account, int $adminRoleId): bool
+    {
+        return Account::query()
+            ->where('role_id', $adminRoleId)
+            ->where('is_active', true)
+            ->whereKeyNot($account->id)
+            ->lockForUpdate()
+            ->exists();
+    }
+
+    /**
      * The account as it is now in the database, locked until the surrounding transaction ends.
      */
     public function lockForUpdate(Account $account): Account
@@ -106,5 +125,17 @@ class AccountRepository
     public function delete(Account $account): void
     {
         $account->delete();
+    }
+
+    /**
+     * End database sessions belonging to the account, optionally keeping one active session id.
+     */
+    public function deleteSessions(Account $account, ?string $exceptSessionId = null): void
+    {
+        // shortcut: only the database session driver stores user_id; revisit if SESSION_DRIVER changes.
+        DB::table(config('session.table'))
+            ->where('user_id', $account->id)
+            ->when($exceptSessionId !== null, fn ($query) => $query->where('id', '!=', $exceptSessionId))
+            ->delete();
     }
 }

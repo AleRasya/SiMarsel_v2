@@ -6,6 +6,7 @@ use App\Models\Account;
 use App\Models\Content;
 use App\Models\ContentEvent;
 use App\Models\Division;
+use App\Models\Platform;
 use App\Models\Role;
 use App\Services\ContentWorkflowService;
 use Carbon\CarbonImmutable;
@@ -312,7 +313,7 @@ class ContentScriptLatenessTest extends TestCase
 
         $legacyId = DB::table('contents')->insertGetId([
             'title' => 'Konten Lama Sebelum F7',
-            'app' => 'app:1',
+            'platform_id' => Platform::firstOrCreate(['slug' => 'jadiasn'], ['name' => 'JADIASN'])->id,
             'type' => 'Video',
             'created_date' => '2026-12-01',
             'production_status' => 'creative:1',

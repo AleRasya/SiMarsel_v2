@@ -1,6 +1,8 @@
 {{-- CRUD table for one promo master. Variables: $type (funnel|source), $label, $description, $placeholder. --}}
 @php
     $noun = strtolower($label);
+    $canManage = auth()->user()->can('create', $type === 'funnel' ? App\Models\Funnel::class : App\Models\PromoSource::class);
+    $columns = $canManage ? 3 : 2;
 @endphp
 
 <section x-data="promoMasterTable(@js($type), @js($label))" class="{{ $card }} min-w-0 p-5" aria-labelledby="{{ $type }}-list-title">
@@ -13,14 +15,16 @@
             </p>
         </div>
 
-        <button
-            type="button"
-            class="inline-flex h-11 w-full shrink-0 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-white hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:w-auto"
-            @click="openCreate()"
-        >
-            <x-icon name="plus" />
-            Tambah {{ $label }}
-        </button>
+        @if ($canManage)
+            <button
+                type="button"
+                class="inline-flex h-11 w-full shrink-0 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-white hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:w-auto"
+                @click="openCreate()"
+            >
+                <x-icon name="plus" />
+                Tambah {{ $label }}
+            </button>
+        @endif
     </div>
 
     <div class="mt-5 flex flex-col gap-3 border-t border-line pt-4 sm:flex-row sm:items-end">
@@ -52,7 +56,9 @@
                     <tr>
                         <th scope="col" class="px-4 py-3">Nama {{ $label }}</th>
                         <th scope="col" class="px-4 py-3 text-right">Kode promo terkait</th>
-                        <th scope="col" class="px-4 py-3 text-right">Aksi</th>
+                        @if ($canManage)
+                            <th scope="col" class="px-4 py-3 text-right">Aksi</th>
+                        @endif
                     </tr>
                 </thead>
 
@@ -61,32 +67,36 @@
                         <tr x-show="!loading && !loadError" class="hover:bg-soft/60">
                             <td class="px-4 py-3 font-semibold break-all text-ink" x-text="item.name"></td>
                             <td class="px-4 py-3 text-right tabular-nums text-muted" x-text="item.promo_codes_count + ' kode promo'"></td>
-                            <td class="px-4 py-3 text-right whitespace-nowrap">
-                                @include('pages.promo.components.row-actions', ['identifier' => 'item.name'])
-                            </td>
+                            @if ($canManage)
+                                <td class="px-4 py-3 text-right whitespace-nowrap">
+                                    @include('pages.promo.components.row-actions', ['identifier' => 'item.name'])
+                                </td>
+                            @endif
                         </tr>
                     </template>
 
                     <tr x-show="loading" x-cloak>
-                        <td colspan="3" class="px-4 py-10 text-center text-sm text-muted">Memuat daftar {{ $noun }}…</td>
+                        <td colspan="{{ $columns }}" class="px-4 py-10 text-center text-sm text-muted">Memuat daftar {{ $noun }}…</td>
                     </tr>
 
                     <tr x-show="!loading && loadError" x-cloak>
-                        <td colspan="3" class="px-4 py-10 text-center">
+                        <td colspan="{{ $columns }}" class="px-4 py-10 text-center">
                             <p class="text-sm font-medium text-red-600" x-text="loadError"></p>
                             <button type="button" class="mt-2 text-xs font-semibold text-primary hover:text-primary-hover" @click="fetchItems()">Coba Lagi</button>
                         </td>
                     </tr>
 
                     <tr x-show="!loading && !loadError && items.length === 0" x-cloak>
-                        <td colspan="3" class="px-4 py-10 text-center">
+                        <td colspan="{{ $columns }}" class="px-4 py-10 text-center">
                             <p class="text-sm font-medium text-ink">Belum ada {{ $noun }}.</p>
-                            <button type="button" class="mt-2 text-xs font-semibold text-primary hover:text-primary-hover" @click="openCreate()">Tambah {{ $label }} Pertama</button>
+                            @if ($canManage)
+                                <button type="button" class="mt-2 text-xs font-semibold text-primary hover:text-primary-hover" @click="openCreate()">Tambah {{ $label }} Pertama</button>
+                            @endif
                         </td>
                     </tr>
 
                     <tr x-show="!loading && !loadError && items.length > 0 && filteredItems.length === 0" x-cloak>
-                        <td colspan="3" class="px-4 py-10 text-center">
+                        <td colspan="{{ $columns }}" class="px-4 py-10 text-center">
                             <p class="text-sm font-medium text-ink">Tidak ada {{ $noun }} yang cocok.</p>
                             <p class="mt-1 text-xs text-muted">Coba ubah kata kunci pencarian.</p>
                             <button type="button" class="mt-2 text-xs font-semibold text-primary hover:text-primary-hover" @click="search = ''">Atur Ulang Pencarian</button>
@@ -97,6 +107,8 @@
         </div>
     </div>
 
-    @include('pages.promo.components.master-form-modal')
-    @include('pages.promo.components.master-delete-modal')
+    @if ($canManage)
+        @include('pages.promo.components.master-form-modal')
+        @include('pages.promo.components.master-delete-modal')
+    @endif
 </section>

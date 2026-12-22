@@ -2,7 +2,7 @@
 
 Jumlah transaksi per rentang waktu pembelian, untuk Pie Chart di card Waktu Pembelian. Filter dan aturan transaksinya sama dengan [Ringkasan Performa](performance.md), sehingga totalnya selalu sama dengan KPI Total Transaksi.
 
-Wajib login. Semua role (Manager dan Employee) boleh mengakses. Aturan header dan kode error umum ada di [authentication.md](authentication.md).
+Wajib login. Semua role boleh mengakses. Aturan header dan kode error umum ada di [authentication.md](authentication.md).
 
 ## `GET /api/performance/purchase-times`
 

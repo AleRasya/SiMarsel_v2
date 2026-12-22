@@ -261,7 +261,7 @@ class DownloaderAggregationService
         $window = $source['window'];
         $limit = $window->cutoffAt;
 
-        if ($platformIds === [] || $window->availability === DataAvailability::Unavailable || $limit === null || $bucket['start']->gte($limit)) {
+        if ($platformIds === [] || ($window->availability === DataAvailability::Unavailable && $window->stateBasis !== PeriodStateBasis::Latest) || $limit === null || $bucket['start']->gte($limit)) {
             return $this->unavailable(null);
         }
 

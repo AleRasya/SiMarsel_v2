@@ -1,6 +1,6 @@
 {{--
     Status Transaksi (FIX-09-FE-01): five horizontal bars in the order Success, Pending, Expired, Canceled, Failed,
-    the purchases and claims next to each bar, a detail with Total Nominal Transaksi on focus or tap, the Tidak
+    the purchases and claims next to each bar, a detail with Nilai Pesanan (Nominal Bersih) on focus or tap, the Tidak
     Berhasil subtotal and Tampilkan Pembanding. Values come from performanceTransactionStatus
     (resources/js/pages/performance/transaction-status.js).
 --}}
@@ -24,6 +24,13 @@
             'chart' => 'Status Transaksi',
         ])
     </div>
+
+    <p
+        x-show="statusComparisonVisible && statusComparisonNote"
+        x-cloak
+        class="mt-2 text-xs text-muted"
+        x-text="statusComparisonNote"
+    ></p>
 
     {{-- Loading --}}
     <div x-show="statusState === 'loading'" class="relative mt-4 h-64 rounded-lg border border-line">

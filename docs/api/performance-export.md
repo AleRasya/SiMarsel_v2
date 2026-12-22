@@ -2,7 +2,7 @@
 
 Mengunduh data Ringkasan Performa sesuai filter yang sedang aktif, dalam bentuk Excel. Angkanya diambil dari service yang sama dengan dashboard, jadi selalu sama dengan yang tampil di layar.
 
-Wajib login. Semua role (Manager dan Employee) boleh mengakses. Aturan header dan kode error umum ada di [authentication.md](authentication.md).
+Wajib login. Semua role boleh mengakses. Aturan header dan kode error umum ada di [authentication.md](authentication.md).
 
 ## `GET /api/performance/export`
 
@@ -31,7 +31,7 @@ File langsung diunduh dengan nama `performa_{date_from}_{date_to}.xlsx`, contohn
 | Tren | Periode, Tanggal Mulai, Tanggal Akhir, Revenue, Transactions, Downloader, Conversion (%), User Baru, Repeat Order | `/trend` untuk semua metric |
 | Downloader | Periode Aktif, Downloader, Periode Pembanding, Downloader Pembanding, Perubahan (%); lalu Total dan tabel Platform, Downloader, Persentase (%). Hanya untuk request dengan `preset` | `/trend/downloaders` dengan `granularity` default |
 | Metode Pembayaran | Metode Pembayaran, Jumlah Transaksi, Revenue, Persentase Transaksi (%), Persentase Kontribusi (%) | `/payment-methods` |
-| Kontribusi Platform | Peringkat, Platform, Revenue, Transaksi, Pembeli Unik, Persentase Kontribusi (%) | `PlatformContributionService::contribution()` |
+| Kontribusi Platform | Peringkat, Platform, Revenue, Transaksi, Pembeli Unik, Persentase Kontribusi (%). Revenue memakai aturan Omzet `total_revenue`, jadi totalnya sama dengan Total Revenue di Ringkasan KPI | `PlatformContributionService::contribution()` |
 | Waktu Pembelian | Rentang Waktu, Jam Mulai, Jam Akhir, Jumlah Transaksi, Persentase (%) | `/purchase-times` |
 
 - Rincian sheet **Tren** mengikuti rincian default filter: harian untuk default, rentang tanggal, dan bulan; bulanan untuk tahun dan rentang tahun. Rentang tanggal yang lebih dari 366 hari diekspor per bulan.
@@ -40,7 +40,7 @@ File langsung diunduh dengan nama `performa_{date_from}_{date_to}.xlsx`, contohn
 - Persentase kontribusi platform yang tidak bisa dihitung (total revenue 0) ditulis `N/A`.
 - Jika filter tidak punya data, file tetap diunduh dengan semua sheet dan nilai `0`.
 
-### 422 Validasi gagal
+### 422 Validasi gagal dan 429 Rate limit
 
 Respons JSON seperti endpoint lain:
 
@@ -49,10 +49,11 @@ Respons JSON seperti endpoint lain:
 | `format` kosong | `Format wajib diisi.` |
 | `format` selain `xlsx` | `Format harus xlsx.` |
 | Filter tidak valid | Sama dengan [filter Ringkasan Performa](performance-filter.md#422-validasi-gagal) |
+| Ekspor XLSX melebihi 5 permintaan/menit per akun (berbagi kuota antar endpoint ekspor XLSX) | `429` dengan `Terlalu banyak permintaan. Coba lagi dalam N detik.` (header `Retry-After`) |
 
 ## `GET /api/performance/export/dashboard` (Ekspor Laporan Dashboard, FIX-14)
 
-Satu file Excel (`laporan_dashboard_{date_from}_{date_to}.xlsx`) berisi sembilan sheet, diurutkan sesuai tiket. Angkanya dibaca dari dataset komponen yang dipakai layar, dengan filter, cutoff, pengelompokan, dan pilihan hari yang sama (`App\Services\DashboardReportService`). Endpoint `/api/performance/export` lama tidak berubah.
+Satu file Excel (`laporan_dashboard_{date_from}_{date_to}.xlsx`) berisi sembilan sheet, diurutkan sesuai tiket. Dipicu dari tombol **Export Data** di dalam kotak filter Dashboard. Angkanya dibaca dari dataset komponen yang dipakai layar, dengan filter, cutoff, pengelompokan, dan pilihan hari yang sama (`App\Services\DashboardReportService`). Endpoint `/api/performance/export` lama tidak berubah.
 
 | Parameter | Wajib | Nilai |
 |---|---|---|
@@ -66,7 +67,7 @@ Satu file Excel (`laporan_dashboard_{date_from}_{date_to}.xlsx`) berisi sembilan
 | 2 | Tren dan Performa | `/trend/sales` dengan `granularity`: Omzet, Transaksi Berhasil, Total Transaksi, aktif dan pembanding |
 | 3 | Kontribusi Platform | `PlatformContributionService::transactionMetrics()` (STEAM-299): mode transaksi dan omzet, rincian status, kontribusi, omzet pembanding, Downloader |
 | 4 | Downloader | `/trend/downloaders` dengan `granularity`, total, dan platform |
-| 5 | Status Transaksi | `/transaction-statuses`: lima status, pembelian/klaim, porsi, nominal, subtotal Tidak Berhasil, Status belum tersedia |
+| 5 | Status Transaksi | `/transaction-statuses`: lima status, pembelian/klaim, porsi, Nominal Tagihan, Nominal Bersih, Nominal Bersih Pembanding, subtotal Tidak Berhasil, Status belum tersedia |
 | 6 | Metode Pembayaran | `method_comparison` (`/payment-methods`): tujuh kolom dengan pembanding, perubahan, unit perubahan, klaim, Status belum tersedia, rincian Tidak Berhasil |
 | 7 | Performa Produk | `ProductPerformanceService::all()`: delapan kolom tabel, lalu Expired, Canceled, Failed, Klaim Kupon, Status belum tersedia |
 | 8 | Jam Ramai Pembelian | `hourly` (`/purchase-times`) dengan `day_of_week`: 24 jam WIB, aktif dan pembanding |

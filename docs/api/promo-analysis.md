@@ -23,7 +23,7 @@ Wajib login. **Semua user yang login** boleh mengakses. Aturan header dan kode e
 - Khusus analisis promo, transaksi `promo_code_anomaly = true` dikecualikan dari seluruh perhitungan dan denominator. Fakta transaksi tersebut tetap tersedia pada Ringkasan Performa umum.
 - Periode memakai `paid_date` Markaz.
 - Penggunaan kode dari `transaction_promo_codes`, termasuk kode yang **belum terdaftar** di master.
-- Revenue memakai `net_nominal`. Klaim kupon Success tetap dihitung sebagai pemakaian kode dan menyumbang omzet Rp0.
+- Revenue memakai `net_nominal` (atau `nominal` bila `net_nominal` kosong pada baris lama; baris lama masih mengandung biaya admin). Klaim kupon Success tetap dihitung sebagai pemakaian kode dan menyumbang omzet Rp0.
 - Semua KPI dihitung **per transaksi unik** (satu baris `transactions`), bukan dari penjumlahan baris penggunaan kode. Transaksi dengan dua kode tetap dihitung satu kali, dan omzet bersihnya dijumlahkan satu kali.
 
 ## `GET /api/promo-analysis/filters`
@@ -492,7 +492,7 @@ Detail penggunaan satu baris rekap, dibuka saat baris itu diklik. Kirim `platfor
 | `code_positions` | Posisi kode ini di transaksi (`1` = kode utama, `2` = kode kedua) |
 | `raw_codes` | Penulisan asli kode ini di transaksi |
 | `revenue` | Revenue atribusi kode ini dari transaksi itu (Rp0 jika kode utama di transaksi dua-kode) |
-| `transaction_nominal` | Nominal transaksi seluruhnya |
+| `transaction_nominal` | Nominal Bersih transaksi (`net_nominal`, atau `nominal` bila `net_nominal` kosong pada baris lama) |
 
 ## `GET /api/promo-analysis/trend`
 
@@ -618,7 +618,7 @@ File `promo-analisis_{date_from}_{date_to}.xlsx`, misalnya `promo-analisis_2026-
 | Funnel | Funnel, Jumlah Transaksi, Jumlah Revenue, Kontribusi Funnel (%) | `/funnels` |
 | Source | Source, Jumlah Penggunaan, Jumlah Revenue, Kontribusi Source (%) | `/sources` |
 | Rekap Kode Promo | Kode Promo, Status, Platform, Funnel, Source, Jumlah Penggunaan, Jumlah Revenue, Kontribusi (%) | `/codes`, **semua baris** tanpa pagination |
-| Detail Penggunaan | Tanggal, Jam, ID Transaksi, Platform, Kode Promo, Posisi Kode, Status, Funnel, Source, Jumlah Penggunaan, Revenue, Nominal Transaksi | `/codes/usages` untuk **semua kode**: satu baris per penggunaan kode, transaksi terbaru lebih dulu |
+| Detail Penggunaan | Tanggal, Jam, ID Transaksi, Platform, Kode Promo, Posisi Kode, Status, Funnel, Source, Jumlah Penggunaan, Revenue, Nominal Tagihan, Nominal Bersih | `/codes/usages` untuk **semua kode**: satu baris per penggunaan kode, transaksi terbaru lebih dulu |
 | Tren | Periode, Tanggal Mulai, Tanggal Akhir, Transaksi dengan Promo, Revenue dengan Promo, Total Transaksi, Total Penjualan | `/trend` |
 | Perdana vs Perpanjangan | Tipe Produk, Jumlah Transaksi Promo, Revenue Promo, Persentase Transaksi (%), Persentase Revenue (%) | `/product-types` |
 
@@ -637,6 +637,7 @@ Respons JSON dengan `message` yang bisa langsung ditampilkan:
 |---|---|---|
 | 422 | Filter, `period`, atau `sort` tidak valid | Sama dengan endpoint lain (lihat di bawah) |
 | 422 | Penggunaan kode lebih dari batas satu sheet Excel (1.048.575 baris) | `Data terlalu besar untuk diekspor: sheet Detail Penggunaan berisi N baris, maksimal 1048575 baris. Persempit periode atau filter, lalu coba lagi.` |
+| 429 | Ekspor XLSX melebihi 5 permintaan/menit per akun (berbagi kuota antar endpoint ekspor XLSX) | `Terlalu banyak permintaan. Coba lagi dalam N detik.` (header `Retry-After`) |
 | 500 | Kesalahan tak terduga | Pesan umum Laravel, tanpa detail teknis. Tampilkan pesan gagal umum di FE. |
 
 ### Tombol Salin

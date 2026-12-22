@@ -57,7 +57,7 @@ class CreativeDeskDashboardFilterTest extends TestCase
         $filter = CreativeDeskDashboardFilter::dateRange(
             $from,
             $to,
-            apps: ['app:1', 'app:1', 'app:2'],
+            platformIds: [1, 1, 2],
             types: ['Video'],
             statuses: ['creative:1'],
             divisionIds: ['1', 2, 1],
@@ -72,7 +72,7 @@ class CreativeDeskDashboardFilterTest extends TestCase
         $this->assertSame('2026-11-20', $array['date_to']);
         $this->assertSame('2026-11-05T00:00:00+07:00', $array['start_at']);
         $this->assertSame('2026-11-20T23:59:59+07:00', $array['end_at']);
-        $this->assertSame(['app:1', 'app:2'], $array['apps']);
+        $this->assertSame([1, 2], $array['platform_ids']);
         $this->assertSame(['Video'], $array['types']);
         $this->assertSame(['creative:1'], $array['statuses']);
         $this->assertSame([1, 2], $array['division_ids']);

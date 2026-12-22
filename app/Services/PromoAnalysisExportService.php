@@ -164,7 +164,7 @@ class PromoAnalysisExportService
      */
     private function usageRows(PromoAnalysisFilter $filter): iterable
     {
-        yield ['Tanggal', 'Jam', 'ID Transaksi', 'Platform', 'Kode Promo', 'Posisi Kode', 'Status', 'Funnel', 'Source', 'Jumlah Penggunaan', 'Revenue', 'Nominal Transaksi'];
+        yield ['Tanggal', 'Jam', 'ID Transaksi', 'Platform', 'Kode Promo', 'Posisi Kode', 'Status', 'Funnel', 'Source', 'Jumlah Penggunaan', 'Revenue', 'Nominal Tagihan', 'Nominal Bersih'];
 
         foreach ($this->promoCodeSummaryService->allUsages($filter) as $row) {
             yield [
@@ -180,6 +180,7 @@ class PromoAnalysisExportService
                 1,
                 $row['revenue'],
                 $row['transaction_nominal'],
+                $row['transaction_net_nominal'],
             ];
         }
     }

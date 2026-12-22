@@ -55,6 +55,7 @@ class PerformanceTrendTest extends TestCase
             'paid_date' => $date,
             'customer_email' => $email,
             'nominal' => $nominal,
+            'net_nominal' => $nominal,
             'product_type' => $type,
             'source_status' => $status->value,
         ]);

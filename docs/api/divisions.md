@@ -6,13 +6,13 @@ Semua endpoint di halaman ini **wajib login**. Aturan header, CSRF, dan kode err
 
 | Endpoint | Role yang boleh |
 |---|---|
-| `GET /api/divisions`, `GET /api/divisions/{id}` | Semua role (Manager dan Employee) |
-| `POST`, `PUT`/`PATCH`, `DELETE` | Hanya Manager (`MGR`) |
+| `GET /api/divisions`, `GET /api/divisions/{id}` | Semua role |
+| `POST`, `PUT`/`PATCH`, `DELETE` | Admin (`ADM`) dan Manager (`MGR`) |
 
 | Kondisi | Respons |
 |---|---|
 | Belum login | `401` `Silakan login terlebih dahulu.` |
-| Employee mencoba membuat, mengubah, atau menghapus divisi | `403` `Anda tidak memiliki akses untuk melakukan aksi ini.` |
+| Role selain Admin dan Manager mencoba membuat, mengubah, atau menghapus divisi | `403` `Anda tidak memiliki akses untuk melakukan aksi ini.` |
 | ID divisi tidak ada | `404` `Data tidak ditemukan.` |
 
 ## Objek Division
