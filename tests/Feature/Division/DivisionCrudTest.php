@@ -10,6 +10,7 @@ use App\Models\Role;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class DivisionCrudTest extends TestCase
@@ -57,7 +58,7 @@ class DivisionCrudTest extends TestCase
             ->assertSee('Identitas divisi')
             ->assertSee('id="discard-division-title"', false)
             ->assertSee('id="discard-account-title"', false)
-            ->assertSee('aria-describedby="delete-division-identity delete-division-desc delete-division-impact"', false)
+            ->assertSee('aria-describedby="delete-division-identity delete-division-desc delete-division-impact delete-division-trashed"', false)
             ->assertSee('Divisi ini belum memiliki anggota.');
 
         $this->actingAs($this->employee)->get('/settings?tab=divisions')
@@ -190,6 +191,7 @@ class DivisionCrudTest extends TestCase
                 'code_division' => 'IT',
                 'name' => 'Information Tech',
                 'accounts_count' => 0,
+                'trashed_tasks_count' => 0,
             ])
             ->assertJsonPath('data.1.code_division', 'FIN');
     }
@@ -313,6 +315,104 @@ class DivisionCrudTest extends TestCase
         }
 
         $this->assertDatabaseHas('divisions', ['id' => $id]);
+    }
+
+    /** Adds a task with its history (activity, comment with reply, review, evidence file) and returns its id. */
+    private function taskWithHistory(int $divisionId, bool $deleted): int
+    {
+        $now = now();
+        $id = DB::table('tasks')->insertGetId([
+            'division_id' => $divisionId, 'creator_id' => $this->manager->id, 'title' => 'Tugas riwayat',
+            'start_date' => '2026-12-01', 'deadline' => '2026-12-02', 'created_at' => $now, 'updated_at' => $now,
+            'deleted_at' => $deleted ? $now : null,
+        ]);
+        DB::table('task_activities')->insert(['task_id' => $id, 'account_id' => $this->manager->id, 'action' => 'created', 'created_at' => $now]);
+        $comment = DB::table('task_comments')->insertGetId(['task_id' => $id, 'author_id' => $this->manager->id, 'content' => 'Komentar', 'created_at' => $now, 'updated_at' => $now]);
+        DB::table('task_comments')->insert(['task_id' => $id, 'author_id' => $this->manager->id, 'parent_comment_id' => $comment, 'content' => 'Balasan', 'created_at' => $now, 'updated_at' => $now]);
+        DB::table('task_assignments')->insert(['task_id' => $id, 'account_id' => $this->employee->id, 'assigned_by' => $this->manager->id, 'assigned_at' => $now]);
+        DB::table('task_reviews')->insert(['task_id' => $id, 'reviewer_id' => $this->manager->id, 'decision' => 'approved', 'created_at' => $now]);
+        $path = "task-evidences/{$id}/bukti.txt";
+        Storage::disk('local')->put($path, 'bukti');
+        DB::table('task_evidences')->insert(['task_id' => $id, 'submitter_id' => $this->manager->id, 'type' => 'file', 'file_path' => $path, 'file_name' => 'bukti.txt', 'created_at' => $now, 'updated_at' => $now]);
+
+        return $id;
+    }
+
+    private function historyRows(int $taskId): int
+    {
+        return collect(['tasks' => 'id', 'task_activities' => 'task_id', 'task_comments' => 'task_id', 'task_assignments' => 'task_id', 'task_reviews' => 'task_id', 'task_evidences' => 'task_id'])
+            ->sum(fn (string $column, string $table): int => DB::table($table)->where($column, $taskId)->count());
+    }
+
+    public function test_deleted_tasks_do_not_block_and_go_with_the_division_permanently(): void
+    {
+        Storage::fake('local');
+        $other = Division::create(['code_division' => 'FIN', 'name' => 'Finance'])->id;
+        $mine = [$this->taskWithHistory($this->division->id, true), $this->taskWithHistory($this->division->id, true)];
+        $othersDeleted = $this->taskWithHistory($other, true);
+        $othersActive = $this->taskWithHistory($other, false);
+        // Deleted task of another division that lists this division as collaborator: the list row goes, the task stays.
+        DB::table('task_divisions')->insert(['task_id' => $othersDeleted, 'division_id' => $this->division->id]);
+
+        $this->actingAs($this->manager)
+            ->deleteJson("/api/divisions/{$this->division->id}")
+            ->assertOk()
+            ->assertExactJson(['message' => 'Divisi berhasil dihapus.']);
+
+        $this->assertDatabaseMissing('divisions', ['id' => $this->division->id]);
+
+        foreach ($mine as $id) {
+            $this->assertSame(0, $this->historyRows($id));
+            Storage::disk('local')->assertMissing("task-evidences/{$id}/bukti.txt");
+        }
+        foreach ([$othersDeleted, $othersActive] as $id) {
+            $this->assertSame(1, DB::table('tasks')->where('id', $id)->count());
+            $this->assertSame(1, DB::table('task_activities')->where('task_id', $id)->count());
+            $this->assertSame(2, DB::table('task_comments')->where('task_id', $id)->count());
+            Storage::disk('local')->assertExists("task-evidences/{$id}/bukti.txt");
+        }
+        $this->assertDatabaseMissing('task_divisions', ['division_id' => $this->division->id]);
+    }
+
+    public function test_an_active_task_still_blocks_and_nothing_deleted_is_purged(): void
+    {
+        Storage::fake('local');
+        $deleted = $this->taskWithHistory($this->division->id, true);
+        $this->taskWithHistory($this->division->id, false);
+
+        $this->actingAs($this->manager)
+            ->deleteJson("/api/divisions/{$this->division->id}")
+            ->assertConflict()
+            ->assertJsonPath('message', 'Divisi Information Tech masih digunakan oleh 1 tugas.');
+
+        $this->assertDatabaseHas('divisions', ['id' => $this->division->id]);
+        $this->assertSame(7, $this->historyRows($deleted));
+        Storage::disk('local')->assertExists("task-evidences/{$deleted}/bukti.txt");
+    }
+
+    public function test_a_blocked_delete_keeps_the_collaboration_rows_of_deleted_tasks(): void
+    {
+        $other = Division::create(['code_division' => 'FIN', 'name' => 'Finance'])->id;
+        $deleted = $this->taskWithHistory($other, true);
+        DB::table('task_divisions')->insert(['task_id' => $deleted, 'division_id' => $this->division->id]);
+        $this->employee->update(['division_id' => $this->division->id]);
+
+        $this->actingAs($this->manager)->deleteJson("/api/divisions/{$this->division->id}")->assertConflict();
+
+        $this->assertDatabaseHas('task_divisions', ['task_id' => $deleted, 'division_id' => $this->division->id]);
+    }
+
+    public function test_division_list_counts_deleted_tasks_for_the_confirmation_dialog(): void
+    {
+        Storage::fake('local');
+        $this->taskWithHistory($this->division->id, true);
+        $this->taskWithHistory($this->division->id, true);
+        $this->taskWithHistory($this->division->id, false);
+
+        $this->actingAs($this->manager)
+            ->getJson('/api/divisions')
+            ->assertOk()
+            ->assertJsonPath('data.0.trashed_tasks_count', 2);
     }
 
     // Not found

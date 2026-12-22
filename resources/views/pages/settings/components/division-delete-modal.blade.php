@@ -6,7 +6,7 @@
     role="alertdialog"
     aria-modal="true"
     aria-labelledby="delete-division-title"
-    aria-describedby="delete-division-identity delete-division-desc delete-division-impact"
+    aria-describedby="delete-division-identity delete-division-desc delete-division-impact delete-division-trashed"
     @keydown.escape.window="modal === 'delete' && closeModal()"
 >
     <div x-show="modal === 'delete'" x-transition.opacity class="absolute inset-0 bg-slate-900/50 motion-reduce:transition-none!" @click="closeModal()"></div>
@@ -26,6 +26,9 @@
         <p id="delete-division-impact" class="mt-3 rounded-lg border px-3 py-2 text-sm"
             :class="deletingDivision?.accounts_count ? 'border-amber-200 bg-amber-50 text-amber-800' : 'border-line bg-soft text-muted'"
             x-text="deletingDivision?.accounts_count ? deletingDivision.accounts_count + ' akun masih berada di divisi ini. Pindahkan akunnya dulu sebelum menghapus divisi.' : 'Divisi ini belum memiliki anggota.'"></p>
+
+        <p id="delete-division-trashed" x-show="deletingDivision?.trashed_tasks_count" x-cloak class="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800"
+            x-text="deletingDivision?.trashed_tasks_count + ' tugas yang sudah dihapus di divisi ini ikut dihapus permanen, termasuk aktivitas, komentar, review, dan file buktinya.'"></p>
 
         <p role="alert" x-show="formError" x-text="formError" class="mt-4 text-xs text-red-600"></p>
 
