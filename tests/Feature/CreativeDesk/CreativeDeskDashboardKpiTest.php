@@ -993,6 +993,52 @@ class CreativeDeskDashboardKpiTest extends TestCase
         $this->assertSame(0, $kpi('2026-11')['realization']);
     }
 
+    public function test_posted_then_revision_then_posted_again_loses_and_regains_the_credit(): void
+    {
+        $this->insertCalendarPlan(['date' => '2026-12-01', 'amount' => 2]);
+        $id = $this->insertContent(['upload_date' => '2026-12-10', 'published_date' => '2026-12-09', 'production_status' => 'creative:7']);
+        $revision = (string) DB::table('options')->where('key', 'creative')->where('semantic', 'Revision')->value('id');
+        $url = "/api/creative-desk/contents/{$id}/production-status";
+        $credit = fn (): array => collect($this->getJson(self::ENDPOINT.'?month=2026-12')->json('data.calendar'))
+            ->only(['realization', 'on_time_realization', 'on_time_achievement'])->all();
+
+        $this->actingAs($this->admin);
+        $this->assertEquals(['realization' => 1, 'on_time_realization' => 1, 'on_time_achievement' => 50], $credit());
+
+        // Selama Revision konten belum Posted, jadi kreditnya hilang di semua angka.
+        $this->patchJson($url, ['production_status' => $revision])->assertOk();
+        $this->assertEquals(['realization' => 0, 'on_time_realization' => 0, 'on_time_achievement' => 0], $credit());
+
+        // Posted lagi, tapi tayangnya setelah deadline: masuk realisasi, tidak masuk tepat waktu.
+        $this->patchJson($url, ['production_status' => 'creative:7', 'published_date' => '2026-12-12'])->assertOk();
+        $this->assertEquals(['realization' => 1, 'on_time_realization' => 0, 'on_time_achievement' => 0], $credit());
+    }
+
+    public function test_moving_the_deadline_to_another_month_recalculates_realization_and_on_time_in_the_new_month(): void
+    {
+        $this->insertCalendarPlan(['date' => '2026-11-01', 'amount' => 4]);
+        $this->insertCalendarPlan(['date' => '2026-12-01', 'amount' => 4]);
+        $id = $this->insertContent(['created_date' => '2026-11-10', 'upload_date' => '2026-11-20', 'published_date' => '2026-11-19', 'production_status' => 'creative:7']);
+        $month = fn (string $month): array => collect($this->getJson(self::ENDPOINT.'?month='.$month)->json('data.calendar'))
+            ->only(['realization', 'on_time_realization'])->all();
+
+        $this->actingAs($this->admin);
+        $this->assertEquals(['realization' => 1, 'on_time_realization' => 1], $month('2026-11'));
+        $this->assertEquals(['realization' => 0, 'on_time_realization' => 0], $month('2026-12'));
+
+        // Deadline dipindah ke Desember (tayang 19 Nov, sebelum deadline baru): Desember menghitungnya, November tidak lagi.
+        $this->patchJson("/api/creative-desk/contents/{$id}/deadline", ['upload_date' => '2026-12-05', 'reason' => 'Jadwal tayang digeser'])->assertOk();
+        $this->assertEquals(['realization' => 0, 'on_time_realization' => 0], $month('2026-11'));
+        $this->assertEquals(['realization' => 1, 'on_time_realization' => 1], $month('2026-12'));
+
+        // Deadline dimajukan ke 1 Des lalu tanggal tayang jadi 3 Des: tetap realisasi Desember, tetapi telat.
+        $this->patchJson("/api/creative-desk/contents/{$id}/deadline", ['upload_date' => '2026-12-01', 'reason' => 'Dimajukan'])->assertOk();
+        $this->assertEquals(['realization' => 0, 'on_time_realization' => 0], $month('2026-11'));
+        $this->assertEquals(['realization' => 1, 'on_time_realization' => 1], $month('2026-12'));
+        DB::table('contents')->where('id', $id)->update(['published_date' => '2026-12-03']);
+        $this->assertEquals(['realization' => 1, 'on_time_realization' => 0], $month('2026-12'));
+    }
+
     /**
      * @param  array<string, mixed>  $overrides
      */
