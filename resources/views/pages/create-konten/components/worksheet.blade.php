@@ -820,8 +820,7 @@
                                         ></span>
                                         <span
                                             x-show="!item.marketing_user_id"
-                                            class="rounded px-1.5 py-0.5 font-semibold"
-                                            :class="darkMode ? 'bg-[#3A2E12] text-[#F5D58A]' : 'bg-[#FEF3C7] text-[#92400E]'"
+                                            class="text-tile-sub"
                                         >Belum ditugaskan</span>
                                     </p>
                                 </td>
@@ -1059,8 +1058,7 @@
                             ></strong>
                             <span
                                 x-show="!item.marketing_user_id"
-                                class="rounded px-1.5 py-0.5 font-semibold"
-                                :class="darkMode ? 'bg-[#3A2E12] text-[#F5D58A]' : 'bg-[#FEF3C7] text-[#92400E]'"
+                                class="text-tile-sub"
                             >Belum ditugaskan</span>
                         </p>
                         <p x-text="`Talent: ${optionLabel('talentNames', item.talent_name)} · Deadline: ${item.upload_date ?? 'Belum ditetapkan'}`"></p>

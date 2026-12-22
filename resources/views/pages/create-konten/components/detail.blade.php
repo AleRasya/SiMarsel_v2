@@ -166,12 +166,7 @@
                                 class="mt-1 text-sm font-medium"
                                 x-text="selectedContent.marketing_label"
                             ></p>
-                            <p x-show="!selectedContent.marketing_user_id" class="mt-1">
-                                <span
-                                    class="rounded px-1.5 py-0.5 text-xs font-semibold"
-                                    :class="darkMode ? 'bg-[#3A2E12] text-[#F5D58A]' : 'bg-[#FEF3C7] text-[#92400E]'"
-                                >Belum ditugaskan</span>
-                            </p>
+                            <p x-show="!selectedContent.marketing_user_id" class="mt-1 text-sm font-medium text-tile-sub">Belum ditugaskan</p>
                         </div>
 
                         {{-- Tile 1: Editor Picker & Division (Versi A) --}}
