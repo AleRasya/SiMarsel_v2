@@ -17,7 +17,7 @@ Jalankan **satu worker Markaz** melalui process supervisor dengan urutan queue:
 php artisan queue:work markaz --queue=markaz-sync,markaz-manual,markaz-reconcile,markaz-backfill --timeout=900
 ```
 
-Cron `schedule:run` setiap menit tetap diperlukan. URL, token, kontrak response dan shared cache/database harus diverifikasi sebelum mengaktifkan integrasi. Worker modul lain tidak perlu diubah.
+Scheduler harus berjalan terus; gunakan unit systemd di `deploy/systemd/` (lihat [eksekusi Markaz](markaz-execution.md)). URL, token, kontrak response dan shared cache/database harus diverifikasi sebelum mengaktifkan integrasi. Worker modul lain tidak perlu diubah.
 
 ## Satu command backfill
 

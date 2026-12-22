@@ -185,3 +185,30 @@ test('a failed refresh on return reports the load error and never shows a finish
     assert.equal(page.requestsError, 'Daftar permintaan belum dapat dimuat. Coba lagi.');
     assert.equal(page.requests[0].status, 'running', 'the last known status is not replaced by a success');
 });
+
+test('each stopped process gets its own warning and the warning clears when the process reports in again', async () => {
+    const page = await fixture(async () => monitoring);
+    const process = (alive) => ({ alive, seen_at: null });
+    page.queue = { pending: 0, processing: 0, scheduler: process(false), worker: process(true) };
+    assert.deepEqual(JSON.parse(JSON.stringify(page.processWarnings)), ['Penjadwalan sinkronisasi sedang tidak berjalan. Permintaan baru mungkin tertunda.']);
+
+    page.queue = { pending: 0, processing: 0, scheduler: process(true), worker: process(false) };
+    assert.deepEqual(JSON.parse(JSON.stringify(page.processWarnings)), ['Pemrosesan sinkronisasi sedang tidak berjalan. Permintaan yang sudah masuk mungkin tertunda.']);
+
+    page.queue = { pending: 0, processing: 0, scheduler: process(false), worker: process(false) };
+    assert.equal(page.processWarnings.length, 2);
+
+    page.queue = { pending: 0, processing: 0, scheduler: process(true), worker: process(true) };
+    assert.equal(page.processWarnings.length, 0);
+
+    page.queue = null;
+    assert.equal(page.processWarnings.length, 0, 'no warning before the first status is loaded');
+});
+
+test('an expired request is labelled Kedaluwarsa with the exact explanation; other statuses keep their labels', async () => {
+    const page = await fixture(async () => monitoring);
+    assert.equal(page.requestLabel({ status: 'failed', expired: true }), 'Kedaluwarsa');
+    assert.equal(page.requestLabel({ status: 'failed', expired: false }), 'Gagal');
+    assert.deepEqual(['queued', 'running', 'success', 'partial'].map((status) => page.requestLabel({ status, expired: false })), ['Menunggu', 'Diproses', 'Selesai', 'Selesai Sebagian']);
+    assert.equal(page.expiredMessage, 'Permintaan tarik ulang kedaluwarsa karena melewati batas waktu. Ajukan ulang setelah sinkronisasi kembali berjalan.');
+});

@@ -24,11 +24,23 @@ Deployment berikutnya memerlukan satu worker Markaz yang dikelola process superv
 php artisan queue:work markaz --queue=markaz-sync,markaz-manual,markaz-reconcile,markaz-backfill --timeout=900
 ```
 
-Scheduler Laravel tetap memerlukan cron `schedule:run` setiap menit. Jangan mengaktifkan integrasi sebelum URL, token, kontrak response, serta akses cache/database diverifikasi. Tidak ada perintah worker/scheduler yang dijalankan terhadap database aplikasi selama pengembangan ini.
+Scheduler dan worker dijalankan oleh pengelola proses, bukan manual. Unit systemd siap pakai ada di `deploy/systemd/`: `simarsel-markaz-scheduler.service` menjalankan `schedule:work` (menggantikan cron `schedule:run`) dan `simarsel-markaz-worker.service` menjalankan perintah worker di atas. Keduanya `enable`d agar menyala bersama server dan memakai `Restart=always` dengan jeda 5 detik, sehingga proses yang berhenti atau di-kill hidup lagi sendiri. Sesuaikan `User` dan `WorkingDirectory` sebelum dipasang. Jangan mengaktifkan integrasi sebelum URL, token, kontrak response, serta akses cache/database diverifikasi. Tidak ada perintah worker/scheduler yang dijalankan terhadap database aplikasi selama pengembangan ini.
 
 Timeout per job 900 detik, lock unit 930 detik, dan retry_after koneksi queue 960 detik. Urutan ini mencegah queue menawarkan kembali job yang masih sah berjalan. PHP CLI worker harus memiliki ekstensi pcntl untuk mendukung timeout Laravel; konfigurasi eksekusi ditolak jika ekstensi tersebut tidak tersedia. HTTP timeout dibatasi 1–60 detik, connect timeout tidak boleh lebih besar dari timeout. Nilai default tetap 30 dan 10 detik.
 
 Angka timeout/TTL/retry adalah batas teknis awal, bukan hasil capacity test. Jika satu unit tidak selesai dalam 900 detik, job harus gagal, dicatat, lalu ukuran unit dievaluasi; jangan menaikkan timeout tanpa menyesuaikan lock TTL dan retry_after bersama-sama.
+
+## Tanda aktif scheduler dan worker
+
+- Scheduler menulis tanda aktif setiap menit lewat task `markaz-heartbeat`. Worker menulisnya pada setiap putaran antrean dan di sekitar setiap job, paling sering sekali per 15 detik. Tanda disimpan di cache bersama yang sama dengan lock Markaz.
+- `GET /api/markaz` mengembalikan `queue.scheduler` dan `queue.worker` masing-masing `{alive, seen_at}`. Scheduler dianggap berhenti bila tandanya lebih lama dari `MARKAZ_SCHEDULER_STALE_SECONDS` (default 180), worker bila lebih lama dari `MARKAZ_WORKER_STALE_SECONDS` (default 120). Worker yang sedang mengerjakan job panjang tetap dianggap aktif selama job masih memegang reservasi dalam batas timeout, karena worker tidak berputar selama job berjalan.
+- Halaman Integrasi Markaz menampilkan peringatan terpisah untuk tiap proses yang berhenti dan menghilangkannya setelah tanda aktif kembali segar.
+
+## Permintaan manual yang kedaluwarsa
+
+Aturan enam jam yang ada dipakai ulang. `MarkazManualRequestService::expire()` kini juga dijalankan saat pengajuan baru dibuat dan saat daftar atau rincian permintaan dibuka, tidak hanya oleh scheduler. Karena itu permintaan yang macet tidak lagi memblokir platform ketika scheduler tertunda atau berhenti. Status tetap `failed` atau `partial` dan log kegagalan tetap ada; kolom `expired_at` menandai bahwa penyebabnya batas waktu, dan UI menampilkannya sebagai **Kedaluwarsa**.
+
+Respons 401/403 dari Markaz dicatat dengan alasan `token_rejected` dan ditampilkan sebagai pesan token kedaluwarsa dengan instruksi memperbarui token.
 
 ## Pencegahan duplikasi dan overlap
 

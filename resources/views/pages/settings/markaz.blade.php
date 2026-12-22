@@ -14,9 +14,12 @@
             <button type="button" class="{{ $button }}" @click="load()" :disabled="loading" x-text="loading ? 'Memuat…' : 'Refresh status'">Refresh status</button>
         </div>
         <p role="alert" class="mt-3 text-sm text-red-700" x-show="loadError" x-text="loadError"></p>
+        <div role="alert" class="mt-4 space-y-2" x-show="processWarnings.length">
+            <template x-for="warning in processWarnings" :key="warning"><p class="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800" x-text="warning"></p></template>
+        </div>
         <template x-if="integration">
             <div class="mt-5 grid gap-5 rounded-lg border border-line bg-soft p-4 sm:grid-cols-3">
-                <div><h3 class="text-sm text-muted">Token</h3><p class="mt-1 font-semibold text-ink" x-text="tokenState"></p><p class="mt-1 text-sm text-muted" x-text="'Berlaku sampai: ' + date(integration.expires_at)"></p></div>
+                <div><h3 class="text-sm text-muted">Token</h3><p class="mt-1 font-semibold text-ink" x-text="tokenState"></p><p class="mt-1 text-sm text-muted" x-text="'Berlaku sampai: ' + date(integration.expires_at)"></p><p class="mt-1 text-sm font-medium text-red-700" x-show="integration.state === 'expired'">Token Markaz kedaluwarsa. Perbarui token sebelum menarik ulang data.</p></div>
                 <div><h3 class="text-sm text-muted">Sinkronisasi rutin</h3><p class="mt-1 font-semibold text-ink" x-text="integration.scheduler_enabled ? 'Diaktifkan' : 'Belum diaktifkan'"></p><p class="mt-1 text-sm text-muted" x-show="!integration.configured">Alamat API belum dikonfigurasi.</p></div>
                 <div><h3 class="text-sm text-muted">Antrean Markaz · semua platform</h3><p class="mt-1 font-semibold text-ink" x-text="queue ? queue.pending + ' menunggu · ' + queue.processing + ' diproses' : '—'"></p><p class="mt-1 text-sm text-muted" x-text="'Terakhir selesai: ' + date(queue?.last_success_at)"></p></div>
             </div>

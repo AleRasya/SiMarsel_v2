@@ -1,0 +1,18 @@
+# Runs the Laravel scheduler (every Markaz task plus the heartbeat) for as long as the server is up.
+# Install: copy to /etc/systemd/system/, adjust User and WorkingDirectory, then
+#   systemctl daemon-reload && systemctl enable --now simarsel-markaz-scheduler
+[Unit]
+Description=SiMarsel scheduler (Markaz sync)
+After=network-online.target mysql.service
+Wants=network-online.target
+
+[Service]
+User=www-data
+WorkingDirectory=/var/www/simarsel
+ExecStart=/usr/bin/php artisan schedule:work
+# A crash or kill restarts the process after 5 seconds, without a start limit.
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

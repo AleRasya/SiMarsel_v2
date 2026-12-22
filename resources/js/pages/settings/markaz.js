@@ -62,6 +62,16 @@ export const markazIntegration = (initiallyActive = false, today = '') => ({
         return value ? new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) + ' WIB' : '—';
     },
     status(value) { return ({ running: 'Berjalan', success: 'Selesai', partial: 'Sebagian', failed: 'Gagal' })[value] ?? value; },
+    requestLabel(request) { return request.expired ? 'Kedaluwarsa' : this.requestStatus(request.status); },
+    get expiredMessage() { return 'Permintaan tarik ulang kedaluwarsa karena melewati batas waktu. Ajukan ulang setelah sinkronisasi kembali berjalan.'; },
+    // The scheduler and the worker report liveness separately, so each stopped process gets its own warning.
+    get processWarnings() {
+        if (!this.queue?.scheduler) return [];
+        return [
+            ...(this.queue.scheduler.alive ? [] : ['Penjadwalan sinkronisasi sedang tidak berjalan. Permintaan baru mungkin tertunda.']),
+            ...(this.queue.worker.alive ? [] : ['Pemrosesan sinkronisasi sedang tidak berjalan. Permintaan yang sudah masuk mungkin tertunda.']),
+        ];
+    },
     requestStatus(value) { return ({ queued: 'Menunggu', running: 'Diproses', success: 'Selesai', partial: 'Selesai Sebagian', failed: 'Gagal' })[value] ?? value; },
     unitStatus(unit) { return unit.status === 'queued' ? (unit.started_at ? 'Menunggu retry' : (unit.dispatched_at ? 'Menunggu' : 'Menunggu pengantrean')) : this.status(unit.status); },
     datasetName(value) { return ({ transaction: 'Transaksi', downloader: 'Downloader', both: 'Transaksi + Downloader' })[value] ?? value; },
