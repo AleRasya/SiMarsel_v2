@@ -459,9 +459,15 @@ class DivisionCrudTest extends TestCase
         $this->patchJson("/api/divisions/{$sales}", ['name' => 'Sales Baru'])->assertOk();
         $this->getJson('/api/accounts')->assertJsonFragment(['name' => 'Sales Baru']);
 
+        $this->deleteJson("/api/divisions/{$sales}")->assertStatus(409);
+        $this->assertSame($sales, $this->employee->fresh()->division_id);
+
+        $this->patchJson("/api/accounts/{$this->employee->id}", ['division_id' => $this->division->id])->assertOk();
         $this->deleteJson("/api/divisions/{$sales}")->assertOk();
-        $this->assertNull($this->employee->fresh()->division_id);
+        $this->assertSame($this->division->id, $this->employee->fresh()->division_id);
         $this->getJson('/api/divisions')->assertJsonMissing(['code_division' => 'SLS']);
+
+        $this->getJson('/api/divisions')->assertJsonFragment(['code_division' => 'IT', 'accounts_count' => 1]);
 
         $this->deleteJson("/api/accounts/{$this->employee->id}")->assertOk();
         $this->getJson('/api/divisions')->assertJsonFragment(['code_division' => 'IT', 'accounts_count' => 0]);
