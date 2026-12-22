@@ -20,6 +20,7 @@ async function analysisFixture() {
     await module.link((specifier) => {
         if (specifier === './analysis-filter') return filterModule;
         if (specifier === '../../http') return syntheticModule({ errorMessage: (error, fallback) => fallback }, context);
+        if (specifier === '../../master-data-sync') return syntheticModule({ syncMasterData: () => () => {} }, context);
         return syntheticModule({
             fetchAnalysisFilters: async () => ({ data: { platforms: [{ slug: 'jadiasn', name: 'JadiASN' }], payment_methods: ['BCA'] } }),
         }, context);

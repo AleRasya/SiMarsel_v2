@@ -7,6 +7,7 @@ async function fixture(overrides = {}, contextExtras = {}) {
     const context = vm.createContext(contextExtras);
     const mocks = {
         '../../components/toast': { showToast() {} },
+        '../../master-data-sync': { notifyMasterDataChanged() {}, syncMasterData: () => () => {} },
         '../../http': { errorMessage: (error, fallback) => error.data?.message ?? fallback, validationErrors: ({ data }) => data.errors },
         './api': {
             fetchMasters: async () => ({ data: [{ id: 1, name: 'Webinar', promo_codes_count: 3 }, { id: 2, name: 'Aplikasi', promo_codes_count: 0 }] }),

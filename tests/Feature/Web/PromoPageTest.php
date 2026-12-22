@@ -330,7 +330,7 @@ class PromoPageTest extends TestCase
             ->get(route('promo.index'))
             ->assertSeeInOrder(['Diproses', 'Berhasil', 'Gagal'])
             ->assertSee('Baris yang sudah tersimpan tidak dikirim ulang.')
-            ->assertSee('@promo-codes-changed.window="reload()"', false);
+            ->assertSee('@promo-codes-changed.window="refreshShared()"', false);
     }
 
     public function test_promo_dialogs_and_bulk_fields_expose_shared_keyboard_and_error_support(): void

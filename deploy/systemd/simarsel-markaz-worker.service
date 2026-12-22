@@ -1,0 +1,20 @@
+# Runs the single Markaz queue worker for as long as the server is up.
+# Install: copy to /etc/systemd/system/, adjust User and WorkingDirectory, then
+#   systemctl daemon-reload && systemctl enable --now simarsel-markaz-worker
+[Unit]
+Description=SiMarsel queue worker (Markaz sync)
+After=network-online.target mysql.service
+Wants=network-online.target
+
+[Service]
+User=www-data
+WorkingDirectory=/var/www/simarsel
+# --max-time restarts the worker cleanly every hour so a leak cannot grow without limit.
+ExecStart=/usr/bin/php artisan queue:work markaz --queue=markaz-sync,markaz-manual,markaz-reconcile,markaz-backfill --timeout=900 --max-time=3600
+Restart=always
+RestartSec=5
+# SIGTERM lets a running job finish (job timeout 900 seconds) before systemd gives up.
+TimeoutStopSec=960
+
+[Install]
+WantedBy=multi-user.target

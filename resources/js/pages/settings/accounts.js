@@ -1,8 +1,10 @@
 import Alpine from 'alpinejs';
 import { showToast } from '../../components/toast';
+import { notifyMasterDataChanged, syncMasterData } from '../../master-data-sync';
 import { http, errorMessage, validationErrors } from '../../http';
 
 const ENDPOINT = '/api/accounts';
+const DIVISIONS_ENDPOINT = '/api/divisions';
 
 const emptyForm = () => ({ fullname: '', username: '', password: '', role_id: '', division_id: '' });
 
@@ -47,7 +49,36 @@ Alpine.data('accountSettings', (roles = [], divisions = [], canManage = false, i
 
     init() {
         this.resetDraft();
+        // Division options, names, and who belongs where change when a division is added, renamed, or deleted.
+        this.stopSync = syncMasterData(this, ['divisions'], () => (this.loaded ? this.refreshShared() : null));
         if (initiallyActive) this.activate('accounts');
+    },
+
+    destroy() {
+        this.stopSync?.();
+    },
+
+    async refreshShared() {
+        await Promise.all([this.fetchUsers({ silent: true }), this.fetchDivisionOptions()]);
+    },
+
+    async fetchDivisionOptions() {
+        try {
+            const { data } = await http(DIVISIONS_ENDPOINT);
+            this.divisions = data.map(({ id, code_division, name }) => ({ id, code_division, name }));
+            this.keepValidDivisions();
+        } catch (error) {
+            this.loadError = errorMessage(error, 'Gagal memuat daftar divisi.');
+        }
+    },
+
+    // A division chosen in a filter or open form that no longer exists is cleared; the rest of the input stays.
+    keepValidDivisions() {
+        const exists = (id) => this.divisions.some((division) => String(division.id) === String(id));
+        if (this.filterDivision && this.filterDivision !== '__unassigned__'
+            && !this.divisions.some((division) => division.code_division === this.filterDivision)) this.filterDivision = '';
+        if (this.draft.division_id !== '' && !exists(this.draft.division_id)) this.draft.division_id = '';
+        if (this.form.division_id !== '' && !exists(this.form.division_id)) this.form.division_id = '';
     },
 
     activate(tab) {
@@ -93,8 +124,8 @@ Alpine.data('accountSettings', (roles = [], divisions = [], canManage = false, i
         return { total: this.users.length, active, inactive: this.users.length - active, roleCounts };
     },
 
-    async fetchUsers() {
-        this.loading = true;
+    async fetchUsers({ silent = false } = {}) {
+        if (!silent) this.loading = true;
         this.loadError = '';
 
         try {
@@ -290,6 +321,7 @@ Alpine.data('accountSettings', (roles = [], divisions = [], canManage = false, i
             this.users.push(data);
             this.resetDraft();
             this.modal = null;
+            notifyMasterDataChanged('accounts');
             showToast({ title: 'Akun Ditambahkan', text: `${data.fullname} sudah ditambahkan.` });
         } catch (error) {
             if (error.status === 422 && error.data?.errors) {
@@ -310,6 +342,7 @@ Alpine.data('accountSettings', (roles = [], divisions = [], canManage = false, i
 
         this.users = this.users.map((user) => (user.id === id ? result.data : user));
         this.closeModal();
+        notifyMasterDataChanged('accounts');
         showToast({ title: 'Perubahan Tersimpan', text: `Data ${result.data.fullname} sudah diperbarui.` });
 
         if (id === this.currentUserId) {
@@ -326,6 +359,7 @@ Alpine.data('accountSettings', (roles = [], divisions = [], canManage = false, i
 
         this.users = this.users.filter((item) => item.id !== user.id);
         this.closeModal();
+        notifyMasterDataChanged('accounts');
         this.$nextTick(() => this.$refs.accountCreateButton?.focus());
         showToast({ title: 'Akun Dihapus', text: `${user.fullname} sudah dihapus.` });
     },

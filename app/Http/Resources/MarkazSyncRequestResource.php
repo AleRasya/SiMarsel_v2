@@ -14,7 +14,7 @@ class MarkazSyncRequestResource extends JsonResource
             'date_from' => $this->date_from->toDateString(), 'date_to' => $this->date_to->toDateString(),
             'cycle_at' => $this->cycle_at->toIso8601String(), 'created_at' => $this->created_at->toIso8601String(),
             'started_at' => $this->started_at?->toIso8601String(), 'finished_at' => $this->finished_at?->toIso8601String(),
-            'status' => $this->status, 'total' => $this->units_count, 'succeeded' => $this->succeeded_count, 'failed' => $this->failed_count,
+            'status' => $this->status, 'expired' => $this->expired_at !== null, 'total' => $this->units_count, 'succeeded' => $this->succeeded_count, 'failed' => $this->failed_count,
             'units' => $this->whenLoaded('units', fn () => $this->units->map(fn ($unit) => [
                 'id' => $unit->id, 'dataset' => $unit->dataset, 'date_from' => $unit->date_from->toDateString(), 'date_to' => $unit->date_to->toDateString(),
                 'status' => $unit->status, 'dispatched_at' => $unit->dispatched_at?->toIso8601String(),

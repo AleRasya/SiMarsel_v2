@@ -170,7 +170,10 @@ class MarkazApiClient
                     }
                 }
 
-                throw new MarkazApiException('http_error', $response->status(), $seconds);
+                // Markaz answers 401/403 when it rejects the key; the user can fix that by replacing the token.
+                $rejected = in_array($response->status(), [401, 403], true);
+
+                throw new MarkazApiException($rejected ? 'token_rejected' : 'http_error', $response->status(), $seconds);
             }
 
             $body = $endpoint === '/api/transaction'

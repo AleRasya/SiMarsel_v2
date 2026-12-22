@@ -4,7 +4,7 @@
     $canManagePromo = auth()->user()->can('create', App\Models\PromoCode::class);
 @endphp
 
-<div x-data="promoCodeManagement" @promo-codes-changed.window="reload()" @promo-code-register.window="openRegister($event.detail)" class="mt-6 grid min-w-0 gap-4">
+<div x-data="promoCodeManagement" @promo-codes-changed.window="refreshShared()" @promo-code-register.window="openRegister($event.detail)" class="mt-6 grid min-w-0 gap-4">
     @include('pages.promo.components.promo-unregistered-alert', ['canManage' => $canManagePromo])
 
     <section class="{{ $card }} min-w-0 p-5" aria-labelledby="promo-list-title">

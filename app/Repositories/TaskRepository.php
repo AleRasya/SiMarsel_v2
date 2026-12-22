@@ -8,6 +8,7 @@ use App\Models\Account;
 use App\Models\Division;
 use App\Models\Task;
 use App\Models\TaskAssignment;
+use App\Support\SqlLike;
 use App\Support\TaskPeriod;
 use BackedEnum;
 use Carbon\CarbonInterface;
@@ -161,7 +162,7 @@ class TaskRepository
         return $query
             ->when($filters['division'], fn (Builder $query, string $division) => $query
                 ->whereHas('division', fn (Builder $query) => $query->where('code_division', $division)))
-            ->when($filters['search'], fn (Builder $query, string $search) => $query->where('title', 'like', "%{$search}%"))
+            ->when($filters['search'], fn (Builder $query, string $search) => $query->whereRaw("title LIKE ? ESCAPE '!'", [SqlLike::contains($search)]))
             ->when($filters['priority'], fn (Builder $query, string $priority) => $query->where('priority', $priority))
             ->when($filters['status'], fn (Builder $query, string $status) => $query->where('status', $status))
             ->when($filters['pic_id'] ?? null, fn (Builder $query, int $picId) => $query

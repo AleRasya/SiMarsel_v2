@@ -286,4 +286,30 @@ class DivisionCrudTest extends TestCase
             ->assertJsonPath('data.0.accounts_count', 1)
             ->assertJsonPath('data.1.accounts_count', 0);
     }
+
+    public function test_division_options_and_member_counts_follow_account_and_division_changes(): void
+    {
+        $this->actingAs($this->manager);
+        $this->employee->update(['division_id' => $this->division->id]);
+
+        $sales = $this->postJson('/api/divisions', ['code_division' => 'SLS', 'name' => 'Sales'])->assertCreated()->json('data.id');
+        $this->getJson('/api/divisions')
+            ->assertJsonFragment(['code_division' => 'SLS', 'accounts_count' => 0])
+            ->assertJsonFragment(['code_division' => 'IT', 'accounts_count' => 1]);
+
+        $this->patchJson("/api/accounts/{$this->employee->id}", ['division_id' => $sales])->assertOk();
+        $this->getJson('/api/divisions')
+            ->assertJsonFragment(['code_division' => 'SLS', 'accounts_count' => 1])
+            ->assertJsonFragment(['code_division' => 'IT', 'accounts_count' => 0]);
+
+        $this->patchJson("/api/divisions/{$sales}", ['name' => 'Sales Baru'])->assertOk();
+        $this->getJson('/api/accounts')->assertJsonFragment(['name' => 'Sales Baru']);
+
+        $this->deleteJson("/api/divisions/{$sales}")->assertOk();
+        $this->assertNull($this->employee->fresh()->division_id);
+        $this->getJson('/api/divisions')->assertJsonMissing(['code_division' => 'SLS']);
+
+        $this->deleteJson("/api/accounts/{$this->employee->id}")->assertOk();
+        $this->getJson('/api/divisions')->assertJsonFragment(['code_division' => 'IT', 'accounts_count' => 0]);
+    }
 }

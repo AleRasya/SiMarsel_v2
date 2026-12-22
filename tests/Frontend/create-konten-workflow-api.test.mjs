@@ -94,6 +94,7 @@ function createFakeBackend() {
         record: { id: 1, abilities: { manage: true, update: true, update_talent: true, update_result_link: true, change_production_status: true, production_status_targets: null }, pic_account_id: null, pic_division_id: null, pic: null, talent_name: 'talentName:1', talent_status: 'talent:1', production_status: 'creative:4', published_date: null, published_by: null },
         candidateMode: 'success',
         failWith: null,
+        listFails: false,
         reqs: [],
     };
     const fetchImpl = async (url, options = {}) => {
@@ -102,6 +103,10 @@ function createFakeBackend() {
         if (url === '/api/creative-desk/pic-candidates') {
             if (state.candidateMode === 'error') return json(500, { message: 'Server error' });
             return json(200, { data: state.candidateMode === 'empty' ? [] : [SARI, NADIA] });
+        }
+        if ((options.method ?? 'GET') === 'GET' && url.startsWith('/api/creative-desk/contents?')) {
+            if (state.listFails) return json(500, { message: 'Server error' });
+            return json(200, { data: [{ ...state.record, id: 1, title: 'Satu', type: 'Video', app: 'app:1', priority: 'priority:1', sheet: {} }], meta: { total: 1, current_page: 1, last_page: 1, per_page: 10, can_manage: true } });
         }
         if (options.method === 'PATCH' && state.failWith) {
             return json(state.failWith.status, state.failWith.body);
@@ -371,7 +376,9 @@ test('createKonten: Status Produksi uses the API, stamps today on Posted from Wo
     assert.deepEqual(state.reqs.findLast((r) => r.method === 'PATCH').body, { production_status: 'creative:3' });
     assert.equal(vmState.contents[0].production_status, 'creative:3');
     assert.equal(vmState.postedInfo.open, false);
-    assert.ok(state.reqs.at(-1).url.includes('/contents/summary?'), 'the summary follows a status change');
+    const afterPatch = state.reqs.slice(state.reqs.findLastIndex((r) => r.method === 'PATCH') + 1).map((r) => r.url);
+    assert.ok(afterPatch.some((url) => url.startsWith('/api/creative-desk/contents?')), 'the list is reloaded after a status change');
+    assert.ok(afterPatch.some((url) => url.includes('/contents/summary?')), 'the summary follows a status change');
 
     // Posted from Worksheet needs no date input: today (WIB) is sent and an info popup opens.
     await vmState.updateContentProductionStatus(1, 'creative:7');
@@ -399,6 +406,65 @@ test('createKonten: Status Produksi uses the API, stamps today on Posted from Wo
     assert.equal(vmState.workflowState, 'error');
     assert.match(vmState.workflowError, /hanya dapat diubah oleh Marketing/);
     assert.equal(vmState.contents[0].production_status, 'creative:7', 'rejected change leaves state as server had it');
+});
+
+test('createKonten: with the Editing filter a Worksheet status change reloads the table and summary with the same filter', async () => {
+    const { state, fetchImpl } = createFakeBackend();
+    // The backend answers by filter: a content leaves the Editing list once it moves to QC.
+    const wrapped = async (url, options = {}) => {
+        const response = await fetchImpl(url, options);
+        if ((options.method ?? 'GET') === 'GET' && url.startsWith('/api/creative-desk/contents?') && state.record.production_status !== 'creative:4') {
+            return json(200, { data: [], meta: { total: 0, current_page: 1, last_page: 1, per_page: 10, can_manage: true } });
+        }
+        return response;
+    };
+    const { createKonten } = await loadCreateKontenModule(wrapped);
+    const vmState = createKonten(seededContents());
+    vmState.contents[0].is_fixture = false;
+    vmState.filters.productionStatus = 'creative:4';
+    await vmState.loadContents();
+    assert.equal(vmState.contents.length, 1);
+
+    state.reqs.length = 0;
+    await vmState.updateContentProductionStatus(1, 'creative:3');
+
+    assert.equal(vmState.contents.length, 0, 'the row leaves the Editing list without a manual refresh');
+    assert.equal(vmState.totalContents, 0);
+    const listUrl = state.reqs.find((r) => r.url.startsWith('/api/creative-desk/contents?')).url;
+    assert.match(decodeURIComponent(listUrl), /statuses\[\]=creative:4/);
+    const summaryUrl = state.reqs.find((r) => r.url.includes('/contents/summary?')).url;
+    assert.match(decodeURIComponent(summaryUrl), /statuses\[\]=creative:4/, 'summary uses the same filter');
+});
+
+test('createKonten: a failed reload after a saved change shows a load failure and keeps the save reported as done', async () => {
+    const { state, fetchImpl } = createFakeBackend();
+    const { createKonten } = await loadCreateKontenModule(fetchImpl);
+    const vmState = createKonten(seededContents());
+    vmState.contents[0].is_fixture = false;
+    state.listFails = true;
+
+    await vmState.updateContentProductionStatus(1, 'creative:3');
+
+    assert.equal(vmState.workflowState, 'idle', 'the PATCH itself succeeded');
+    assert.equal(state.record.production_status, 'creative:3');
+    assert.equal(vmState.uiState, 'error', 'the failed reload is a load failure');
+    assert.ok(vmState.listError.length > 0);
+});
+
+test('createKonten: returning from Detail reloads the Worksheet so only content matching the filters is listed', async () => {
+    const { state, fetchImpl } = createFakeBackend();
+    const { createKonten } = await loadCreateKontenModule(fetchImpl);
+    const vmState = createKonten(seededContents());
+    vmState.contents[0].is_fixture = false;
+    vmState.openDetail(1);
+    state.reqs.length = 0;
+
+    vmState.openWorksheet();
+    await vmState.loadContents({ silent: true });
+
+    assert.equal(vmState.view, 'worksheet');
+    assert.ok(state.reqs.some((r) => r.url.startsWith('/api/creative-desk/contents?')), 'the list comes from the backend again');
+    assert.ok(state.reqs.some((r) => r.url.includes('/contents/summary?')), 'the summary comes from the backend again');
 });
 
 test('createKonten edit form: leaving Posted is saved before the PIC change; entering Posted after it', async () => {
