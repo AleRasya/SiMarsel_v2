@@ -427,6 +427,8 @@ export function mapWorksheetContent(item, referenceDate = getTodayWibDate()) {
         production_status: item.production_status,
         talent_status: item.talent_status ?? null,
         talent_name: item.talent_name ?? null,
+        // { id, label } of the saved Talent, archived or not, so an archived name still shows.
+        talent: item.talent ?? null,
         editor_account_id: toNullableNumber(item.pic_account_id),
         pic_division_id: toNullableNumber(item.pic_division_id),
         marketing_user_id: toNullableNumber(item.marketing_user_id),

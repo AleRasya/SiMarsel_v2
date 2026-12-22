@@ -825,7 +825,7 @@
                                     </p>
                                 </td>
 
-                                <td class="px-3 py-3 whitespace-nowrap" x-text="optionLabel('talentNames', item.talent_name)"></td>
+                                <td class="px-3 py-3 whitespace-nowrap" x-text="talentLabel(item.talent_name)"></td>
 
                                 <td class="px-3 py-3 whitespace-nowrap" @click.stop>
                                     <template x-if="item.link">
@@ -1061,7 +1061,7 @@
                                 class="text-tile-sub"
                             >Belum ditugaskan</span>
                         </p>
-                        <p x-text="`Talent: ${optionLabel('talentNames', item.talent_name)} · Deadline: ${item.upload_date ?? 'Belum ditetapkan'}`"></p>
+                        <p x-text="`Talent: ${talentLabel(item.talent_name)} · Deadline: ${item.upload_date ?? 'Belum ditetapkan'}`"></p>
                     </div>
 
                     <div class="flex items-center justify-between border-t pt-2.5 text-xs" :class="darkMode ? 'border-tile-line' : 'border-tile-line'" @click.stop>

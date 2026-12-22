@@ -31,15 +31,21 @@ class MarkazManualRequestService
             throw ValidationException::withMessages(['date_to' => 'Manual resync maksimal 7 hari kalender, termasuk tanggal mulai dan akhir. Backfill besar dijalankan melalui command developer pada 01.00–04.00 WIB.']);
         }
         $token = MarkazApiToken::latest('id')->first();
-        if ($token === null || $token->expires_at->isPast()) {
+        if ($token === null) {
             throw ValidationException::withMessages(['integration' => 'Simpan token aktif sebelum menarik ulang data.']);
         }
+        if ($token->expires_at->isPast()) {
+            throw ValidationException::withMessages(['integration' => 'Token Markaz kedaluwarsa. Perbarui token sebelum menarik ulang data.']);
+        }
+        // The scheduler normally does this every minute; doing it here too keeps a stuck request from blocking
+        // the platform while the scheduler is late or stopped.
+        $this->expire();
         $request = DB::transaction(function () use ($platformId, $accountId, $dataset, $start, $end) {
             // All callers serialize on the existing platform row before checking active requests.
             Platform::whereKey($platformId)->lockForUpdate()->firstOrFail();
             $active = MarkazSyncRequest::where('platform_id', $platformId)->whereIn('status', MarkazSyncRequest::ACTIVE_STATUSES)->first();
             if ($active) {
-                throw ValidationException::withMessages(['platform_id' => 'Platform ini masih memiliki permintaan aktif #'.$active->id.'. Lihat daftar permintaan dan tunggu hingga proses berakhir.']);
+                throw ValidationException::withMessages(['platform_id' => 'Platform ini masih memiliki permintaan aktif #'.$active->id.'. Lihat daftar permintaan.']);
             }
             $request = MarkazSyncRequest::create(['platform_id' => $platformId, 'requested_by' => $accountId,
                 'dataset' => $dataset, 'date_from' => $start, 'date_to' => $end,
@@ -167,6 +173,8 @@ class MarkazManualRequestService
                     && ($locked->status === 'queued' || $locked->started_at <= now()->subSeconds(960))) {
                     $this->closeLogs($locked);
                     $locked->update(['status' => 'failed', 'finished_at' => now()]);
+                    // Status and history stay as a failure; this only lets the UI say why it ended.
+                    $request->update(['expired_at' => $request->expired_at ?? now()]);
                 }
             })));
     }

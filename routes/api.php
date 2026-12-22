@@ -9,6 +9,7 @@ use App\Http\Controllers\CreativeDesk\CreativeDeskDashboardKpiController;
 use App\Http\Controllers\CreativeDesk\CreativeDeskDashboardPicContributionController;
 use App\Http\Controllers\CreativeDesk\CreativeDeskDashboardProductionQueueController;
 use App\Http\Controllers\CreativeDesk\CreativeDeskTargetController;
+use App\Http\Controllers\CreativeDesk\TalentController;
 use App\Http\Controllers\CreativeDesk\WorksheetContentController;
 use App\Http\Controllers\Division\DivisionController;
 use App\Http\Controllers\Markaz\MarkazIntegrationController;
@@ -209,6 +210,17 @@ Route::middleware('auth')->group(function () {
         Route::patch('/contents/{content}/talent-status', [ContentWorkflowController::class, 'updateTalentStatus'])
             ->whereNumber('content')
             ->name('contents.talent-status.update');
+        Route::get('/talents', [TalentController::class, 'index'])
+            ->name('talents.index');
+        Route::post('/talents', [TalentController::class, 'store'])
+            ->can('manage', Content::class)
+            ->name('talents.store');
+        Route::patch('/talents/{talent}', [TalentController::class, 'update'])
+            ->can('manage', Content::class)
+            ->name('talents.update');
+        Route::delete('/talents/{talent}', [TalentController::class, 'destroy'])
+            ->can('manage', Content::class)
+            ->name('talents.destroy');
         Route::put('/targets/shared', [CreativeDeskTargetController::class, 'upsertShared'])
             ->name('targets.shared.upsert');
         Route::put('/targets/individual', [CreativeDeskTargetController::class, 'upsertIndividual'])

@@ -612,9 +612,8 @@ export function createKonten(initial = {}) {
                     return;
                 }
                 this.listError = describeCreateKontenError(error, 'Daftar konten gagal dimuat.').message;
-                if (!silent) {
-                    this.uiState = 'error';
-                }
+                // A reload after a save that failed must not keep showing rows that may no longer match the filters.
+                this.uiState = 'error';
             }
         },
 
@@ -845,6 +844,10 @@ export function createKonten(initial = {}) {
                 if (title) {
                     showToast({ title, text: typeof text === 'function' ? text(workflowData) : text });
                 }
+                // The backend decides which rows and totals match the active filters; Detail reloads when Worksheet reopens.
+                if (this.view === 'worksheet') {
+                    await this.loadContents({ silent: true });
+                }
                 return { ok: true, data: workflowData };
             } catch (error) {
                 const info = describeCreateKontenError(error, fallback);
@@ -1037,9 +1040,6 @@ export function createKonten(initial = {}) {
                     fallback: 'Gagal memperbarui Status Produksi.',
                 },
             );
-            if (result.ok) {
-                this.loadSummary();
-            }
             if (result.ok && isPosted) {
                 this.openPostedInfo(contentId, result.data?.published_date ?? today);
             }
@@ -1339,6 +1339,10 @@ export function createKonten(initial = {}) {
             this.form[field] = value;
             this.markDirty();
             delete this.formErrors[field];
+            // Status Talent only applies while a Talent is chosen.
+            if (field === 'talent_name' && !value) {
+                this.form.talent_status = null;
+            }
             if (field === 'production_status' && value === POSTED_STATUS_ID && previousValue !== POSTED_STATUS_ID) {
                 // Entering Posted stamps today (WIB); going back to a stored Posted restores its saved date.
                 this.form.published_date = this.form.original_production_status === POSTED_STATUS_ID
@@ -1759,7 +1763,7 @@ export function createKonten(initial = {}) {
             if (talentError) {
                 showToast({ type: 'info', title: 'Konten tersimpan, Talent belum', text: talentError });
             } else {
-                showToast({ title: 'Konten tersimpan', text: 'Konten baru ditambahkan ke daftar Worksheet.' });
+                showToast({ title: 'Konten tersimpan', text: 'Konten berhasil disimpan. Buka Worksheet untuk melihat hasil sesuai filter aktif.' });
             }
         },
 
@@ -1793,6 +1797,19 @@ export function createKonten(initial = {}) {
                 return this.editingContent.platform.name;
             }
             return fallback;
+        },
+
+        // An archived Talent is no longer offered, but the contents that use it keep showing its name.
+        talentLabel(id, fallback = '-') {
+            if (!id) {
+                return fallback;
+            }
+            const active = this.options.talentNames.find((opt) => opt.id === id);
+            if (active) {
+                return active.label;
+            }
+            const saved = this.contents.find((item) => item.talent?.id === id)?.talent?.label;
+            return saved ? `${saved} (diarsipkan)` : fallback;
         },
 
         productionStatusObj(id) {

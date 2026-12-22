@@ -486,7 +486,7 @@
                                 <svg class="size-3 transition-transform duration-150" :class="openMenu === 'form-edit-talent' ? 'rotate-180' : ''" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
                             </button>
                         </div>
-                        <p class="mt-1 text-sm font-medium" x-text="optionLabel('talentNames', form.talent_name, 'Belum dipilih')"></p>
+                        <p class="mt-1 text-sm font-medium" x-text="talentLabel(form.talent_name, 'Belum dipilih')"></p>
                         <p class="mt-0.5 text-xs text-tile-sub" x-text="'Status Talent: ' + optionLabel('talentStatuses', form.talent_status, 'Belum ditetapkan')"></p>
 
                         <div
@@ -517,6 +517,18 @@
                                     <span class="flex size-4 items-center justify-center"><x-icon name="check" x-show="!form.talent_name" class="size-3.5" aria-hidden="true" /></span>
                                     <span class="truncate text-[13px]">Belum dipilih</span>
                                 </button>
+                                {{-- The saved Talent may be archived and missing from the options; keep showing it, it cannot be picked again. --}}
+                                <button
+                                    type="button"
+                                    role="option"
+                                    aria-selected="true"
+                                    disabled
+                                    x-show="form.talent_name && !options.talentNames.some((tl) => tl.id === form.talent_name)"
+                                    class="grid w-full grid-cols-[16px_minmax(0,1fr)] items-center gap-2 rounded-[7px] bg-tile px-2 py-[6px] text-left font-medium disabled:cursor-not-allowed disabled:opacity-60"
+                                >
+                                    <span class="flex size-4 items-center justify-center"><x-icon name="check" class="size-3.5" aria-hidden="true" /></span>
+                                    <span class="truncate text-[13px]" x-text="talentLabel(form.talent_name)"></span>
+                                </button>
                                 <template x-for="tl in options.talentNames" :key="tl.id">
                                     <button
                                         type="button"
@@ -534,7 +546,8 @@
                             </div>
                             <div class="mt-1.5 border-t border-tile-line pt-1.5">
                                 <p class="px-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-tile-label">Status Talent</p>
-                                <div class="space-y-0.5">
+                                <p x-show="!form.talent_name" class="px-2 pb-1 text-[11px] text-tile-sub">Pilih Talent dulu untuk mengisi Status Talent.</p>
+                                <fieldset class="min-w-0 space-y-0.5 disabled:cursor-not-allowed disabled:opacity-60" :disabled="!form.talent_name">
                                     <button
                                         type="button"
                                         role="option"
@@ -559,7 +572,7 @@
                                             <span class="truncate text-[13px]" x-text="ts.label"></span>
                                         </button>
                                     </template>
-                                </div>
+                                </fieldset>
                             </div>
                         </div>
                     </div>
@@ -1053,7 +1066,7 @@
                                     openMenu === 'form-talent' ? 'border-[#3D5A80]' : ''
                                 ]"
                             >
-                                <span :class="!form.talent_name ? 'text-tile-sub' : ''" x-text="optionLabel('talentNames', form.talent_name, 'Belum dipilih')"></span>
+                                <span :class="!form.talent_name ? 'text-tile-sub' : ''" x-text="talentLabel(form.talent_name, 'Belum dipilih')"></span>
                                 <x-icon name="chevron-down" class="size-4 text-tile-sub transition-transform duration-150" ::class="openMenu === 'form-talent' ? 'rotate-180' : ''" />
                             </button>
 
@@ -1116,10 +1129,11 @@
                             <button
                                 type="button"
                                 @click="toggleMenu('form-talent-status')"
+                                :disabled="!form.talent_name"
                                 :aria-expanded="openMenu === 'form-talent-status'"
                                 aria-haspopup="listbox"
                                 aria-label="Pilih Status Talent"
-                                class="flex h-10 w-full items-center justify-between gap-2 rounded-lg border px-3 text-left text-sm transition-colors focus:border-[#3D5A80] focus:outline-none"
+                                class="flex h-10 w-full items-center justify-between gap-2 rounded-lg border px-3 text-left text-sm transition-colors focus:border-[#3D5A80] focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
                                 :class="[
                                     darkMode ? 'border-field-line bg-field text-[#E8EDF2]' : 'border-field-line bg-field text-[#17212B]',
                                     openMenu === 'form-talent-status' ? 'border-[#3D5A80]' : ''
@@ -1128,6 +1142,7 @@
                                 <span x-text="optionLabel('talentStatuses', form.talent_status, 'Belum ditetapkan')"></span>
                                 <x-icon name="chevron-down" class="size-4 text-tile-sub transition-transform duration-150" ::class="openMenu === 'form-talent-status' ? 'rotate-180' : ''" />
                             </button>
+                            <p x-show="!form.talent_name" class="mt-1 text-xs text-tile-sub">Pilih Talent dulu untuk mengisi Status Talent.</p>
 
                             <div
                                 x-show="openMenu === 'form-talent-status'"
@@ -1627,7 +1642,7 @@
                 </div>
                 <div class="flex items-center justify-between gap-2">
                     <dt :class="darkMode ? 'text-[#94A3B8]' : 'text-[#64748B]'">Talent</dt>
-                    <dd class="font-medium" x-text="optionLabel('talentNames', form.talent_name, 'Belum dipilih')"></dd>
+                    <dd class="font-medium" x-text="talentLabel(form.talent_name, 'Belum dipilih')"></dd>
                 </div>
                 <div class="flex items-center justify-between gap-2">
                     <dt :class="darkMode ? 'text-[#94A3B8]' : 'text-[#64748B]'">Status Talent</dt>

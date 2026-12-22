@@ -233,4 +233,65 @@ class MarkazManualRequestsTest extends TestCase
         $this->getJson('/api/markaz/requests/'.$id)->assertForbidden();
         $this->postJson('/api/markaz/resync', [])->assertForbidden();
     }
+
+    public function test_request_past_the_time_limit_is_marked_expired_and_stops_blocking_even_when_the_scheduler_never_runs(): void
+    {
+        $old = $this->submit(['dataset' => 'downloader', 'date_from' => '2026-11-25'])->assertAccepted()->json('request_id');
+        $this->travel(6)->hours();
+
+        // No scheduler tick and no dispatchPending(): the new submission itself runs the expiry check.
+        $this->submit(['dataset' => 'downloader', 'date_from' => '2026-11-25'])->assertAccepted();
+
+        $expired = MarkazSyncRequest::findOrFail($old);
+        $this->assertSame('failed', $expired->status, 'the failure status stays');
+        $this->assertNotNull($expired->expired_at);
+        $this->assertSame('failed', $expired->units()->sole()->status);
+        $this->getJson("/api/markaz/requests/{$old}")->assertOk()->assertJsonPath('data.expired', true)->assertJsonPath('data.status', 'failed');
+        $this->getJson('/api/markaz/requests')->assertJsonCount(1, 'active_requests');
+    }
+
+    public function test_opening_the_list_expires_a_stuck_request_so_the_form_is_not_blocked(): void
+    {
+        $this->submit(['dataset' => 'downloader', 'date_from' => '2026-11-25'])->assertAccepted();
+        $this->getJson('/api/markaz/requests')->assertJsonCount(1, 'active_requests')->assertJsonPath('data.0.expired', false);
+
+        $this->travel(6)->hours();
+
+        $this->getJson('/api/markaz/requests')->assertOk()
+            ->assertJsonCount(0, 'active_requests')->assertJsonPath('data.0.expired', true)->assertJsonPath('data.0.status', 'failed');
+    }
+
+    public function test_request_inside_the_time_limit_still_blocks_with_the_exact_message_and_is_not_expired(): void
+    {
+        $id = $this->submit()->assertAccepted()->json('request_id');
+        $this->travel(5)->hours();
+
+        $this->submit(['dataset' => 'downloader'])->assertUnprocessable()
+            ->assertJsonPath('errors.platform_id.0', "Platform ini masih memiliki permintaan aktif #{$id}. Lihat daftar permintaan.");
+        $this->assertNull(MarkazSyncRequest::findOrFail($id)->expired_at);
+        $this->assertSame('queued', MarkazSyncRequest::findOrFail($id)->status);
+    }
+
+    public function test_expired_token_is_refused_with_a_clear_action_and_no_request_is_created_or_sent(): void
+    {
+        MarkazApiToken::query()->delete();
+        MarkazApiToken::create(['token' => 'synthetic-key', 'expires_at' => now()->subDay()]);
+
+        $this->submit()->assertUnprocessable()
+            ->assertJsonPath('errors.integration.0', 'Token Markaz kedaluwarsa. Perbarui token sebelum menarik ulang data.');
+
+        $this->assertDatabaseCount('markaz_sync_requests', 0);
+        Http::assertNothingSent();
+    }
+
+    public function test_rejected_token_in_a_job_shows_the_token_message_not_a_generic_failure(): void
+    {
+        $id = $this->submit(['dataset' => 'downloader', 'date_from' => '2026-11-25'])->assertAccepted()->json('request_id');
+        Http::fake(['*' => Http::response([], 401)]);
+        $this->work();
+
+        $detail = $this->getJson("/api/markaz/requests/{$id}")->assertOk()->json('data');
+        $this->assertSame('failed', $detail['status']);
+        $this->assertSame('Token Markaz kedaluwarsa. Perbarui token sebelum menarik ulang data.', $detail['units'][0]['logs'][0]['error']);
+    }
 }

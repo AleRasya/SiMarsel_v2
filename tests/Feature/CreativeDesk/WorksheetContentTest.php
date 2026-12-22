@@ -377,7 +377,7 @@ class WorksheetContentTest extends TestCase
         $jadiasnId = (int) Platform::where('slug', 'jadiasn')->value('id');
         $jadisekdinId = (int) Platform::where('slug', 'jadisekdin')->value('id');
 
-        // 1. Video create (with talent_status and Video sheet).
+        // 1. Video create (Video sheet). Status Talent is not accepted on create: it needs a Talent, set afterwards via PATCH /talent.
         $this->postJson(self::ENDPOINT, [
             'title' => 'Video Tips Belajar',
             'platform_id' => $jadiasnId,
@@ -385,7 +385,6 @@ class WorksheetContentTest extends TestCase
             'type_no' => 1,
             'production_status' => 'creative:1',
             ...$this->picPayload(),
-            'talent_status' => 'talent:1',
             'priority' => 'priority:2',
             'notes' => 'Catatan video',
             'sheet' => [
@@ -401,7 +400,7 @@ class WorksheetContentTest extends TestCase
             ->assertJsonPath('data.type', 'Video')
             ->assertJsonPath('data.type_no', 1)
             ->assertJsonPath('data.created_date', '2026-12-07')
-            ->assertJsonPath('data.talent_status', 'talent:1')
+            ->assertJsonPath('data.talent_status', null)
             ->assertJsonPath('data.sheet.caption_tiktok', 'Caption TikTok');
 
         // 2. Carousel create (same type_no=1 allowed for different type; no talent_status required).
@@ -759,17 +758,12 @@ class WorksheetContentTest extends TestCase
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['production_status']);
 
-        // A chosen Status Talent is stored for every content type.
+        // Status Talent needs a Talent, which is set after create (PATCH /talent), so create rejects it for every type.
         foreach (['Video', 'Carousel', 'Singlepost'] as $type) {
             $this->postJson(self::ENDPOINT, [...$base, 'type' => $type, 'talent_status' => 'talent:2'])
-                ->assertCreated()
-                ->assertJsonPath('data.talent_status', 'talent:2');
+                ->assertUnprocessable()
+                ->assertJsonValidationErrors(['talent_status']);
         }
-
-        // Only an active Status Talent option is accepted.
-        $this->postJson(self::ENDPOINT, [...$base, 'type' => 'Carousel', 'talent_status' => 'creative:1'])
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors(['talent_status']);
     }
 
     public function test_list_detail_and_workflow_return_the_same_values_for_shared_fields(): void
@@ -784,6 +778,7 @@ class WorksheetContentTest extends TestCase
             ...$this->picPayload(),
         ])->assertCreated()->json('data.id');
 
+        $this->patchJson(self::ENDPOINT."/{$id}/talent", ['talent_name' => 'talentName:1'])->assertOk();
         $this->patchJson(self::ENDPOINT."/{$id}/talent-status", ['talent_status' => 'talent:2'])->assertOk();
         $this->patchJson(self::ENDPOINT."/{$id}/production-status", ['production_status' => 'creative:2'])->assertOk();
 

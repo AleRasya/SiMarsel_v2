@@ -7,7 +7,7 @@ export const markazIntegration = (initiallyActive = false, today = '') => ({
     token: { token: '', expires_at: '', platform_id: '' },
     resync: { platform_id: '', dataset: 'both', date_from: '', date_to: '' },
     savingToken: false, savingResync: false, tokenErrors: {}, resyncErrors: {},
-    tokenMessage: '', resyncMessage: '', requestId: 0, timer: null,
+    tokenMessage: '', resyncMessage: '', requestId: 0, timer: null, inflight: null, onVisible: null,
     requests: [], activeRequests: [], requestsMeta: null, requestsPage: 1, requestsPlatform: '',
     requestsLoading: false, requestsLoaded: false, requestsError: '', requestsVersion: 0,
     selectedRequest: null, detail: null, detailLoading: false, detailError: '', detailVersion: 0,
@@ -16,10 +16,25 @@ export const markazIntegration = (initiallyActive = false, today = '') => ({
         this.timer = setInterval(() => {
             if (this.active && !document.hidden && !this.loading) this.load();
         }, 30000);
+        // A request may finish while the tab is hidden; show its status as soon as the page is visible again.
+        this.onVisible = () => { if (this.active && !document.hidden) this.load(); };
+        document.addEventListener('visibilitychange', this.onVisible);
     },
-    destroy() { clearInterval(this.timer); this.token.token = ''; },
+    destroy() {
+        clearInterval(this.timer);
+        document.removeEventListener('visibilitychange', this.onVisible);
+        this.token.token = '';
+    },
     activate(tab) { this.active = tab === 'markaz'; if (this.active && !this.loaded) this.load(); },
-    async load() {
+    // The same monitoring and request-list query already in flight is shared instead of fetched twice.
+    load() {
+        const key = JSON.stringify([this.page, this.filters, this.requestsPage, this.requestsPlatform]);
+        if (this.inflight?.key === key) return this.inflight.promise;
+        const promise = this.fetchAll().finally(() => { if (this.inflight?.promise === promise) this.inflight = null; });
+        this.inflight = { key, promise };
+        return promise;
+    },
+    async fetchAll() {
         const id = ++this.requestId;
         this.loading = true;
         this.loadError = '';
@@ -47,6 +62,16 @@ export const markazIntegration = (initiallyActive = false, today = '') => ({
         return value ? new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) + ' WIB' : '—';
     },
     status(value) { return ({ running: 'Berjalan', success: 'Selesai', partial: 'Sebagian', failed: 'Gagal' })[value] ?? value; },
+    requestLabel(request) { return request.expired ? 'Kedaluwarsa' : this.requestStatus(request.status); },
+    get expiredMessage() { return 'Permintaan tarik ulang kedaluwarsa karena melewati batas waktu. Ajukan ulang setelah sinkronisasi kembali berjalan.'; },
+    // The scheduler and the worker report liveness separately, so each stopped process gets its own warning.
+    get processWarnings() {
+        if (!this.queue?.scheduler) return [];
+        return [
+            ...(this.queue.scheduler.alive ? [] : ['Penjadwalan sinkronisasi sedang tidak berjalan. Permintaan baru mungkin tertunda.']),
+            ...(this.queue.worker.alive ? [] : ['Pemrosesan sinkronisasi sedang tidak berjalan. Permintaan yang sudah masuk mungkin tertunda.']),
+        ];
+    },
     requestStatus(value) { return ({ queued: 'Menunggu', running: 'Diproses', success: 'Selesai', partial: 'Selesai Sebagian', failed: 'Gagal' })[value] ?? value; },
     unitStatus(unit) { return unit.status === 'queued' ? (unit.started_at ? 'Menunggu retry' : (unit.dispatched_at ? 'Menunggu' : 'Menunggu pengantrean')) : this.status(unit.status); },
     datasetName(value) { return ({ transaction: 'Transaksi', downloader: 'Downloader', both: 'Transaksi + Downloader' })[value] ?? value; },

@@ -413,7 +413,6 @@ class WorksheetContentService
             'pic_account_id' => (int) $data['pic_account_id'],
             'pic_division_id' => (int) $data['pic_division_id'],
             'marketing_user_id' => (int) $data['marketing_user_id'],
-            'talent_status' => $data['talent_status'] ?? null,
             'priority' => $data['priority'] ?? 'priority:1',
             'notes' => array_key_exists('notes', $data) ? $data['notes'] : null,
             'sheet' => array_key_exists('sheet', $data) ? $data['sheet'] : null,

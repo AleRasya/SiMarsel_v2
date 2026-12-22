@@ -255,6 +255,40 @@ class TaskListingTest extends TestCase
             ->assertJsonPath('data.0.id', $this->otherStaffTask->id);
     }
 
+    public function test_search_treats_like_wildcards_and_escape_characters_as_literal_text(): void
+    {
+        $percent = $this->task('Promo 50%', $this->marketing, null, ['status' => TaskStatus::Todo]);
+        $this->task('Promo 500 ribu', $this->marketing, null, ['status' => TaskStatus::Todo]);
+        $underscore = $this->task('Kode A_1', $this->marketing, null, ['status' => TaskStatus::Todo]);
+        $this->task('Kode AB1', $this->marketing, null, ['status' => TaskStatus::Todo]);
+        $escape = $this->task('Brief a!b', $this->marketing, null, ['status' => TaskStatus::Todo]);
+        $this->task('Brief aXb', $this->marketing, null, ['status' => TaskStatus::Todo]);
+
+        $this->actingAs($this->admin);
+
+        foreach ([['50%', $percent], ['A_1', $underscore], ['a!b', $escape]] as [$search, $task]) {
+            $this->getJson('/api/tasks?search='.urlencode($search))
+                ->assertOk()
+                ->assertJsonCount(1, 'data')
+                ->assertJsonPath('data.0.id', $task->id)
+                ->assertJsonPath('meta.status_counts.todo', 1);
+        }
+
+        $this->getJson('/api/tasks?search='.urlencode('Promo'))->assertJsonCount(3, 'data');
+        $this->getJson('/api/tasks?search='.urlencode('tidak ada'))->assertOk()->assertJsonCount(0, 'data');
+    }
+
+    public function test_monitoring_summary_counts_the_same_literal_search_as_the_list(): void
+    {
+        $this->task('Promo 50%', $this->marketing, null, ['status' => TaskStatus::Todo]);
+        $this->task('Promo 500 ribu', $this->marketing, null, ['status' => TaskStatus::Todo]);
+
+        $this->actingAs($this->admin)
+            ->getJson('/api/tasks/monitoring?search='.urlencode('50%'))
+            ->assertOk()
+            ->assertJsonPath('data.metrics.total_tasks', 1);
+    }
+
     public function test_filters_by_priority_and_status(): void
     {
         $this->actingAs($this->admin);

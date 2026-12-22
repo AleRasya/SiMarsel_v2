@@ -1,5 +1,6 @@
 <?php
 
+use App\Services\Markaz\MarkazHeartbeat;
 use App\Services\Markaz\MarkazHistoryDispatcher;
 use App\Services\Markaz\MarkazManualRequestService;
 use App\Services\Markaz\MarkazSyncDispatcher;
@@ -10,6 +11,9 @@ use Illuminate\Support\Facades\Schedule;
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
+
+Schedule::call(fn () => app(MarkazHeartbeat::class)->beat('scheduler'))
+    ->name('markaz-heartbeat')->everyMinute();
 
 Schedule::call(fn () => app(MarkazManualRequestService::class)->dispatchPending())
     ->name('markaz-manual-requests')->everyMinute()->onOneServer()->withoutOverlapping();

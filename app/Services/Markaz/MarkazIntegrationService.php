@@ -13,7 +13,7 @@ use Illuminate\Validation\ValidationException;
 
 class MarkazIntegrationService
 {
-    public function __construct(private readonly MarkazApiClient $client, private readonly MarkazExecutionGuard $guard) {}
+    public function __construct(private readonly MarkazApiClient $client, private readonly MarkazExecutionGuard $guard, private readonly MarkazHeartbeat $heartbeat) {}
 
     public function tokenStatus(): array
     {
@@ -93,6 +93,6 @@ class MarkazIntegrationService
 
         return ['pending' => (clone $queue)->whereNull('reserved_at')->count(),
             'processing' => (clone $queue)->whereNotNull('reserved_at')->count(),
-            'last_success_at' => $last?->finished_at?->toIso8601String()];
+            'last_success_at' => $last?->finished_at?->toIso8601String(), ...$this->heartbeat->status()];
     }
 }

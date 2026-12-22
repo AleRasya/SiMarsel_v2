@@ -43,13 +43,12 @@ class StoreWorksheetContentRequest extends FormRequest
             ],
             'created_date' => ['nullable', 'string', 'regex:/^\d{4}-\d{2}-\d{2}$/', 'date_format:Y-m-d'],
             'production_start_date' => ['nullable', 'string', 'regex:/^\d{4}-\d{2}-\d{2}$/', 'date_format:Y-m-d'],
-            // Status Produksi defaults in the service (Skrip); Status Talent starts empty for every type.
+            // Status Produksi defaults in the service (Skrip). Status Talent needs a Talent, which is set after create.
             'production_status' => ['nullable', 'string', 'max:64'],
             'pic_division_id' => ['required', 'integer', 'min:1'],
             'pic_account_id' => ['required', 'integer', 'min:1'],
             'marketing_user_id' => ['required', 'integer', 'min:1'],
             'upload_date' => ['nullable', 'string', 'regex:/^\d{4}-\d{2}-\d{2}$/', 'date_format:Y-m-d'],
-            'talent_status' => ['nullable', 'string', 'max:64'],
             'priority' => ['nullable', 'string', 'max:64'],
             'notes' => ['nullable', 'string', 'max:10000'],
             ...$this->sheetRulesForType($type),
@@ -65,6 +64,7 @@ class StoreWorksheetContentRequest extends FormRequest
                 $this->rejectDedicatedEndpointFields($validator, [
                     'published_date',
                     'talent_name',
+                    'talent_status',
                     'link',
                     'link_at',
                 ]);
@@ -77,10 +77,6 @@ class StoreWorksheetContentRequest extends FormRequest
 
                 if ($this->filled('priority')) {
                     $this->validateActiveOption($validator, 'priority', 'priority', 'Prioritas');
-                }
-
-                if ($this->input('talent_status') !== null) {
-                    $this->validateActiveOption($validator, 'talent_status', 'talent', 'Status Talent');
                 }
 
                 $this->validatePic($validator, $workflowService);
