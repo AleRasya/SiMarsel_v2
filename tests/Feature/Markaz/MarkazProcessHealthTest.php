@@ -104,4 +104,12 @@ class MarkazProcessHealthTest extends TestCase
         event(new Looping('markaz', 'markaz-sync'));
         $this->assertTrue($this->queue()['worker']['alive'], 'an idle worker loop is enough');
     }
+
+    public function test_page_wires_the_process_warnings_and_the_expired_label(): void
+    {
+        $this->withoutVite()->get('/markaz')->assertOk()
+            ->assertSee('processWarnings', false)
+            ->assertSee('requestLabel(request)', false)
+            ->assertSee('Token Markaz kedaluwarsa. Perbarui token sebelum menarik ulang data.');
+    }
 }
