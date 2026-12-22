@@ -1,6 +1,9 @@
 import { showToast } from '../../components/toast';
 import { errorMessage, validationErrors } from '../../http';
+import { notifyMasterDataChanged, syncMasterData } from '../../master-data-sync';
 import { createMaster, deleteMaster, fetchMasters, fetchPlatforms, updateMaster } from './api';
+
+const RESOURCE = { funnel: 'funnels', source: 'sources' };
 
 /**
  * CRUD table for one promo master (Funnel or Source).
@@ -23,6 +26,12 @@ export function promoMasterTable(type, label) {
 
         init() {
             this.fetchItems();
+            // Usage counts follow the promo codes, which are managed in another panel.
+            this.stopSync = syncMasterData(this, ['promo-codes'], () => this.fetchItems({ silent: true }));
+        },
+
+        destroy() {
+            this.stopSync?.();
         },
 
         get filteredItems() {
@@ -40,7 +49,7 @@ export function promoMasterTable(type, label) {
                 const { data } = await fetchMasters(type);
                 this.items = data;
             } catch (error) {
-                if (!silent) this.loadError = errorMessage(error, `Gagal memuat daftar ${label.toLowerCase()}.`);
+                this.loadError = errorMessage(error, `Gagal memuat daftar ${label.toLowerCase()}.`);
             } finally {
                 this.loading = false;
             }
@@ -123,6 +132,7 @@ export function promoMasterTable(type, label) {
             }
 
             this.closeModal();
+            notifyMasterDataChanged(RESOURCE[type]);
         },
 
         async confirmDelete() {
@@ -134,6 +144,7 @@ export function promoMasterTable(type, label) {
 
             this.items = this.items.filter((item) => item.id !== deleting.id);
             this.closeModal();
+            notifyMasterDataChanged(RESOURCE[type]);
             showToast({ title: `${label} Dihapus`, text: `${deleting.name} sudah dihapus.` });
         },
     };
@@ -150,10 +161,15 @@ export function promoPlatformTable() {
 
         init() {
             this.fetchPlatforms();
+            this.stopSync = syncMasterData(this, [], () => this.fetchPlatforms({ silent: true }));
         },
 
-        async fetchPlatforms() {
-            this.loading = true;
+        destroy() {
+            this.stopSync?.();
+        },
+
+        async fetchPlatforms({ silent = false } = {}) {
+            if (!silent) this.loading = true;
             this.loadError = '';
 
             try {

@@ -104,6 +104,26 @@ class PromoCodeApiTest extends TestCase
         $this->assertArrayNotHasKey('is_active', $item);
     }
 
+    public function test_renamed_funnel_and_source_show_up_in_the_code_list_and_option_lists(): void
+    {
+        $this->promoCode('CPNS26', funnel: $this->aplikasi, source: $this->instagram);
+        $this->actingAs($this->employee);
+
+        $this->patchJson("/api/funnels/{$this->aplikasi->id}", ['name' => 'Aplikasi Baru'])->assertOk();
+        $this->patchJson("/api/promo-sources/{$this->instagram->id}", ['name' => 'IG Resmi'])->assertOk();
+
+        $this->getJson(self::URL)
+            ->assertJsonPath('data.0.funnel.name', 'Aplikasi Baru')
+            ->assertJsonPath('data.0.source.name', 'IG Resmi');
+        $this->getJson('/api/funnels')->assertJsonFragment(['name' => 'Aplikasi Baru', 'promo_codes_count' => 1]);
+        $this->getJson('/api/promo-sources')->assertJsonFragment(['name' => 'IG Resmi', 'promo_codes_count' => 1]);
+
+        $this->postJson('/api/funnels', ['name' => 'Webinar'])->assertCreated();
+        $this->getJson('/api/funnels')->assertJsonFragment(['name' => 'Webinar']);
+        $this->deleteJson('/api/funnels/'.Funnel::where('name', 'Webinar')->value('id'))->assertOk();
+        $this->getJson('/api/funnels')->assertJsonMissing(['name' => 'Webinar']);
+    }
+
     public function test_list_supports_search_filter_and_pagination(): void
     {
         $this->promoCode('CPNS26', funnel: $this->aplikasi);

@@ -1,4 +1,5 @@
 import { errorMessage } from '../../http';
+import { syncMasterData } from '../../master-data-sync';
 import { fetchAnalysisFilters } from './api';
 import {
     MONTHS,
@@ -46,6 +47,17 @@ export default function promoAnalysis() {
             if (typeof window !== 'undefined') this.filter = filterFromUrl(window.location.search);
             this.loadOptions();
             this.apply();
+            // Funnel and source names in every result follow the master data; reload them with the same filter.
+            this.stopSync = syncMasterData(this, ['funnels', 'sources'], () => this.refreshShared());
+        },
+
+        destroy() {
+            this.stopSync?.();
+        },
+
+        refreshShared() {
+            this.loadOptions();
+            if (this.query !== null) this.$dispatch('promo-analysis-filter', this.query);
         },
 
         get maxDate() {

@@ -1,5 +1,6 @@
 import { showToast } from '../../components/toast';
 import { errorMessage, validationErrors } from '../../http';
+import { notifyMasterDataChanged } from '../../master-data-sync';
 import { bulkCreatePromoCodes, fetchMasters, fetchPlatforms } from './api';
 
 export const MAX_ROWS = 500;
@@ -229,6 +230,7 @@ export default function promoCodeBulkEntry() {
 
                 if (data.summary.succeeded > 0) {
                     window.dispatchEvent(new CustomEvent('promo-codes-changed'));
+                    notifyMasterDataChanged('promo-codes');
                 }
 
                 showToast({

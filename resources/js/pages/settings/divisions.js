@@ -1,5 +1,6 @@
 import Alpine from 'alpinejs';
 import { showToast } from '../../components/toast';
+import { notifyMasterDataChanged, syncMasterData } from '../../master-data-sync';
 import { http, errorMessage, validationErrors } from '../../http';
 
 const ENDPOINT = '/api/divisions';
@@ -32,7 +33,13 @@ Alpine.data('divisionManagement', (canManage = false, initiallyActive = false) =
     deletingDivision: null,
 
     init() {
+        // Member counts follow the account list, so an account move or delete refreshes them.
+        this.stopSync = syncMasterData(this, ['accounts'], () => (this.loaded ? this.fetchDivisions({ silent: true }) : null));
         if (initiallyActive) this.activate('divisions');
+    },
+
+    destroy() {
+        this.stopSync?.();
     },
 
     activate(tab) {
@@ -56,14 +63,18 @@ Alpine.data('divisionManagement', (canManage = false, initiallyActive = false) =
         return this.divisions.filter((division) => !division.accounts_count).length;
     },
 
-    async fetchDivisions() {
-        this.loading = true;
+    async fetchDivisions({ silent = false } = {}) {
+        if (!silent) this.loading = true;
         this.loadError = '';
 
         try {
             const { data } = await http(ENDPOINT);
             this.divisions = data;
             this.loaded = true;
+            // The delete dialog shows the member count, so it follows the refreshed record.
+            if (this.deletingDivision) {
+                this.deletingDivision = data.find((division) => division.id === this.deletingDivision.id) ?? this.deletingDivision;
+            }
         } catch (error) {
             this.loadError = errorMessage(error, 'Gagal memuat daftar divisi.');
         } finally {
@@ -169,6 +180,7 @@ Alpine.data('divisionManagement', (canManage = false, initiallyActive = false) =
             this.divisions.push(data);
             this.resetDraft();
             this.modal = null;
+            notifyMasterDataChanged('divisions');
             showToast({ title: 'Divisi Ditambahkan', text: `${data.name} sudah ditambahkan.` });
         } catch (error) {
             if (error.status === 422 && error.data?.errors) {
@@ -189,6 +201,7 @@ Alpine.data('divisionManagement', (canManage = false, initiallyActive = false) =
 
         this.divisions = this.divisions.map((division) => (division.id === id ? result.data : division));
         this.closeModal();
+        notifyMasterDataChanged('divisions');
         showToast({ title: 'Perubahan Tersimpan', text: `Divisi ${result.data.name} sudah diperbarui.` });
     },
 
@@ -201,6 +214,7 @@ Alpine.data('divisionManagement', (canManage = false, initiallyActive = false) =
 
         this.divisions = this.divisions.filter((item) => item.id !== division.id);
         this.closeModal();
+        notifyMasterDataChanged('divisions');
         this.$nextTick(() => this.$refs.divisionCreateButton?.focus());
         showToast({ title: 'Divisi Dihapus', text: `${division.name} sudah dihapus.` });
     },

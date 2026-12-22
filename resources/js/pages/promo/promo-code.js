@@ -1,5 +1,6 @@
 import { showToast } from '../../components/toast';
 import { errorMessage, validationErrors } from '../../http';
+import { notifyMasterDataChanged, syncMasterData } from '../../master-data-sync';
 import { createPromoCode, deletePromoCode, fetchMasters, fetchPlatforms, fetchPromoCodes, updatePromoCode } from './api';
 import { defaultFilter, takePrefillFromUrl, toQueryString } from './filter';
 
@@ -36,9 +37,24 @@ export default function promoCodeManagement() {
             this.fetchItems();
             this.fetchOptions();
             this.$watch('filter.search', () => this.reload());
+            // A renamed or removed funnel or source changes the labels in the list and the options in the form.
+            this.stopSync = syncMasterData(this, ['funnels', 'sources'], () => this.refreshShared());
 
             const prefill = takePrefillFromUrl();
             if (prefill) this.openCreate(prefill);
+        },
+
+        destroy() {
+            this.stopSync?.();
+        },
+
+        async refreshShared() {
+            await Promise.all([this.fetchItems({ silent: true }), this.fetchOptions()]);
+
+            // A choice in an open form that no longer exists is cleared; everything else stays.
+            const known = (list, id) => id === '' || list.some((option) => String(option.id) === id);
+            if (!known(this.options.funnels, this.form.funnel_id)) this.form.funnel_id = '';
+            if (!known(this.options.sources, this.form.source_id)) this.form.source_id = '';
         },
 
         get hasFilter() {
@@ -57,9 +73,9 @@ export default function promoCodeManagement() {
             return this.editing !== null && toId(this.form.source_id) !== (this.editing.source?.id ?? null);
         },
 
-        async fetchItems() {
+        async fetchItems({ silent = false } = {}) {
             const requestId = ++this.requestId;
-            this.loading = true;
+            if (!silent) this.loading = true;
             this.loadError = '';
 
             try {
@@ -69,7 +85,7 @@ export default function promoCodeManagement() {
                 // The last row of a page was deleted: step back to the previous page.
                 if (data.length === 0 && this.filter.page > 1) {
                     this.filter.page = meta?.last_page || 1;
-                    return this.fetchItems();
+                    return this.fetchItems({ silent });
                 }
 
                 this.items = data;
@@ -240,6 +256,7 @@ export default function promoCodeManagement() {
 
                 // Reloads the list and the unregistered code alert; an edited code/platform can link alert usages too.
                 window.dispatchEvent(new CustomEvent('promo-codes-changed'));
+                notifyMasterDataChanged('promo-codes');
 
                 if (editing) {
                     this.items = this.items.map((item) => (item.id === editing.id ? result.data : item));
@@ -281,6 +298,7 @@ export default function promoCodeManagement() {
                 this.saving = false;
                 this.closeModal();
                 this.fetchItems();
+                notifyMasterDataChanged('promo-codes');
                 showToast({ title: 'Kode Promo Dihapus', text: `${deleting.code} sudah dihapus.` });
             } catch (error) {
                 this.formError = errorMessage(error);

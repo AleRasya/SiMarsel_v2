@@ -19,6 +19,7 @@ async function summaryModule(fetchAnalysisSummary) {
     const source = (path) => readFile(new URL(`../../resources/js/${path}`, import.meta.url), 'utf8');
     const format = new vm.SourceTextModule(await source('format.js'), { context });
     const mocks = {
+        '../../master-data-sync': { notifyMasterDataChanged() {}, syncMasterData: () => () => {} },
         '../../http': {
             errorMessage: (error, fallback) => (error.status >= 500 ? fallback : error.data?.message ?? fallback),
             validationErrors: ({ data }) => Object.fromEntries(Object.entries(data.errors).map(([key, messages]) => [key, messages[0]])),

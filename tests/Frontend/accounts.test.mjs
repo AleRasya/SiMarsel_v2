@@ -9,6 +9,7 @@ async function fixture(http = async () => ({ data: [] })) {
     const mocks = {
         alpinejs: { default: { data: (_name, value) => { factory = value; } } },
         '../../components/toast': { showToast() {} },
+        '../../master-data-sync': { notifyMasterDataChanged() {}, syncMasterData: () => () => {} },
         '../../http': { http, errorMessage: (error, fallback) => error.data?.message ?? fallback, validationErrors: ({ data }) => data.errors },
     };
     const module = new vm.SourceTextModule(await readFile(new URL('../../resources/js/pages/settings/accounts.js', import.meta.url), 'utf8'), { context });

@@ -20,6 +20,7 @@ async function analysisFixture() {
     await module.link((specifier) => {
         if (specifier === './analysis-filter') return filterModule;
         if (specifier === '../../http') return syntheticModule({ errorMessage: (error, fallback) => fallback }, context);
+        if (specifier === '../../master-data-sync') return syntheticModule({ syncMasterData: () => () => {} }, context);
         return syntheticModule({
             fetchAnalysisFilters: async () => ({ data: { platforms: [{ slug: 'jadiasn', name: 'JadiASN' }], payment_methods: ['BCA'] } }),
         }, context);
@@ -173,4 +174,15 @@ test('Top 5 remains selectable in the breakdown tabs and can be reopened by its 
     assert.equal(new URL(replaced.at(-1)).searchParams.get('breakdown'), 'top-codes');
     const reopened = await tabsFixture('?tab=analysis&breakdown=top-codes');
     assert.equal(reopened.promoTabs('promo-breakdown', keys, 'breakdown').tab, 'top-codes');
+});
+
+test('a funnel or source change reloads every analysis result with the applied filter', async () => {
+    const { analysis, filterEvents } = await analysisFixture();
+    const before = filterEvents().length;
+    assert.notEqual(analysis.query, null, 'a filter is applied on open');
+
+    analysis.refreshShared();
+
+    assert.equal(filterEvents().length, before + 1);
+    assert.equal(filterEvents().at(-1).detail, analysis.query);
 });
