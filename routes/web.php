@@ -20,6 +20,8 @@ Route::middleware('auth')->group(function () {
         ->name('promo.index');
     Route::view('/creative-desk/create-konten', 'pages.create-konten.index')
         ->name('creative-desk.create-konten.index');
+    Route::view('/creative-desk/data-talent', 'pages.creativedesk.data-talent')
+        ->name('creative-desk.data-talent.index');
     Route::get('/settings', AccountPageController::class)
         ->can('viewAny', Account::class)
         ->name('settings.index');

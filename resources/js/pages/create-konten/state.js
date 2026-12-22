@@ -478,7 +478,8 @@ export function applyTalentUpdate(content, talentName, talentStatus) {
     return {
         ...content,
         talent_name: talentName || null,
-        talent_status: talentStatus || null,
+        // Status Talent only applies while a Talent is chosen.
+        talent_status: talentName ? talentStatus || null : null,
     };
 }
 

@@ -1329,6 +1329,10 @@ export function createKonten(initial = {}) {
             this.form[field] = value;
             this.markDirty();
             delete this.formErrors[field];
+            // Status Talent only applies while a Talent is chosen.
+            if (field === 'talent_name' && !value) {
+                this.form.talent_status = null;
+            }
             if (field === 'production_status' && value === POSTED_STATUS_ID && previousValue !== POSTED_STATUS_ID) {
                 // Entering Posted stamps today (WIB); going back to a stored Posted restores its saved date.
                 this.form.published_date = this.form.original_production_status === POSTED_STATUS_ID
@@ -1783,6 +1787,19 @@ export function createKonten(initial = {}) {
                 return this.editingContent.platform.name;
             }
             return fallback;
+        },
+
+        // An archived Talent is no longer offered, but the contents that use it keep showing its name.
+        talentLabel(id, fallback = '-') {
+            if (!id) {
+                return fallback;
+            }
+            const active = this.options.talentNames.find((opt) => opt.id === id);
+            if (active) {
+                return active.label;
+            }
+            const saved = this.contents.find((item) => item.talent?.id === id)?.talent?.label;
+            return saved ? `${saved} (diarsipkan)` : fallback;
         },
 
         productionStatusObj(id) {

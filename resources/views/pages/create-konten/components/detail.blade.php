@@ -376,7 +376,7 @@
                                     <svg class="size-3 transition-transform duration-150" :class="openMenu === 'detail-talent' ? 'rotate-180' : ''" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
                                 </button>
                             </div>
-                            <p class="mt-1 text-sm font-medium" x-text="optionLabel('talentNames', selectedContent.talent_name, 'Belum dipilih')"></p>
+                            <p class="mt-1 text-sm font-medium" x-text="talentLabel(selectedContent.talent_name, 'Belum dipilih')"></p>
                             <p class="mt-0.5 text-xs text-tile-sub" x-text="'Status Talent: ' + optionLabel('talentStatuses', selectedContent.talent_status, 'Belum ditetapkan')"></p>
 
                             {{-- Talent Popover (Versi A) --}}
@@ -412,6 +412,20 @@
                                         </span>
                                         <span class="truncate text-[13px] text-tile-sub">Belum dipilih</span>
                                     </button>
+                                    {{-- The saved Talent may be archived and missing from the options; keep showing it, it cannot be picked again. --}}
+                                    <button
+                                        type="button"
+                                        role="option"
+                                        aria-selected="true"
+                                        disabled
+                                        x-show="selectedContent.talent_name && !options.talentNames.some((tal) => tal.id === selectedContent.talent_name)"
+                                        class="grid w-full grid-cols-[16px_minmax(0,1fr)] items-center gap-2 rounded-[7px] bg-tile px-2 py-[7px] text-left font-medium disabled:cursor-not-allowed disabled:opacity-60"
+                                    >
+                                        <span class="flex size-4 items-center justify-center">
+                                            <x-icon name="check" class="size-3.5" aria-hidden="true" />
+                                        </span>
+                                        <span class="truncate text-[13px]" x-text="talentLabel(selectedContent.talent_name)"></span>
+                                    </button>
                                     <template x-for="tal in options.talentNames" :key="tal.id">
                                         <button
                                             type="button"
@@ -434,7 +448,8 @@
 
                                 <div class="mt-1 border-t border-tile-line pt-1">
                                     <p class="px-2 pt-1 pb-1 text-[10px] font-semibold uppercase tracking-wider text-tile-label">Status Talent</p>
-                                    <div class="space-y-0.5">
+                                    <p x-show="!selectedContent.talent_name" class="px-2 pb-1 text-[11px] text-tile-sub">Pilih Talent dulu untuk mengisi Status Talent.</p>
+                                    <fieldset class="min-w-0 space-y-0.5 disabled:cursor-not-allowed disabled:opacity-60" :disabled="!selectedContent.talent_name">
                                         <button
                                             type="button"
                                             role="option"
@@ -467,7 +482,7 @@
                                                 <span class="truncate text-[13px]" x-text="ts.label"></span>
                                             </button>
                                         </template>
-                                    </div>
+                                    </fieldset>
                                 </div>
                             </div>
                         </div>
@@ -712,7 +727,7 @@
                     </div>
                     <div x-show="selectedContent.type === 'Video'" class="flex items-center justify-between gap-2">
                         <dt :class="darkMode ? 'text-[#94A3B8]' : 'text-[#64748B]'">Talent</dt>
-                        <dd class="font-medium" x-text="optionLabel('talentNames', selectedContent.talent_name, 'Belum dipilih')"></dd>
+                        <dd class="font-medium" x-text="talentLabel(selectedContent.talent_name, 'Belum dipilih')"></dd>
                     </div>
                     <div x-show="selectedContent.notes" class="pt-1">
                         <dt class="mb-1" :class="darkMode ? 'text-[#94A3B8]' : 'text-[#64748B]'">Catatan</dt>
