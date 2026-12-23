@@ -375,7 +375,7 @@ class ContentWorkflowService
                     ]);
 
                     $recipientIds = match ($semantic) {
-                        'QC' => array_merge([$locked->marketing_user_id], app(NotificationService::class)->activeSupervisorIds((int) $locked->pic_division_id), app(NotificationService::class)->activeSupervisorIds((int) Account::query()->whereKey($locked->marketing_user_id)->value('division_id')), app(NotificationService::class)->activeReviewManagerIds([(int) $locked->pic_division_id])),
+                        'QC' => $this->qcNotificationRecipients($locked),
                         'Revision' => [$locked->pic_account_id, $locked->marketing_user_id],
                         'Ready' => [$locked->marketing_user_id],
                         default => [],
@@ -409,6 +409,19 @@ class ContentWorkflowService
     {
         return ['title' => $title, 'body' => $body, 'severity' => 'action', 'action_url' => '/creative-desk/create-konten?content='.$content->id,
             'subject' => ['type' => 'content', 'id' => $content->id, 'label' => $content->title, 'platform_name' => $content->platform?->name]];
+    }
+
+    /** @return array<int, int> */
+    private function qcNotificationRecipients(Content $content): array
+    {
+        $marketingDivisionId = (int) Account::query()->whereKey($content->marketing_user_id)->value('division_id');
+
+        return array_values(array_unique(array_merge(
+            [(int) $content->marketing_user_id],
+            app(NotificationService::class)->activeSupervisorIds($marketingDivisionId),
+            app(NotificationService::class)->activeSupervisorIds((int) $content->pic_division_id),
+            app(NotificationService::class)->activeReviewManagerIds([(int) $content->pic_division_id]),
+        )));
     }
 
     public function updateTalentStatus(Content $content, ?string $talentStatusOptionId, Account $actor): Content
