@@ -5,8 +5,10 @@ namespace Tests\Feature\CreativeDesk;
 use App\Models\Account;
 use App\Models\Content;
 use App\Models\Division;
+use App\Models\Platform;
 use App\Models\Role;
 use App\Services\ContentWorkflowService;
+use App\Services\WorksheetContentService;
 use Database\Seeders\CreativeDeskOptionSeeder;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -107,6 +109,34 @@ class CreativeDeskNotificationTest extends TestCase
         } catch (\RuntimeException) {
         }
         $this->assertSame($before, $pic->notifications()->count());
+    }
+
+    public function test_content_creation_with_upload_date_notifies_assigned_pics_without_deadline_changed(): void
+    {
+        $this->seed([RoleSeeder::class, CreativeDeskOptionSeeder::class]);
+        $mkt = Division::create(['code_division' => 'MKT', 'name' => 'Marketing']);
+        $crt = Division::create(['code_division' => 'CRT', 'name' => 'Creative']);
+        $platform = Platform::create(['slug' => 'jadiasn', 'name' => 'JadiASN']);
+        $actor = $this->account(Role::SUPERVISOR, $mkt, 'create-actor');
+        $creativePic = $this->account(Role::EMPLOYEE, $crt, 'create-crt-pic');
+        $marketingPic = $this->account(Role::EMPLOYEE, $mkt, 'create-mkt-pic');
+
+        $content = app(WorksheetContentService::class)->create([
+            'title' => 'Konten Baru Dengan Deadline',
+            'platform_id' => $platform->id,
+            'type' => 'Video',
+            'pic_division_id' => $crt->id,
+            'pic_account_id' => $creativePic->id,
+            'marketing_user_id' => $marketingPic->id,
+            'upload_date' => '2026-12-28',
+        ], $actor);
+
+        $this->assertSame('2026-12-28', $content->upload_date?->toDateString());
+        $this->assertSame(1, $creativePic->notifications()->where('type', 'content.assigned')->count());
+        $this->assertSame(1, $marketingPic->notifications()->where('type', 'content.assigned')->count());
+        $this->assertSame(0, $creativePic->notifications()->where('type', 'content.deadline_changed')->count());
+        $this->assertSame(0, $marketingPic->notifications()->where('type', 'content.deadline_changed')->count());
+        $this->assertSame(0, $actor->notifications()->count());
     }
 
     private function account(string $role, Division $division, string $name): Account

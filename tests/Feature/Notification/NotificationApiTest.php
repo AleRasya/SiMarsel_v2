@@ -115,6 +115,43 @@ class NotificationApiTest extends TestCase
         $this->assertDatabaseMissing('accounts', ['id' => $account->id]);
     }
 
+    public function test_write_endpoints_require_csrf_token_for_web_session(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+        $account = $this->account((int) Role::where('code_role', Role::EMPLOYEE)->value('id'), 'csrf');
+        $notification = $account->notifications()->create([
+            'id' => (string) Str::uuid(),
+            'type' => 'task.assigned',
+            'data' => ['title' => 'CSRF check'],
+        ]);
+
+        $originalEnv = $this->app['env'];
+        $this->app['env'] = 'local';
+
+        try {
+            $this->actingAs($account)
+                ->withSession(['_token' => 'expected-csrf-token'])
+                ->patchJson('/api/notifications/'.$notification->id.'/read')
+                ->assertStatus(419);
+
+            $this->actingAs($account)
+                ->withSession(['_token' => 'expected-csrf-token'])
+                ->postJson('/api/notifications/read-all')
+                ->assertStatus(419);
+
+            $this->assertNull($notification->fresh()->read_at);
+
+            $this->actingAs($account)
+                ->withSession(['_token' => 'expected-csrf-token'])
+                ->withHeader('X-CSRF-TOKEN', 'expected-csrf-token')
+                ->patchJson('/api/notifications/'.$notification->id.'/read')
+                ->assertOk()
+                ->assertJsonPath('data.unread_count', 0);
+        } finally {
+            $this->app['env'] = $originalEnv;
+        }
+    }
+
     private function account(int $roleId, string $name): Account
     {
         return Account::create(['role_id' => $roleId, 'fullname' => $name, 'username' => $name.'.api', 'password' => 'Secret123!']);
