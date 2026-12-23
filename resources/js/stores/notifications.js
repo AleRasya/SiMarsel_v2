@@ -35,6 +35,12 @@ const REMINDER_TYPES = new Set([
     'content.deadline_reminder',
 ]);
 
+const QUOTE_TYPES = new Set([
+    'task.revision_requested',
+    'content.revision_requested',
+    'task.commented',
+]);
+
 const VISUAL_MAP = {
     'task.assigned': { icon: 'user-plus', tone: 'primary', ctaLabel: 'Lihat tugas', italicBody: false },
     'task.unassigned': { icon: 'user-minus', tone: 'muted', ctaLabel: 'Buka', italicBody: false },
@@ -260,18 +266,35 @@ export function formatMetaLine(notification) {
 
 export function notificationVisual(notification) {
     const type = String(notification?.type ?? '');
-    return VISUAL_MAP[type] ?? FALLBACK_VISUAL;
+    return Object.hasOwn(VISUAL_MAP, type) ? VISUAL_MAP[type] : FALLBACK_VISUAL;
+}
+
+function formatTitleText(notification, fallback = '') {
+    const title = String(notification?.data?.title ?? '').trim();
+    const label = String(notification?.data?.subject?.label ?? '').trim();
+    if (!title && !label) return fallback;
+    if (!title) return label;
+    if (!label || title.toLowerCase().includes(label.toLowerCase())) return title;
+    return title.endsWith(':') ? `${title} ${label}` : `${title}: ${label}`;
 }
 
 function formatBodyText(notification) {
-    const body = notification?.data?.body;
-    if (typeof body === 'string' && body.trim() !== '') {
-        return body;
+    const type = String(notification?.type ?? '');
+    const actor = String(notification?.data?.actor?.name ?? '').trim();
+    const rawBody = String(notification?.data?.body ?? '').trim()
+        || (type === 'task.unassigned' ? 'Kamu tidak lagi menjadi PIC tugas ini' : '');
+
+    if (!rawBody) {
+        return actor ? `Oleh ${actor}` : '';
     }
-    if (notification?.type === 'task.unassigned') {
-        return 'Kamu tidak lagi menjadi PIC tugas ini';
+    if (actor && rawBody.toLowerCase().includes(actor.toLowerCase())) {
+        return rawBody;
     }
-    return '';
+    if (QUOTE_TYPES.has(type)) {
+        const quoted = /^".*"$/.test(rawBody) ? rawBody : `"${rawBody}"`;
+        return actor ? `${actor}: ${quoted}` : quoted;
+    }
+    return actor ? `Oleh ${actor} · ${rawBody}` : rawBody;
 }
 
 export function extractNewItems(items, previousLatestId) {
@@ -287,7 +310,8 @@ export function extractNewItems(items, previousLatestId) {
 }
 
 export function buildPopupPayload(newItems, origin = globalThis.location?.origin ?? 'http://localhost') {
-    const actionItems = (Array.isArray(newItems) ? newItems : []).filter((item) => item?.data?.severity === 'action');
+    const actionItems = (Array.isArray(newItems) ? newItems : [])
+        .filter((item) => !item?.read_at && item?.data?.severity === 'action');
     if (actionItems.length === 0) return null;
 
     if (actionItems.length === 1) {
@@ -301,7 +325,7 @@ export function buildPopupPayload(newItems, origin = globalThis.location?.origin
             tone: visual.tone,
             meta: formatMetaLine(item),
             metaEmphasized: false,
-            title: String(item?.data?.title ?? 'Notifikasi baru'),
+            title: formatTitleText(item, 'Notifikasi baru'),
             text: formatBodyText(item),
             ctaLabel: actionUrl ? visual.ctaLabel : 'Buka notifikasi',
             actionUrl,
@@ -313,7 +337,7 @@ export function buildPopupPayload(newItems, origin = globalThis.location?.origin
     const summaryLabels = [...new Set(
         actionItems
             .slice(1, 3)
-            .map((entry) => SHORT_ACTION_LABELS[entry?.type])
+            .map((entry) => (Object.hasOwn(SHORT_ACTION_LABELS, entry?.type) ? SHORT_ACTION_LABELS[entry.type] : null))
             .filter(Boolean),
     )];
 
@@ -325,7 +349,7 @@ export function buildPopupPayload(newItems, origin = globalThis.location?.origin
         tone: 'primary',
         meta: `${actionItems.length} notifikasi baru`,
         metaEmphasized: true,
-        title: String(latest?.data?.title ?? 'Notifikasi baru'),
+        title: formatTitleText(latest, 'Notifikasi baru'),
         text: summaryLabels.length > 0
             ? `dan ${restCount} lainnya: ${summaryLabels.join(', ')}.`
             : `dan ${restCount} notifikasi lainnya.`,
@@ -402,12 +426,12 @@ export function createNotificationsStore(deps = {}) {
                     read_at: item.read_at,
                     raw: item,
                     _meta: formatMetaLine(item),
-                    _title: String(item?.data?.title ?? ''),
+                    _title: formatTitleText(item),
                     _body: formatBodyText(item),
                     _timeLabel: formatNotificationTime(item?.created_at, currentNow),
                     _icon: visual.icon,
                     _tone: visual.tone,
-                    _italicBody: visual.italicBody,
+                    _italicBody: visual.italicBody && Boolean(String(item?.data?.body ?? '').trim()),
                     _safeUrl: url,
                     _clickable: !item.read_at || Boolean(url),
                 };
@@ -688,7 +712,7 @@ export function createNotificationsStore(deps = {}) {
 
         async showNewActionPopup(previousLatestId) {
             try {
-                const res = await httpFn('/api/notifications?filter=unread&per_page=10');
+                const res = await httpFn('/api/notifications?filter=all&per_page=10');
                 if (this.stopped || !this.isLeader || doc?.visibilityState !== 'visible') return;
 
                 const freshItems = extractNewItems(res?.data, previousLatestId);
@@ -719,6 +743,12 @@ export function createNotificationsStore(deps = {}) {
             } catch (error) {
                 if ([401, 403, 419].includes(error?.status)) {
                     this.handleAuthFailure(error.status);
+                    return;
+                }
+                if (error?.status === 429) {
+                    const delayMs = parseRetryAfterMs(error?.retryAfter ?? error?.data?.retry_after, now());
+                    this.backoffUntil = now() + delayMs;
+                    this.scheduleNextPoll(delayMs);
                 }
             }
         },
@@ -892,6 +922,12 @@ export function createNotificationsStore(deps = {}) {
             } catch (error) {
                 if ([401, 403, 419].includes(error?.status)) {
                     this.handleAuthFailure(error.status);
+                    return;
+                }
+                if (error?.status === 429) {
+                    const delayMs = parseRetryAfterMs(error?.retryAfter ?? error?.data?.retry_after, now());
+                    this.backoffUntil = now() + delayMs;
+                    this.scheduleNextPoll(delayMs);
                 }
             } finally {
                 this.markAllLoading = false;

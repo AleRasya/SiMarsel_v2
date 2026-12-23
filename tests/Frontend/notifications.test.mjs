@@ -688,19 +688,29 @@ test('xss_payload_rendered_as_text_in_drawer_and_popup blocks HTML injection', a
     await toastMod.link(() => cssStub);
     await toastMod.evaluate();
 
-    const payload = '<img src=x onerror=alert(1)>';
-    const { buildPopupPayload } = await loadNotificationsModule();
-    const popupData = buildPopupPayload([
-        notifItem('xss-1', {
-            data: {
-                title: payload,
-                body: payload,
-                severity: 'action',
-                actor: { id: 9, name: payload },
-                subject: { category_name: payload, platform_name: payload },
+    const titlePayload = '<img src=x onerror=alert("title")>';
+    const labelPayload = '<script>alert("label")</script>';
+    const actorPayload = '<svg onload=alert("actor")>';
+    const bodyPayload = '<a href=javascript:alert("body")>klik</a>';
+    const categoryPayload = '<b onmouseover=alert("cat")>SEO</b>';
+    const platformPayload = '<i onclick=alert("plat")>JadiASN</i>';
+    const { buildPopupPayload, createNotificationsStore } = await loadNotificationsModule();
+    const xssItem = notifItem('xss-1', {
+        data: {
+            title: titlePayload,
+            body: bodyPayload,
+            severity: 'action',
+            actor: { id: 9, name: actorPayload },
+            subject: {
+                type: 'task',
+                id: 99,
+                label: labelPayload,
+                category_name: categoryPayload,
+                platform_name: platformPayload,
             },
-        }),
-    ], 'http://localhost');
+        },
+    });
+    const popupData = buildPopupPayload([xssItem], 'http://localhost');
 
     const toastEl = toastMod.namespace.showToast({
         variant: 'notification',
@@ -709,15 +719,29 @@ test('xss_payload_rendered_as_text_in_drawer_and_popup blocks HTML injection', a
         meta: popupData.meta,
         title: popupData.title,
         text: popupData.text,
-        action: { label: payload, onClick() {} },
+        action: { label: titlePayload, onClick() {} },
     });
 
-    assert.equal(createdNodes.some((n) => n.tagName === 'IMG'), false);
+    assert.equal(createdNodes.some((n) => ['IMG', 'SCRIPT', 'SVG', 'A', 'B', 'I'].includes(n.tagName)), false);
     const bodyEl = toastEl.children[1];
-    assert.equal(bodyEl.children[0].textContent, `Tasklist · ${payload} · ${payload}`);
-    assert.equal(bodyEl.children[1].textContent, payload);
-    assert.equal(bodyEl.children[2].textContent, payload);
-    assert.equal(bodyEl.children[3].textContent, payload);
+    assert.equal(bodyEl.children[0].textContent, `Tasklist · ${categoryPayload} · ${platformPayload}`);
+    assert.equal(bodyEl.children[1].textContent, `${titlePayload}: ${labelPayload}`);
+    assert.equal(bodyEl.children[2].textContent, `Oleh ${actorPayload} · ${bodyPayload}`);
+    assert.equal(bodyEl.children[3].textContent, titlePayload);
+
+    const store = createNotificationsStore({
+        doc: createFakeDoc('{"unread_count":1,"latest_id":"xss-1"}'),
+        win: createFakeWindow(),
+        BroadcastChannelCtor: null,
+        http: async () => ({ data: [xssItem], meta: { next_cursor: null } }),
+    });
+    store.init();
+    await store.openDrawer();
+    const decorated = store.groups[0].items[0];
+    assert.equal(decorated._meta, `Tasklist · ${categoryPayload} · ${platformPayload}`);
+    assert.equal(decorated._title, `${titlePayload}: ${labelPayload}`);
+    assert.equal(decorated._body, `Oleh ${actorPayload} · ${bodyPayload}`);
+    store.destroy();
 });
 
 test('contrast_aa_tokens meets WCAG AA (>=4.5:1) for light and dark notification tokens', async () => {
@@ -752,4 +776,217 @@ test('contrast_aa_tokens meets WCAG AA (>=4.5:1) for light and dark notification
     assert.ok(ratio('#ffffff', '#dc2626') >= 4.5, 'white on #dc2626 badge >= 4.5');
     assert.match(blade, /data-notification-badge="tab"[^>]*bg-\[#dc2626\][^>]*text-white/s);
     assert.match(sidebar, /bg-\[#dc2626\][^"]*text-white/);
+});
+
+test('popup_fetches_all_and_ignores_old_unread_when_previous_latest_read', async (t) => {
+    const { createNotificationsStore } = await loadNotificationsModule();
+    const timers = createFakeTimers();
+    let currentNow = 20_000;
+    const toasts = [];
+    const listUrls = [];
+    let throw429OnList = false;
+
+    const items = [
+        notifItem('n3', {
+            type: 'task.assigned',
+            read_at: null,
+            data: {
+                severity: 'action',
+                title: 'Tugas baru ditugaskan',
+                body: null,
+                action_url: '/tasks?task=77',
+                actor: { id: 3, name: 'Sari Dewi' },
+                subject: {
+                    type: 'task',
+                    id: 77,
+                    label: 'Panduan CPNS',
+                    category_name: 'SEO - Artikel',
+                    platform_name: 'JadiASN',
+                },
+            },
+        }),
+        notifItem('n2', {
+            read_at: '2026-12-23T08:01:00+07:00',
+            data: { severity: 'action', title: 'Sudah dibaca' },
+        }),
+        notifItem('n1', {
+            read_at: null,
+            data: {
+                severity: 'action',
+                title: 'Tugas lama',
+                subject: { type: 'task', id: 10, label: 'Artikel Lama' },
+            },
+        }),
+    ];
+
+    let pollStep = 0;
+    const store = createNotificationsStore({
+        doc: createFakeDoc('{"unread_count":1,"latest_id":"n2"}'),
+        win: createFakeWindow(),
+        BroadcastChannelCtor: null,
+        now: () => currentNow,
+        setTimeoutFn: timers.setTimeoutFn,
+        clearTimeoutFn: timers.clearTimeoutFn,
+        showToast: (opts) => toasts.push(opts),
+        http: async (url) => {
+            if (url === '/api/notifications/unread-count') {
+                pollStep += 1;
+                if (pollStep === 1) return { data: { unread_count: 2, latest_id: 'n3' } };
+                if (pollStep === 2) return { data: { unread_count: 2, latest_id: 'n4' } };
+                return { data: { unread_count: 3, latest_id: 'n5' } };
+            }
+            if (url.startsWith('/api/notifications?')) {
+                listUrls.push(url);
+                if (throw429OnList) {
+                    throw { status: 429, data: {}, retryAfter: '90' };
+                }
+                const params = new URLSearchParams(url.split('?')[1]);
+                const filter = params.get('filter');
+                const perPage = Number(params.get('per_page') || 20);
+                const filtered = filter === 'unread' ? items.filter((item) => !item.read_at) : items;
+                return { data: filtered.slice(0, perPage) };
+            }
+            return { data: {} };
+        },
+    });
+
+    t.after(() => store.destroy());
+    store.init();
+
+    // Scenario A: previousLatestId (n2) is read, n1 is old unread action, n3 is the single new unread action
+    await store.poll();
+    assert.equal(listUrls[0], '/api/notifications?filter=all&per_page=10');
+    assert.equal(toasts.length, 1);
+    assert.equal(toasts[0].meta, 'Tasklist · SEO - Artikel · JadiASN');
+    assert.equal(toasts[0].title, 'Tugas baru ditugaskan: Panduan CPNS');
+    assert.equal(toasts[0].text, 'Oleh Sari Dewi');
+
+    // Scenario B: new latest_id (n4) is already read -> 0 new popups even with old unread action n1
+    items.unshift(notifItem('n4', {
+        read_at: '2026-12-23T08:05:00+07:00',
+        data: { severity: 'action', title: 'Sudah dibaca tab lain' },
+    }));
+    await store.poll();
+    assert.equal(toasts.length, 1);
+
+    // Scenario C: 429 Retry-After on showNewActionPopup sets backoffUntil and schedules next poll
+    throw429OnList = true;
+    await store.poll();
+    assert.equal(store.backoffUntil, currentNow + 90_000);
+    const scheduled = [...timers.timers.values()];
+    assert.equal(scheduled.at(-1)?.delay, 90_000);
+});
+
+test('drawer_and_popup_render_subject_label_and_actor_name', async (t) => {
+    const { buildPopupPayload, createNotificationsStore } = await loadNotificationsModule();
+
+    const qcItem = notifItem('c-qc', {
+        type: 'content.qc_requested',
+        data: {
+            module: 'creative_desk',
+            severity: 'action',
+            title: 'Konten masuk QC',
+            body: null,
+            action_url: '/creative-desk/create-konten?content=5',
+            actor: { id: 4, name: 'Andi' },
+            subject: { type: 'content', id: 5, label: 'Video Tips TKD', platform_name: 'JadiBUMN' },
+        },
+    });
+    const revItem = notifItem('t-rev', {
+        type: 'task.revision_requested',
+        data: {
+            module: 'task',
+            severity: 'action',
+            title: 'Tugas perlu direvisi',
+            body: 'Perbarui rujukan bagian 2.',
+            action_url: '/tasks?task=8',
+            actor: { id: 3, name: 'Sari Dewi' },
+            subject: { type: 'task', id: 8, label: 'Tips AKHLAK', category_name: 'SEO - Artikel', platform_name: 'JadiBUMN' },
+        },
+    });
+    const deadlineItem = notifItem('c-dl', {
+        type: 'content.deadline_changed',
+        data: {
+            module: 'creative_desk',
+            severity: 'action',
+            title: 'Deadline konten berubah',
+            body: '2026-12-27: talent berhalangan',
+            action_url: '/creative-desk/create-konten?content=9',
+            actor: { id: 4, name: 'Andi' },
+            subject: { type: 'content', id: 9, label: 'Video Tips TKD', platform_name: 'JadiBUMN' },
+        },
+    });
+    const markazItem = notifItem('m-fail', {
+        type: 'markaz.sync_failed',
+        data: {
+            module: 'system',
+            severity: 'action',
+            title: 'Sinkronisasi Markaz gagal',
+            body: 'Unit JadiASN',
+            action_url: '/markaz',
+            actor: null,
+            subject: { type: 'markaz' },
+        },
+    });
+    const noDupTitleItem = notifItem('t-nodup', {
+        type: 'task.assigned',
+        data: {
+            module: 'task',
+            severity: 'action',
+            title: 'Tugas baru: Riset Keyword',
+            body: null,
+            actor: { id: 3, name: 'Sari Dewi' },
+            subject: { type: 'task', id: 12, label: 'Riset Keyword', category_name: 'SEO', platform_name: 'JadiASN' },
+        },
+    });
+
+    const store = createNotificationsStore({
+        doc: createFakeDoc('{"unread_count":5,"latest_id":"c-qc"}'),
+        win: createFakeWindow(),
+        BroadcastChannelCtor: null,
+        http: async () => ({
+            data: [qcItem, revItem, deadlineItem, markazItem, noDupTitleItem],
+            meta: { next_cursor: null },
+        }),
+    });
+    t.after(() => store.destroy());
+    store.init();
+    await store.openDrawer();
+
+    const rows = store.groups.flatMap((g) => g.items);
+
+    assert.equal(rows[0]._meta, 'CreativeDesk · JadiBUMN');
+    assert.equal(rows[0]._title, 'Konten masuk QC: Video Tips TKD');
+    assert.equal(rows[0]._body, 'Oleh Andi');
+    assert.equal(rows[0]._italicBody, false);
+
+    assert.equal(rows[1]._title, 'Tugas perlu direvisi: Tips AKHLAK');
+    assert.equal(rows[1]._body, 'Sari Dewi: "Perbarui rujukan bagian 2."');
+    assert.equal(rows[1]._italicBody, true);
+
+    assert.equal(rows[2]._title, 'Deadline konten berubah: Video Tips TKD');
+    assert.equal(rows[2]._body, 'Oleh Andi · 2026-12-27: talent berhalangan');
+
+    assert.equal(rows[3]._meta, 'Sistem · Markaz');
+    assert.equal(rows[3]._title, 'Sinkronisasi Markaz gagal');
+    assert.equal(rows[3]._body, 'Unit JadiASN');
+
+    assert.equal(rows[4]._title, 'Tugas baru: Riset Keyword');
+
+    const qcPopup = buildPopupPayload([qcItem], 'http://localhost');
+    assert.equal(qcPopup.meta, 'CreativeDesk · JadiBUMN');
+    assert.equal(qcPopup.title, 'Konten masuk QC: Video Tips TKD');
+    assert.equal(qcPopup.text, 'Oleh Andi');
+
+    const revPopup = buildPopupPayload([revItem], 'http://localhost');
+    assert.equal(revPopup.title, 'Tugas perlu direvisi: Tips AKHLAK');
+    assert.equal(revPopup.text, 'Sari Dewi: "Perbarui rujukan bagian 2."');
+
+    const dlPopup = buildPopupPayload([deadlineItem], 'http://localhost');
+    assert.equal(dlPopup.title, 'Deadline konten berubah: Video Tips TKD');
+    assert.equal(dlPopup.text, 'Oleh Andi · 2026-12-27: talent berhalangan');
+
+    const groupedPopup = buildPopupPayload([qcItem, revItem], 'http://localhost');
+    assert.equal(groupedPopup.mode, 'grouped');
+    assert.equal(groupedPopup.title, 'Konten masuk QC: Video Tips TKD');
 });

@@ -114,7 +114,9 @@ export function showToast({
     iconEl.className = isNotification
         ? `toast-icon toast-tone-${VALID_TONES.has(tone) ? tone : 'primary'}`
         : 'toast-icon';
-    iconEl.innerHTML = isNotification ? (ICONS[icon] ?? ICONS.bell) : (ICONS[type] ?? ICONS.success);
+    iconEl.innerHTML = isNotification
+        ? (Object.hasOwn(ICONS, icon) ? ICONS[icon] : ICONS.bell)
+        : (Object.hasOwn(ICONS, type) ? ICONS[type] : ICONS.success);
 
     const body = document.createElement('div');
 
