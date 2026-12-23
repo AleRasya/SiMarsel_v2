@@ -28,7 +28,7 @@
     role="dialog"
     aria-modal="true"
     aria-labelledby="notification-drawer-title"
-    @keydown.escape.stop="$store.notifications.close()"
+    @keydown.escape.stop="$store.notifications.open = false"
     class="fixed inset-0 z-50"
 >
     <div
@@ -36,7 +36,7 @@
         x-transition.opacity.duration.150ms
         class="fixed inset-0 bg-black/45 motion-reduce:transition-none"
         aria-hidden="true"
-        @click="$store.notifications.close()"
+        @click="$store.notifications.open = false"
     ></div>
 
     <aside
@@ -72,7 +72,7 @@
                     type="button"
                     data-dialog-initial
                     aria-label="Tutup Notifikasi"
-                    @click="$store.notifications.close()"
+                    @click="$store.notifications.open = false"
                     class="-mr-2 inline-grid size-11 cursor-pointer place-items-center rounded-lg text-muted transition-colors hover:bg-sidebar-soft hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sidebar-accent"
                 >
                     <x-icon name="close" class="size-5" />
@@ -163,7 +163,7 @@
                 <p class="mb-4 text-[13px] leading-relaxed text-muted">Periksa koneksi lalu coba lagi.</p>
                 <button
                     type="button"
-                    @click="$store.notifications.retry()"
+                    @click="$store.notifications.loadList()"
                     class="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg bg-sidebar-accent px-4 py-2 text-[13px] font-semibold text-sidebar-accent-text transition-opacity hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sidebar-accent lg:min-h-9"
                 >
                     <x-icon name="refresh" class="size-4" />
@@ -205,99 +205,62 @@
 
                         <template x-for="item in group.items" :key="item.id">
                             <div>
-                                <template x-if="item._clickable">
-                                    <button
-                                        type="button"
-                                        @click="$store.notifications.openNotification(item.raw)"
-                                        class="flex w-full cursor-pointer items-start gap-3 border-b border-sidebar-line px-4 py-3.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-sidebar-accent lg:px-5"
-                                        :class="item.read_at ? 'notif-row-read' : 'notif-row-unread'"
-                                    >
-                                        <span
-                                            class="mt-0.5 flex w-5 shrink-0 justify-center"
-                                            :class="{
-                                                'text-sidebar-accent': item._tone === 'primary',
-                                                'text-red-700': item._tone === 'danger',
-                                                'text-amber-700': item._tone === 'warning',
-                                                'text-sky-700': item._tone === 'info',
-                                                'text-emerald-700': item._tone === 'success',
-                                                'text-muted': item._tone === 'muted',
-                                            }"
+                                @foreach ([true, false] as $clickable)
+                                    <template x-if="{{ $clickable ? 'item._clickable' : '!item._clickable' }}">
+                                        <{{ $clickable ? 'button type="button" @click="$store.notifications.openNotification(item.raw)"' : 'div' }}
+                                            class="{{ $clickable
+                                                ? 'flex w-full cursor-pointer items-start gap-3 border-b border-sidebar-line px-4 py-3.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-sidebar-accent lg:px-5'
+                                                : 'notif-row-read flex w-full items-start gap-3 border-b border-sidebar-line px-4 py-3.5 text-left lg:px-5' }}"
+                                            @if ($clickable) :class="item.read_at ? 'notif-row-read' : 'notif-row-unread'" @endif
                                         >
-                                            @foreach ($drawerIcons as $iconName)
-                                                <template x-if="item._icon === '{{ $iconName }}'">
-                                                    <x-icon :name="$iconName" class="size-[18px]" />
-                                                </template>
-                                            @endforeach
-                                        </span>
-
-                                        <span class="min-w-0 flex-1">
                                             <span
-                                                x-show="item._meta"
-                                                class="mb-1 block text-[10px] font-semibold text-muted"
-                                                x-text="item._meta"
-                                            ></span>
-                                            <span
-                                                class="block text-[13px] leading-snug text-ink"
-                                                :class="item.read_at ? 'font-normal' : 'font-semibold'"
-                                                x-text="item._title"
-                                            ></span>
-                                            <span
-                                                x-show="item._body"
-                                                class="mt-0.5 line-clamp-2 block text-xs leading-relaxed text-muted"
-                                                :class="item._italicBody && 'italic'"
-                                                x-text="item._body"
-                                            ></span>
-                                            <span class="mt-1 block text-[11px] text-muted" x-text="item._timeLabel"></span>
-                                        </span>
+                                                class="mt-0.5 flex w-5 shrink-0 justify-center"
+                                                :class="{
+                                                    'text-sidebar-accent': item._tone === 'primary',
+                                                    'text-red-700': item._tone === 'danger',
+                                                    'text-amber-700': item._tone === 'warning',
+                                                    'text-sky-700': item._tone === 'info',
+                                                    'text-emerald-700': item._tone === 'success',
+                                                    'text-muted': item._tone === 'muted',
+                                                }"
+                                            >
+                                                @foreach ($drawerIcons as $iconName)
+                                                    <template x-if="item._icon === '{{ $iconName }}'">
+                                                        <x-icon :name="$iconName" class="size-[18px]" />
+                                                    </template>
+                                                @endforeach
+                                            </span>
 
-                                        <span
-                                            x-show="!item.read_at"
-                                            class="mt-2 size-2 shrink-0 rounded-full bg-sidebar-accent"
-                                            aria-label="Belum dibaca"
-                                        ></span>
-                                    </button>
-                                </template>
+                                            <span class="min-w-0 flex-1">
+                                                <span
+                                                    x-show="item._meta"
+                                                    class="mb-1 block text-[10px] font-semibold text-muted"
+                                                    x-text="item._meta"
+                                                ></span>
+                                                <span
+                                                    class="block text-[13px] leading-snug text-ink"
+                                                    :class="item.read_at ? 'font-normal' : 'font-semibold'"
+                                                    x-text="item._title"
+                                                ></span>
+                                                <span
+                                                    x-show="item._body"
+                                                    class="mt-0.5 line-clamp-2 block text-xs leading-relaxed text-muted"
+                                                    :class="item._italicBody && 'italic'"
+                                                    x-text="item._body"
+                                                ></span>
+                                                <span class="mt-1 block text-[11px] text-muted" x-text="item._timeLabel"></span>
+                                            </span>
 
-                                <template x-if="!item._clickable">
-                                    <div class="notif-row-read flex w-full items-start gap-3 border-b border-sidebar-line px-4 py-3.5 text-left lg:px-5">
-                                        <span
-                                            class="mt-0.5 flex w-5 shrink-0 justify-center"
-                                            :class="{
-                                                'text-sidebar-accent': item._tone === 'primary',
-                                                'text-red-700': item._tone === 'danger',
-                                                'text-amber-700': item._tone === 'warning',
-                                                'text-sky-700': item._tone === 'info',
-                                                'text-emerald-700': item._tone === 'success',
-                                                'text-muted': item._tone === 'muted',
-                                            }"
-                                        >
-                                            @foreach ($drawerIcons as $iconName)
-                                                <template x-if="item._icon === '{{ $iconName }}'">
-                                                    <x-icon :name="$iconName" class="size-[18px]" />
-                                                </template>
-                                            @endforeach
-                                        </span>
-
-                                        <div class="min-w-0 flex-1">
-                                            <p
-                                                x-show="item._meta"
-                                                class="mb-1 text-[10px] font-semibold text-muted"
-                                                x-text="item._meta"
-                                            ></p>
-                                            <p
-                                                class="text-[13px] leading-snug font-normal text-ink"
-                                                x-text="item._title"
-                                            ></p>
-                                            <p
-                                                x-show="item._body"
-                                                class="mt-0.5 line-clamp-2 text-xs leading-relaxed text-muted"
-                                                :class="item._italicBody && 'italic'"
-                                                x-text="item._body"
-                                            ></p>
-                                            <p class="mt-1 text-[11px] text-muted" x-text="item._timeLabel"></p>
-                                        </div>
-                                    </div>
-                                </template>
+                                            @if ($clickable)
+                                                <span
+                                                    x-show="!item.read_at"
+                                                    class="mt-2 size-2 shrink-0 rounded-full bg-sidebar-accent"
+                                                    aria-label="Belum dibaca"
+                                                ></span>
+                                            @endif
+                                        </{{ $clickable ? 'button' : 'div' }}>
+                                    </template>
+                                @endforeach
                             </div>
                         </template>
                     </div>
@@ -307,7 +270,7 @@
                     <button
                         type="button"
                         :disabled="$store.notifications.loadingMore"
-                        @click="$store.notifications.loadMore()"
+                        @click="$store.notifications.loadList({ append: true })"
                         class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-lg border border-sidebar-line px-4 py-1.5 text-xs font-semibold text-ink transition-colors hover:bg-sidebar-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sidebar-accent disabled:cursor-not-allowed disabled:opacity-60 lg:min-h-8"
                         x-text="$store.notifications.loadingMore ? 'Memuat...' : 'Muat lebih banyak'"
                     ></button>

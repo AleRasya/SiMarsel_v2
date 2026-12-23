@@ -45,7 +45,7 @@
                             aria-label="Notifikasi"
                             aria-controls="notification-drawer"
                             :aria-expanded="$store.notifications.open ? 'true' : 'false'"
-                            @click="$store.notifications.toggle()"
+                            @click="$store.notifications.open ? ($store.notifications.open = false) : $store.notifications.openDrawer()"
                             class="relative inline-grid size-11 cursor-pointer place-items-center rounded-lg text-sidebar-text transition-colors hover:bg-sidebar-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sidebar-accent"
                         >
                             <x-icon name="bell" class="size-5" />

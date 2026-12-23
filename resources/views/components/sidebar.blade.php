@@ -43,7 +43,7 @@
                     data-notification-trigger="sidebar"
                     aria-controls="notification-drawer"
                     :aria-expanded="$store.notifications.open ? 'true' : 'false'"
-                    @click="$store.notifications.toggle()"
+                    @click="$store.notifications.open ? ($store.notifications.open = false) : $store.notifications.openDrawer()"
                     class="{{ $base }} cursor-pointer justify-between"
                     :class="$store.notifications.open ? '{{ $active }}' : '{{ $idle }}'"
                 >

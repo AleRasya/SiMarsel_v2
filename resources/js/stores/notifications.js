@@ -41,58 +41,32 @@ const QUOTE_TYPES = new Set([
     'task.commented',
 ]);
 
-const VISUAL_MAP = {
-    'task.assigned': { icon: 'user-plus', tone: 'primary', ctaLabel: 'Lihat tugas', italicBody: false },
-    'task.unassigned': { icon: 'user-minus', tone: 'muted', ctaLabel: 'Buka', italicBody: false },
-    'task.ready_review': { icon: 'clipboard', tone: 'primary', ctaLabel: 'Lihat tugas', italicBody: false },
-    'task.revision_requested': { icon: 'pencil', tone: 'danger', ctaLabel: 'Lihat revisi', italicBody: true },
-    'task.approved': { icon: 'check', tone: 'success', ctaLabel: 'Lihat tugas', italicBody: false },
-    'task.commented': { icon: 'message', tone: 'muted', ctaLabel: 'Lihat komentar', italicBody: true },
-    'task.deadline_reminder': { icon: 'clock', tone: 'warning', ctaLabel: 'Lihat tugas', italicBody: false },
-    'task.overdue': { icon: 'clock', tone: 'warning', ctaLabel: 'Lihat tugas', italicBody: false },
-    'content.assigned': { icon: 'user-plus', tone: 'primary', ctaLabel: 'Lihat konten', italicBody: false },
-    'content.qc_requested': { icon: 'video', tone: 'info', ctaLabel: 'Lihat konten', italicBody: false },
-    'content.revision_requested': { icon: 'pencil', tone: 'danger', ctaLabel: 'Lihat revisi', italicBody: true },
-    'content.ready_to_post': { icon: 'check', tone: 'success', ctaLabel: 'Lihat konten', italicBody: false },
-    'content.deadline_changed': { icon: 'clock', tone: 'warning', ctaLabel: 'Lihat konten', italicBody: false },
-    'content.deadline_reminder': { icon: 'clock', tone: 'warning', ctaLabel: 'Lihat konten', italicBody: false },
-    'markaz.sync_failed': { icon: 'alert', tone: 'danger', ctaLabel: 'Buka Markaz', italicBody: false },
-    'markaz.token_expiring': { icon: 'alert', tone: 'warning', ctaLabel: 'Buka Markaz', italicBody: false },
-};
+const VISUAL_MAP = new Map([
+    ['task.assigned', ['user-plus', 'primary']],
+    ['task.unassigned', ['user-minus', 'muted']],
+    ['task.ready_review', ['clipboard', 'primary']],
+    ['task.revision_requested', ['pencil', 'danger']],
+    ['task.approved', ['check', 'success']],
+    ['task.commented', ['message', 'muted']],
+    ['task.deadline_reminder', ['clock', 'warning']],
+    ['task.overdue', ['clock', 'warning']],
+    ['content.assigned', ['user-plus', 'primary']],
+    ['content.qc_requested', ['video', 'info']],
+    ['content.revision_requested', ['pencil', 'danger']],
+    ['content.ready_to_post', ['check', 'success']],
+    ['content.deadline_changed', ['clock', 'warning']],
+    ['content.deadline_reminder', ['clock', 'warning']],
+    ['markaz.sync_failed', ['alert', 'danger']],
+    ['markaz.token_expiring', ['alert', 'warning']],
+]);
 
-const FALLBACK_VISUAL = { icon: 'bell', tone: 'primary', ctaLabel: 'Buka', italicBody: false };
-
-const SHORT_ACTION_LABELS = {
-    'task.assigned': 'penugasan baru',
-    'task.ready_review': 'siap direview',
-    'task.revision_requested': 'revisi diminta',
-    'content.assigned': 'penugasan konten',
-    'content.qc_requested': 'konten masuk QC',
-    'content.revision_requested': 'revisi konten',
-    'content.deadline_changed': 'jadwal upload diubah',
-    'markaz.sync_failed': 'sinkronisasi Markaz gagal',
-    'markaz.token_expiring': 'token Markaz hampir habis',
-};
-
-function readJsonScript(doc, id) {
+function readJson(doc, id) {
     try {
         const raw = doc?.getElementById?.(id)?.textContent;
-        if (!raw) return null;
-        return JSON.parse(raw);
+        return raw ? JSON.parse(raw) : null;
     } catch {
         return null;
     }
-}
-
-export function readInitialState(doc = globalThis.document) {
-    const parsed = readJsonScript(doc, 'notification-state');
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
-    return parsed;
-}
-
-export function readAccountId(doc = globalThis.document) {
-    const parsed = readJsonScript(doc, 'session-user');
-    return parsed?.id ?? null;
 }
 
 export function formatBadgeCount(count) {
@@ -173,29 +147,32 @@ function previousWibDateKey(dateKey) {
     return `${prev.getUTCFullYear()}-${String(prev.getUTCMonth() + 1).padStart(2, '0')}-${String(prev.getUTCDate()).padStart(2, '0')}`;
 }
 
-export function wibDateKey(isoString) {
-    const date = isoString instanceof Date ? isoString : new Date(isoString);
-    if (Number.isNaN(date.getTime())) return '';
-    return wibParts(date).dateKey;
+function wibDayRef(now = new Date()) {
+    const refNow = now instanceof Date ? now : new Date(now);
+    const todayKey = wibParts(refNow).dateKey;
+    return { refNow, todayKey, yesterdayKey: previousWibDateKey(todayKey) };
 }
 
-export function groupNotificationsByWibDay(items, now = new Date()) {
+export function groupNotificationsByWibDay(items, now = new Date(), dayRef = wibDayRef(now)) {
     const list = Array.isArray(items) ? items : [];
-    const todayKey = wibParts(now instanceof Date ? now : new Date(now)).dateKey;
-    const yesterdayKey = previousWibDateKey(todayKey);
     const groups = [];
     const byKey = new Map();
 
     for (const item of list) {
-        const rawDate = item?.created_at ?? item?.raw?.created_at;
-        const date = rawDate ? new Date(rawDate) : null;
-        const valid = date && !Number.isNaN(date.getTime());
-        const key = valid ? wibParts(date).dateKey : 'unknown';
+        let date = item?._date;
+        let key = item?._dateKey;
+        if (date === undefined || key === undefined) {
+            const rawDate = item?.created_at ?? item?.raw?.created_at;
+            const parsed = rawDate ? new Date(rawDate) : null;
+            const valid = parsed && !Number.isNaN(parsed.getTime());
+            date = valid ? parsed : null;
+            key = valid ? wibParts(parsed).dateKey : 'unknown';
+        }
 
         let label = 'Lainnya';
-        if (key === todayKey) label = 'Hari ini';
-        else if (key === yesterdayKey) label = 'Kemarin';
-        else if (valid) label = WIB_DATE_LABEL_FORMATTER.format(date);
+        if (key === dayRef.todayKey) label = 'Hari ini';
+        else if (key === dayRef.yesterdayKey) label = 'Kemarin';
+        else if (date) label = WIB_DATE_LABEL_FORMATTER.format(date);
 
         let group = byKey.get(key);
         if (!group) {
@@ -209,25 +186,26 @@ export function groupNotificationsByWibDay(items, now = new Date()) {
     return groups;
 }
 
-export function formatNotificationTime(isoString, now = new Date()) {
-    if (!isoString) return '';
-    const date = new Date(isoString);
-    if (Number.isNaN(date.getTime())) return '';
+export function formatNotificationTime(isoString, now = new Date(), dayRef = null, parsedWib = null) {
+    let date = parsedWib?.date;
+    let itemWib = parsedWib?.parts;
+    if (!date || !itemWib) {
+        if (!isoString) return '';
+        date = new Date(isoString);
+        if (Number.isNaN(date.getTime())) return '';
+        itemWib = wibParts(date);
+    }
 
-    const refNow = now instanceof Date ? now : new Date(now);
-    const itemWib = wibParts(date);
-    const todayKey = wibParts(refNow).dateKey;
-    const yesterdayKey = previousWibDateKey(todayKey);
-
-    if (itemWib.dateKey === todayKey) {
-        const diffMs = refNow.getTime() - date.getTime();
+    const ref = dayRef ?? wibDayRef(now);
+    if (itemWib.dateKey === ref.todayKey) {
+        const diffMs = ref.refNow.getTime() - date.getTime();
         if (diffMs >= 0 && diffMs < 60_000) return 'Baru saja';
         if (diffMs >= 60_000 && diffMs < 3_600_000) return `${Math.floor(diffMs / 60_000)} mnt lalu`;
         if (diffMs >= 3_600_000 && diffMs < 6 * 3_600_000) return `${Math.floor(diffMs / 3_600_000)} jam lalu`;
         return itemWib.time;
     }
 
-    if (itemWib.dateKey === yesterdayKey) {
+    if (itemWib.dateKey === ref.yesterdayKey) {
         return `Kemarin ${itemWib.time}`;
     }
 
@@ -240,33 +218,34 @@ export function formatMetaLine(notification) {
     const moduleName = data.module ?? '';
     const subject = data.subject ?? {};
 
-    if (REMINDER_TYPES.has(type)) {
-        return 'Pengingat';
-    }
-
-    if (type === 'task.unassigned') {
-        return '';
-    }
-
+    if (REMINDER_TYPES.has(type)) return 'Pengingat';
+    if (type === 'task.unassigned') return '';
     if (moduleName === 'system' || type.startsWith('markaz.')) {
         return type.startsWith('markaz.') || subject.type === 'markaz' ? 'Sistem · Markaz' : 'Sistem';
     }
-
     if (moduleName === 'creative_desk' || type.startsWith('content.')) {
         return ['CreativeDesk', subject.platform_name].filter(Boolean).join(' · ');
     }
-
     if (moduleName === 'task' || type.startsWith('task.')) {
-        const scope = subject.category_name || subject.division_name;
-        return ['Tasklist', scope, subject.platform_name].filter(Boolean).join(' · ');
+        return ['Tasklist', subject.category_name || subject.division_name, subject.platform_name].filter(Boolean).join(' · ');
     }
-
     return 'Notifikasi';
+}
+
+function ctaLabelFor(type) {
+    if (type.endsWith('.revision_requested')) return 'Lihat revisi';
+    if (type === 'task.commented') return 'Lihat komentar';
+    if (type === 'task.unassigned') return 'Buka';
+    if (type.startsWith('task.')) return 'Lihat tugas';
+    if (type.startsWith('content.')) return 'Lihat konten';
+    if (type.startsWith('markaz.')) return 'Buka Markaz';
+    return 'Buka';
 }
 
 export function notificationVisual(notification) {
     const type = String(notification?.type ?? '');
-    return Object.hasOwn(VISUAL_MAP, type) ? VISUAL_MAP[type] : FALLBACK_VISUAL;
+    const [icon, tone] = VISUAL_MAP.get(type) ?? ['bell', 'primary'];
+    return { icon, tone, ctaLabel: ctaLabelFor(type), italicBody: QUOTE_TYPES.has(type) };
 }
 
 function formatTitleText(notification, fallback = '') {
@@ -334,13 +313,6 @@ export function buildPopupPayload(newItems, origin = globalThis.location?.origin
 
     const latest = actionItems[0];
     const restCount = actionItems.length - 1;
-    const summaryLabels = [...new Set(
-        actionItems
-            .slice(1, 3)
-            .map((entry) => (Object.hasOwn(SHORT_ACTION_LABELS, entry?.type) ? SHORT_ACTION_LABELS[entry.type] : null))
-            .filter(Boolean),
-    )];
-
     return {
         mode: 'grouped',
         count: actionItems.length,
@@ -350,19 +322,10 @@ export function buildPopupPayload(newItems, origin = globalThis.location?.origin
         meta: `${actionItems.length} notifikasi baru`,
         metaEmphasized: true,
         title: formatTitleText(latest, 'Notifikasi baru'),
-        text: summaryLabels.length > 0
-            ? `dan ${restCount} lainnya: ${summaryLabels.join(', ')}.`
-            : `dan ${restCount} notifikasi lainnya.`,
+        text: `dan ${restCount} notifikasi lainnya.`,
         ctaLabel: 'Buka notifikasi',
         actionUrl: null,
     };
-}
-
-function createTabId() {
-    if (typeof globalThis.crypto?.randomUUID === 'function') {
-        return globalThis.crypto.randomUUID();
-    }
-    return `tab-${Math.random().toString(36).slice(2)}-${Date.now()}`;
 }
 
 export function createNotificationsStore(deps = {}) {
@@ -379,7 +342,7 @@ export function createNotificationsStore(deps = {}) {
     const navigate = deps.navigate ?? ((url) => {
         if (win?.location) win.location.assign(url);
     });
-    const getOrigin = () => deps.origin ?? win?.location?.origin ?? globalThis.location?.origin ?? 'http://localhost';
+    const getOrigin = () => win?.location?.origin ?? globalThis.location?.origin ?? 'http://localhost';
 
     let pollTimerId = null;
     let channel = null;
@@ -399,16 +362,14 @@ export function createNotificationsStore(deps = {}) {
         items: [],
         nextCursor: null,
         listState: 'idle',
-        listError: '',
         loadingMore: false,
         markAllLoading: false,
         stopped: false,
         isLeader: false,
         backoffUntil: 0,
         lastActiveAt: now(),
-        lastPollAt: 0,
         accountId: null,
-        tabId: deps.tabId ?? createTabId(),
+        tabId: globalThis.crypto?.randomUUID?.() ?? `tab-${Math.random().toString(36).slice(2)}-${Date.now()}`,
 
         get badgeLabel() {
             return formatBadgeCount(this.unreadCount);
@@ -416,19 +377,24 @@ export function createNotificationsStore(deps = {}) {
 
         get groups() {
             const origin = getOrigin();
-            const currentNow = new Date(now());
+            const dayRef = wibDayRef(now());
             const decorated = this.items.map((item) => {
                 const visual = notificationVisual(item);
                 const url = safeUrl(item?.data?.action_url, origin);
+                const parsedDate = item?.created_at ? new Date(item.created_at) : null;
+                const validDate = parsedDate && !Number.isNaN(parsedDate.getTime()) ? parsedDate : null;
+                const parts = validDate ? wibParts(validDate) : null;
                 return {
                     id: item.id,
                     created_at: item.created_at,
                     read_at: item.read_at,
                     raw: item,
+                    _date: validDate,
+                    _dateKey: parts ? parts.dateKey : 'unknown',
                     _meta: formatMetaLine(item),
                     _title: formatTitleText(item),
                     _body: formatBodyText(item),
-                    _timeLabel: formatNotificationTime(item?.created_at, currentNow),
+                    _timeLabel: validDate ? formatNotificationTime(item.created_at, dayRef.refNow, dayRef, { date: validDate, parts }) : '',
                     _icon: visual.icon,
                     _tone: visual.tone,
                     _italicBody: visual.italicBody && Boolean(String(item?.data?.body ?? '').trim()),
@@ -437,15 +403,7 @@ export function createNotificationsStore(deps = {}) {
                 };
             });
 
-            return groupNotificationsByWibDay(decorated, currentNow);
-        },
-
-        origin() {
-            return getOrigin();
-        },
-
-        now() {
-            return now();
+            return groupNotificationsByWibDay(decorated, dayRef.refNow, dayRef);
         },
 
         clearPollTimer() {
@@ -491,9 +449,19 @@ export function createNotificationsStore(deps = {}) {
             }, Math.max(waitMs, 0));
         },
 
-        handleAuthFailure(status) {
+        handleIfAuthError(error) {
+            if (![401, 403, 419].includes(error?.status)) return false;
             this.stopPolling();
-            this.postMessage({ type: 'stop', status, tabId: this.tabId });
+            this.postMessage({ type: 'stop', status: error.status, tabId: this.tabId });
+            return true;
+        },
+
+        applyBackoff(error) {
+            if (error?.status !== 429) return false;
+            const delayMs = parseRetryAfterMs(error?.retryAfter ?? error?.data?.retry_after, now());
+            this.backoffUntil = now() + delayMs;
+            this.scheduleNextPoll(delayMs);
+            return true;
         },
 
         stopPolling() {
@@ -506,8 +474,8 @@ export function createNotificationsStore(deps = {}) {
             if (initialized) return;
             initialized = true;
 
-            const state = 'initialState' in deps ? deps.initialState : readInitialState(doc);
-            if (!state) {
+            const state = readJson(doc, 'notification-state');
+            if (!state || typeof state !== 'object' || Array.isArray(state)) {
                 this.enabled = false;
                 return;
             }
@@ -515,7 +483,7 @@ export function createNotificationsStore(deps = {}) {
             this.enabled = true;
             this.unreadCount = Math.max(0, Number(state.unread_count) || 0);
             this.latestId = state.latest_id ?? null;
-            this.accountId = 'accountId' in deps ? deps.accountId : readAccountId(doc);
+            this.accountId = readJson(doc, 'session-user')?.id ?? null;
             this.lastActiveAt = now();
 
             activityHandler = () => this.markActivity();
@@ -527,11 +495,8 @@ export function createNotificationsStore(deps = {}) {
                 if (!this.enabled || this.stopped) return;
                 if (doc?.visibilityState === 'visible') {
                     this.markActivity();
-                    if (!this.isLeader) {
-                        this.claimLeadership();
-                    } else {
-                        this.scheduleNextPoll();
-                    }
+                    if (!this.isLeader) this.claimLeadership();
+                    else this.scheduleNextPoll();
                 } else {
                     this.resignLeadership();
                 }
@@ -544,14 +509,10 @@ export function createNotificationsStore(deps = {}) {
             if (typeof BroadcastChannelCtor === 'function') {
                 channel = new BroadcastChannelCtor(`simarsel-notifications:${this.accountId ?? 'guest'}`);
                 channel.onmessage = (event) => this.handleBroadcast(event?.data ?? event);
-                if (doc?.visibilityState === 'visible') {
-                    this.claimLeadership();
-                }
+                if (doc?.visibilityState === 'visible') this.claimLeadership();
             } else {
                 this.isLeader = true;
-                if (doc?.visibilityState === 'visible') {
-                    this.scheduleNextPoll();
-                }
+                if (doc?.visibilityState === 'visible') this.scheduleNextPoll();
             }
         },
 
@@ -571,6 +532,19 @@ export function createNotificationsStore(deps = {}) {
             channel = null;
         },
 
+        applyReadAll(nextUnread = 0) {
+            this.unreadCount = nextUnread;
+            if (this.tab === 'unread') {
+                this.items = [];
+                this.nextCursor = null;
+                return;
+            }
+            const readAt = new Date(now()).toISOString();
+            this.items.forEach((item) => {
+                if (!item.read_at) item.read_at = readAt;
+            });
+        },
+
         handleBroadcast(message) {
             if (!message || message.tabId === this.tabId) return;
 
@@ -579,65 +553,32 @@ export function createNotificationsStore(deps = {}) {
                 this.clearPollTimer();
                 return;
             }
-
             if (message.type === 'resign') {
-                if (this.enabled && !this.stopped && doc?.visibilityState === 'visible') {
-                    this.claimLeadership();
-                }
+                if (this.enabled && !this.stopped && doc?.visibilityState === 'visible') this.claimLeadership();
                 return;
             }
-
             if (message.type === 'sync') {
-                if (typeof message.unread_count === 'number') {
-                    this.unreadCount = Math.max(0, message.unread_count);
-                }
-                if ('latest_id' in message) {
-                    this.latestId = message.latest_id ?? null;
-                }
-                if (this.open) {
-                    this.loadList();
-                }
+                if (typeof message.unread_count === 'number') this.unreadCount = Math.max(0, message.unread_count);
+                if ('latest_id' in message) this.latestId = message.latest_id ?? null;
+                if (this.open) this.loadList();
                 return;
             }
-
             if (message.type === 'read') {
-                if (typeof message.unread_count === 'number') {
-                    this.unreadCount = Math.max(0, message.unread_count);
-                }
-                if (message.id) {
-                    const target = this.items.find((item) => item.id === message.id);
-                    if (target && !target.read_at) {
-                        target.read_at = message.read_at ?? new Date(now()).toISOString();
-                    }
-                }
+                if (typeof message.unread_count === 'number') this.unreadCount = Math.max(0, message.unread_count);
+                const target = message.id ? this.items.find((item) => item.id === message.id) : null;
+                if (target && !target.read_at) target.read_at = message.read_at ?? new Date(now()).toISOString();
                 return;
             }
-
             if (message.type === 'read-rollback') {
-                if (typeof message.unread_count === 'number') {
-                    this.unreadCount = Math.max(0, message.unread_count);
-                }
-                if (message.id) {
-                    const target = this.items.find((item) => item.id === message.id);
-                    if (target) target.read_at = null;
-                }
+                if (typeof message.unread_count === 'number') this.unreadCount = Math.max(0, message.unread_count);
+                const target = message.id ? this.items.find((item) => item.id === message.id) : null;
+                if (target) target.read_at = null;
                 return;
             }
-
             if (message.type === 'read-all') {
-                this.unreadCount = 0;
-                const readAt = new Date(now()).toISOString();
-                if (this.tab === 'unread') {
-                    this.items = [];
-                    this.nextCursor = null;
-                } else {
-                    this.items.forEach((item) => {
-                        if (!item.read_at) item.read_at = readAt;
-                    });
-                }
+                this.applyReadAll(0);
                 return;
             }
-
             if (message.type === 'stop') {
                 this.stopPolling();
             }
@@ -657,7 +598,6 @@ export function createNotificationsStore(deps = {}) {
 
         async poll() {
             if (!this.enabled || this.stopped || !this.isLeader) return;
-
             if (!this.canPoll()) {
                 this.scheduleNextPoll();
                 return;
@@ -665,7 +605,6 @@ export function createNotificationsStore(deps = {}) {
 
             const prevLatestId = this.latestId;
             const prevUnreadCount = this.unreadCount;
-            this.lastPollAt = now();
 
             try {
                 const res = await httpFn('/api/notifications/unread-count');
@@ -673,39 +612,20 @@ export function createNotificationsStore(deps = {}) {
 
                 const nextUnread = Math.max(0, Number(res?.data?.unread_count) || 0);
                 const nextLatestId = res?.data?.latest_id ?? null;
-
                 this.unreadCount = nextUnread;
                 this.latestId = nextLatestId;
-
-                this.postMessage({
-                    type: 'sync',
-                    unread_count: nextUnread,
-                    latest_id: nextLatestId,
-                    tabId: this.tabId,
-                });
+                this.postMessage({ type: 'sync', unread_count: nextUnread, latest_id: nextLatestId, tabId: this.tabId });
 
                 if (this.open && (nextLatestId !== prevLatestId || nextUnread !== prevUnreadCount)) {
                     this.loadList();
                 }
-
                 if (nextLatestId && nextLatestId !== prevLatestId && this.isLeader && doc?.visibilityState === 'visible') {
                     await this.showNewActionPopup(prevLatestId);
                 }
 
                 this.scheduleNextPoll();
             } catch (error) {
-                if ([401, 403, 419].includes(error?.status)) {
-                    this.handleAuthFailure(error.status);
-                    return;
-                }
-
-                if (error?.status === 429) {
-                    const delayMs = parseRetryAfterMs(error?.retryAfter ?? error?.data?.retry_after, now());
-                    this.backoffUntil = now() + delayMs;
-                    this.scheduleNextPoll(delayMs);
-                    return;
-                }
-
+                if (this.handleIfAuthError(error) || this.applyBackoff(error)) return;
                 this.scheduleNextPoll();
             }
         },
@@ -715,8 +635,7 @@ export function createNotificationsStore(deps = {}) {
                 const res = await httpFn('/api/notifications?filter=all&per_page=10');
                 if (this.stopped || !this.isLeader || doc?.visibilityState !== 'visible') return;
 
-                const freshItems = extractNewItems(res?.data, previousLatestId);
-                const payload = buildPopupPayload(freshItems, getOrigin());
+                const payload = buildPopupPayload(extractNewItems(res?.data, previousLatestId), getOrigin());
                 if (!payload) return;
 
                 showToastFn({
@@ -732,24 +651,14 @@ export function createNotificationsStore(deps = {}) {
                     text: payload.text,
                     action: {
                         label: payload.ctaLabel,
-                        onClick: () => {
-                            if (payload.mode === 'single' && payload.actionUrl) {
-                                return this.openNotification(payload.item);
-                            }
-                            return this.openDrawer();
-                        },
+                        onClick: () => (payload.mode === 'single' && payload.actionUrl
+                            ? this.openNotification(payload.item)
+                            : this.openDrawer()),
                     },
                 });
             } catch (error) {
-                if ([401, 403, 419].includes(error?.status)) {
-                    this.handleAuthFailure(error.status);
-                    return;
-                }
-                if (error?.status === 429) {
-                    const delayMs = parseRetryAfterMs(error?.retryAfter ?? error?.data?.retry_after, now());
-                    this.backoffUntil = now() + delayMs;
-                    this.scheduleNextPoll(delayMs);
-                }
+                if (this.handleIfAuthError(error)) return;
+                this.applyBackoff(error);
             }
         },
 
@@ -758,15 +667,6 @@ export function createNotificationsStore(deps = {}) {
             this.markActivity();
             this.open = true;
             return this.loadList();
-        },
-
-        close() {
-            this.open = false;
-        },
-
-        toggle() {
-            if (this.open) this.close();
-            else return this.openDrawer();
         },
 
         setTab(nextTab) {
@@ -783,10 +683,6 @@ export function createNotificationsStore(deps = {}) {
             return this.loadList();
         },
 
-        retry() {
-            return this.loadList();
-        },
-
         async loadList({ append = false } = {}) {
             if (!this.enabled) return;
             const token = ++listRequestToken;
@@ -797,7 +693,6 @@ export function createNotificationsStore(deps = {}) {
             } else {
                 this.nextCursor = null;
                 this.listState = 'loading';
-                this.listError = '';
             }
 
             const params = new URLSearchParams({
@@ -805,9 +700,7 @@ export function createNotificationsStore(deps = {}) {
                 module: this.module,
                 per_page: String(PER_PAGE),
             });
-            if (append && this.nextCursor) {
-                params.set('cursor', this.nextCursor);
-            }
+            if (append && this.nextCursor) params.set('cursor', this.nextCursor);
 
             try {
                 const res = await httpFn(`/api/notifications?${params.toString()}`);
@@ -825,24 +718,11 @@ export function createNotificationsStore(deps = {}) {
                 this.listState = 'ready';
             } catch (error) {
                 if (token !== listRequestToken) return;
-
-                if ([401, 403, 419].includes(error?.status)) {
-                    this.handleAuthFailure(error.status);
-                }
-
-                if (!append) {
-                    this.listState = 'error';
-                    this.listError = 'Periksa koneksi lalu coba lagi.';
-                }
+                this.handleIfAuthError(error);
+                if (!append) this.listState = 'error';
             } finally {
-                if (token === listRequestToken) {
-                    this.loadingMore = false;
-                }
+                if (token === listRequestToken) this.loadingMore = false;
             }
-        },
-
-        loadMore() {
-            return this.loadList({ append: true });
         },
 
         async openNotification(item) {
@@ -868,20 +748,20 @@ export function createNotificationsStore(deps = {}) {
                 try {
                     const res = await httpFn(`/api/notifications/${encodeURIComponent(target.id)}/read`, { method: 'PATCH' });
                     if (typeof res?.data?.unread_count === 'number') {
-                        this.unreadCount = Math.max(0, res.data.unread_count);
-                        this.postMessage({
-                            type: 'read',
-                            id: target.id,
-                            unread_count: this.unreadCount,
-                            read_at: optimisticReadAt,
-                            tabId: this.tabId,
-                        });
+                        const serverUnread = Math.max(0, res.data.unread_count);
+                        if (serverUnread !== this.unreadCount) {
+                            this.unreadCount = serverUnread;
+                            this.postMessage({
+                                type: 'read',
+                                id: target.id,
+                                unread_count: serverUnread,
+                                read_at: optimisticReadAt,
+                                tabId: this.tabId,
+                            });
+                        }
                     }
                 } catch (error) {
-                    if ([401, 403, 419].includes(error?.status)) {
-                        this.handleAuthFailure(error.status);
-                        return;
-                    }
+                    if (this.handleIfAuthError(error)) return;
                     target.read_at = prevReadAt;
                     this.unreadCount = prevUnread;
                     this.postMessage({
@@ -894,7 +774,7 @@ export function createNotificationsStore(deps = {}) {
             }
 
             if (url) {
-                this.close();
+                this.open = false;
                 navigate(url);
             }
         },
@@ -906,29 +786,10 @@ export function createNotificationsStore(deps = {}) {
             try {
                 const res = await httpFn('/api/notifications/read-all', { method: 'POST' });
                 const nextUnread = typeof res?.data?.unread_count === 'number' ? Math.max(0, res.data.unread_count) : 0;
-                this.unreadCount = nextUnread;
-                const readAt = new Date(now()).toISOString();
-
-                if (this.tab === 'unread') {
-                    this.items = [];
-                    this.nextCursor = null;
-                } else {
-                    this.items.forEach((item) => {
-                        if (!item.read_at) item.read_at = readAt;
-                    });
-                }
-
+                this.applyReadAll(nextUnread);
                 this.postMessage({ type: 'read-all', unread_count: nextUnread, tabId: this.tabId });
             } catch (error) {
-                if ([401, 403, 419].includes(error?.status)) {
-                    this.handleAuthFailure(error.status);
-                    return;
-                }
-                if (error?.status === 429) {
-                    const delayMs = parseRetryAfterMs(error?.retryAfter ?? error?.data?.retry_after, now());
-                    this.backoffUntil = now() + delayMs;
-                    this.scheduleNextPoll(delayMs);
-                }
+                if (!this.handleIfAuthError(error)) this.applyBackoff(error);
             } finally {
                 this.markAllLoading = false;
             }

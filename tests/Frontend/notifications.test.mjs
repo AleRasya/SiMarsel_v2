@@ -284,10 +284,9 @@ test('state_loading_empty_error_and_retry handles loading, error, empty per tab,
     assert.equal(store.listState, 'loading');
     await loadingPromise;
     assert.equal(store.listState, 'error');
-    assert.equal(store.listError, 'Periksa koneksi lalu coba lagi.');
 
     mode = 'empty';
-    await store.retry();
+    await store.loadList();
     assert.equal(store.listState, 'ready');
     assert.equal(store.groups.length, 0);
 
@@ -300,7 +299,7 @@ test('state_loading_empty_error_and_retry handles loading, error, empty per tab,
     await store.setTab('all');
     assert.equal(store.items.map((x) => x.id).join(','), 'n2');
     assert.equal(store.nextCursor, 'c1');
-    await store.loadMore();
+    await store.loadList({ append: true });
     assert.deepEqual(Array.from(store.items, (x) => x.id), ['n2', 'n1']);
     assert.equal(store.nextCursor, null);
 });
@@ -448,6 +447,7 @@ test('broadcast_sync coordinates leadership and read state across tabs', async (
     const timersA = createFakeTimers();
     const timersB = createFakeTimers();
     let tabBCalls = 0;
+    const peerEvents = [];
 
     const tabA = createNotificationsStore({
         doc: createFakeDoc('{"unread_count":2,"latest_id":"n2"}', '{"id":10}'),
@@ -481,10 +481,17 @@ test('broadcast_sync coordinates leadership and read state across tabs', async (
     assert.equal(tabA.isLeader, false);
     assert.equal(timersA.timers.size, 0, 'tab A clears poll timer when tab B claims');
 
+    const origHandleBroadcast = tabB.handleBroadcast.bind(tabB);
+    tabB.handleBroadcast = (msg) => {
+        peerEvents.push(msg);
+        return origHandleBroadcast(msg);
+    };
+
     await tabA.openNotification(notifItem('n2'));
     assert.equal(tabA.unreadCount, 1);
     assert.equal(tabB.unreadCount, 1);
     assert.equal(tabBCalls, 0);
+    assert.equal(peerEvents.filter((m) => m.type === 'read').length, 1);
 
     await tabA.markAllRead();
     assert.equal(tabA.unreadCount, 0);
@@ -562,6 +569,7 @@ test('popup_single_merged_info_only_and_baseline enforces severity=action, group
     assert.equal(toasts.length, 2);
     assert.equal(toasts[1].meta, '2 notifikasi baru');
     assert.equal(toasts[1].title, 'Judul Terbaru');
+    assert.equal(toasts[1].text, 'dan 1 notifikasi lainnya.');
     assert.equal(toasts[1].action.label, 'Buka notifikasi');
 
     // Poll 3: only info -> 0 additional popups
