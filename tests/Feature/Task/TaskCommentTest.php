@@ -318,6 +318,19 @@ class TaskCommentTest extends TestCase
         $this->assertSame(1, $task->activities()->where('action', TaskActivity::COMMENT_ADDED)->count());
     }
 
+    public function test_pic_comment_notifies_task_division_supervisor_and_replay_sends_once(): void
+    {
+        $task = $this->task(['status' => TaskStatus::InProgress], ['staff']);
+        $requestId = (string) Str::uuid();
+
+        $this->comment('staff', $task, 'Update tugas', null, $requestId)->assertCreated();
+        $this->comment('staff', $task, 'Update tugas', null, $requestId)->assertOk();
+
+        $this->assertSame(1, $this->accounts['supervisor']->notifications()->where('type', 'task.commented')->count());
+        $this->assertSame(0, $this->accounts['staff']->notifications()->where('type', 'task.commented')->count());
+        $this->assertSame(1, $this->accounts['admin']->notifications()->where('type', 'task.commented')->count());
+    }
+
     public function test_a_new_send_with_the_same_text_is_a_new_comment(): void
     {
         $task = $this->task(['status' => TaskStatus::InProgress], ['staff']);
