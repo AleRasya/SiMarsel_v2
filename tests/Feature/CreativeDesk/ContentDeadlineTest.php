@@ -106,6 +106,7 @@ class ContentDeadlineTest extends TestCase
         $this->assertSame('2026-12-10', $event->to_value);
         $this->assertNull($event->reason);
         $this->assertSame($this->actor->id, $event->user_id);
+        $this->assertSame(1, Account::findOrFail($content->pic_account_id)->notifications()->where('type', 'content.deadline_changed')->count());
     }
 
     public function test_initial_deadline_fill_ignores_supplied_reason_and_stores_null(): void
@@ -196,6 +197,48 @@ class ContentDeadlineTest extends TestCase
             ->assertJsonPath('data.deadline_history', []);
 
         $this->assertSame(0, ContentEvent::query()->where('content_id', $content->id)->count());
+    }
+
+    public function test_same_date_deadline_resave_sends_no_notification(): void
+    {
+        $pic = $this->pic('deadline.same.pic');
+        $marketing = $this->pic('deadline.same.marketing');
+        $content = Content::factory()->create([
+            'pic_account_id' => $pic->id,
+            'marketing_user_id' => $marketing->id,
+            'upload_date' => '2026-12-10',
+        ]);
+
+        app(ContentWorkflowService::class)->updateDeadline($content, '2026-12-10', null, $this->actor);
+
+        $this->assertDatabaseCount('notifications', 0);
+    }
+
+    public function test_first_deadline_fill_notifies_both_content_pics(): void
+    {
+        $pic = $this->pic('deadline.first.pic');
+        $marketing = $this->pic('deadline.first.marketing');
+        $content = Content::factory()->create([
+            'pic_account_id' => $pic->id,
+            'marketing_user_id' => $marketing->id,
+            'upload_date' => null,
+        ]);
+
+        app(ContentWorkflowService::class)->updateDeadline($content, '2026-12-10', null, $this->actor);
+
+        $this->assertSame(1, $pic->notifications()->where('type', 'content.deadline_changed')->count());
+        $this->assertSame(1, $marketing->notifications()->where('type', 'content.deadline_changed')->count());
+    }
+
+    private function pic(string $username): Account
+    {
+        return Account::create([
+            'role_id' => $this->staffRoleId,
+            'division_id' => $this->marketingDivision->id,
+            'fullname' => $username,
+            'username' => $username,
+            'password' => 'Secret123!',
+        ]);
     }
 
     public function test_invalid_date_format_null_and_missing_upload_date_are_rejected_with_422(): void
