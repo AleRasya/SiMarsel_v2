@@ -432,7 +432,7 @@ class WorksheetContentService
         }
 
         app(NotificationService::class)->send([$content->pic_account_id, $content->marketing_user_id], 'content.assigned', [
-            'title' => 'Konten ditugaskan', 'severity' => 'action', 'action_url' => '/creative-desk/create-konten?content='.$content->id,
+            'title' => 'Konten ditugaskan', 'action_url' => '/creative-desk/create-konten?content='.$content->id,
             'subject' => ['type' => 'content', 'id' => $content->id, 'label' => $content->title, 'platform_name' => $content->platform?->name],
         ], $actor);
 

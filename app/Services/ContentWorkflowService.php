@@ -384,7 +384,13 @@ class ContentWorkflowService
                         'QC' => 'content.qc_requested', 'Revision' => 'content.revision_requested', 'Ready' => 'content.ready_to_post', default => null
                     };
                     if ($event !== null) {
-                        app(NotificationService::class)->send(array_filter($recipientIds), $event, $this->notificationPayload($locked, 'Status konten berubah'), $actor);
+                        [$title, $body] = match ($semantic) {
+                            'QC' => ['Konten masuk QC: '.$locked->title, 'PIC: '.($locked->picAccount?->fullname ?? 'Belum ditugaskan')],
+                            'Revision' => ['Revisi diminta: '.$locked->title, 'PIC: '.($locked->picAccount?->fullname ?? 'Belum ditugaskan')],
+                            'Ready' => ['Siap diposting: '.$locked->title, 'PIC Marketing: '.($locked->marketingUser?->fullname ?? 'Belum ditugaskan')],
+                            default => ['', null],
+                        };
+                        app(NotificationService::class)->send(array_filter($recipientIds), $event, $this->notificationPayload($locked, $title, $body), $actor);
                     }
                 }
 
@@ -407,7 +413,7 @@ class ContentWorkflowService
 
     private function notificationPayload(Content $content, string $title, ?string $body = null): array
     {
-        return ['title' => $title, 'body' => $body, 'severity' => 'action', 'action_url' => '/creative-desk/create-konten?content='.$content->id,
+        return ['title' => $title, 'body' => $body, 'action_url' => '/creative-desk/create-konten?content='.$content->id,
             'subject' => ['type' => 'content', 'id' => $content->id, 'label' => $content->title, 'platform_name' => $content->platform?->name]];
     }
 
@@ -418,9 +424,8 @@ class ContentWorkflowService
 
         return array_values(array_unique(array_merge(
             [(int) $content->marketing_user_id],
-            app(NotificationService::class)->activeSupervisorIds($marketingDivisionId),
-            app(NotificationService::class)->activeSupervisorIds((int) $content->pic_division_id),
-            app(NotificationService::class)->activeReviewManagerIds([(int) $content->pic_division_id]),
+            app(NotificationService::class)->activeSupervisorIds(array_values(array_unique(array_filter([$marketingDivisionId, (int) $content->pic_division_id])))),
+            app(NotificationService::class)->activeReviewManagerIds(array_values(array_unique(array_filter([$marketingDivisionId, (int) $content->pic_division_id])))),
         )));
     }
 

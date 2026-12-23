@@ -47,9 +47,10 @@ class NotificationService
         return $this->activeSupervisorIds((int) $task->division_id);
     }
 
-    public function activeSupervisorIds(int $divisionId): array
+    /** @param int|array<int, int> $divisionIds */
+    public function activeSupervisorIds(int|array $divisionIds): array
     {
-        return Account::query()->where('is_active', true)->where('division_id', $divisionId)
+        return Account::query()->where('is_active', true)->whereIn('division_id', (array) $divisionIds)
             ->whereHas('role', fn ($query) => $query->where('code_role', Role::SUPERVISOR))
             ->pluck('id')->all();
     }
