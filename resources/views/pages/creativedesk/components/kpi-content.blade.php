@@ -23,7 +23,7 @@
             </div>
 
             <div class="rounded-xl border border-tile-line px-4 py-3" :class="darkMode ? 'bg-[#243041]' : 'bg-[#FBFDFF]'">
-                <dt class="text-xs" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">Realisasi</dt>
+                <dt class="text-xs" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">Realisasi produksi</dt>
                 <dd
                     class="mt-1 text-xl font-bold tabular-nums"
                     :class="calendar.realization === null
@@ -34,16 +34,17 @@
             </div>
 
             <div class="rounded-xl border border-tile-line px-4 py-3" :class="darkMode ? 'bg-[#243041]' : 'bg-[#FBFDFF]'">
-                <dt class="text-xs" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">Capaian</dt>
+                <dt class="text-xs" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">Capaian tepat waktu</dt>
                 <dd
                     class="mt-1 text-xl font-bold tabular-nums"
-                    :class="reached(calendar.achievement)
+                    :class="reached(onTime(calendar).achievement)
                         ? (darkMode ? 'text-emerald-400' : 'text-emerald-600')
-                        : (typeof calendar.achievement === 'number'
+                        : (typeof onTime(calendar).achievement === 'number'
                             ? (darkMode ? 'text-[#E8EDF2]' : 'text-[#17212B]')
                             : (darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'))"
-                    x-text="headline(calendar)"
+                    x-text="headline(onTime(calendar))"
                 ></dd>
+                <dd class="text-xs tabular-nums" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'" x-show="lateNote(calendar)" x-text="lateNote(calendar)"></dd>
             </div>
 
             <div class="rounded-xl border border-tile-line px-4 py-3" :class="darkMode ? 'bg-[#243041]' : 'bg-[#FBFDFF]'">

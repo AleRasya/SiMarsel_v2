@@ -735,6 +735,13 @@ Alpine.data('tasklist', () => ({
     },
 
     // Satu tugas berubah (status, PIC, informasi): perbarui Board, Table, dan ringkasan sekaligus.
+    // Timeline dan Kalender memantau angka ini untuk memuat ulang periodenya setelah tugas berubah.
+    tasksRevision: 0,
+
+    scheduleChanged() {
+        this.tasksRevision += 1;
+    },
+
     syncTask(task) {
         const index = this.tasks.findIndex((item) => item.id === task.id);
         const before = index === -1 ? null : this.tasks[index];
@@ -812,6 +819,7 @@ Alpine.data('tasklist', () => ({
                 ? await reviewTask(task.id, { decision: 'approve', version: task.version })
                 : await changeTaskStatus(task.id, { status: transition.to, version: task.version });
             this.syncTask(data);
+            this.scheduleChanged();
             showToast({ title: 'Status diperbarui', text: message ?? `${task.title} → ${statusOf(transition.to).label}` });
         } catch (error) {
             if (error?.status === 422) {
@@ -963,6 +971,7 @@ Alpine.data('taskCreateForm', () => ({
                 requires_review: this.requiresReview,
             });
             this.syncTask(data);
+            this.scheduleChanged();
             this.createOpen = false;
             showToast({ title: 'Tugas Dibuat', text: message ?? `${data.title} ditambahkan ke ${statusOf(data.status).label}.` });
         } catch (error) {
@@ -1437,6 +1446,7 @@ Alpine.data('taskDetail', () => ({
                 version: this.task.version,
             });
             this.applyTask(data);
+            this.scheduleChanged();
             this.editing = false;
             showToast({ title: 'Perubahan Tersimpan', text: message ?? 'Informasi tugas diperbarui.' });
         } catch (error) {
@@ -1486,6 +1496,7 @@ Alpine.data('taskDetail', () => ({
                 version: this.task.version,
             });
             this.applyTask(data);
+            this.scheduleChanged();
             this.assigneeState = 'idle';
             showToast({ title: 'PIC diperbarui', text: message ?? 'Penanggung jawab tugas diperbarui.' });
         } catch (error) {
@@ -1559,6 +1570,7 @@ Alpine.data('taskDetail', () => ({
             this.tasks = this.tasks.filter((item) => item.id !== id);
             this.closeTask();
             this.queueSummary();
+            this.scheduleChanged();
             showToast({ title: 'Tugas dihapus', text: message ?? `${title} dihapus.` });
         } catch (error) {
             this.confirmingDelete = false;
@@ -1602,6 +1614,7 @@ Alpine.data('taskDetail', () => ({
         try {
             const { data, message } = await changeTaskStatus(this.task.id, { status: transition.to, version: this.task.version });
             this.applyTask(data);
+            this.scheduleChanged();
             this.load();
             showToast({ title: 'Status diperbarui', text: message ?? `Status menjadi ${statusOf(transition.to).label}.` });
         } catch (error) {
@@ -1640,6 +1653,7 @@ Alpine.data('taskDetail', () => ({
                 version: this.task.version,
             });
             this.applyTask(data);
+            this.scheduleChanged();
             this.load();
             this.reviewMode = null;
             showToast({
@@ -1823,6 +1837,7 @@ Alpine.data('taskTimeline', () => ({
     init() {
         this.$watch('view', (view) => view === 'timeline' && this.loadPeriod());
         this.$watch('division', () => this.view === 'timeline' && this.loadPeriod());
+        this.$watch('tasksRevision', () => this.view === 'timeline' && this.loadPeriod());
         if (this.view === 'timeline') this.loadPeriod();
     },
 
@@ -1980,6 +1995,7 @@ Alpine.data('taskCalendar', () => ({
         this.$watch('selected', () => (this.picked = null));
         this.$watch('view', (view) => view === 'calendar' && this.loadPeriod());
         this.$watch('filters.division', () => this.view === 'calendar' && this.loadPeriod());
+        this.$watch('tasksRevision', () => this.view === 'calendar' && this.loadPeriod());
         if (this.view === 'calendar') this.loadPeriod();
     },
 

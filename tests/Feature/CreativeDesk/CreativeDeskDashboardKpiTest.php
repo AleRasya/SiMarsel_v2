@@ -149,6 +149,8 @@ class CreativeDeskDashboardKpiTest extends TestCase
                 'achievement' => null,
                 'difference' => null,
                 'remaining' => null,
+                'on_time_realization' => 0,
+                'on_time_achievement' => null,
             ])
             ->assertJsonPath('data.individual', []);
     }
@@ -178,6 +180,8 @@ class CreativeDeskDashboardKpiTest extends TestCase
             'achievement' => 0,
             'difference' => -10,
             'remaining' => 10,
+            'on_time_realization' => 0,
+            'on_time_achievement' => 0,
         ], $withPostedOption);
 
         // Remove all Posted creative master options: target stays 10 while realization/metrics become null.
@@ -198,6 +202,8 @@ class CreativeDeskDashboardKpiTest extends TestCase
             'achievement' => null,
             'difference' => null,
             'remaining' => null,
+            'on_time_realization' => null,
+            'on_time_achievement' => null,
         ], $withoutPostedOption);
     }
 
@@ -444,6 +450,8 @@ class CreativeDeskDashboardKpiTest extends TestCase
             'achievement' => 40,
             'difference' => -3,
             'remaining' => 3,
+            'on_time_realization' => 2,
+            'on_time_achievement' => 40,
         ], $data['calendar']);
 
         // Ordered by fullname ASC: Ayu Marketing, Bima Marketing, Dimas Creative.
@@ -663,6 +671,8 @@ class CreativeDeskDashboardKpiTest extends TestCase
             'achievement' => null,
             'difference' => null,
             'remaining' => null,
+            'on_time_realization' => 0,
+            'on_time_achievement' => null,
         ], $data['calendar']);
 
         $byAccount = collect($data['individual'])->keyBy('account_id');
@@ -718,6 +728,8 @@ class CreativeDeskDashboardKpiTest extends TestCase
             'achievement' => null,
             'difference' => 2,
             'remaining' => 0,
+            'on_time_realization' => 0,
+            'on_time_achievement' => null,
         ], $zeroCalendar);
     }
 
@@ -947,6 +959,84 @@ class CreativeDeskDashboardKpiTest extends TestCase
             'created_at' => now(),
             'updated_at' => now(),
         ], $overrides));
+    }
+
+    public function test_late_posted_content_stays_in_realization_but_not_in_on_time(): void
+    {
+        $this->insertCalendarPlan(['date' => '2026-12-01', 'amount' => 10]);
+        // 8 tayang sebelum deadline dan 1 persis di deadline = 9 tepat waktu; 1 telat.
+        foreach ([...array_fill(0, 8, '2026-12-14'), '2026-12-15', '2026-12-17'] as $published) {
+            $this->insertContent(['production_status' => 'creative:7', 'published_date' => $published]);
+        }
+
+        $calendar = $this->actingAs($this->crtOne)->getJson(self::ENDPOINT.'?month=2026-12')->assertOk()->json('data.calendar');
+
+        $this->assertSame(10, $calendar['realization']);
+        $this->assertSame(9, $calendar['on_time_realization']);
+        $this->assertEquals(90, $calendar['on_time_achievement']);
+
+        // Rincian divisi dan staff memakai aturan yang sama.
+        $data = $this->getJson(self::ENDPOINT.'?month=2026-12')->json('data');
+        $creative = collect($data['divisions'])->firstWhere('division.code_division', 'CRT');
+        $this->assertSame([10, 9], [$creative['realization'], $creative['on_time_realization']]);
+        $staff = collect($data['individual'])->firstWhere('account_id', $this->crtOne->id);
+        $this->assertSame([10, 9], [$staff['realization'], $staff['on_time_realization']]);
+    }
+
+    public function test_content_created_in_november_and_published_late_counts_in_december_realization_only(): void
+    {
+        $this->insertContent(['created_date' => '2026-11-28', 'upload_date' => '2026-12-05', 'published_date' => '2026-12-07', 'production_status' => 'creative:7']);
+        $kpi = fn (string $month): array => $this->getJson(self::ENDPOINT.'?month='.$month)->json('data.calendar');
+
+        $this->actingAs($this->crtOne);
+        $this->assertSame([1, 0], [$kpi('2026-12')['realization'], $kpi('2026-12')['on_time_realization']]);
+        $this->assertSame(0, $kpi('2026-11')['realization']);
+    }
+
+    public function test_posted_then_revision_then_posted_again_loses_and_regains_the_credit(): void
+    {
+        $this->insertCalendarPlan(['date' => '2026-12-01', 'amount' => 2]);
+        $id = $this->insertContent(['upload_date' => '2026-12-10', 'published_date' => '2026-12-09', 'production_status' => 'creative:7']);
+        $revision = (string) DB::table('options')->where('key', 'creative')->where('semantic', 'Revision')->value('id');
+        $url = "/api/creative-desk/contents/{$id}/production-status";
+        $credit = fn (): array => collect($this->getJson(self::ENDPOINT.'?month=2026-12')->json('data.calendar'))
+            ->only(['realization', 'on_time_realization', 'on_time_achievement'])->all();
+
+        $this->actingAs($this->admin);
+        $this->assertEquals(['realization' => 1, 'on_time_realization' => 1, 'on_time_achievement' => 50], $credit());
+
+        // Selama Revision konten belum Posted, jadi kreditnya hilang di semua angka.
+        $this->patchJson($url, ['production_status' => $revision])->assertOk();
+        $this->assertEquals(['realization' => 0, 'on_time_realization' => 0, 'on_time_achievement' => 0], $credit());
+
+        // Posted lagi, tapi tayangnya setelah deadline: masuk realisasi, tidak masuk tepat waktu.
+        $this->patchJson($url, ['production_status' => 'creative:7', 'published_date' => '2026-12-12'])->assertOk();
+        $this->assertEquals(['realization' => 1, 'on_time_realization' => 0, 'on_time_achievement' => 0], $credit());
+    }
+
+    public function test_moving_the_deadline_to_another_month_recalculates_realization_and_on_time_in_the_new_month(): void
+    {
+        $this->insertCalendarPlan(['date' => '2026-11-01', 'amount' => 4]);
+        $this->insertCalendarPlan(['date' => '2026-12-01', 'amount' => 4]);
+        $id = $this->insertContent(['created_date' => '2026-11-10', 'upload_date' => '2026-11-20', 'published_date' => '2026-11-19', 'production_status' => 'creative:7']);
+        $month = fn (string $month): array => collect($this->getJson(self::ENDPOINT.'?month='.$month)->json('data.calendar'))
+            ->only(['realization', 'on_time_realization'])->all();
+
+        $this->actingAs($this->admin);
+        $this->assertEquals(['realization' => 1, 'on_time_realization' => 1], $month('2026-11'));
+        $this->assertEquals(['realization' => 0, 'on_time_realization' => 0], $month('2026-12'));
+
+        // Deadline dipindah ke Desember (tayang 19 Nov, sebelum deadline baru): Desember menghitungnya, November tidak lagi.
+        $this->patchJson("/api/creative-desk/contents/{$id}/deadline", ['upload_date' => '2026-12-05', 'reason' => 'Jadwal tayang digeser'])->assertOk();
+        $this->assertEquals(['realization' => 0, 'on_time_realization' => 0], $month('2026-11'));
+        $this->assertEquals(['realization' => 1, 'on_time_realization' => 1], $month('2026-12'));
+
+        // Deadline dimajukan ke 1 Des lalu tanggal tayang jadi 3 Des: tetap realisasi Desember, tetapi telat.
+        $this->patchJson("/api/creative-desk/contents/{$id}/deadline", ['upload_date' => '2026-12-01', 'reason' => 'Dimajukan'])->assertOk();
+        $this->assertEquals(['realization' => 0, 'on_time_realization' => 0], $month('2026-11'));
+        $this->assertEquals(['realization' => 1, 'on_time_realization' => 1], $month('2026-12'));
+        DB::table('contents')->where('id', $id)->update(['published_date' => '2026-12-03']);
+        $this->assertEquals(['realization' => 1, 'on_time_realization' => 0], $month('2026-12'));
     }
 
     /**

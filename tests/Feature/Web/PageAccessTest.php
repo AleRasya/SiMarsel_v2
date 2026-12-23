@@ -198,7 +198,7 @@ class PageAccessTest extends TestCase
             ->assertSeeInOrder(['Total Divisi', 'Daftar Divisi'])
             ->assertSeeInOrder(['Daftar Divisi', 'Tambah Divisi'])
             ->assertSee('id="create-division-title"', false)
-            ->assertSee('Hapus Divisi?');
+            ->assertSee('id="delete-division-title"', false);
     }
 
     public function test_employee_can_open_divisions_tab_read_only(): void
@@ -209,7 +209,7 @@ class PageAccessTest extends TestCase
             ->assertViewHas('initialTab', 'divisions')
             ->assertSee('Daftar Divisi')
             ->assertDontSee('Tambah Divisi')
-            ->assertDontSee('Hapus Divisi?');
+            ->assertDontSee('id="delete-division-title"', false);
     }
 
     public function test_invalid_tab_falls_back_to_accounts(): void

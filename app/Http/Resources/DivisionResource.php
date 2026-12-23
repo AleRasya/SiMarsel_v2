@@ -19,6 +19,7 @@ class DivisionResource extends JsonResource
             'code_division' => $this->code_division,
             'name' => $this->name,
             'accounts_count' => $this->whenCounted('accounts'),
+            'trashed_tasks_count' => $this->whenCounted('trashed_tasks'),
         ];
     }
 }

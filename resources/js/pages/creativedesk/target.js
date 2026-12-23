@@ -49,6 +49,20 @@ export const meterWidth = (achievement) =>
 
 export const reached = (achievement) => typeof achievement === 'number' && achievement >= 100;
 
+// Capaian total dinilai dari yang tepat waktu; realisasi produksi ditampilkan terpisah.
+export const onTime = (metrics) => metrics && {
+    ...metrics,
+    realization: metrics.on_time_realization,
+    achievement: metrics.on_time_achievement,
+};
+
+// Selisih antara realisasi produksi dan yang tepat waktu; kosong bila tidak ada yang terlambat.
+export function lateNote(metrics) {
+    const late = (metrics?.realization ?? 0) - (metrics?.on_time_realization ?? metrics?.realization ?? 0);
+
+    return late > 0 ? `${number(late)} terlambat` : '';
+}
+
 // Headline for calendar or individual card, keeping null, zero, unavailable, and numeric values distinct.
 export function headline(metrics) {
     if (!metrics || metrics.target === null || metrics.target_status === 'unavailable') {
@@ -83,7 +97,7 @@ export function caption(metrics) {
         return 'Capaian belum tersedia.';
     }
 
-    return `Realisasi ${number(metrics.realization)} dari ${number(metrics.target)} konten pada periode terpilih.`;
+    return `${metrics.on_time_realization === undefined ? 'Realisasi' : 'Tepat waktu'} ${number(metrics.realization)} dari ${number(metrics.target)} konten pada periode terpilih.`;
 }
 
 function mapMetricFields(raw) {
@@ -98,6 +112,8 @@ function mapMetricFields(raw) {
         achievement: raw.achievement ?? null,
         difference: raw.difference ?? null,
         remaining: raw.remaining ?? null,
+        on_time_realization: raw.on_time_realization ?? null,
+        on_time_achievement: raw.on_time_achievement ?? null,
     };
 }
 
@@ -172,6 +188,8 @@ export function createTargetPanel({
         reached,
         headline,
         caption,
+        onTime,
+        lateNote,
 
         init() {
             if (!target) return;

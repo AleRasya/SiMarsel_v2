@@ -196,6 +196,7 @@ Menyediakan agregasi KPI Summary dan Target Achievement dengan memproses target 
 | `individual` (`kpi_type = 'marketing'`) | `SUM(kpis.amount)` per `(kpis.user_id, kpis.kpi_type)` | `(user_id, kpi_type, platform_id, type, work_date)` | `kpis.work_date` | Konten `Posted` unik dengan `contents.pic_account_id = staff` dan `contents.pic_division_id` termasuk divisi Marketing (`code_division = 'MKT'`) | `contents.upload_date` (bulan deadline) |
 | `individual` (`kpi_type = 'creative'`) | `SUM(kpis.amount)` per `(kpis.user_id, kpis.kpi_type)` | `(user_id, kpi_type, platform_id, type, work_date)` | `kpis.work_date` | Konten `Posted` unik dengan `contents.pic_account_id = staff` dan `contents.pic_division_id` termasuk divisi Creative (`code_division = 'CRT'`) | `contents.upload_date` (bulan deadline) |
 
+- **Capaian tepat waktu (`calendar`, `divisions`, `individual`):** `on_time_realization` adalah bagian dari `realization` dengan `contents.published_date <= contents.upload_date`; `published_date` kosong tidak dihitung. `on_time_achievement = on_time_realization / target * 100`, `null` bila target kosong atau 0. `difference` dan `remaining` tetap dihitung dari `realization`.
 - **Aturan kredit KPI dari PIC konten & penguncian saat `Posted` (`SAV-55` review):**
   - Kredit KPI hanya diberikan saat Status Produksi (`contents.production_status`) saat ini berada pada status `Posted` (`options.semantic = 'Posted'`). Status `Ready` belum memberikan kredit KPI.
   - Periode realisasi dihitung berdasarkan bulan deadline (`contents.upload_date`). Konten `Posted` tanpa `upload_date` (`upload_date IS NULL`) tidak masuk ke periode mana pun. Jika `upload_date` dipindahkan ke bulan lain lewat `PATCH /deadline`, realisasi otomatis berpindah ke bulan deadline terbaru.
@@ -279,7 +280,9 @@ Accept: application/json
             "realization": 24,
             "achievement": 80,
             "difference": -6,
-            "remaining": 6
+            "remaining": 6,
+            "on_time_realization": 21,
+            "on_time_achievement": 70
         },
         "divisions": [
             {
@@ -293,7 +296,9 @@ Accept: application/json
                 "realization": 18,
                 "achievement": 90,
                 "difference": -2,
-                "remaining": 2
+                "remaining": 2,
+                "on_time_realization": null,
+                "on_time_achievement": null
             },
             {
                 "division": {
@@ -306,7 +311,9 @@ Accept: application/json
                 "realization": 6,
                 "achievement": 60,
                 "difference": -4,
-                "remaining": 4
+                "remaining": 4,
+                "on_time_realization": null,
+                "on_time_achievement": null
             }
         ],
         "individual": [
@@ -326,7 +333,9 @@ Accept: application/json
                 "realization": 18,
                 "achievement": 90,
                 "difference": -2,
-                "remaining": 2
+                "remaining": 2,
+                "on_time_realization": null,
+                "on_time_achievement": null
             }
         ]
     }
@@ -358,7 +367,9 @@ Accept: application/json
             "realization": 0,
             "achievement": null,
             "difference": null,
-            "remaining": null
+            "remaining": null,
+            "on_time_realization": null,
+            "on_time_achievement": null
         },
         "divisions": [
             {
@@ -372,7 +383,9 @@ Accept: application/json
                 "realization": 0,
                 "achievement": null,
                 "difference": null,
-                "remaining": null
+                "remaining": null,
+                "on_time_realization": null,
+                "on_time_achievement": null
             },
             {
                 "division": {
@@ -385,7 +398,9 @@ Accept: application/json
                 "realization": 0,
                 "achievement": null,
                 "difference": null,
-                "remaining": null
+                "remaining": null,
+                "on_time_realization": null,
+                "on_time_achievement": null
             }
         ],
         "individual": []
@@ -418,7 +433,9 @@ Accept: application/json
             "realization": 3,
             "achievement": null,
             "difference": 3,
-            "remaining": 0
+            "remaining": 0,
+            "on_time_realization": null,
+            "on_time_achievement": null
         },
         "divisions": [
             {
@@ -432,7 +449,9 @@ Accept: application/json
                 "realization": 2,
                 "achievement": null,
                 "difference": 2,
-                "remaining": 0
+                "remaining": 0,
+                "on_time_realization": null,
+                "on_time_achievement": null
             },
             {
                 "division": {
@@ -445,7 +464,9 @@ Accept: application/json
                 "realization": 1,
                 "achievement": null,
                 "difference": null,
-                "remaining": null
+                "remaining": null,
+                "on_time_realization": null,
+                "on_time_achievement": null
             }
         ],
         "individual": [
@@ -465,7 +486,9 @@ Accept: application/json
                 "realization": 2,
                 "achievement": null,
                 "difference": 2,
-                "remaining": 0
+                "remaining": 0,
+                "on_time_realization": null,
+                "on_time_achievement": null
             }
         ]
     }

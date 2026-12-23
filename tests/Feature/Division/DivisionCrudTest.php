@@ -3,10 +3,14 @@
 namespace Tests\Feature\Division;
 
 use App\Models\Account;
+use App\Models\Content;
 use App\Models\Division;
+use App\Models\Platform;
 use App\Models\Role;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class DivisionCrudTest extends TestCase
@@ -48,14 +52,15 @@ class DivisionCrudTest extends TestCase
             ->assertSee('id="edit-division-code_division"', false)
             ->assertSee('aria-describedby="edit-division-name-help edit-division-name-error"', false)
             ->assertSee('Perbarui kode atau nama divisi. Anggota divisi tidak berubah.')
-            ->assertSee('di divisi ini akan menjadi Tanpa Divisi. Akun tetap tersimpan.')
+            ->assertSee('akun di divisi ini. Pindahkan dulu.', false)
+            ->assertSee('tugas yang sudah dihapus ikut terhapus permanen, beserta riwayat dan filenya.', false)
             ->assertSee('Ringkasan Divisi')
             ->assertSee('Keanggotaan divisi')
             ->assertSee('Identitas divisi')
             ->assertSee('id="discard-division-title"', false)
             ->assertSee('id="discard-account-title"', false)
-            ->assertSee('aria-describedby="delete-division-identity delete-division-desc delete-division-impact"', false)
-            ->assertSee('Divisi ini belum memiliki anggota.');
+            ->assertSee('aria-describedby="delete-division-identity delete-division-desc delete-division-impact delete-division-trashed"', false)
+            ->assertSee('Tindakan ini tidak bisa dibatalkan.');
 
         $this->actingAs($this->employee)->get('/settings?tab=divisions')
             ->assertOk()
@@ -187,6 +192,7 @@ class DivisionCrudTest extends TestCase
                 'code_division' => 'IT',
                 'name' => 'Information Tech',
                 'accounts_count' => 0,
+                'trashed_tasks_count' => 0,
             ])
             ->assertJsonPath('data.1.code_division', 'FIN');
     }
@@ -249,9 +255,105 @@ class DivisionCrudTest extends TestCase
 
     // Delete
 
-    public function test_manager_can_delete_a_division_and_its_accounts_keep_existing(): void
+    public function test_manager_can_delete_an_unused_division(): void
     {
-        $this->employee->update(['division_id' => $this->division->id]);
+        $this->actingAs($this->manager)
+            ->deleteJson("/api/divisions/{$this->division->id}")
+            ->assertOk()
+            ->assertExactJson(['message' => 'Divisi berhasil dihapus.']);
+
+        $this->assertDatabaseMissing('divisions', ['id' => $this->division->id]);
+    }
+
+    public function test_division_that_is_still_referenced_is_rejected_and_data_stays(): void
+    {
+        $id = $this->division->id;
+        $this->employee->update(['division_id' => $id]);
+
+        $this->actingAs($this->manager)
+            ->deleteJson("/api/divisions/{$id}")
+            ->assertConflict()
+            ->assertJsonPath('message', 'Divisi Information Tech masih digunakan oleh 1 akun.');
+
+        $this->assertDatabaseHas('divisions', ['id' => $id]);
+        $this->assertDatabaseHas('accounts', ['id' => $this->employee->id, 'division_id' => $id]);
+    }
+
+    /** One case per column that refers to divisions.id, so a silent cascade or set-null cannot slip back in. */
+    public function test_every_kind_of_reference_blocks_the_delete(): void
+    {
+        $id = $this->division->id;
+        $this->actingAs($this->manager);
+        $now = now();
+        $event = fn (?int $division): int => DB::table('calendar_events')->insertGetId([
+            'title' => 'Agenda', 'start_at' => $now, 'end_at' => $now, 'division_id' => $division,
+            'creator_id' => $this->manager->id, 'created_at' => $now, 'updated_at' => $now,
+        ]);
+        $task = fn (int $division): int => DB::table('tasks')->insertGetId([
+            'division_id' => $division, 'creator_id' => $this->manager->id, 'title' => 'Tugas',
+            'start_date' => '2026-12-01', 'deadline' => '2026-12-02', 'created_at' => $now, 'updated_at' => $now,
+        ]);
+        $other = Division::create(['code_division' => 'FIN', 'name' => 'Finance'])->id;
+        $cases = [
+            ['rencana konten', fn () => DB::table('calendar_plan_divisions')->insert([
+                'platform_id' => Platform::factory()->create()->id, 'type' => 'Video', 'date' => '2026-12-01', 'division_id' => $id, 'amount' => 1,
+            ])],
+            ['agenda kalender', fn () => $event($id)],
+            ['agenda kalender', fn () => DB::table('calendar_event_divisions')->insert(['calendar_event_id' => $event(null), 'division_id' => $id])],
+            ['tugas', fn () => $task($id)],
+            ['kolaborasi tugas', fn () => DB::table('task_divisions')->insert(['task_id' => $task($other), 'division_id' => $id])],
+            ['konten', fn () => Content::factory()->create(['pic_account_id' => $this->manager->id, 'pic_division_id' => $id])],
+        ];
+
+        foreach ($cases as [$label, $create]) {
+            DB::beginTransaction();
+            $create();
+
+            $this->deleteJson("/api/divisions/{$id}")
+                ->assertConflict()
+                ->assertJsonPath('message', "Divisi Information Tech masih digunakan oleh 1 {$label}.");
+            DB::rollBack();
+        }
+
+        $this->assertDatabaseHas('divisions', ['id' => $id]);
+    }
+
+    /** Adds a task with its history (activity, comment with reply, review, evidence file) and returns its id. */
+    private function taskWithHistory(int $divisionId, bool $deleted): int
+    {
+        $now = now();
+        $id = DB::table('tasks')->insertGetId([
+            'division_id' => $divisionId, 'creator_id' => $this->manager->id, 'title' => 'Tugas riwayat',
+            'start_date' => '2026-12-01', 'deadline' => '2026-12-02', 'created_at' => $now, 'updated_at' => $now,
+            'deleted_at' => $deleted ? $now : null,
+        ]);
+        DB::table('task_activities')->insert(['task_id' => $id, 'account_id' => $this->manager->id, 'action' => 'created', 'created_at' => $now]);
+        $comment = DB::table('task_comments')->insertGetId(['task_id' => $id, 'author_id' => $this->manager->id, 'content' => 'Komentar', 'created_at' => $now, 'updated_at' => $now]);
+        DB::table('task_comments')->insert(['task_id' => $id, 'author_id' => $this->manager->id, 'parent_comment_id' => $comment, 'content' => 'Balasan', 'created_at' => $now, 'updated_at' => $now]);
+        DB::table('task_assignments')->insert(['task_id' => $id, 'account_id' => $this->employee->id, 'assigned_by' => $this->manager->id, 'assigned_at' => $now]);
+        DB::table('task_reviews')->insert(['task_id' => $id, 'reviewer_id' => $this->manager->id, 'decision' => 'approved', 'created_at' => $now]);
+        $path = "task-evidences/{$id}/bukti.txt";
+        Storage::disk('local')->put($path, 'bukti');
+        DB::table('task_evidences')->insert(['task_id' => $id, 'submitter_id' => $this->manager->id, 'type' => 'file', 'file_path' => $path, 'file_name' => 'bukti.txt', 'created_at' => $now, 'updated_at' => $now]);
+
+        return $id;
+    }
+
+    private function historyRows(int $taskId): int
+    {
+        return collect(['tasks' => 'id', 'task_activities' => 'task_id', 'task_comments' => 'task_id', 'task_assignments' => 'task_id', 'task_reviews' => 'task_id', 'task_evidences' => 'task_id'])
+            ->sum(fn (string $column, string $table): int => DB::table($table)->where($column, $taskId)->count());
+    }
+
+    public function test_deleted_tasks_do_not_block_and_go_with_the_division_permanently(): void
+    {
+        Storage::fake('local');
+        $other = Division::create(['code_division' => 'FIN', 'name' => 'Finance'])->id;
+        $mine = [$this->taskWithHistory($this->division->id, true), $this->taskWithHistory($this->division->id, true)];
+        $othersDeleted = $this->taskWithHistory($other, true);
+        $othersActive = $this->taskWithHistory($other, false);
+        // Deleted task of another division that lists this division as collaborator: the list row goes, the task stays.
+        DB::table('task_divisions')->insert(['task_id' => $othersDeleted, 'division_id' => $this->division->id]);
 
         $this->actingAs($this->manager)
             ->deleteJson("/api/divisions/{$this->division->id}")
@@ -259,7 +361,59 @@ class DivisionCrudTest extends TestCase
             ->assertExactJson(['message' => 'Divisi berhasil dihapus.']);
 
         $this->assertDatabaseMissing('divisions', ['id' => $this->division->id]);
-        $this->assertDatabaseHas('accounts', ['id' => $this->employee->id, 'division_id' => null]);
+
+        foreach ($mine as $id) {
+            $this->assertSame(0, $this->historyRows($id));
+            Storage::disk('local')->assertMissing("task-evidences/{$id}/bukti.txt");
+        }
+        foreach ([$othersDeleted, $othersActive] as $id) {
+            $this->assertSame(1, DB::table('tasks')->where('id', $id)->count());
+            $this->assertSame(1, DB::table('task_activities')->where('task_id', $id)->count());
+            $this->assertSame(2, DB::table('task_comments')->where('task_id', $id)->count());
+            Storage::disk('local')->assertExists("task-evidences/{$id}/bukti.txt");
+        }
+        $this->assertDatabaseMissing('task_divisions', ['division_id' => $this->division->id]);
+    }
+
+    public function test_an_active_task_still_blocks_and_nothing_deleted_is_purged(): void
+    {
+        Storage::fake('local');
+        $deleted = $this->taskWithHistory($this->division->id, true);
+        $this->taskWithHistory($this->division->id, false);
+
+        $this->actingAs($this->manager)
+            ->deleteJson("/api/divisions/{$this->division->id}")
+            ->assertConflict()
+            ->assertJsonPath('message', 'Divisi Information Tech masih digunakan oleh 1 tugas.');
+
+        $this->assertDatabaseHas('divisions', ['id' => $this->division->id]);
+        $this->assertSame(7, $this->historyRows($deleted));
+        Storage::disk('local')->assertExists("task-evidences/{$deleted}/bukti.txt");
+    }
+
+    public function test_a_blocked_delete_keeps_the_collaboration_rows_of_deleted_tasks(): void
+    {
+        $other = Division::create(['code_division' => 'FIN', 'name' => 'Finance'])->id;
+        $deleted = $this->taskWithHistory($other, true);
+        DB::table('task_divisions')->insert(['task_id' => $deleted, 'division_id' => $this->division->id]);
+        $this->employee->update(['division_id' => $this->division->id]);
+
+        $this->actingAs($this->manager)->deleteJson("/api/divisions/{$this->division->id}")->assertConflict();
+
+        $this->assertDatabaseHas('task_divisions', ['task_id' => $deleted, 'division_id' => $this->division->id]);
+    }
+
+    public function test_division_list_counts_deleted_tasks_for_the_confirmation_dialog(): void
+    {
+        Storage::fake('local');
+        $this->taskWithHistory($this->division->id, true);
+        $this->taskWithHistory($this->division->id, true);
+        $this->taskWithHistory($this->division->id, false);
+
+        $this->actingAs($this->manager)
+            ->getJson('/api/divisions')
+            ->assertOk()
+            ->assertJsonPath('data.0.trashed_tasks_count', 2);
     }
 
     // Not found
@@ -305,9 +459,15 @@ class DivisionCrudTest extends TestCase
         $this->patchJson("/api/divisions/{$sales}", ['name' => 'Sales Baru'])->assertOk();
         $this->getJson('/api/accounts')->assertJsonFragment(['name' => 'Sales Baru']);
 
+        $this->deleteJson("/api/divisions/{$sales}")->assertStatus(409);
+        $this->assertSame($sales, $this->employee->fresh()->division_id);
+
+        $this->patchJson("/api/accounts/{$this->employee->id}", ['division_id' => $this->division->id])->assertOk();
         $this->deleteJson("/api/divisions/{$sales}")->assertOk();
-        $this->assertNull($this->employee->fresh()->division_id);
+        $this->assertSame($this->division->id, $this->employee->fresh()->division_id);
         $this->getJson('/api/divisions')->assertJsonMissing(['code_division' => 'SLS']);
+
+        $this->getJson('/api/divisions')->assertJsonFragment(['code_division' => 'IT', 'accounts_count' => 1]);
 
         $this->deleteJson("/api/accounts/{$this->employee->id}")->assertOk();
         $this->getJson('/api/divisions')->assertJsonFragment(['code_division' => 'IT', 'accounts_count' => 0]);

@@ -51,7 +51,13 @@ async function mountDashboard({ search = '', platforms = [{ id: 1, slug: 'jadias
         },
     };
 
+    let onVisibility = null;
     const documentStub = {
+        visibilityState: 'visible',
+        addEventListener(type, fn) {
+            if (type === 'visibilitychange') onVisibility = fn;
+        },
+        removeEventListener() {},
         documentElement: {
             getAttribute: () => null,
             setAttribute() {},
@@ -110,6 +116,10 @@ async function mountDashboard({ search = '', platforms = [{ id: 1, slug: 'jadias
         replaceCalls,
         fetchCalls,
         flushWatchers,
+        changeVisibility(state) {
+            documentStub.visibilityState = state;
+            onVisibility();
+        },
         getUrl: () => currentUrl,
         emit422(error) {
             windowStub.dispatchEvent(new FakeCustomEvent(mod.FILTER_ERROR_EVENT, { detail: error }));
@@ -353,4 +363,17 @@ test('the period control shows the preset a range matches', () => {
     assert.equal(state.presetOf('2026-12-01', '2026-12-31', today), 'this_month');
     assert.equal(state.presetOf('2026-11-01', '2026-11-30', today), 'last_month');
     assert.equal(state.presetOf('2026-11-05', '2026-11-09', today), 'custom');
+});
+
+test('returning to the tab notifies every panel again with the active filter', async () => {
+    const ctx = await mountDashboard({ search: '?type=Video' });
+    const sent = () => ctx.dispatched.filter((event) => event.type === ctx.mod.FILTER_EVENT);
+    const before = sent().length;
+
+    ctx.changeVisibility('hidden');
+    assert.equal(sent().length, before);
+
+    ctx.changeVisibility('visible');
+    assert.equal(sent().length, before + 1);
+    assert.deepEqual(sent().at(-1).detail, sent().at(-2).detail);
 });

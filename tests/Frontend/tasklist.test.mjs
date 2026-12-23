@@ -163,6 +163,7 @@ test('Board drag sends exactly { status, version } to the status endpoint and mo
     assert.deepEqual(board.tasksIn('in_progress').map(({ id }) => id), [7]);
     assert.equal(board.tasks[0].version, 5);
     assert.equal(toasts.at(-1).text, 'Status tugas berhasil diperbarui.');
+    assert.equal(board.tasksRevision, 1, 'Timeline/Calendar must reload after a status change');
 
     // The next move is based on the version the server returned, not the one first loaded.
     board.draggingId = 7;
@@ -194,6 +195,7 @@ test('Board drag based on an outdated version keeps the card, explains the confl
     assert.equal(toasts.at(-1).title, 'Gagal');
     assert.match(toasts.at(-1).text, /sudah diperbarui oleh pengguna lain/);
     assert.equal(listCalls, 2);
+    assert.equal(board.tasksRevision, 0);
     assert.equal(board.tasks[0].version, 6);
     assert.equal(board.movingId, null);
 });
@@ -378,6 +380,7 @@ test('Create Task posts the StoreTaskRequest fields and the new task appears on 
     assert.deepEqual(board.tasksIn('todo').map(({ id }) => id), [21]);
     assert.deepEqual([...board.pageRows].map(({ id }) => id), [21]);
     assert.equal(toasts.at(-1).title, 'Tugas Dibuat');
+    assert.equal(board.tasksRevision, 1);
 });
 
 test('Create Task shows 422 errors on the fields and the duplicate-submission message on 409', async () => {
@@ -2068,6 +2071,7 @@ test('Deleting sends the version, removes the card, and a rejected delete keeps 
     assert.equal(toasts.at(-1).text, 'Tugas yang sudah selesai tidak dapat dihapus.');
     assert.equal(detail.confirmingDelete, false);
     assert.equal(board.tasks.length, 1);
+    assert.equal(board.tasksRevision, 0, 'a rejected delete must not reload Timeline/Calendar');
 
     reply = () => ({ json: { message: 'Tugas berhasil dihapus.' } });
     await detail.removeTask();
@@ -2075,6 +2079,7 @@ test('Deleting sends the version, removes the card, and a rejected delete keeps 
     assert.equal(board.tasks.length, 0);
     assert.equal(board.detailId, null);
     assert.equal(toasts.at(-1).title, 'Tugas dihapus');
+    assert.equal(board.tasksRevision, 1);
 
     // Without the backend flag nothing is sent.
     const before = requests.filter(({ method }) => method === 'DELETE').length;

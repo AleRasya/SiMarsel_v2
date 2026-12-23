@@ -6,22 +6,23 @@
         <div>
             <div class="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
                 <div>
-                    <p class="text-xs" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">Capaian target kalender</p>
+                    <p class="text-xs" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">Capaian tepat waktu</p>
                     <p
                         class="mt-1 text-3xl font-bold tabular-nums"
-                        :class="reached(calendar.achievement)
+                        :class="reached(onTime(calendar).achievement)
                             ? (darkMode ? 'text-emerald-400' : 'text-emerald-600')
-                            : (typeof calendar.achievement === 'number'
+                            : (typeof onTime(calendar).achievement === 'number'
                                 ? (darkMode ? 'text-[#E8EDF2]' : 'text-[#17212B]')
                                 : (darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'))"
-                        x-text="headline(calendar)"
+                        x-text="headline(onTime(calendar))"
                     ></p>
+                    <p class="text-xs tabular-nums" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'" x-show="lateNote(calendar)" x-text="lateNote(calendar)"></p>
                 </div>
 
                 <dl class="grid grid-cols-2 gap-x-6 gap-y-3 sm:flex sm:gap-x-0 sm:divide-x sm:divide-tile-line">
                     @foreach ([
                         ['Target', "formatCount(calendar.target) ?? 'Belum diatur'"],
-                        ['Realisasi', "formatCount(calendar.realization) ?? 'Belum tersedia'"],
+                        ['Realisasi produksi', "formatCount(calendar.realization) ?? 'Belum tersedia'"],
                         ['Selisih', "formatSigned(calendar.difference) ? `\${formatSigned(calendar.difference)} konten` : 'Belum tersedia'"],
                         ['Sisa', "formatCount(calendar.remaining) ?? 'Belum tersedia'"],
                     ] as [$label, $expr])
@@ -38,10 +39,10 @@
                 <div class="relative h-2.5 overflow-hidden rounded-full" :class="darkMode ? 'bg-[#243041]' : 'bg-[#FBFDFF]'" aria-hidden="true">
                     <div
                         class="h-full rounded-full transition-all duration-300"
-                        :class="reached(calendar.achievement)
+                        :class="reached(onTime(calendar).achievement)
                             ? (darkMode ? 'bg-emerald-400' : 'bg-emerald-600')
                             : (darkMode ? 'bg-[#8FB0D6]' : 'bg-[#3D5A80]')"
-                        :style="`width: ${meterWidth(calendar.achievement)}%`"
+                        :style="`width: ${meterWidth(onTime(calendar).achievement)}%`"
                     ></div>
                     <span
                         class="absolute inset-y-0 w-0.5"
@@ -49,7 +50,7 @@
                         :style="`left: ${TARGET_LINE}%`"
                     ></span>
                 </div>
-                <p class="mt-2.5 text-xs" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'" x-text="caption(calendar)"></p>
+                <p class="mt-2.5 text-xs" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'" x-text="caption(onTime(calendar))"></p>
             </div>
         </div>
     </template>
@@ -71,8 +72,8 @@
                             <th scope="col" class="px-3 py-3 lg:px-5 text-left font-semibold">Staff</th>
                             <th scope="col" class="px-2 py-3 lg:px-3 text-left font-semibold">Divisi &amp; Jenis KPI</th>
                             <th scope="col" class="px-2 py-3 lg:px-3 text-right font-semibold">Target</th>
-                            <th scope="col" class="px-2 py-3 lg:px-3 text-right font-semibold">Realisasi</th>
-                            <th scope="col" class="px-2 py-3 lg:px-3 text-left font-semibold">Capaian (%)</th>
+                            <th scope="col" class="px-2 py-3 lg:px-3 text-right font-semibold">Realisasi produksi</th>
+                            <th scope="col" class="px-2 py-3 lg:px-3 text-left font-semibold">Capaian tepat waktu</th>
                             <th scope="col" class="px-2 py-3 lg:px-3 text-right font-semibold">Selisih</th>
                             <th scope="col" class="px-3 py-3 lg:px-5 text-right font-semibold">Sisa</th>
                         </tr>
@@ -98,7 +99,7 @@
                                 <td class="px-2 py-3 lg:px-3">
                                     <div class="flex items-center gap-3">
                                         <span
-                                            x-show="typeof row.achievement === 'number' && !reached(row.achievement)"
+                                            x-show="typeof row.on_time_achievement === 'number' && !reached(row.on_time_achievement)"
                                             class="h-1.5 w-12 rounded-full lg:w-24"
                                             :class="darkMode ? 'bg-[#243041]' : 'bg-[#FBFDFF]'"
                                             aria-hidden="true"
@@ -106,19 +107,20 @@
                                             <span
                                                 class="block h-1.5 rounded-full"
                                                 :class="darkMode ? 'bg-[#8FB0D6]' : 'bg-[#3D5A80]'"
-                                                :style="`width: ${Math.min(row.achievement, 100)}%`"
+                                                :style="`width: ${Math.min(row.on_time_achievement, 100)}%`"
                                             ></span>
                                         </span>
                                         <span
                                             class="tabular-nums"
-                                            :class="reached(row.achievement)
+                                            :class="reached(row.on_time_achievement)
                                                 ? (darkMode ? 'rounded-md bg-emerald-500/15 px-2 py-0.5 font-bold text-emerald-400' : 'rounded-md bg-emerald-50 px-2 py-0.5 font-bold text-emerald-700')
-                                                : (typeof row.achievement === 'number'
+                                                : (typeof row.on_time_achievement === 'number'
                                                     ? 'font-bold'
                                                     : (darkMode ? 'rounded-md bg-[#243041] px-2 py-0.5 text-[#9AA6B2]' : 'rounded-md bg-[#FBFDFF] px-2 py-0.5 text-[#556270]'))"
                                             :title="row.target === 0 || row.target_status === 'zero' ? 'Target 0: capaian tidak dapat dihitung' : null"
-                                            x-text="row.target === 0 || row.target_status === 'zero' ? (formatPercent(row.achievement) ?? 'N/A') : (formatPercent(row.achievement) ?? 'Belum tersedia')"
+                                            x-text="row.target === 0 || row.target_status === 'zero' ? (formatPercent(row.on_time_achievement) ?? 'N/A') : (formatPercent(row.on_time_achievement) ?? 'Belum tersedia')"
                                         ></span>
+                                        <span class="whitespace-nowrap text-xs tabular-nums" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'" x-show="lateNote(row)" x-text="lateNote(row)"></span>
                                     </div>
                                 </td>
                                 <td
@@ -150,16 +152,16 @@
                             </p>
                             <p
                                 class="shrink-0 whitespace-nowrap text-sm font-bold tabular-nums"
-                                :class="reached(row.achievement)
+                                :class="reached(row.on_time_achievement)
                                     ? (darkMode ? 'text-emerald-400' : 'text-emerald-600')
                                     : (darkMode ? 'text-[#E8EDF2]' : 'text-[#17212B]')"
-                                x-text="row.target === 0 || row.target_status === 'zero' ? (formatPercent(row.achievement) ?? 'N/A') : (formatPercent(row.achievement) ?? 'Belum tersedia')"
+                                x-text="row.target === 0 || row.target_status === 'zero' ? (formatPercent(row.on_time_achievement) ?? 'N/A') : (formatPercent(row.on_time_achievement) ?? 'Belum tersedia')"
                             ></p>
                         </div>
                         <p
                             class="mt-1 text-xs tabular-nums"
                             :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'"
-                            x-text="`Target ${row.target ?? 'belum diatur'} · Realisasi ${row.realization ?? 'belum tersedia'} · Selisih ${formatSigned(row.difference) ?? '—'} · Sisa ${row.remaining ?? '—'}`"
+                            x-text="`Target ${row.target ?? 'belum diatur'} · Realisasi produksi ${row.realization ?? 'belum tersedia'} · Selisih ${formatSigned(row.difference) ?? '—'} · Sisa ${row.remaining ?? '—'}${lateNote(row) ? ` · ${lateNote(row)}` : ''}`"
                         ></p>
                     </li>
                 </template>

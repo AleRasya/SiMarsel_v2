@@ -676,6 +676,8 @@ class CreativeDeskTargetManagementTest extends TestCase
             'achievement' => 150,
             'difference' => 1,
             'remaining' => 0,
+            'on_time_realization' => 0,
+            'on_time_achievement' => 0,
         ], $byCode['CRT']);
 
         $this->assertEquals([
@@ -690,6 +692,8 @@ class CreativeDeskTargetManagementTest extends TestCase
             'achievement' => 33.33,
             'difference' => -2,
             'remaining' => 2,
+            'on_time_realization' => 0,
+            'on_time_achievement' => 0,
         ], $byCode['MKT']);
 
         // division_ids[] narrows divisions list alongside individual.
@@ -742,13 +746,13 @@ class CreativeDeskTargetManagementTest extends TestCase
             ->json('data');
 
         $this->assertSame(['filter', 'calendar', 'divisions', 'individual'], array_keys($data));
-        $this->assertSame(['target', 'target_status', 'realization', 'achievement', 'difference', 'remaining'], array_keys($data['calendar']));
+        $this->assertSame(['target', 'target_status', 'realization', 'achievement', 'difference', 'remaining', 'on_time_realization', 'on_time_achievement'], array_keys($data['calendar']));
         $this->assertSame(
-            ['account_id', 'fullname', 'username', 'is_active', 'division', 'kpi_type', 'target', 'target_status', 'realization', 'achievement', 'difference', 'remaining'],
+            ['account_id', 'fullname', 'username', 'is_active', 'division', 'kpi_type', 'target', 'target_status', 'realization', 'achievement', 'difference', 'remaining', 'on_time_realization', 'on_time_achievement'],
             array_keys($data['individual'][0]),
         );
         $this->assertSame(
-            ['division', 'target', 'target_status', 'realization', 'achievement', 'difference', 'remaining'],
+            ['division', 'target', 'target_status', 'realization', 'achievement', 'difference', 'remaining', 'on_time_realization', 'on_time_achievement'],
             array_keys($data['divisions'][0]),
         );
     }

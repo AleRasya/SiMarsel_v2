@@ -91,7 +91,13 @@ Memperbarui divisi berdasarkan ID. **Kirim hanya field yang ingin diubah**, kare
 
 ## `DELETE /api/divisions/{id}`
 
-Menghapus divisi secara permanen. Akun yang berada di divisi tersebut **tidak ikut terhapus**, hanya `division` akun itu menjadi `null`.
+Menghapus divisi secara permanen.
+
+Divisi **ditolak (409)** selama masih dipakai data lain: akun, tugas aktif, kolaborasi tugas aktif, konten, rencana konten, atau agenda kalender. Pesannya menyebut jumlahnya, misalnya `Divisi Marketing masih digunakan oleh 2 akun dan 1 tugas.`
+
+Tugas yang **sudah dihapus** (soft delete) tidak menahan penghapusan. Dalam satu transaksi, tugas terhapus milik divisi itu dihapus permanen bersama aktivitas, komentar, review, penugasan, dan bukti-nya; file bukti dihapus dari storage setelah transaksi berhasil. Tugas divisi lain tidak terpengaruh (baris kolaborasi tugas terhapus yang menyebut divisi ini ikut dilepas).
+
+`GET /api/divisions` menyertakan `accounts_count` dan `trashed_tasks_count` (jumlah tugas terhapus yang akan ikut dihapus permanen); dialog konfirmasi memakai angka ini.
 
 **200 OK**
 
