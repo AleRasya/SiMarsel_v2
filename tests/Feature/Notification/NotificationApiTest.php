@@ -40,6 +40,49 @@ class NotificationApiTest extends TestCase
         $this->actingAs($account)->postJson('/api/notifications/read-all')->assertNotFound();
     }
 
+    public function test_poll_throttle_is_per_account_for_both_read_endpoints(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+        $roleId = (int) Role::where('code_role', Role::EMPLOYEE)->value('id');
+        $first = $this->account($roleId, 'throttle-first');
+        $second = $this->account($roleId, 'throttle-second');
+        $listAccount = $this->account($roleId, 'throttle-list');
+        $this->actingAs($first);
+        for ($i = 0; $i < 60; $i++) {
+            $this->getJson('/api/notifications/unread-count')->assertOk();
+        }
+        $this->getJson('/api/notifications/unread-count')->assertTooManyRequests();
+        $this->actingAs($second)->getJson('/api/notifications/unread-count')->assertOk();
+        $this->actingAs($listAccount);
+        for ($i = 0; $i < 60; $i++) {
+            $this->getJson('/api/notifications')->assertOk();
+        }
+        $this->getJson('/api/notifications')->assertTooManyRequests();
+        $this->actingAs($second)->getJson('/api/notifications')->assertOk();
+    }
+
+    public function test_write_throttle_is_per_account_for_read_and_read_all(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+        $roleId = (int) Role::where('code_role', Role::EMPLOYEE)->value('id');
+        $first = $this->account($roleId, 'write-first');
+        $second = $this->account($roleId, 'write-second');
+        $readAccount = $this->account($roleId, 'write-read');
+        $this->actingAs($first);
+        for ($i = 0; $i < 20; $i++) {
+            $this->postJson('/api/notifications/read-all')->assertOk();
+        }
+        $this->postJson('/api/notifications/read-all')->assertTooManyRequests();
+        $this->actingAs($second)->postJson('/api/notifications/read-all')->assertOk();
+        $this->actingAs($readAccount);
+        $id = (string) Str::uuid();
+        for ($i = 0; $i < 20; $i++) {
+            $this->patchJson('/api/notifications/'.$id.'/read')->assertNotFound();
+        }
+        $this->patchJson('/api/notifications/'.$id.'/read')->assertTooManyRequests();
+        $this->actingAs($second)->patchJson('/api/notifications/'.$id.'/read')->assertNotFound();
+    }
+
     public function test_list_cursor_filters_and_read_all_are_scoped_to_account(): void
     {
         $this->seed(DatabaseSeeder::class);
