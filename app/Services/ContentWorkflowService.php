@@ -107,6 +107,9 @@ class ContentWorkflowService
                 }
 
                 $this->recordChange($locked, 'pic_division_id', $previousDivisionId ?: null, $picDivisionId, $actor);
+                if ($previousPicId !== $picAccountId) {
+                    app(NotificationService::class)->send([$picAccountId], 'content.assigned', $this->notificationPayload($locked, 'Konten ditugaskan'), $actor);
+                }
             }
 
             return $this->loadWorkflowRelations($locked->fresh());
@@ -135,6 +138,7 @@ class ContentWorkflowService
                 $locked->forceFill(['marketing_user_id' => $marketingUserId])->save();
 
                 $this->recordChange($locked, 'marketing_user_id', $previousId, $marketingUserId, $actor);
+                app(NotificationService::class)->send([$marketingUserId], 'content.assigned', $this->notificationPayload($locked, 'Konten ditugaskan'), $actor);
             }
 
             return $this->loadWorkflowRelations($locked->fresh());
@@ -256,9 +260,9 @@ class ContentWorkflowService
         });
     }
 
-    public function updateDeadline(Content $content, string $uploadDate, ?string $reason, Account $actor): Content
+    public function updateDeadline(Content $content, string $uploadDate, ?string $reason, Account $actor, bool $notify = true): Content
     {
-        return DB::transaction(function () use ($content, $uploadDate, $reason, $actor): Content {
+        return DB::transaction(function () use ($content, $uploadDate, $reason, $actor, $notify): Content {
             $locked = Content::query()->lockForUpdate()->findOrFail($content->id);
             $this->assertNotArchived($locked);
 
@@ -295,6 +299,10 @@ class ContentWorkflowService
                 'reason' => $storedReason,
                 'at' => now(),
             ]);
+
+            if ($notify) {
+                app(NotificationService::class)->send(array_filter([$locked->pic_account_id, $locked->marketing_user_id]), 'content.deadline_changed', $this->notificationPayload($locked, 'Deadline konten berubah', $uploadDate.($storedReason ? ': '.$storedReason : '')), $actor);
+            }
 
             return $this->loadWorkflowRelations($locked->fresh());
         });
@@ -365,6 +373,19 @@ class ContentWorkflowService
                         'reason' => null,
                         'at' => $now,
                     ]);
+
+                    $recipientIds = match ($semantic) {
+                        'QC' => array_merge([$locked->marketing_user_id], app(NotificationService::class)->activeSupervisorIds((int) $locked->pic_division_id), app(NotificationService::class)->activeSupervisorIds((int) Account::query()->whereKey($locked->marketing_user_id)->value('division_id')), app(NotificationService::class)->activeReviewManagerIds([(int) $locked->pic_division_id])),
+                        'Revision' => [$locked->pic_account_id, $locked->marketing_user_id],
+                        'Ready' => [$locked->marketing_user_id],
+                        default => [],
+                    };
+                    $event = match ($semantic) {
+                        'QC' => 'content.qc_requested', 'Revision' => 'content.revision_requested', 'Ready' => 'content.ready_to_post', default => null
+                    };
+                    if ($event !== null) {
+                        app(NotificationService::class)->send(array_filter($recipientIds), $event, $this->notificationPayload($locked, 'Status konten berubah'), $actor);
+                    }
                 }
 
                 if ($publishedDateChanged) {
@@ -382,6 +403,12 @@ class ContentWorkflowService
 
             return $this->loadWorkflowRelations($locked->fresh());
         });
+    }
+
+    private function notificationPayload(Content $content, string $title, ?string $body = null): array
+    {
+        return ['title' => $title, 'body' => $body, 'severity' => 'action', 'action_url' => '/creative-desk/create-konten?content='.$content->id,
+            'subject' => ['type' => 'content', 'id' => $content->id, 'label' => $content->title, 'platform_name' => $content->platform?->name]];
     }
 
     public function updateTalentStatus(Content $content, ?string $talentStatusOptionId, Account $actor): Content
