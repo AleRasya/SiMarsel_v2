@@ -51,6 +51,11 @@ class AppServiceProvider extends ServiceProvider
             $account = Auth::user()?->loadMissing(['role', 'division']);
 
             $view->with('currentUser', $account ? Arr::except(AccountResource::make($account)->resolve(), 'is_active') : null);
+            $latest = config('notifications.enabled') && $account ? $account->notifications()->latest('created_at')->first() : null;
+            $view->with('notificationState', config('notifications.enabled') && $account ? [
+                'unread_count' => $account->unreadNotifications()->count(),
+                'latest_id' => $latest?->id,
+            ] : null);
         });
 
         $this->configureRateLimiting();
@@ -73,6 +78,8 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('promo-bulk', fn (Request $request) => Limit::perMinute(5)->by($this->accountRateLimitKey($request)));
         RateLimiter::for('task-evidence', fn (Request $request) => Limit::perMinute(20)->by($this->accountRateLimitKey($request)));
         RateLimiter::for('markaz-token', fn (Request $request) => Limit::perMinute(5)->by($this->accountRateLimitKey($request)));
+        RateLimiter::for('notifications-poll', fn (Request $request) => Limit::perMinute(60)->by($this->accountRateLimitKey($request)));
+        RateLimiter::for('notifications-write', fn (Request $request) => Limit::perMinute(20)->by($this->accountRateLimitKey($request)));
     }
 
     private function accountRateLimitKey(Request $request): string

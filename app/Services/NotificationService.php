@@ -1,0 +1,107 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Account;
+use App\Models\Role;
+use App\Models\Task;
+use Illuminate\Notifications\DatabaseNotification;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
+use Throwable;
+
+class NotificationService
+{
+    public function taskPayload(Task $task, string $title, ?string $body = null, ?string $url = null): array
+    {
+        $task->loadMissing(['division', 'category', 'platform']);
+
+        return [
+            'title' => $title,
+            'body' => $body,
+            'severity' => 'action',
+            'action_url' => $url ?? '/tasks?task='.$task->id,
+            'subject' => [
+                'type' => 'task', 'id' => $task->id, 'label' => $task->title,
+                'division_name' => $task->division?->name,
+                'category_name' => $task->category?->name,
+                'platform_name' => $task->platform?->name,
+            ],
+        ];
+    }
+
+    public function taskSupervisors(Task $task): array
+    {
+        return $this->activeSupervisorIds((int) $task->division_id);
+    }
+
+    public function activeSupervisorIds(int $divisionId): array
+    {
+        return Account::query()->where('is_active', true)->where('division_id', $divisionId)
+            ->whereHas('role', fn ($query) => $query->where('code_role', Role::SUPERVISOR))
+            ->pluck('id')->all();
+    }
+
+    public function activeReviewManagerIds(array $divisionIds): array
+    {
+        return Account::query()->where('is_active', true)->whereIn('division_id', $divisionIds)
+            ->whereHas('role', fn ($query) => $query->where('code_role', Role::MANAGER))
+            ->pluck('id')->all();
+    }
+
+    /** @param iterable<int> $recipientIds @param array<string, mixed> $data */
+    public function send(iterable $recipientIds, string $type, array $data, ?Account $actor = null, ?string $dedupeKey = null): void
+    {
+        if (! config('notifications.enabled')) {
+            return;
+        }
+
+        $payload = $this->payload($type, $data);
+        $ids = collect($recipientIds)->unique()->reject(fn ($id) => (int) $id === $actor?->id)->values();
+        if ($ids->isEmpty()) {
+            return;
+        }
+
+        DB::afterCommit(function () use ($ids, $type, $payload, $dedupeKey): void {
+            try {
+                $now = now();
+                $activeIds = Account::query()->whereKey($ids)->where('is_active', true)->pluck('id');
+                $rows = $activeIds->map(fn ($id) => [
+                    'id' => (string) Str::uuid(),
+                    'type' => $type,
+                    'notifiable_type' => Account::class,
+                    'notifiable_id' => $id,
+                    'dedupe_key' => $dedupeKey,
+                    'data' => json_encode($payload, JSON_THROW_ON_ERROR),
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ])->all();
+                DatabaseNotification::query()->insertOrIgnore($rows);
+            } catch (Throwable $exception) {
+                Log::warning('Notification delivery failed.', [
+                    'type' => $type,
+                    'exception' => $exception::class,
+                ]);
+            }
+        });
+    }
+
+    private function payload(string $type, array $data): array
+    {
+        foreach (['title' => 100, 'body' => 120] as $key => $limit) {
+            if (isset($data[$key])) {
+                $data[$key] = Str::limit(strip_tags((string) $data[$key]), $limit, '');
+            }
+        }
+
+        $url = $data['action_url'] ?? null;
+        $data['action_url'] = is_string($url) && ! str_contains($url, '%') && preg_match('/\A(?:\/tasks\?task=[1-9]\d*|\/creative-desk\/create-konten\?content=[1-9]\d*|\/markaz)\z/', $url) === 1
+            ? $url
+            : null;
+        $data['schema_version'] ??= 1;
+        $data['module'] ??= str_starts_with($type, 'task.') ? 'task' : (str_starts_with($type, 'content.') ? 'creative_desk' : 'system');
+
+        return $data;
+    }
+}
