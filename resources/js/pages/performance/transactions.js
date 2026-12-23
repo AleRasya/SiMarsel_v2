@@ -235,7 +235,7 @@ export default function performanceTransactions({ api = transactionApi } = {}) {
                 this.items = [];
                 this.meta = null;
                 this.listErrors = error?.status === 422 ? validationErrors(error) : {};
-                this.listError = errorMessage(error, 'Gagal memuat daftar transaksi.');
+                this.listError = errorMessage(error, 'Daftar transaksi belum bisa ditampilkan.');
             } finally {
                 if (isCurrent()) this.listLoading = false;
             }
@@ -260,7 +260,7 @@ export default function performanceTransactions({ api = transactionApi } = {}) {
             } catch (error) {
                 if (!isCurrent()) return;
 
-                this.optionsError = errorMessage(error, 'Gagal memuat pilihan filter.');
+                this.optionsError = errorMessage(error, 'Pilihan filter belum bisa ditampilkan.');
             } finally {
                 if (isCurrent()) this.optionsLoading = false;
             }
@@ -289,7 +289,7 @@ export default function performanceTransactions({ api = transactionApi } = {}) {
             } catch (error) {
                 if (!isCurrent()) return;
 
-                this.detailError = errorMessage(error, 'Gagal memuat detail transaksi.');
+                this.detailError = errorMessage(error, 'Detail transaksi belum bisa ditampilkan.');
             } finally {
                 if (isCurrent()) this.detailLoading = false;
             }

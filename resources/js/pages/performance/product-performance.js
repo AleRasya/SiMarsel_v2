@@ -146,7 +146,7 @@ export default function performanceProductPerformance({ resolve = resolveProduct
 
                 // Drop the previous rows so they are not read as the result of this filter.
                 this.products = null;
-                this.productError = errorMessage(error, 'Gagal memuat performa produk.');
+                this.productError = errorMessage(error, 'Performa produk belum bisa ditampilkan.');
             } finally {
                 if (isCurrent()) this.productLoading = false;
             }

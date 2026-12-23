@@ -197,7 +197,7 @@ class ContentWorkflowService
             $field = $previousPicId !== $picAccountId ? 'pic_account_id' : 'pic_division_id';
 
             throw ValidationException::withMessages([
-                $field => ['PIC Produksi dan divisi PIC tidak dapat diubah saat konten berstatus Posted. Ubah status ke Revision terlebih dahulu.'],
+                $field => ['PIC Produksi dan divisi PIC tidak bisa diubah saat konten berstatus Posted. Ubah status ke Revision terlebih dahulu.'],
             ]);
         }
     }
@@ -394,7 +394,7 @@ class ContentWorkflowService
             // Checked on the locked row: a Talent cleared meanwhile must not leave a status behind.
             if ($talentStatusOptionId !== null && $locked->talent_name === null) {
                 throw ValidationException::withMessages([
-                    'talent_status' => ['Status Talent hanya dapat diisi bila konten sudah memiliki Talent.'],
+                    'talent_status' => ['Status Talent hanya bisa diisi bila konten sudah memiliki Talent.'],
                 ]);
             }
 
@@ -462,7 +462,7 @@ class ContentWorkflowService
     {
         if ($content->archived) {
             throw ValidationException::withMessages([
-                'content' => ['Konten sudah diarsipkan dan tidak dapat diubah.'],
+                'content' => ['Konten sudah diarsipkan dan tidak bisa diubah.'],
             ]);
         }
     }

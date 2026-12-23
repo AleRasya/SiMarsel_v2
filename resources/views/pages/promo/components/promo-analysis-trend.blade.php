@@ -35,7 +35,7 @@
                         for="promo-trend-period-{{ $option['value'] }}"
                         class="{{ $pill }}"
                         :class="activePeriod === @js($option['value']) ? 'bg-white text-ink shadow-sm' : 'text-muted hover:text-ink'"
-                        :title="isPeriodDisabled(@js($option['value'])) ? 'Rentang tanggal lebih dari 366 hari hanya dapat ditampilkan bulanan.' : null"
+                        :title="isPeriodDisabled(@js($option['value'])) ? 'Rentang tanggal lebih dari 366 hari hanya bisa ditampilkan bulanan.' : null"
                     >{{ $option['label'] }}</label>
                 </div>
             @endforeach

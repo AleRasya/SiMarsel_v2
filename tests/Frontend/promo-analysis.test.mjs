@@ -175,7 +175,7 @@ test('summary reports empty data, server errors, and hands 422 errors back to th
     assert.equal(summary.emptyMessage, 'Data tidak tersedia untuk filter yang dipilih.');
 
     await summary.load('q=2');
-    assert.equal(summary.loadError, 'Gagal memuat ringkasan promo.');
+    assert.equal(summary.loadError, 'Ringkasan promo belum bisa ditampilkan.');
     assert.equal(summary.summary, null);
 
     await summary.load('q=3');

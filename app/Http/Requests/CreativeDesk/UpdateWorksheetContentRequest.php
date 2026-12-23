@@ -66,7 +66,7 @@ class UpdateWorksheetContentRequest extends FormRequest
         return [
             function (Validator $validator): void {
                 if ($this->exists('type')) {
-                    $validator->errors()->add('type', 'Tipe konten tidak dapat diubah setelah konten dibuat.');
+                    $validator->errors()->add('type', 'Tipe konten tidak bisa diubah setelah konten dibuat.');
                 }
 
                 $this->rejectDedicatedEndpointFields($validator, [

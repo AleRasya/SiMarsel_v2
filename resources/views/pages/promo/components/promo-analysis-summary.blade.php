@@ -20,7 +20,7 @@
     <h2 id="promo-summary-title" class="text-base font-semibold text-ink">Ringkasan Performa</h2>
     <div x-show="!loading && !loadError && summary" x-cloak class="mt-2 text-xs leading-relaxed text-muted" aria-live="polite">
         <p>Periode berjalan: <span class="font-medium text-ink" x-text="currentPeriod"></span></p>
-        <p>Pembanding: <span class="font-medium text-ink" x-text="previousPeriod"></span>. Persentase mengikuti cakupan tanggal ini; jumlah hari dapat berbeda.</p>
+        <p>Pembanding: <span class="font-medium text-ink" x-text="previousPeriod"></span>. Persentase mengikuti cakupan tanggal ini; jumlah hari bisa berbeda.</p>
     </div>
 
     <div x-show="!loading && loadError" x-cloak class="flex flex-col items-center gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-10 text-center" role="alert">

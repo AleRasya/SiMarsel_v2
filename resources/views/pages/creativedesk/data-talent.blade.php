@@ -90,7 +90,7 @@
                             </template>
 
                             <tr x-show="loading" x-cloak>
-                                <td :colspan="canManage ? 2 : 1" class="px-4 py-10 text-center text-sm text-muted">Memuat Data Talent…</td>
+                                <td :colspan="canManage ? 2 : 1" class="px-4 py-10 text-center text-sm text-muted">Mengambil Data Talent…</td>
                             </tr>
 
                             <tr x-show="!loading && loadError" x-cloak>
@@ -139,7 +139,7 @@
                 class="relative max-h-[calc(100vh-2rem)] w-full max-w-md overflow-y-auto rounded-panel border border-line bg-surface p-5 shadow-lg"
             >
                 <h2 id="talent-form-title" class="text-base font-semibold text-ink" x-text="editing ? 'Edit Data Talent' : 'Tambah Data Talent'">Tambah Data Talent</h2>
-                <p x-show="!editing" class="mt-1 text-sm text-muted">Talent baru muncul di pilihan Nama Talent di Manajemen Konten setelah halamannya dimuat ulang.</p>
+                <p x-show="!editing" class="mt-1 text-sm text-muted">Talent baru muncul di pilihan Nama Talent di Manajemen Konten setelah halamannya di-refresh.</p>
                 <p x-show="editing" class="mt-1 text-sm text-muted">Nama baru juga tampil di konten yang sudah memakai talent ini.</p>
 
                 <form class="mt-5 flex flex-col gap-4" novalidate @submit.prevent="submit()">

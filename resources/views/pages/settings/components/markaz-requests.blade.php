@@ -5,7 +5,7 @@
     </div>
     <div class="mt-4 rounded-lg border border-line bg-soft p-4 [&>label]:block [&>select]:max-w-sm"><label for="markaz-request-platform" class="text-sm text-muted">Platform permintaan</label><select id="markaz-request-platform" x-model="requestsPlatform" @change="filterRequests()" class="{{ $input }}"><option value="">Semua platform</option><template x-for="platform in platforms" :key="platform.id"><option :value="platform.id" x-text="platform.name"></option></template></select></div>
     <p role="alert" class="mt-4 text-sm text-red-700" x-show="requestsError" x-text="requestsError"></p>
-    <p role="status" class="mt-4 text-sm text-muted" x-show="requestsLoading">Memuat daftar permintaan…</p>
+    <p role="status" class="mt-4 text-sm text-muted" x-show="requestsLoading">Mengambil daftar permintaan…</p>
     <p class="mt-4 text-sm text-muted" x-show="requestsLoaded && !requestsLoading && !requestsError && !requests.length">Belum ada permintaan yang sesuai filter. Ajukan melalui form Tarik Ulang Data.</p>
     <div class="mt-4 overflow-x-auto focus-visible:outline-2 focus-visible:outline-primary" tabindex="0" role="region" aria-label="Tabel permintaan manual resync" x-show="requests.length">
         <table class="w-full min-w-[900px] text-left text-sm">
@@ -20,7 +20,7 @@
 
     <section id="markaz-request-detail" x-ref="requestDetail" tabindex="-1" x-show="selectedRequest !== null" class="mt-6 border-t border-line pt-5 focus-visible:outline-2 focus-visible:outline-primary" aria-labelledby="markaz-request-detail-title" :aria-busy="detailLoading">
         <div class="flex flex-wrap items-center justify-between gap-3"><h3 id="markaz-request-detail-title" class="text-base font-semibold text-ink" x-text="'Rincian permintaan #' + selectedRequest"></h3><button type="button" class="min-h-11 rounded-lg px-3 text-sm font-semibold text-primary-hover focus-visible:outline-2 focus-visible:outline-primary" @click="closeRequest()">Tutup Rincian</button></div>
-        <p role="status" class="mt-3 text-sm text-muted" x-show="detailLoading">Memuat rincian…</p>
+        <p role="status" class="mt-3 text-sm text-muted" x-show="detailLoading">Mengambil rincian…</p>
         <p role="alert" class="mt-3 text-sm text-red-700" x-show="detailError" x-text="detailError"></p>
         <button type="button" class="{{ $button }} mt-3" x-show="detailError" @click="openRequest(selectedRequest)">Coba Lagi</button>
         <template x-if="detail"><div>

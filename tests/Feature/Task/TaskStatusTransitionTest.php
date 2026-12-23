@@ -102,7 +102,7 @@ class TaskStatusTransitionTest extends TestCase
             ->patchJson($this->url($task), ['status' => 'archived'])
             ->assertUnprocessable()
             ->assertJsonValidationErrors([
-                'version' => 'Versi tugas wajib dikirim. Muat ulang detail tugas.',
+                'version' => 'Versi tugas wajib dikirim. Refresh detail tugas.',
                 'status' => 'Status tujuan tidak valid.',
             ]);
     }
@@ -240,7 +240,7 @@ class TaskStatusTransitionTest extends TestCase
             ->patchJson($this->url($task), $this->payload('done'))
             ->assertUnprocessable()
             ->assertJsonValidationErrors([
-                'status' => 'Status tidak dapat diubah dari On Process ke Done. Tugas ini wajib melalui Ready Review dan On Review sebelum Done.',
+                'status' => 'Status tidak bisa diubah dari On Process ke Done. Tugas ini wajib melalui Ready Review dan On Review sebelum Done.',
             ]);
 
         $this->patchJson($this->url($task), $this->payload('ready_review'))
@@ -255,11 +255,11 @@ class TaskStatusTransitionTest extends TestCase
         $this->actingAs($this->staff)
             ->patchJson($this->url($task), $this->payload('ready_review'))
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['status' => 'Status tidak dapat diubah dari On Process ke Ready Review.']);
+            ->assertJsonValidationErrors(['status' => 'Status tidak bisa diubah dari On Process ke Ready Review.']);
 
         $this->patchJson($this->url($task), $this->payload('done'))
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['status' => 'Hanya Admin, Manajer, atau Supervisor divisi yang dapat mengubah status dari On Process ke Done.']);
+            ->assertJsonValidationErrors(['status' => 'Hanya Admin, Manajer, atau Supervisor divisi yang bisa mengubah status dari On Process ke Done.']);
 
         $this->assertSame(TaskStatus::InProgress, $task->fresh()->status);
 
@@ -290,7 +290,7 @@ class TaskStatusTransitionTest extends TestCase
         $this->actingAs($this->manager)
             ->patchJson($this->url($task), $this->payload('done'))
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['status' => 'Unggah evidence terlebih dahulu sebelum mengubah status ke Done.']);
+            ->assertJsonValidationErrors(['status' => 'Upload evidence dulu sebelum mengubah status ke Done.']);
     }
 
     public function test_pic_must_submit_evidence_first_when_it_is_required(): void
@@ -300,7 +300,7 @@ class TaskStatusTransitionTest extends TestCase
         $this->actingAs($this->staff)
             ->patchJson($this->url($task), $this->payload('ready_review'))
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['status' => 'Unggah evidence terlebih dahulu sebelum mengubah status ke Ready Review.']);
+            ->assertJsonValidationErrors(['status' => 'Upload evidence dulu sebelum mengubah status ke Ready Review.']);
 
         $task->evidences()->create([
             'submitter_id' => $this->staff->id,
@@ -325,7 +325,7 @@ class TaskStatusTransitionTest extends TestCase
             ->patchJson($this->url($task), $this->payload('on_review'))
             ->assertUnprocessable()
             ->assertJsonValidationErrors([
-                'status' => 'Hanya Admin, Manajer, atau Supervisor divisi yang dapat mengubah status dari Ready Review ke On Review.',
+                'status' => 'Hanya Admin, Manajer, atau Supervisor divisi yang bisa mengubah status dari Ready Review ke On Review.',
             ]);
 
         $this->actingAs($this->manager)
@@ -383,7 +383,7 @@ class TaskStatusTransitionTest extends TestCase
             $this->actingAs($account)
                 ->patchJson($this->url($task), $this->payload($to))
                 ->assertUnprocessable()
-                ->assertJsonValidationErrors(['status' => "Status tidak dapat diubah dari {$from->label()} ke ".TaskStatus::from($to)->label().'.']);
+                ->assertJsonValidationErrors(['status' => "Status tidak bisa diubah dari {$from->label()} ke ".TaskStatus::from($to)->label().'.']);
 
             $this->assertSame($from, $task->fresh()->status);
         }

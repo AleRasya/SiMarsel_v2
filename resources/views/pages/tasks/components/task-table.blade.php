@@ -51,7 +51,7 @@
                                     <td class="truncate px-4 py-3 text-ink" x-text="task.division?.name ?? '-'" :title="task.division?.name"></td>
                                     <td class="px-4 py-3 text-right whitespace-nowrap">
                                         <button x-show="canOpen(task)" type="button" class="text-xs font-semibold text-primary hover:underline" @click="openTask(task)">Detail</button>
-                                        <button x-show="canEdit(task)" type="button" class="ml-3 text-xs font-semibold text-ink hover:underline" @click="openTask(task, { focus: 'edit' })">Ubah</button>
+                                        <button x-show="canEdit(task)" type="button" class="ml-3 text-xs font-semibold text-ink hover:underline" @click="openTask(task, { focus: 'edit' })">Edit</button>
                                         <span x-show="!canOpen(task)" class="text-xs text-label">Terbatas</span>
                                     </td>
                                 </tr>
@@ -87,7 +87,7 @@
         </div>
 
         <div x-show="loading && status === 'ready'" x-cloak class="absolute inset-0 grid place-items-center rounded-lg bg-surface/70">
-            <span class="rounded-lg border border-line bg-white px-3 py-1.5 text-xs font-semibold text-muted shadow-sm">Memuat tugas…</span>
+            <span class="rounded-lg border border-line bg-white px-3 py-1.5 text-xs font-semibold text-muted shadow-sm">Mengambil tugas…</span>
         </div>
 
         @include('pages.tasks.components.list-states', ['skeleton' => 'table'])

@@ -118,7 +118,7 @@ class PageAccessTest extends TestCase
             ->assertOk()
             ->assertViewHas('initialTab', 'accounts')
             ->assertSee('Manajemen Organisasi')
-            ->assertSee('Kelola akun pengguna dan divisi organisasi.')
+            ->assertSee('Kelola akun dan divisi organisasi.')
             ->assertSeeInOrder(['Akun', 'Divisi'])
             ->assertSeeInOrder(['Total Akun', 'Admin', 'Manager', 'Staff', 'Supervisor', 'Freelance'])
             ->assertDontSee('akun tanpa divisi')

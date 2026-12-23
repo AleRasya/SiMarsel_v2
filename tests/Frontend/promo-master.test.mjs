@@ -75,7 +75,7 @@ test('Platform: empty and failed global lists have no mutation methods', async (
     assert.equal(table.loading, false);
     fail = true;
     await table.fetchPlatforms();
-    assert.equal(table.loadError, 'Gagal memuat daftar platform.');
+    assert.equal(table.loadError, 'Daftar platform belum bisa ditampilkan.');
     assert.equal(table.openCreate, undefined);
     assert.equal(table.openEdit, undefined);
     assert.equal(table.openDelete, undefined);

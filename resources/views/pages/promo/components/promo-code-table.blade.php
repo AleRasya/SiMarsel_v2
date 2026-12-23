@@ -49,7 +49,7 @@
                 </template>
 
                 <tr x-show="loading && !items.length" x-cloak>
-                    <td colspan="{{ $columns }}" class="px-4 py-10 text-center text-sm text-muted">Memuat daftar kode promo…</td>
+                    <td colspan="{{ $columns }}" class="px-4 py-10 text-center text-sm text-muted">Mengambil daftar kode promo…</td>
                 </tr>
 
                 <tr x-show="!loading && loadError" x-cloak>

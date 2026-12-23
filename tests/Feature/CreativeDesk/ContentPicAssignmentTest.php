@@ -277,7 +277,7 @@ class ContentPicAssignmentTest extends TestCase
             ->assertJsonPath('data.talent_name', 'talentName:1')
             ->assertJsonPath('data.link', $initialLink);
 
-        $expectedMessage = 'Konten sudah diarsipkan dan tidak dapat diubah.';
+        $expectedMessage = 'Konten sudah diarsipkan dan tidak bisa diubah.';
 
         $mutations = [
             ['pic', ['pic_division_id' => $this->marketingDivision->id, 'pic_account_id' => $this->marketingPic->id]],

@@ -68,7 +68,7 @@ class TaskRoleBasedManagementTest extends TestCase
             $this->actingAs($this->accounts[$role])
                 ->patchJson("/api/tasks/{$task->id}", ['description' => 'Diubah PIC.', 'version' => 1])
                 ->assertUnprocessable()
-                ->assertJsonValidationErrors(['description' => 'PIC hanya dapat mengubah status tugas.']);
+                ->assertJsonValidationErrors(['description' => 'PIC hanya bisa mengubah status tugas.']);
         }
 
         $this->assertSame('Instruksi utama.', $task->fresh()->description);
@@ -154,7 +154,7 @@ class TaskRoleBasedManagementTest extends TestCase
 
             $this->deleteEvidence($task, $evidence, 'staff')
                 ->assertUnprocessable()
-                ->assertJsonValidationErrors(['evidence' => "Evidence hanya dapat dihapus saat tugas berstatus Back Log, To Do, atau On Process, bukan {$status->label()}."]);
+                ->assertJsonValidationErrors(['evidence' => "Evidence hanya bisa dihapus saat tugas berstatus Back Log, To Do, atau On Process, bukan {$status->label()}."]);
             $this->assertNotSoftDeleted($evidence);
         }
 
@@ -213,7 +213,7 @@ class TaskRoleBasedManagementTest extends TestCase
         $this->actingAs($this->accounts['supervisor'])
             ->postJson('/api/tasks', ['title' => 'Lintas divisi', 'division_id' => $this->marketing->id, 'pic_ids' => [$this->accounts['staff']->id, $this->accounts['finstaff']->id]])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['pic_ids.1' => 'Supervisor hanya dapat menugaskan PIC dari divisinya sendiri.']);
+            ->assertJsonValidationErrors(['pic_ids.1' => 'Supervisor hanya bisa menugaskan PIC dari divisinya sendiri.']);
 
         $this->actingAs($this->accounts['supervisor'])
             ->postJson('/api/tasks', ['title' => 'Divisi sendiri', 'division_id' => $this->marketing->id, 'status' => 'todo', 'pic_ids' => [$this->accounts['staff']->id, $this->accounts['supervisor']->id]])
@@ -235,7 +235,7 @@ class TaskRoleBasedManagementTest extends TestCase
         $this->assign($task, 'supervisor', [$staff, $finstaff, $other])->assertOk();
         $this->assign($task, 'supervisor', [$staff, $other, $freelance])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['pic_ids.2' => 'Supervisor hanya dapat menugaskan PIC dari divisinya sendiri.']);
+            ->assertJsonValidationErrors(['pic_ids.2' => 'Supervisor hanya bisa menugaskan PIC dari divisinya sendiri.']);
         $this->assign($task, 'supervisor', [$staff, $other])->assertOk();
         $this->assign($task, 'supervisor', [$staff, $other, $finstaff])
             ->assertUnprocessable()
@@ -264,7 +264,7 @@ class TaskRoleBasedManagementTest extends TestCase
         $this->actingAs($this->accounts['supervisor'])
             ->patchJson("/api/tasks/{$task->id}", ['division_id' => $this->finance->id, 'version' => 1])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['division_id' => 'Hanya Admin dan Manajer yang dapat memindahkan tugas ke divisi lain.']);
+            ->assertJsonValidationErrors(['division_id' => 'Hanya Admin dan Manajer yang bisa memindahkan tugas ke divisi lain.']);
         $this->assertSame($this->marketing->id, $task->fresh()->division_id);
 
         foreach (['manager', 'admin'] as $role) {

@@ -27,7 +27,7 @@ export function describeError(error) {
     }
 
     if (!('status' in Object(error))) {
-        return { kind: 'network', message: 'Tidak dapat terhubung ke server. Periksa koneksi lalu coba lagi.', fields: {} };
+        return { kind: 'network', message: 'Tidak bisa terhubung ke server. Periksa koneksi lalu coba lagi.', fields: {} };
     }
 
     if (error.status === 422) {
@@ -38,8 +38,8 @@ export function describeError(error) {
     }
 
     if (error.status === 401 || error.status === 419) {
-        return { kind: 'session', message: error.status === 401 ? 'Sesi berakhir. Silakan login kembali.' : errorMessage(error), fields: {} };
+        return { kind: 'session', message: error.status === 401 ? 'Sesi berakhir. Login lagi untuk lanjut.' : errorMessage(error), fields: {} };
     }
 
-    return { kind: 'server', message: errorMessage(error, 'Data gagal dimuat. Coba muat ulang.'), fields: {} };
+    return { kind: 'server', message: errorMessage(error, 'Data belum bisa ditampilkan. Coba refresh halaman.'), fields: {} };
 }

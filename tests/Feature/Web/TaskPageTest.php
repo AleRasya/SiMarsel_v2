@@ -92,7 +92,7 @@ class TaskPageTest extends TestCase
                 ->assertSee('Belum ada tugas yang tersedia.')
                 ->assertSee('Tidak ada tugas yang sesuai dengan filter.')
                 ->assertSee('Tidak ada deadline tugas pada tanggal ini.')
-                ->assertSee('Menunggu pengerjaan Back End');
+                ->assertSee('Tasklist belum aktif');
         }
     }
 

@@ -14,7 +14,7 @@ class TaskVersionConflictException extends Exception
 {
     public function __construct(public readonly int $currentVersion)
     {
-        parent::__construct('Tugas telah diubah oleh pengguna lain. Muat ulang detail tugas sebelum menyimpan perubahan.');
+        parent::__construct('Tugas telah diubah oleh akun lain. Refresh detail tugas sebelum menyimpan perubahan.');
     }
 
     public function render(Request $request): JsonResponse|false

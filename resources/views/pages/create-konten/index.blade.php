@@ -87,7 +87,7 @@
                         class="h-9 rounded-lg border border-tile-line px-3.5 text-xs font-semibold transition-colors"
                         :class="darkMode ? 'hover:bg-[#1B232C]' : 'hover:bg-[#F8FAFC]'"
                     >
-                        Ubah di Edit Konten
+                        Edit tanggal tayang
                     </button>
                     <button
                         type="button"

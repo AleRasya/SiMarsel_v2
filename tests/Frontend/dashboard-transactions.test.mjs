@@ -195,7 +195,7 @@ test('FIX-13 AC-06: an empty search keeps the input, a failed detail keeps the l
 
     component.openDetail(812);
     await flush();
-    assert.equal(component.detailError, 'Gagal memuat detail transaksi.');
+    assert.equal(component.detailError, 'Detail transaksi belum bisa ditampilkan.');
     assert.equal(component.detailOpen, true);
     assert.deepEqual(plain(component.rows), rowsBefore);
     assert.deepEqual(plain(component.local.statuses), ['success']);

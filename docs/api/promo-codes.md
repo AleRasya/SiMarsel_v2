@@ -182,6 +182,6 @@ Kode yang **sudah terdaftar tapi belum pernah dipakai tidak muncul** di alert; k
 | 422 | Platform/funnel/source tidak ada | `Platform tidak ditemukan.` / `Funnel tidak ditemukan.` / `Source tidak ditemukan.` |
 | 422 | Kode sudah ada di platform yang sama | `Kode promo CPNS26 sudah terdaftar di platform JADIASN.` (kode sama di platform lain boleh). Pesan yang sama juga dikembalikan jika dua request menyimpan kode yang sama bersamaan, bukan 500. |
 | 422 | `per_page` di luar 1-100 | `Jumlah per halaman harus di antara 1 dan 100.` |
-| 409 | Ubah kode/platform yang sudah dipakai | `Kode promo dan platform tidak dapat diubah karena kode ini sudah digunakan oleh 12 transaksi. Funnel dan source tetap bisa diubah; buat kode promo baru jika kodenya berbeda.` |
-| 409 | Hapus kode yang sudah dipakai | `Kode promo tidak dapat dihapus karena sudah digunakan oleh 12 transaksi.` |
+| 409 | Ubah kode/platform yang sudah dipakai | `Kode promo dan platform tidak bisa diubah karena kode ini sudah digunakan oleh 12 transaksi. Funnel dan source tetap bisa diubah; buat kode promo baru jika kodenya berbeda.` |
+| 409 | Hapus kode yang sudah dipakai | `Kode promo tidak bisa dihapus karena sudah digunakan oleh 12 transaksi.` |
 | 429 | `POST /api/promo-codes/bulk` melebihi 5 permintaan/menit per akun | `Terlalu banyak permintaan. Coba lagi dalam N detik.` (header `Retry-After`) |

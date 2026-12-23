@@ -175,7 +175,7 @@ class PromoMasterDataTest extends TestCase
             ->deleteJson("{$url}/{$master->id}")
             ->assertStatus(409)
             ->assertExactJson([
-                'message' => "{$label} tidak dapat dihapus karena masih digunakan oleh 1 kode promo. Ganti "
+                'message' => "{$label} tidak bisa dihapus karena masih digunakan oleh 1 kode promo. Ganti "
                     .mb_strtolower($label).' pada kode promo tersebut terlebih dahulu.',
             ]);
 

@@ -29,7 +29,7 @@
                     </template>
 
                     <tr x-show="loading && !rows.length" x-cloak>
-                        <td colspan="3" class="px-4 py-10 text-center text-sm text-muted">Memuat rekap tipe produk…</td>
+                        <td colspan="3" class="px-4 py-10 text-center text-sm text-muted">Mengambil rekap tipe produk…</td>
                     </tr>
 
                     <tr x-show="!loading && loadError" x-cloak>

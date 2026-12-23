@@ -90,7 +90,7 @@ export default function promoUnregisteredCodes() {
                 }
             } catch (error) {
                 if (requestId !== this.requestId) return;
-                this.loadError = errorMessage(error, 'Gagal memuat kode promo yang belum terdaftar.');
+                this.loadError = errorMessage(error, 'Daftar kode promo yang belum terdaftar belum bisa ditampilkan.');
                 if (!searched) this.totalError = this.loadError;
             } finally {
                 if (requestId === this.requestId) this.loading = false;

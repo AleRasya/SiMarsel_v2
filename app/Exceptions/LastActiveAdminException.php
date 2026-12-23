@@ -10,7 +10,7 @@ class LastActiveAdminException extends Exception
 {
     public function __construct()
     {
-        parent::__construct('Admin aktif terakhir tidak dapat dihapus, diturunkan, atau dinonaktifkan.');
+        parent::__construct('Admin aktif terakhir tidak bisa dihapus, diturunkan, atau dinonaktifkan.');
     }
 
     public function render(Request $request): JsonResponse|false

@@ -120,7 +120,7 @@ export default function performanceProductType({ resolve = fetchProductTypeData 
 
                 // Drop the previous filter's bars so they are not read as this filter's result.
                 this.productType = null;
-                this.productTypeError = errorMessage(error, 'Gagal memuat Perdana vs Perpanjangan.');
+                this.productTypeError = errorMessage(error, 'Perdana vs Perpanjangan belum bisa ditampilkan.');
             } finally {
                 if (isCurrent()) this.productTypeLoading = false;
             }

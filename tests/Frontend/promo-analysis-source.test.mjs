@@ -123,7 +123,7 @@ test('source table hides server details, retries, and hands 422 errors back to t
     table.$dispatch = (name, detail) => dispatched.push({ name, detail });
 
     await table.load('q=1');
-    assert.equal(table.loadError, 'Gagal memuat rekap source.');
+    assert.equal(table.loadError, 'Rekap source belum bisa ditampilkan.');
     assert.equal(table.rows.length, 0);
 
     await table.retry();

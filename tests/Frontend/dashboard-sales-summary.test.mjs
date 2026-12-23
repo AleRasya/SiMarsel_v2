@@ -127,12 +127,12 @@ test('parent AC-04: a comparison of 0 is shown as 0 and its relative change cann
     const result = cards(fixtures.zeroComparisonSalesSummary);
 
     assert.equal(result.revenue.comparison, 'Rp 0');
-    assert.equal(result.revenue.change.text, 'Belum dapat dihitung');
+    assert.equal(result.revenue.change.text, 'Belum bisa dihitung');
     assert.equal(result.downloaders.comparison, '0');
-    assert.equal(result.downloaders.change.text, 'Belum dapat dihitung');
-    assert.equal(result.conversion.comparison, 'Belum dapat dihitung', 'Konversi pembanding has a zero divisor');
+    assert.equal(result.downloaders.change.text, 'Belum bisa dihitung');
+    assert.equal(result.conversion.comparison, 'Belum bisa dihitung', 'Konversi pembanding has a zero divisor');
     assert.equal(result.conversion.change.text, '');
-    assert.equal(result.average_order_value.comparison, 'Belum dapat dihitung');
+    assert.equal(result.average_order_value.comparison, 'Belum bisa dihitung');
 });
 
 test('parent AC-04: a valid 0 stays apart from not available', () => {
@@ -142,7 +142,7 @@ test('parent AC-04: a valid 0 stays apart from not available', () => {
     assert.equal(empty.total_checkouts.value, '0');
     assert.equal(empty.revenue.value, 'Rp 0');
     assert.equal(empty.downloaders.value, '0');
-    assert.equal(empty.conversion.value, 'Belum dapat dihitung');
+    assert.equal(empty.conversion.value, 'Belum bisa dihitung');
 
     for (const key of SALES_SUMMARY_METRICS) {
         assert.equal(unknown[key].value, 'Belum tersedia', key);
@@ -165,7 +165,7 @@ test('parent AC-07: only a claim gives Total 1 and a Konversi that cannot be com
 
     assert.equal(result.total_checkouts.value, '1');
     assert.equal(result.total_checkouts.detail, '0 percobaan pembelian · 1 klaim');
-    assert.equal(result.conversion.value, 'Belum dapat dihitung');
+    assert.equal(result.conversion.value, 'Belum bisa dihitung');
     assert.equal(result.conversion.detail, '0 dari 0 percobaan pembelian');
 });
 
@@ -210,7 +210,7 @@ test('parent AC-05: the cards read data.sales_summary of the page request, and C
 
     const { page, component } = await mount({ query, answer });
 
-    assert.equal(component.salesSummaryError, 'Gagal memuat ringkasan performa.', 'no technical detail is shown');
+    assert.equal(component.salesSummaryError, 'Ringkasan performa belum bisa ditampilkan.', 'no technical detail is shown');
     assert.equal(page.summary, null);
     assert.equal(component.salesCards.revenue.value, 'Belum tersedia');
 

@@ -68,7 +68,7 @@ Alpine.data('accountSettings', (roles = [], divisions = [], canManage = false, i
             this.divisions = data.map(({ id, code_division, name }) => ({ id, code_division, name }));
             this.keepValidDivisions();
         } catch (error) {
-            this.loadError = errorMessage(error, 'Gagal memuat daftar divisi.');
+            this.loadError = errorMessage(error, 'Daftar divisi belum bisa ditampilkan.');
         }
     },
 
@@ -133,7 +133,7 @@ Alpine.data('accountSettings', (roles = [], divisions = [], canManage = false, i
             this.users = data;
             this.loaded = true;
         } catch (error) {
-            this.loadError = errorMessage(error, 'Gagal memuat daftar akun.');
+            this.loadError = errorMessage(error, 'Daftar akun belum bisa ditampilkan.');
         } finally {
             this.loading = false;
         }
@@ -204,7 +204,7 @@ Alpine.data('accountSettings', (roles = [], divisions = [], canManage = false, i
             options = response.data;
             this.divisions = options;
         } catch (error) {
-            notice = errorMessage(error, 'Gagal memuat daftar divisi terbaru. Divisi saat ini dipertahankan.');
+            notice = errorMessage(error, 'Daftar divisi terbaru belum bisa ditampilkan. Divisi saat ini dipertahankan.');
         }
 
         if (this.editingId !== id) return;

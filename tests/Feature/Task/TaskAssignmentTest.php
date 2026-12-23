@@ -335,7 +335,7 @@ class TaskAssignmentTest extends TestCase
         $this->actingAs($this->supervisor)
             ->patchJson($this->url(), $this->payload([$this->otherStaff->id], ['division_id' => $this->finance->id]))
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['division_id' => 'Hanya Admin dan Manajer yang dapat memindahkan tugas ke divisi lain.']);
+            ->assertJsonValidationErrors(['division_id' => 'Hanya Admin dan Manajer yang bisa memindahkan tugas ke divisi lain.']);
 
         $this->assertSame($this->marketing->id, $this->task->fresh()->division_id);
         $this->assertActivePics($this->task->fresh(), [$this->staff]);
@@ -376,7 +376,7 @@ class TaskAssignmentTest extends TestCase
             $this->actingAs($this->admin)
                 ->patchJson("/api/tasks/{$task->id}/assignment", $this->payload([$this->otherStaff->id]))
                 ->assertUnprocessable()
-                ->assertJsonValidationErrors(['pic_ids' => 'PIC tidak dapat diganti selama tugas dalam tahap review.']);
+                ->assertJsonValidationErrors(['pic_ids' => 'PIC tidak bisa diganti selama tugas dalam tahap review.']);
 
             $this->assertActivePics($task, [$this->staff]);
         }
@@ -398,7 +398,7 @@ class TaskAssignmentTest extends TestCase
         $this->actingAs($this->admin)
             ->patchJson("/api/tasks/{$task->id}/assignment", $this->payload([$this->otherStaff->id]))
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['pic_ids' => 'Tugas yang sudah selesai tidak dapat diubah.']);
+            ->assertJsonValidationErrors(['pic_ids' => 'Tugas yang sudah selesai tidak bisa diubah.']);
 
         $this->assertActivePics($task, [$this->staff]);
     }
@@ -459,7 +459,7 @@ class TaskAssignmentTest extends TestCase
         $this->actingAs($this->manager)
             ->getJson("/api/tasks/{$task->id}/assignment-options")
             ->assertOk()
-            ->assertJsonPath('data.locked_reason', 'PIC tidak dapat diganti selama tugas dalam tahap review.');
+            ->assertJsonPath('data.locked_reason', 'PIC tidak bisa diganti selama tugas dalam tahap review.');
 
         $this->getJson("/api/tasks/{$task->id}")->assertJsonPath('data.can_assign', false);
         $this->getJson($this->url(false))->assertJsonPath('data.can_assign', true);

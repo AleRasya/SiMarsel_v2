@@ -134,7 +134,7 @@ export default function performanceTrend({ resolve = fetchTrendData, render = nu
                 if (!isCurrent()) return;
 
                 this.buckets = [];
-                this.trendError = errorMessage(error, 'Gagal memuat data tren.');
+                this.trendError = errorMessage(error, 'Data tren belum bisa ditampilkan.');
             } finally {
                 if (isCurrent()) {
                     this.trendLoading = false;

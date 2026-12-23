@@ -91,7 +91,7 @@ test('failures become one shape a panel can show', async () => {
 
     assert.equal(describeError(new TypeError('Failed to fetch')).kind, 'network');
     assert.equal(describeError({ status: 401, data: {} }).kind, 'session');
-    assert.deepEqual(describeError({ status: 500, data: { message: 'SQLSTATE[...]' } }), { kind: 'server', message: 'Data gagal dimuat. Coba muat ulang.', fields: {} });
+    assert.deepEqual(describeError({ status: 500, data: { message: 'SQLSTATE[...]' } }), { kind: 'server', message: 'Data belum bisa ditampilkan. Coba refresh halaman.', fields: {} });
 });
 
 test('single-bound date ranges reach fetchDashboard so backend 422 validates them', async () => {

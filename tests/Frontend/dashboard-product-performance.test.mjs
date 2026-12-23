@@ -244,14 +244,14 @@ test('an empty filter and unavailable data show the backend message in the table
     assert.equal(unavailable.component.productEmptyMessage, 'Data periode aktif belum tersedia.');
 });
 
-test('a contribution without a divisor in the main filter reads Belum dapat dihitung, Omzet still follows the payment date', async () => {
+test('a contribution without a divisor in the main filter reads Belum bisa dihitung, Omzet still follows the payment date', async () => {
     const zero = await mount(respondWith(fixtures.zeroDivisorProducts));
     const pending = rowNamed(zero.component, 'Produk A');
-    assert.deepEqual([cell(pending, 'transaction_contribution'), cell(pending, 'revenue_contribution')], ['Belum dapat dihitung', 'Belum dapat dihitung']);
+    assert.deepEqual([cell(pending, 'transaction_contribution'), cell(pending, 'revenue_contribution')], ['Belum bisa dihitung', 'Belum bisa dihitung']);
 
     const paid = await mount(respondWith(fixtures.paidOnlyProducts));
     const paidOnly = rowNamed(paid.component, 'Produk A');
-    assert.deepEqual(paidOnly.cells.map(({ value }) => value), ['0', '0', '0', '0', 'Rp 90.000', 'Belum dapat dihitung', '100%']);
+    assert.deepEqual(paidOnly.cells.map(({ value }) => value), ['0', '0', '0', '0', 'Rp 90.000', 'Belum bisa dihitung', '100%']);
 });
 
 test('a failed request shows the error and Coba Lagi retries with the same filter, search, sort and page', async () => {
@@ -267,7 +267,7 @@ test('a failed request shows the error and Coba Lagi retries with the same filte
     await flush();
 
     assert.equal(component.productState, 'error');
-    assert.equal(component.productError, 'Gagal memuat performa produk.', 'no technical detail');
+    assert.equal(component.productError, 'Performa produk belum bisa ditampilkan.', 'no technical detail');
     assert.deepEqual(plain(component.productRows), [], 'the previous rows are not shown as this result');
 
     component.retryProducts();

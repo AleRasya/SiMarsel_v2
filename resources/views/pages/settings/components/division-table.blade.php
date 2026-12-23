@@ -1,5 +1,5 @@
 <div class="mt-4">
-    <p x-show="loading" role="status" class="py-8 text-center text-sm text-muted">Memuat daftar divisi…</p>
+    <p x-show="loading" role="status" class="py-8 text-center text-sm text-muted">Mengambil daftar divisi…</p>
     <div x-show="!loading && loadError" role="alert" class="rounded-lg border border-line px-4 py-8 text-center">
         <p class="text-sm font-medium text-red-600" x-text="loadError"></p>
         <button type="button" class="mt-2 inline-flex min-h-11 items-center rounded-md px-3 text-sm font-semibold text-primary-hover hover:text-navy focus-visible:outline-2 focus-visible:outline-primary-hover" @click="fetchDivisions()">Coba Lagi</button>

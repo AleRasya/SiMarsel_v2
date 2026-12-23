@@ -26,8 +26,8 @@ test('AC-01: 0 and an unavailable value render differently side by side on a car
 test('a ratio with a zero divisor is empty, unlike 0% and an unavailable value', () => {
     const zero = fixtures.emptyCompleteSummary;
 
-    assert.equal(format.formatPercent(metricOf(zero.created, 'conversion_percentage')), 'Belum dapat dihitung');
-    assert.equal(format.formatRupiah(metricOf(zero.paid, 'average_order_value')), 'Belum dapat dihitung');
+    assert.equal(format.formatPercent(metricOf(zero.created, 'conversion_percentage')), 'Belum bisa dihitung');
+    assert.equal(format.formatRupiah(metricOf(zero.paid, 'average_order_value')), 'Belum bisa dihitung');
     assert.equal(format.formatPercent({ value: 0, available: true }), '0%');
     assert.equal(format.formatPercent(metricOf(fixtures.incompleteSummary.created, 'conversion_percentage')), 'Belum tersedia');
 });

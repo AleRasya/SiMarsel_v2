@@ -21,7 +21,7 @@ export const PERIOD_EVENT = 'performance-period';
 export const STATUS = Object.freeze({
     invalid: 'Filter belum diterapkan. Perbaiki isian yang ditandai.',
     failed: 'Filter gagal diterapkan.',
-    periodError: 'Gagal memuat periode filter.',
+    periodError: 'Periode filter belum bisa ditampilkan.',
 });
 
 export const PERIOD_PENDING = 'Memperbarui periode…';

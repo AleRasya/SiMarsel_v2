@@ -49,7 +49,7 @@
         <div>
             <p class="text-[11px]" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'" x-text="`Resume konten · ${dateBasisLabel} (${activePeriod.badge.replace(' WIB', '')})`">Resume konten</p>
             <p class="mt-0.5 text-sm font-bold tabular-nums" x-text="`${summary.total} konten`"></p>
-            <p x-show="summaryError" x-cloak role="alert" class="text-[10px]" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">Rincian ringkasan gagal dimuat</p>
+            <p x-show="summaryError" x-cloak role="alert" class="text-[10px]" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">Rincian ringkasan belum bisa ditampilkan</p>
         </div>
         <div x-show="summary.ready">
             <p class="text-[11px]" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">Komposisi tipe</p>
@@ -73,7 +73,7 @@
     </section>
 
     <p x-show="optionsError" x-cloak role="alert" class="text-xs text-[#DC2626]">
-        Daftar pilihan filter (Apps, Divisi, PIC) gagal dimuat.
+        Daftar pilihan filter (Apps, Divisi, PIC) belum bisa ditampilkan.
         <button type="button" class="font-semibold underline" @click="loadFilterOptions()">Coba lagi</button>
     </p>
 
@@ -527,7 +527,7 @@
     </section>
 
     {{-- UI State: Loading --}}
-    <div x-show="uiState === 'loading'" x-cloak data-state="loading" class="animate-pulse motion-reduce:animate-none" aria-busy="true" aria-label="Memuat daftar konten">
+    <div x-show="uiState === 'loading'" x-cloak data-state="loading" class="animate-pulse motion-reduce:animate-none" aria-busy="true" aria-label="Mengambil daftar konten">
         <div class="hidden overflow-hidden rounded-xl border border-tile-line lg:block">
             <template x-for="row in 6" :key="row">
                 <div class="grid grid-cols-[3fr_1fr_1fr_1fr_1.5fr_1fr] gap-6 border-b border-tile-line px-4 py-4 last:border-b-0">
@@ -557,9 +557,9 @@
         :class="darkMode ? 'border-tile-line bg-[#151B22]' : 'border-tile-line bg-white'"
     >
         <x-icon name="alert" class="mx-auto size-6" ::class="darkMode ? 'text-[#FF6B8E]' : 'text-[#CF0F47]'" />
-        <p class="mt-2 text-sm font-semibold">Daftar konten gagal dimuat</p>
+        <p class="mt-2 text-sm font-semibold">Daftar konten belum bisa ditampilkan</p>
         <p class="mt-1 text-xs" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">
-            Terjadi gangguan saat mengambil data Worksheet. Coba muat ulang.
+            Data Worksheet belum bisa diambil. Coba refresh halaman.
         </p>
         <button
             type="button"
@@ -567,7 +567,7 @@
             class="mt-4 inline-flex h-9 items-center rounded-lg border px-4 text-xs font-semibold"
             :class="darkMode ? 'border-[#5F6B78] text-[#E8EDF2] hover:bg-[#1B232C]' : 'border-[#7D8995] text-[#17212B] hover:bg-[#F8FAFB]'"
         >
-            Muat Ulang
+            Coba Lagi
         </button>
     </div>
 
@@ -735,7 +735,7 @@
                                                 @click.stop="toggleTableStatusMenu(item.id, $el)"
                                                 :aria-expanded="tableStatusMenu.open && tableStatusMenu.contentId === item.id"
                                                 aria-haspopup="listbox"
-                                                aria-label="Ubah Status Produksi"
+                                                aria-label="Edit Status Produksi"
                                                 class="group inline-flex flex-col items-start rounded-md px-1.5 py-1 -mx-1.5 -my-1 text-left transition-colors"
                                                 :class="darkMode ? 'hover:bg-white/5' : 'hover:bg-black/5'"
                                             >
@@ -968,7 +968,7 @@
                                         @click.stop="toggleMenu('ws-m-status-' + item.id)"
                                         :aria-expanded="openMenu === 'ws-m-status-' + item.id"
                                         aria-haspopup="listbox"
-                                        aria-label="Ubah Status Produksi"
+                                        aria-label="Edit Status Produksi"
                                         class="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-bold transition-colors"
                                         :class="[
                                             productionStatusObj(item.production_status).semantic === 'danger' || item.deadline_state === 'overdue'

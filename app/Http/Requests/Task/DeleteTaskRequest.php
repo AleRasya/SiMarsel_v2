@@ -33,9 +33,9 @@ class DeleteTaskRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'version.required' => 'Versi tugas wajib dikirim. Muat ulang detail tugas.',
-            'version.integer' => 'Versi tugas tidak valid. Muat ulang detail tugas.',
-            'version.min' => 'Versi tugas tidak valid. Muat ulang detail tugas.',
+            'version.required' => 'Versi tugas wajib dikirim. Refresh detail tugas.',
+            'version.integer' => 'Versi tugas tidak valid. Refresh detail tugas.',
+            'version.min' => 'Versi tugas tidak valid. Refresh detail tugas.',
         ];
     }
 }

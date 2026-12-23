@@ -148,7 +148,7 @@ test('FE AC-02: a missing comparison point breaks the line, a real comparison of
 
     assert.equal(comparison.data[0], 0, 'a real 0 is drawn as 0');
     assert.equal(component.downloaderRows[0].comparisonDownloader, '0');
-    assert.equal(component.downloaderRows[0].change, 'Belum dapat dihitung');
+    assert.equal(component.downloaderRows[0].change, 'Belum bisa dihitung');
 
     assert.equal(active.data[14], null, 'hours after the boundary are gaps, not 0');
     assert.equal(component.downloaderRows[14].downloader, 'Belum tersedia');

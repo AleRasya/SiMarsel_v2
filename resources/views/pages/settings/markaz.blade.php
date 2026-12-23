@@ -11,7 +11,7 @@
                 <h2 id="markaz-title" class="text-lg font-semibold text-ink">Integrasi Markaz</h2>
                 <p class="mt-1 text-sm text-muted">Kelola koneksi dan pantau penarikan data transaksi serta downloader.</p>
             </div>
-            <button type="button" class="{{ $button }}" @click="load()" :disabled="loading" x-text="loading ? 'Memuat…' : 'Refresh status'">Refresh status</button>
+            <button type="button" class="{{ $button }}" @click="load()" :disabled="loading" x-text="loading ? 'Mengambil data…' : 'Refresh status'">Refresh status</button>
         </div>
         <p role="alert" class="mt-3 text-sm text-red-700" x-show="loadError" x-text="loadError"></p>
         <div role="alert" class="mt-4 space-y-2" x-show="processWarnings.length">
@@ -44,7 +44,7 @@
         </section>
         <section class="{{ $card }}" aria-labelledby="markaz-resync-title">
             <h2 id="markaz-resync-title" class="text-lg font-semibold text-ink">Tarik ulang data</h2>
-            <p class="mt-1 text-sm text-muted">Maksimal 7 hari kalender dan satu permintaan aktif per platform, berlaku untuk semua pengguna. Sync rutin tetap prioritas. Backfill besar melalui command developer pada 01.00–04.00 WIB.</p>
+            <p class="mt-1 text-sm text-muted">Maksimal 7 hari kalender dan satu permintaan aktif per platform, berlaku untuk semua akun. Sync rutin tetap prioritas. Backfill besar melalui command developer pada 01.00–04.00 WIB.</p>
             <div x-show="activeRequest" class="mt-4 rounded-lg bg-soft p-3 text-sm text-ink" role="status">
                 <p x-text="activeRequest ? 'Permintaan #' + activeRequest.id + ' masih aktif, diajukan oleh ' + activeRequest.requested_by + ' untuk ' + activeRequest.date_from + ' — ' + activeRequest.date_to + '.' : ''"></p>
                 <button type="button" class="mt-2 min-h-11 font-semibold text-primary-hover underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-primary" @click="openRequest(activeRequest.id)">Lihat Permintaan</button>
@@ -76,7 +76,7 @@
             <div><label for="markaz-filter-dataset" class="text-sm text-muted">Data</label><select id="markaz-filter-dataset" x-model="filters.dataset" @change="filter()" class="{{ $input }}"><option value="">Semua data</option><option value="transaction">Transaksi</option><option value="downloader">Downloader</option></select></div>
             <div><label for="markaz-filter-status" class="text-sm text-muted">Status</label><select id="markaz-filter-status" x-model="filters.status" @change="filter()" class="{{ $input }}"><option value="">Semua status</option><option value="running">Berjalan</option><option value="success">Selesai</option><option value="partial">Sebagian</option><option value="failed">Gagal</option></select></div>
         </div>
-        <p class="mt-5 text-sm text-muted" role="status" x-show="loading">Memuat riwayat…</p>
+        <p class="mt-5 text-sm text-muted" role="status" x-show="loading">Mengambil riwayat…</p>
         <p class="mt-5 text-sm text-muted" x-show="loaded && !loading && !records.length && !loadError">Belum ada riwayat yang sesuai filter.</p>
         <div class="mt-5 overflow-x-auto focus-visible:outline-2 focus-visible:outline-primary" tabindex="0" role="region" aria-label="Tabel riwayat sinkronisasi" x-show="records.length">
             <table class="w-full min-w-[760px] text-left text-sm">

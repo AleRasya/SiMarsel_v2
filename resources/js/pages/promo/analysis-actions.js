@@ -41,13 +41,13 @@ export default function promoAnalysisActions() {
 
                 download(blob, name);
                 this.status = null;
-                showToast({ title: 'Ekspor Berhasil', text: `File ${name} berhasil diunduh.` });
+                showToast({ title: 'Export Berhasil', text: `File ${name} berhasil di-download.` });
             } catch (error) {
                 if (error?.status === 422 && error.data?.errors) {
                     this.$dispatch('promo-analysis-errors', validationErrors(error));
                 }
 
-                this.status = { type: 'error', message: errorMessage(error, 'Gagal mengekspor data analisis promo. Silakan coba lagi.') };
+                this.status = { type: 'error', message: errorMessage(error, 'Data analisis promo gagal di-export. Coba lagi.') };
             } finally {
                 this.exporting = false;
             }

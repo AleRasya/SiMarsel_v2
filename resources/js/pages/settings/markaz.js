@@ -47,7 +47,7 @@ export const markazIntegration = (initiallyActive = false, today = '') => ({
             this.integration = response.integration; this.queue = response.queue;
             this.platforms = response.platforms; this.loaded = true;
         } catch (error) {
-            if (id === this.requestId) this.loadError = errorMessage(error, 'Monitoring belum dapat dimuat. Coba refresh.');
+            if (id === this.requestId) this.loadError = errorMessage(error, 'Monitoring belum bisa ditampilkan. Coba refresh.');
         } finally {
             if (id === this.requestId) {
                 this.loading = false;
@@ -96,7 +96,7 @@ export const markazIntegration = (initiallyActive = false, today = '') => ({
             this.requestsMeta = response.meta; this.requestsLoaded = true;
             this.requestsPage = response.meta?.current_page ?? page;
         } catch (error) {
-            if (version === this.requestsVersion) this.requestsError = errorMessage(error, 'Daftar permintaan belum dapat dimuat. Coba lagi.');
+            if (version === this.requestsVersion) this.requestsError = errorMessage(error, 'Daftar permintaan belum bisa ditampilkan. Coba lagi.');
         } finally { if (version === this.requestsVersion) this.requestsLoading = false; }
     },
     filterRequests() { this.requestsPage = 1; this.loadRequests(); },
@@ -111,7 +111,7 @@ export const markazIntegration = (initiallyActive = false, today = '') => ({
             this.detail = response.data;
             if (focus) this.$nextTick(() => this.$refs.requestDetail?.focus());
         } catch (error) {
-            if (version === this.detailVersion) this.detailError = errorMessage(error, 'Rincian pekerjaan belum dapat dimuat. Coba lagi.');
+            if (version === this.detailVersion) this.detailError = errorMessage(error, 'Rincian pekerjaan belum bisa ditampilkan. Coba lagi.');
         } finally { if (version === this.detailVersion) this.detailLoading = false; }
     },
     closeRequest() {
@@ -119,7 +119,7 @@ export const markazIntegration = (initiallyActive = false, today = '') => ({
         this.detailVersion++; this.selectedRequest = null; this.detail = null; this.detailError = '';
         this.$nextTick(() => this.$root.querySelector(`#markaz-request-${id}`)?.focus());
     },
-    get tokenState() { return ({ missing: 'Belum ada token', expired: 'Token kedaluwarsa', expiring: 'Token segera kedaluwarsa', active: 'Token tersimpan' })[this.integration?.state] ?? 'Memuat status token…'; },
+    get tokenState() { return ({ missing: 'Belum ada token', expired: 'Token kedaluwarsa', expiring: 'Token segera kedaluwarsa', active: 'Token tersimpan' })[this.integration?.state] ?? 'Mengambil status token…'; },
     focusError(prefix, errors) {
         this.$nextTick(() => this.$root.querySelector(`#${prefix}-${Object.keys(errors)[0]}`)?.focus());
     },
@@ -133,7 +133,7 @@ export const markazIntegration = (initiallyActive = false, today = '') => ({
             this.tokenMessage = response.message;
         } catch (error) {
             this.tokenErrors = error.status === 422 ? validationErrors(error) : {};
-            this.tokenMessage = error.data?.code === 'markaz_connection_error' ? error.data.message : errorMessage(error, 'Token belum dapat disimpan. Refresh status sebelum mencoba lagi.');
+            this.tokenMessage = error.data?.code === 'markaz_connection_error' ? error.data.message : errorMessage(error, 'Token belum bisa disimpan. Refresh status sebelum mencoba lagi.');
             await this.load();
         } finally {
             this.savingToken = false;
@@ -155,7 +155,7 @@ export const markazIntegration = (initiallyActive = false, today = '') => ({
             await this.openRequest(response.request_id);
         } catch (error) {
             this.resyncErrors = error.status === 422 ? validationErrors(error) : {};
-            this.resyncMessage = ['markaz_connection_error', 'markaz_manual_dispatch_error'].includes(error.data?.code) ? error.data.message : errorMessage(error, 'Request belum dapat diselesaikan. Periksa daftar permintaan sebelum mencoba lagi.');
+            this.resyncMessage = ['markaz_connection_error', 'markaz_manual_dispatch_error'].includes(error.data?.code) ? error.data.message : errorMessage(error, 'Request belum bisa diselesaikan. Periksa daftar permintaan sebelum mencoba lagi.');
             await this.loadRequests();
         } finally {
             this.savingResync = false;

@@ -84,7 +84,7 @@ test('failed loading remains distinct from a successfully loaded empty list and 
     });
     await page.fetchUsers();
     assert.equal(page.loaded, false);
-    assert.equal(page.loadError, 'Gagal memuat daftar akun.');
+    assert.equal(page.loadError, 'Daftar akun belum bisa ditampilkan.');
     fail = false;
     await page.fetchUsers();
     assert.equal(page.loaded, true);

@@ -270,7 +270,7 @@ test('applyDeadlineUpdate logs initial and changed deadline events without mutat
         withoutDeadline,
         '2026-12-04',
         '',
-        { name: 'Pengguna Contoh', active: true },
+        { name: 'Akun Contoh', active: true },
         '2026-11-30 10:00 WIB',
         '2026-11-30',
     );
@@ -373,7 +373,7 @@ test('applyContentEdit rejects all changes on archived content even if form was 
 
     assert.equal(result.saved, false);
     assert.equal(result.blocked, true);
-    assert.equal(result.error, 'Konten sudah diarsipkan dan tidak dapat diubah.');
+    assert.equal(result.error, 'Konten sudah diarsipkan dan tidak bisa diubah.');
     assert.equal(result.content.link, activeItem.link);
     assert.equal(result.content.upload_date, activeItem.upload_date);
     assert.equal(result.content.title, activeItem.title);

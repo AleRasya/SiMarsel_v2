@@ -62,7 +62,7 @@ export default function promoAnalysisFunnel() {
                 if (error.status === 422 && error.data?.errors) {
                     this.$dispatch('promo-analysis-errors', validationErrors(error));
                 } else {
-                    this.loadError = errorMessage(error, 'Gagal memuat rekap funnel.');
+                    this.loadError = errorMessage(error, 'Rekap funnel belum bisa ditampilkan.');
                 }
             } finally {
                 if (requestId === this.requestId) this.loading = false;

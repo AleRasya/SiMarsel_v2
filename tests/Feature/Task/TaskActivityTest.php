@@ -136,7 +136,7 @@ class TaskActivityTest extends TestCase
             $this->actingAs($this->financeManager)
                 ->deleteJson("/api/accounts/{$account->id}")
                 ->assertUnprocessable()
-                ->assertJsonPath('message', 'Akun ini memiliki riwayat tugas dan tidak dapat dihapus. Nonaktifkan akun ini sebagai gantinya.');
+                ->assertJsonPath('message', 'Akun ini memiliki riwayat tugas dan tidak bisa dihapus. Nonaktifkan akun ini sebagai gantinya.');
             $this->assertModelExists($account);
         }
 

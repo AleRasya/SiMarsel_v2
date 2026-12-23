@@ -611,7 +611,7 @@ export function createKonten(initial = {}) {
                 if (token !== this.contentsRequestToken) {
                     return;
                 }
-                this.listError = describeCreateKontenError(error, 'Daftar konten gagal dimuat.').message;
+                this.listError = describeCreateKontenError(error, 'Daftar konten belum bisa ditampilkan.').message;
                 // A reload after a save that failed must not keep showing rows that may no longer match the filters.
                 this.uiState = 'error';
             }
@@ -782,7 +782,7 @@ export function createKonten(initial = {}) {
                 this.options.editorCandidates = candidates;
                 this.upsertEditorOptions(candidates);
             } catch (error) {
-                const info = describeCreateKontenError(error, 'Gagal memuat daftar kandidat Editor.');
+                const info = describeCreateKontenError(error, 'Daftar kandidat Editor belum bisa ditampilkan.');
                 this.editorCandidatesError = info.message;
             } finally {
                 this.editorCandidatesLoading = false;
@@ -941,7 +941,7 @@ export function createKonten(initial = {}) {
                     this.view = 'worksheet';
                     return;
                 }
-                const info = describeCreateKontenError(error, 'Gagal memuat riwayat deadline dari server.');
+                const info = describeCreateKontenError(error, 'Riwayat deadline dari server belum bisa ditampilkan.');
                 this.historyState = 'error';
                 this.historyError = info.message;
             }
@@ -976,7 +976,7 @@ export function createKonten(initial = {}) {
             }
             if (!this.isBackendContent(this.selectedContent)) {
                 this.workflowState = 'error';
-                this.workflowError = 'Data contoh tidak dapat mengubah PIC Produksi di server. Gunakan konten dari backend.';
+                this.workflowError = 'Ini data contoh, jadi PIC Produksi tidak bisa diubah.';
                 this.openMenu = null;
                 return;
             }
@@ -1082,7 +1082,7 @@ export function createKonten(initial = {}) {
             if (!this.isBackendContent(this.selectedContent)) {
                 if (talentChanged) {
                     this.workflowState = 'error';
-                    this.workflowError = 'Data contoh tidak dapat mengubah Talent di server. Gunakan konten dari backend.';
+                    this.workflowError = 'Ini data contoh, jadi Talent tidak bisa diubah.';
                     this.openMenu = null;
                     return;
                 }
@@ -1143,7 +1143,7 @@ export function createKonten(initial = {}) {
                 return;
             }
             if (!this.isBackendContent(this.selectedContent)) {
-                this.linkError = 'Data contoh tidak dapat mengubah Link Hasil di server. Gunakan konten dari backend.';
+                this.linkError = 'Ini data contoh, jadi Link Hasil tidak bisa diubah.';
                 return;
             }
             const targetId = this.selectedId;
@@ -1162,7 +1162,7 @@ export function createKonten(initial = {}) {
                 this.workflowState = 'idle';
                 showToast({
                     title: 'Link Hasil disimpan',
-                    text: 'Tautan hasil produksi berhasil diperbarui.',
+                    text: 'Link hasil produksi berhasil diperbarui.',
                 });
             } catch (err) {
                 const info = describeCreateKontenError(err, 'Gagal menyimpan Link Hasil.');
@@ -1242,7 +1242,7 @@ export function createKonten(initial = {}) {
             }
             if (!this.isBackendContent(this.selectedContent)) {
                 this.deadlineErrors = {};
-                this.deadlineSubmitError = 'Data contoh tidak dapat mengubah deadline di server. Gunakan konten dari backend.';
+                this.deadlineSubmitError = 'Ini data contoh, jadi deadline tidak bisa diubah.';
                 return;
             }
             const validation = validateDeadlineChange(
@@ -1292,7 +1292,7 @@ export function createKonten(initial = {}) {
                             : `Deadline diubah menjadi ${formatReadableDate(validation.nextDate)} dan dicatat di Riwayat Konten.`,
                 });
             } catch (error) {
-                const info = describeCreateKontenError(error, 'Gagal menyimpan perubahan deadline. Silakan coba lagi.');
+                const info = describeCreateKontenError(error, 'Perubahan deadline gagal disimpan. Coba lagi.');
                 this.deadlineSaving = false;
                 this.deadlineErrors = {
                     ...(info.fields.upload_date ? { date: info.fields.upload_date } : {}),
@@ -1525,7 +1525,7 @@ export function createKonten(initial = {}) {
                 const target = this.contents.find((item) => item.id === this.form.id);
                 if (!target || target.archived) {
                     this.formErrors = {};
-                    this.formSubmitError = 'Konten sudah diarsipkan dan tidak dapat diubah.';
+                    this.formSubmitError = 'Konten sudah diarsipkan dan tidak bisa diubah.';
                     this.saving = false;
                     return;
                 }
@@ -1546,7 +1546,7 @@ export function createKonten(initial = {}) {
                 const previous = idx !== -1 ? this.contents[idx] : null;
                 if (!previous || previous.archived) {
                     this.saving = false;
-                    this.formSubmitError = 'Konten sudah diarsipkan dan tidak dapat diubah.';
+                    this.formSubmitError = 'Konten sudah diarsipkan dan tidak bisa diubah.';
                     return;
                 }
 
@@ -1610,7 +1610,7 @@ export function createKonten(initial = {}) {
                             workflowData = await statusRequest();
                         }
                     } catch (error) {
-                        const info = describeCreateKontenError(error, 'Gagal menyimpan perubahan kontrol produksi. Silakan coba lagi.');
+                        const info = describeCreateKontenError(error, 'Perubahan kontrol produksi gagal disimpan. Coba lagi.');
                         this.saving = false;
                         const fieldKeys = ['editor_account_id', 'marketing_user_id', 'talent_name', 'talent_status', 'link', 'production_status', 'published_date', 'title', 'platform_id', 'priority', 'notes', 'sheet'];
                         this.formErrors = {
@@ -1633,7 +1633,7 @@ export function createKonten(initial = {}) {
                 if (deadlineChanged) {
                     if (!this.isBackendContent(previous)) {
                         this.saving = false;
-                        this.formSubmitError = 'Data contoh tidak dapat mengubah deadline di server. Gunakan konten dari backend.';
+                        this.formSubmitError = 'Ini data contoh, jadi deadline tidak bisa diubah.';
                         return;
                     }
                     try {
@@ -1644,7 +1644,7 @@ export function createKonten(initial = {}) {
                         });
                         workflowData = response.data ?? workflowData;
                     } catch (error) {
-                        const info = describeCreateKontenError(error, 'Gagal menyimpan perubahan deadline. Silakan coba lagi.');
+                        const info = describeCreateKontenError(error, 'Perubahan deadline gagal disimpan. Coba lagi.');
                         this.saving = false;
                         this.formErrors = {
                             ...this.formErrors,
@@ -1668,13 +1668,13 @@ export function createKonten(initial = {}) {
                         { ...this.form, upload_date: previous.upload_date ?? '', deadline_reason: '' },
                         this.options,
                         this.editorCandidates,
-                        { name: 'Pengguna Contoh', active: true },
+                        { name: 'Akun Contoh', active: true },
                         'Baru saja',
                     );
                     if (!editResult.saved) {
                         this.saving = false;
                         this.formErrors = editResult.errors ?? {};
-                        this.formSubmitError = editResult.error || 'Konten sudah diarsipkan dan tidak dapat diubah.';
+                        this.formSubmitError = editResult.error || 'Konten sudah diarsipkan dan tidak bisa diubah.';
                         return;
                     }
                     nextContent = editResult.content;
@@ -1719,7 +1719,7 @@ export function createKonten(initial = {}) {
             try {
                 created = await createWorksheetContent(buildCreatePayload(this.form, divisionId));
             } catch (error) {
-                const info = describeCreateKontenError(error, 'Konten gagal disimpan. Silakan coba lagi.');
+                const info = describeCreateKontenError(error, 'Konten gagal disimpan. Coba lagi.');
                 this.saving = false;
                 this.formErrors = { ...this.formErrors, ...info.fields };
                 await this.refreshRejectedPics(info.fields);

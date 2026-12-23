@@ -47,9 +47,9 @@ class UpdateTaskRequest extends StoreTaskRequest
     {
         return [
             ...parent::messages(),
-            'version.required' => 'Versi tugas wajib dikirim. Muat ulang detail tugas.',
-            'version.integer' => 'Versi tugas tidak valid. Muat ulang detail tugas.',
-            'version.min' => 'Versi tugas tidak valid. Muat ulang detail tugas.',
+            'version.required' => 'Versi tugas wajib dikirim. Refresh detail tugas.',
+            'version.integer' => 'Versi tugas tidak valid. Refresh detail tugas.',
+            'version.min' => 'Versi tugas tidak valid. Refresh detail tugas.',
             'status.in' => ':attribute tidak valid.',
             'deadline.after_or_equal' => 'Deadline tidak boleh sebelum hari ini.',
         ];

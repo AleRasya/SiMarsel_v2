@@ -32,7 +32,7 @@
                     </template>
 
                     <tr x-show="loading" x-cloak>
-                        <td colspan="2" class="px-4 py-10 text-center text-sm text-muted">Memuat daftar platform…</td>
+                        <td colspan="2" class="px-4 py-10 text-center text-sm text-muted">Mengambil daftar platform…</td>
                     </tr>
 
                     <tr x-show="!loading && loadError" x-cloak>

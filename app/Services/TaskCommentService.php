@@ -68,7 +68,7 @@ class TaskCommentService
 
         if ($locked->status === TaskStatus::Done) {
             throw ValidationException::withMessages([
-                'content' => 'Tugas yang sudah selesai tidak dapat dikomentari.',
+                'content' => 'Tugas yang sudah selesai tidak bisa dikomentari.',
             ]);
         }
 
@@ -116,7 +116,7 @@ class TaskCommentService
 
         if ($comment->task_id !== $task->id) {
             throw ValidationException::withMessages([
-                'client_request_id' => 'ID pengiriman ini sudah dipakai untuk komentar lain. Muat ulang halaman lalu coba lagi.',
+                'client_request_id' => 'ID pengiriman ini sudah dipakai untuk komentar lain. Refresh halaman, lalu coba lagi.',
             ]);
         }
 

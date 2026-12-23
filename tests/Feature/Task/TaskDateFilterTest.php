@@ -344,7 +344,7 @@ class TaskDateFilterTest extends TestCase
     {
         $this->monitoring(['filter_mode' => 'year', 'date_field' => 'deadline', 'year' => 2026, 'date_basis' => 'deadline'])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['filter_mode' => 'Filter periode tidak dapat digabung dengan date_basis, date_from, atau date_to.']);
+            ->assertJsonValidationErrors(['filter_mode' => 'Filter periode tidak bisa digabung dengan date_basis, date_from, atau date_to.']);
 
         $this->actingAs($this->accounts['admin'])
             ->getJson('/api/tasks/monitoring?task_scope=my_tasks')

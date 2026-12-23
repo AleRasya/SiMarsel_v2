@@ -42,7 +42,7 @@ export function mapDeadlineHistoryItem(event) {
         reason: event.reason ?? null,
         is_initial: typeof event.is_initial === 'boolean' ? event.is_initial : !event.from_value,
         user_id: event.user_id ?? null,
-        actor_name: event.actor_fullname || 'Pengguna tidak diketahui',
+        actor_name: event.actor_fullname || 'Akun tidak diketahui',
         actor_active: typeof event.actor_is_active === 'boolean' ? event.actor_is_active : true,
         at: formatWibTimestamp(event.at),
     };
@@ -85,7 +85,7 @@ export function normalizeEditorAccount(raw) {
     }
     return {
         id: Number(raw.id),
-        fullname: raw.fullname || raw.username || 'Pengguna tidak diketahui',
+        fullname: raw.fullname || raw.username || 'Akun tidak diketahui',
         username: raw.username ?? null,
         active: typeof raw.is_active === 'boolean' ? raw.is_active : true,
         division_id: raw.division_id ?? raw.division?.id ?? null,
@@ -118,7 +118,7 @@ function mapWorkflowHistoryItem(event, prefix, resolveValue) {
         reason: null,
         is_initial: false,
         user_id: event.user_id ?? null,
-        actor_name: event.actor_fullname || 'Pengguna tidak diketahui',
+        actor_name: event.actor_fullname || 'Akun tidak diketahui',
         actor_active: typeof event.actor_is_active === 'boolean' ? event.actor_is_active : true,
         at: formatWibTimestamp(event.at),
     };
@@ -317,11 +317,11 @@ export async function updateContentDeadline(contentId, { currentUploadDate = nul
     return { skipped: false, data: response?.data ?? null };
 }
 
-export function describeCreateKontenError(error, fallback = 'Terjadi kesalahan saat memproses permintaan.') {
+export function describeCreateKontenError(error, fallback = 'Permintaan gagal diproses.') {
     if (!('status' in Object(error))) {
         return {
             kind: 'network',
-            message: 'Tidak dapat terhubung ke server. Periksa koneksi lalu coba lagi.',
+            message: 'Tidak bisa terhubung ke server. Periksa koneksi lalu coba lagi.',
             fields: {},
         };
     }
@@ -387,7 +387,7 @@ export function describeCreateKontenError(error, fallback = 'Terjadi kesalahan s
     if (error.status === 401 || error.status === 419) {
         return {
             kind: 'session',
-            message: error.status === 401 ? 'Sesi berakhir. Silakan login kembali.' : errorMessage(error),
+            message: error.status === 401 ? 'Sesi berakhir. Login lagi untuk lanjut.' : errorMessage(error),
             fields: {},
         };
     }

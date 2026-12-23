@@ -112,7 +112,7 @@ export default function performanceTransactionStatus({ resolve = fetchTransactio
 
                 // Drop the previous filter's bars so they are not read as this filter's result.
                 this.transactionStatus = null;
-                this.statusError = errorMessage(error, 'Gagal memuat status transaksi.');
+                this.statusError = errorMessage(error, 'Status transaksi belum bisa ditampilkan.');
             } finally {
                 if (isCurrent()) this.statusLoading = false;
             }

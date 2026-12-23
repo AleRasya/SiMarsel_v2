@@ -175,7 +175,7 @@ class TaskCommentTest extends TestCase
         foreach (['admin', 'supervisor', 'staff'] as $role) {
             $this->comment($role, $task, 'Tambahan setelah selesai.')
                 ->assertUnprocessable()
-                ->assertJsonValidationErrors(['content' => 'Tugas yang sudah selesai tidak dapat dikomentari.']);
+                ->assertJsonValidationErrors(['content' => 'Tugas yang sudah selesai tidak bisa dikomentari.']);
         }
 
         $this->actingAs($this->accounts['staff'])
@@ -214,8 +214,8 @@ class TaskCommentTest extends TestCase
             'terlalu panjang' => [['content' => str_repeat('a', 2001)], 'content', 'Komentar maksimal 2000 karakter.'],
             'parent bukan angka' => [['content' => 'Balas', 'parent_comment_id' => 'abc'], 'parent_comment_id', 'Komentar yang dibalas tidak valid.'],
             'parent nol' => [['content' => 'Balas', 'parent_comment_id' => 0], 'parent_comment_id', 'Komentar yang dibalas tidak valid.'],
-            'ID pengiriman tidak dikirim' => [['content' => 'Halo', 'client_request_id' => null], 'client_request_id', 'ID pengiriman komentar wajib dikirim. Muat ulang halaman lalu coba lagi.'],
-            'ID pengiriman bukan UUID' => [['content' => 'Halo', 'client_request_id' => 'klik-1'], 'client_request_id', 'ID pengiriman komentar tidak valid. Muat ulang halaman lalu coba lagi.'],
+            'ID pengiriman tidak dikirim' => [['content' => 'Halo', 'client_request_id' => null], 'client_request_id', 'ID pengiriman komentar wajib dikirim. Refresh halaman, lalu coba lagi.'],
+            'ID pengiriman bukan UUID' => [['content' => 'Halo', 'client_request_id' => 'klik-1'], 'client_request_id', 'ID pengiriman komentar tidak valid. Refresh halaman, lalu coba lagi.'],
         ];
     }
 
@@ -290,7 +290,7 @@ class TaskCommentTest extends TestCase
         foreach ([$foreign, 999999] as $parentId) {
             $this->comment('staff', $task, 'Balasan.', $parentId)
                 ->assertUnprocessable()
-                ->assertJsonValidationErrors(['parent_comment_id' => 'Balasan hanya dapat ditujukan ke komentar pada tugas yang sama.']);
+                ->assertJsonValidationErrors(['parent_comment_id' => 'Balasan hanya bisa ditujukan ke komentar pada tugas yang sama.']);
         }
 
         $this->assertSame(0, $task->comments()->count());
@@ -350,7 +350,7 @@ class TaskCommentTest extends TestCase
         $this->comment('staff', $task, 'Oke.', requestId: $requestId)->assertCreated();
         $this->comment('staff', $other, 'Oke.', requestId: $requestId)
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['client_request_id' => 'ID pengiriman ini sudah dipakai untuk komentar lain. Muat ulang halaman lalu coba lagi.']);
+            ->assertJsonValidationErrors(['client_request_id' => 'ID pengiriman ini sudah dipakai untuk komentar lain. Refresh halaman, lalu coba lagi.']);
 
         $this->assertSame(0, $other->comments()->count());
         $this->assertSame(0, $other->activities()->count());

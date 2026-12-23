@@ -181,8 +181,8 @@ test('a failed refresh on return reports the load error and never shows a finish
     tab.show();
     await new Promise((resolve) => setImmediate(resolve));
 
-    assert.equal(page.loadError, 'Monitoring belum dapat dimuat. Coba refresh.');
-    assert.equal(page.requestsError, 'Daftar permintaan belum dapat dimuat. Coba lagi.');
+    assert.equal(page.loadError, 'Monitoring belum bisa ditampilkan. Coba refresh.');
+    assert.equal(page.requestsError, 'Daftar permintaan belum bisa ditampilkan. Coba lagi.');
     assert.equal(page.requests[0].status, 'running', 'the last known status is not replaced by a success');
 });
 

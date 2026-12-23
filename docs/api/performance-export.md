@@ -19,7 +19,7 @@ Di frontend, cukup arahkan browser ke URL tersebut (misalnya `window.location.hr
 
 ### 200 OK
 
-File langsung diunduh dengan nama `performa_{date_from}_{date_to}.xlsx`, contohnya `performa_2026-09-01_2026-09-30.xlsx`.
+File langsung di-download dengan nama `performa_{date_from}_{date_to}.xlsx`, contohnya `performa_2026-09-01_2026-09-30.xlsx`.
 
 | Format | Isi |
 |---|---|
@@ -38,7 +38,7 @@ File langsung diunduh dengan nama `performa_{date_from}_{date_to}.xlsx`, contohn
 - Angka disimpan sebagai angka (bukan teks), jadi bisa langsung dijumlahkan di Excel. Nilai kosong (misalnya konversi tanpa downloader, atau periode setelah hari ini) dibiarkan kosong.
 - Pada sheet **Downloader**, nilai yang belum tersedia ditulis `Belum tersedia`, sedangkan `0` dari sumber tetap `0`.
 - Persentase kontribusi platform yang tidak bisa dihitung (total revenue 0) ditulis `N/A`.
-- Jika filter tidak punya data, file tetap diunduh dengan semua sheet dan nilai `0`.
+- Jika filter tidak punya data, file tetap di-download dengan semua sheet dan nilai `0`.
 
 ### 422 Validasi gagal dan 429 Rate limit
 

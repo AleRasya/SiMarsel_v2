@@ -22,7 +22,7 @@ class TalentManagementTest extends TestCase
 
     private const ENDPOINT = '/api/creative-desk/talents';
 
-    private const FORBIDDEN = 'Hanya Admin, Manager, atau Supervisor Marketing/Creative yang dapat melakukan tindakan ini.';
+    private const FORBIDDEN = 'Hanya Admin, Manager, atau Supervisor Marketing/Creative yang bisa melakukan tindakan ini.';
 
     private Division $marketing;
 
@@ -268,7 +268,7 @@ class TalentManagementTest extends TestCase
 
         $this->patchJson("{$url}/talent-status", ['talent_status' => 'talent:2'])
             ->assertUnprocessable()
-            ->assertJsonPath('errors.talent_status.0', 'Status Talent hanya dapat diisi bila konten sudah memiliki Talent.');
+            ->assertJsonPath('errors.talent_status.0', 'Status Talent hanya bisa diisi bila konten sudah memiliki Talent.');
         $this->patchJson("{$url}/talent-status", ['talent_status' => null])->assertOk();
         $this->assertNull($content->fresh()->talent_status);
 

@@ -36,7 +36,7 @@
             Bagian ini sedang disiapkan.
         </p>
 
-        <div x-show="state === 'loading'" x-cloak class="space-y-4 p-5" aria-label="Memuat {{ $title }}">
+        <div x-show="state === 'loading'" x-cloak class="space-y-4 p-5" aria-label="Mengambil {{ $title }}">
             @foreach ([['w-2/5', 'w-3/5'], ['w-1/3', 'w-1/2'], ['w-2/5', 'w-2/3']] as [$head, $line])
                 <div class="space-y-2">
                     <span class="block h-3 rounded bg-tile-line {{ $head }}"></span>
@@ -55,7 +55,7 @@
         <div x-show="state === 'error'" x-cloak class="grid min-h-40 place-items-center px-4 py-8 text-center" role="alert">
             <div class="flex flex-col items-center gap-2">
                 <x-icon name="alert" class="size-5" ::class="darkMode ? 'text-[#FF6B8E]' : 'text-[#CF0F47]'" />
-                <p class="text-sm font-bold" :class="darkMode ? 'text-[#E8EDF2]' : 'text-[#17212B]'">{{ $title }} gagal dimuat.</p>
+                <p class="text-sm font-bold" :class="darkMode ? 'text-[#E8EDF2]' : 'text-[#17212B]'">{{ $title }} belum bisa ditampilkan.</p>
                 <p
                     x-show="typeof errorMessage === 'string' && errorMessage"
                     class="max-w-md text-xs"
@@ -70,7 +70,7 @@
                         : 'bg-white text-[#17212B] hover:bg-[#F0F4F8] focus-visible:outline-[#3D5A80]'"
                     @click="$dispatch('creativedesk-retry', { panel: @js($key) })"
                 >
-                    Muat Ulang
+                    Coba Lagi
                 </button>
             </div>
         </div>

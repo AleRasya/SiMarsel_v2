@@ -76,7 +76,7 @@ Alpine.data('divisionManagement', (canManage = false, initiallyActive = false) =
                 this.deletingDivision = data.find((division) => division.id === this.deletingDivision.id) ?? this.deletingDivision;
             }
         } catch (error) {
-            this.loadError = errorMessage(error, 'Gagal memuat daftar divisi.');
+            this.loadError = errorMessage(error, 'Daftar divisi belum bisa ditampilkan.');
         } finally {
             this.loading = false;
         }

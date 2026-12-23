@@ -137,8 +137,8 @@ class PromoPageTest extends TestCase
             ->assertSee('Periode berjalan:')
             ->assertSee('Pembanding:')
             ->assertSeeInOrder(['5 Kode Promo Teratas', 'Peringkat', 'Kode Promo', 'Jumlah Penggunaan', 'Revenue'])
-            ->assertSee('Jumlah penggunaan dapat melebihi jumlah transaksi unik karena satu transaksi dapat memakai dua kode promo.')
-            ->assertSee('Memuat 5 kode promo teratas');
+            ->assertSee('Jumlah penggunaan bisa melebihi jumlah transaksi unik karena satu transaksi bisa memakai dua kode promo.')
+            ->assertSee('Mengambil 5 kode promo teratas');
 
         $trend = str($response->getContent())->between('id="promo-trend-title"', 'id="promo-top-codes-title"');
         $this->assertStringNotContainsString('Jumlah Penggunaan', $trend);
@@ -156,7 +156,7 @@ class PromoPageTest extends TestCase
             ], false)
             ->assertSee('@promo-analysis-filter.window="load($event.detail)"', false)
             ->assertSeeInOrder(['Analisis Promo per Funnel', 'Funnel', 'Jumlah Transaksi', 'Jumlah Revenue', 'Kontribusi Funnel (%)'])
-            ->assertSee('Memuat rekap funnel');
+            ->assertSee('Mengambil rekap funnel');
     }
 
     public function test_promo_source_table_follows_the_shared_filter_after_the_funnel_table(): void
@@ -170,8 +170,8 @@ class PromoPageTest extends TestCase
                 'Kode promo terdaftar',
             ], false)
             ->assertSeeInOrder(['Analisis Promo per Source', 'Source', 'Jumlah Penggunaan', 'Jumlah Revenue', 'Kontribusi Source (%)'])
-            ->assertSee('Jumlah penggunaan dapat melebihi jumlah transaksi unik karena satu transaksi dapat memakai dua kode promo.')
-            ->assertSee('Memuat rekap source');
+            ->assertSee('Jumlah penggunaan bisa melebihi jumlah transaksi unik karena satu transaksi bisa memakai dua kode promo.')
+            ->assertSee('Mengambil rekap source');
     }
 
     public function test_promo_product_type_table_follows_the_shared_filter_after_the_source_table(): void
@@ -188,7 +188,7 @@ class PromoPageTest extends TestCase
             ->assertSeeInOrder(['Analisis Promo Perdana vs Perpanjangan', 'Tipe Produk', 'Jumlah Transaksi', 'Revenue'])
             ->assertDontSee('Persentase Transaksi (%)')
             ->assertSee('Dihitung per transaksi unik yang memakai promo, bukan per penggunaan kode; transaksi dengan dua kode promo dihitung satu kali.')
-            ->assertSee('Memuat rekap tipe produk');
+            ->assertSee('Mengambil rekap tipe produk');
     }
 
     public function test_active_filter_row_offers_export_beside_filter_toggle_and_preserves_detail_copy(): void
@@ -201,7 +201,7 @@ class PromoPageTest extends TestCase
                 'item in activeFilters',
                 'Ubah filter',
                 'x-data="promoAnalysisActions"',
-                'Ekspor Excel',
+                'Export Excel',
                 'id="promo-analysis-search"',
                 'id="promo-summary-title"',
             ], false)
@@ -247,7 +247,7 @@ class PromoPageTest extends TestCase
             ], false)
             ->assertSee('@promo-code-usage-open.window', false)
             ->assertSeeInOrder(['Rekap per Kode Promo', 'Kode Promo', 'Platform', 'Kategori/Funnel', 'Source', 'Jumlah Penggunaan', 'Jumlah Revenue', 'Kontribusi (%)'])
-            ->assertSee('Memuat rekap kode promo')
+            ->assertSee('Mengambil rekap kode promo')
             ->assertSee('Detail Penggunaan Kode Promo')
             ->assertSeeInOrder(['Tanggal', 'Platform/Aplikasi', 'Jumlah Penggunaan', 'Revenue', 'Total']);
 
@@ -306,7 +306,7 @@ class PromoPageTest extends TestCase
         $this->actingAs($this->employee)
             ->get(route('promo.index'))
             ->assertSee('Hapus Kode Promo?')
-            ->assertSee('sehingga tidak dapat dihapus.');
+            ->assertSee('sehingga tidak bisa dihapus.');
     }
 
     public function test_bulk_entry_has_spreadsheet_columns_without_type_or_status(): void
@@ -372,7 +372,7 @@ class PromoPageTest extends TestCase
             ->get(route('promo.index'))
             ->assertSeeInOrder([
                 '@click="openEdit(item)"',
-                '>Ubah</button>',
+                '>Edit</button>',
                 '@click="openDelete(item)"',
                 '>Hapus</button>',
             ], false);
@@ -387,7 +387,7 @@ class PromoPageTest extends TestCase
             ->assertSeeInOrder(['x-show="totalError && !reviewOpen"', 'x-text="totalError"', '@click="refresh()">Coba Lagi'], false)
             ->assertSeeInOrder([
                 'Kode transaksi belum terdaftar',
-                'Ada kode pada transaksi yang belum terdaftar pada sistem. Silakan daftarkan kode tersebut agar dapat dianalisis.',
+                'Ada kode pada transaksi yang belum terdaftar pada sistem. Daftarkan kode tersebut supaya bisa dianalisis.',
                 'Tinjau kode',
                 'aria-label="Daftar kode transaksi belum terdaftar"',
             ], false)
@@ -431,7 +431,7 @@ class PromoPageTest extends TestCase
             ->assertSee('@promo-codes-changed.window="refresh()"', false)
             ->assertSee('Daftarkan Kode Promo')
             ->assertSeeInOrder(['for="promo-code-source"', 'id="promo-registration-impact"', 'penggunaan historis yang sebelumnya belum terpetakan akan dihubungkan', 'Simpan Kode Promo'], false)
-            ->assertSee('Mendaftarkan kode dari alert juga dapat melengkapi')
+            ->assertSee('Mendaftarkan kode dari alert juga bisa melengkapi')
             ->assertSee('penggunaan historis yang sebelumnya belum terpetakan akan dihubungkan')
             ->assertSee('Hanya penggunaan yang belum terhubung ke kode promo yang diproses; penggunaan yang sudah terhubung tidak diproses ulang meskipun funnel/source-nya kosong. Klasifikasi Funnel/Source yang sudah ada tidak akan ditimpa.')
             ->assertDontSee('Deactivate');
@@ -531,11 +531,11 @@ class PromoPageTest extends TestCase
                 ->assertDontSee('Tambah Source')
                 ->assertDontSee('Tambah Funnel Pertama')
                 ->assertDontSee('Tambah Source Pertama')
-                ->assertDontSee('>Ubah</button>', false)
+                ->assertDontSee('>Edit</button>', false)
                 ->assertDontSee('>Hapus</button>', false)
                 ->assertDontSee('>Aksi</th>', false)
                 ->assertDontSee('@click="register(item)"', false)
-                ->assertDontSee('Silakan daftarkan kode tersebut agar dapat dianalisis.')
+                ->assertDontSee('Daftarkan kode tersebut supaya bisa dianalisis.')
                 ->assertDontSee('Daftarkan kode sesuai platform asal transaksi.')
                 ->assertDontSee('id="promo-code-form-title"', false)
                 ->assertDontSee('id="promo-bulk-title"', false)
@@ -563,7 +563,7 @@ class PromoPageTest extends TestCase
                 ->assertSee('Tambah Source')
                 ->assertSee('>Aksi</th>', false)
                 ->assertSee('@click="register(item)"', false)
-                ->assertSee('Silakan daftarkan kode tersebut agar dapat dianalisis.')
+                ->assertSee('Daftarkan kode tersebut supaya bisa dianalisis.')
                 ->assertSee('Daftarkan kode sesuai platform asal transaksi.');
         }
     }

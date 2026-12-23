@@ -129,7 +129,7 @@ export default function promoAnalysisTrend() {
                 if (error.status === 422 && error.data?.errors) {
                     this.$dispatch('promo-analysis-errors', validationErrors(error));
                 } else {
-                    this.loadError = errorMessage(error, 'Gagal memuat grafik tren promo.');
+                    this.loadError = errorMessage(error, 'Grafik tren promo belum bisa ditampilkan.');
                 }
             } finally {
                 if (requestId === this.requestId) {

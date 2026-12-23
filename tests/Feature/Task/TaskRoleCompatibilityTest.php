@@ -251,7 +251,7 @@ class TaskRoleCompatibilityTest extends TestCase
         // A Supervisor adds PICs only from their own division; the freelancer has none.
         $this->actingAs($this->accounts['supervisor'])->patchJson("/api/tasks/{$task->id}/assignment", $payload($task, [$this->accounts['staff']->id, $this->accounts['freelance']->id]))
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['pic_ids.1' => 'Supervisor hanya dapat menugaskan PIC dari divisinya sendiri.']);
+            ->assertJsonValidationErrors(['pic_ids.1' => 'Supervisor hanya bisa menugaskan PIC dari divisinya sendiri.']);
         $this->actingAs($this->accounts['supervisor'])->patchJson("/api/tasks/{$task->id}/assignment", $payload($task, [$this->accounts['staff']->id, $this->accounts['supervisor']->id]))->assertOk();
         $this->actingAs($this->accounts['manager'])->patchJson("/api/tasks/{$financeTask->id}/assignment", $payload($financeTask, [$this->accounts['supervisor']->id]))->assertOk();
         $this->actingAs($this->accounts['admin'])->patchJson("/api/tasks/{$task->id}/assignment", $payload($task, [$this->accounts['freelance']->id]))->assertOk();
@@ -266,7 +266,7 @@ class TaskRoleCompatibilityTest extends TestCase
         $this->move($task, 'staff', 'ready_review')->assertOk();
         $this->move($task, 'freelance', 'on_review')
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['status' => 'Hanya Admin, Manajer, atau Supervisor divisi yang dapat mengubah status dari Ready Review ke On Review.']);
+            ->assertJsonValidationErrors(['status' => 'Hanya Admin, Manajer, atau Supervisor divisi yang bisa mengubah status dari Ready Review ke On Review.']);
 
         $this->assertSame(TaskStatus::ReadyReview, $task->fresh()->status);
     }

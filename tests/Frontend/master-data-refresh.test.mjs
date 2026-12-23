@@ -79,7 +79,7 @@ test('a failed refresh reports the panel load error instead of keeping a silent 
     const { page, sync } = await accountsPage(async () => { throw { status: 500, data: {} }; });
     page.loaded = true;
     await sync.watch.refresh();
-    assert.equal(page.loadError, 'Gagal memuat daftar divisi.');
+    assert.equal(page.loadError, 'Daftar divisi belum bisa ditampilkan.');
 });
 
 test('account create, edit, and delete tell the Division panel to refresh its member counts', async () => {

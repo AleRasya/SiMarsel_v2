@@ -98,7 +98,7 @@ export default function performanceContribution({ resolve = resolveContribution 
 
                 // Drop the previous filter's rows so they are not read as this filter's result.
                 this.contribution = null;
-                this.contributionError = errorMessage(error, 'Gagal memuat kontribusi platform.');
+                this.contributionError = errorMessage(error, 'Kontribusi platform belum bisa ditampilkan.');
             } finally {
                 if (isCurrent()) this.contributionLoading = false;
             }

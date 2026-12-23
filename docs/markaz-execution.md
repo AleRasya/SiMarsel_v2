@@ -53,7 +53,7 @@ Respons 401/403 dari Markaz dicatat dengan alasan `token_rejected` dan ditampilk
 ## Shared rate limit dan Retry-After
 
 - `MarkazExecutionGuard` menghitung maksimal 60 percobaan request dalam jendela berjalan 60 detik untuk hash API key yang sama. Percobaan yang error tetap menghabiskan anggaran request.
-- Reservasi anggaran dan request HTTP berada di bawah lock yang sama, sehingga dua pemanggil tidak dapat sama-sama melewati batas dengan membaca counter lama.
+- Reservasi anggaran dan request HTTP berada di bawah lock yang sama, sehingga dua pemanggil tidak bisa sama-sama melewati batas dengan membaca counter lama.
 - Key token tidak disimpan mentah di cache key; digunakan SHA-256. Client token kandidat untuk Settings ikut memakai pengaman yang sama.
 - HTTP 429 menyimpan cooldown bersama. Worker/caller lain dengan key sama tidak melakukan HTTP sebelum waktu cooldown habis.
 - Retry-After detik dan HTTP-date didukung. Jika header tidak valid/tersedia, cooldown awal 60 detik. Cooldown dimulai ketika respons 429 diterima, bukan saat request dimulai.
@@ -75,7 +75,7 @@ Gunakan cache database atau Redis yang sama di seluruh worker dan scheduler. `MA
 
 Callback onStarted menghubungkan runId job ke ID log attempt di shared cache. Jika worker timeout dan Laravel memanggil failed callback, hanya log milik job itu yang ditutup: partial jika sudah ada record diterima, failed jika belum ada. Log unit lain tidak diubah.
 
-Jika proses mati mendadak sebelum callback failure, saat job yang sama mulai attempt berikutnya, log running lamanya ditutup sebelum mapping ke log baru. Cache mapping disimpan 24 jam. Kematian proses setelah mapping/cache dihapus secara eksternal tidak dapat dipastikan pulih otomatis oleh mekanisme ini; pemeriksaan operasional tetap diperlukan.
+Jika proses mati mendadak sebelum callback failure, saat job yang sama mulai attempt berikutnya, log running lamanya ditutup sebelum mapping ke log baru. Cache mapping disimpan 24 jam. Kematian proses setelah mapping/cache dihapus secara eksternal tidak bisa dipastikan pulih otomatis oleh mekanisme ini; pemeriksaan operasional tetap diperlukan.
 
 ## Batas tahap ini
 

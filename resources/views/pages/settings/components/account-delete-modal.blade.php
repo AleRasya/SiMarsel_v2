@@ -21,8 +21,8 @@
             <p class="text-base font-semibold text-ink" x-text="deletingUser?.fullname"></p>
             <p class="text-sm text-muted" x-text="'@' + (deletingUser?.username ?? '')"></p>
         </div>
-        <p id="delete-user-desc" class="mt-4 text-sm text-ink">Penghapusan tidak dapat dibatalkan.</p>
-        <p id="delete-user-history" class="mt-2 text-sm text-muted">Akun yang memiliki riwayat tugas tidak dapat dihapus.</p>
+        <p id="delete-user-desc" class="mt-4 text-sm text-ink">Penghapusan tidak bisa dibatalkan.</p>
+        <p id="delete-user-history" class="mt-2 text-sm text-muted">Akun yang memiliki riwayat tugas tidak bisa dihapus.</p>
 
         <p role="alert" x-show="formError" x-text="formError" class="mt-4 text-xs text-red-600"></p>
 

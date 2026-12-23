@@ -113,7 +113,7 @@ export default function promoAnalysis() {
                 const { data } = await fetchAnalysisFilters();
                 this.options = { platforms: data.platforms ?? [], payment_methods: data.payment_methods ?? [] };
             } catch (error) {
-                this.optionsError = errorMessage(error, 'Gagal memuat pilihan filter.');
+                this.optionsError = errorMessage(error, 'Pilihan filter belum bisa ditampilkan.');
             } finally {
                 this.optionsLoading = false;
             }

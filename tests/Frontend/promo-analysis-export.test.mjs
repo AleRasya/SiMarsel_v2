@@ -135,13 +135,13 @@ test('Export Excel sends the active filter with the trend period and code sort, 
 
     same(calls.exports, ['platforms%5B%5D=jadiasn&payment_methods%5B%5D=BCA&year=2026&month=9&search=cpns&period=weekly&sort=usages&direction=desc']);
     same(calls.downloads, [{ blob, fileName: 'promo-analisis_2026-09-01_2026-09-30.xlsx' }]);
-    same(calls.toasts, [{ title: 'Ekspor Berhasil', text: 'File promo-analisis_2026-09-01_2026-09-30.xlsx berhasil diunduh.' }]);
+    same(calls.toasts, [{ title: 'Export Berhasil', text: 'File promo-analisis_2026-09-01_2026-09-30.xlsx berhasil di-download.' }]);
     assert.equal(bar.exporting, false);
     assert.equal(bar.status, null);
 });
 
 test('Export Excel shows the backend message on failure and hands filter errors back to the fields', async () => {
-    const tooLarge = 'Data terlalu besar untuk diekspor: sheet Detail Penggunaan berisi 1048576 baris, maksimal 1048575 baris. Persempit periode atau filter, lalu coba lagi.';
+    const tooLarge = 'Data terlalu besar untuk di-export: sheet Detail Penggunaan berisi 1048576 baris, maksimal 1048575 baris. Persempit periode atau filter, lalu coba lagi.';
     let failure = { status: 422, data: { message: tooLarge } };
     const { bar, calls } = await actionsBar({ exportAnalysis: async () => { throw failure; } });
 
@@ -155,7 +155,7 @@ test('Export Excel shows the backend message on failure and hands filter errors 
 
     failure = { status: 500, data: { message: 'SQLSTATE[42S02] internal detail' } };
     await bar.exportExcel();
-    same(bar.status, { type: 'error', message: 'Gagal mengekspor data analisis promo. Silakan coba lagi.' });
+    same(bar.status, { type: 'error', message: 'Data analisis promo gagal di-export. Coba lagi.' });
     assert.equal(bar.exporting, false);
 
     bar.clearStatus();
@@ -210,8 +210,8 @@ test('usage detail clipboard helpers preserve row formatting and block unavailab
     same(copyAllSnapshot({ loading: true }, USAGE_COLUMNS, 1, loadRows), { status: 'loading' });
     same(copyAllSnapshot({ loadError: 'Gagal' }, USAGE_COLUMNS, 1, loadRows), { status: 'error' });
     same(copyAllSnapshot({ isEmpty: true }, USAGE_COLUMNS, 0, loadRows), { status: 'empty' });
-    assert.match(copyProblem({ status: 'loading' }, 'detail penggunaan'), /masih dimuat/);
-    assert.match(copyProblem({ status: 'error' }, 'detail penggunaan'), /gagal dimuat/);
+    assert.match(copyProblem({ status: 'loading' }, 'detail penggunaan'), /masih diambil/);
+    assert.match(copyProblem({ status: 'error' }, 'detail penggunaan'), /belum bisa ditampilkan/);
 });
 
 test('usage detail clipboard failures show a safe recovery message without writing data', async () => {
@@ -220,7 +220,7 @@ test('usage detail clipboard failures show a safe recovery message without writi
     const failedClipboard = await runCopy({ status: 'ready', rows: 1, text: 'Tanggal\n2026-09-10' }, 'detail penggunaan');
     assert.match(failedClipboard.error, /Gagal menyalin ke clipboard/);
     const failedLoad = await runCopy({ status: 'ready', rows: 1, text: () => Promise.reject({ status: 500, data: { message: 'SQLSTATE secret' } }) }, 'detail penggunaan');
-    assert.equal(failedLoad.error, 'Gagal mengambil data detail penggunaan. Silakan coba lagi.');
+    assert.equal(failedLoad.error, 'Gagal mengambil data detail penggunaan. Coba lagi.');
     assert.equal(copies.length, 0);
 });
 

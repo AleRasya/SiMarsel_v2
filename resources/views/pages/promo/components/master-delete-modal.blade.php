@@ -21,7 +21,7 @@
         <p id="{{ $type }}-delete-desc" class="mt-1 text-sm text-muted">
             Apakah Anda yakin ingin menghapus {{ $noun }}
             <strong class="font-semibold break-all text-ink" x-text="deleting?.name"></strong>?
-            Tindakan ini tidak dapat dibatalkan.
+            Tindakan ini tidak bisa dibatalkan.
         </p>
 
         <p x-show="deleting?.promo_codes_count && !formError" class="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">

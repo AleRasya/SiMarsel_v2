@@ -18,7 +18,7 @@
                         <h2 id="unregistered-title" class="text-base font-semibold text-ink">Kode transaksi belum terdaftar</h2>
                         <span class="rounded-md bg-amber-100 px-2 py-0.5 text-xs font-semibold tabular-nums text-amber-900" x-text="pendingTotal + ' perlu ditinjau'" aria-live="polite"></span>
                     </div>
-                    <p class="mt-1 text-sm text-muted">Ada kode pada transaksi yang belum terdaftar pada sistem.@if ($canManage) Silakan daftarkan kode tersebut agar dapat dianalisis.@endif</p>
+                    <p class="mt-1 text-sm text-muted">Ada kode pada transaksi yang belum terdaftar pada sistem.@if ($canManage) Daftarkan kode tersebut supaya bisa dianalisis.@endif</p>
                 </div>
             </div>
 
@@ -122,7 +122,7 @@
                 <p x-show="!loading && !loadError && !items.length && !hasFilter" x-cloak class="py-8 text-center text-sm text-muted" role="status">Semua kode transaksi sudah terdaftar.</p>
                 <details class="mt-5 text-sm text-muted">
                     <summary class="w-fit cursor-pointer rounded-sm font-semibold text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">Tentang pemetaan transaksi</summary>
-                    <p class="mt-2 max-w-prose text-xs leading-relaxed">Transaksi dengan kode ini tetap tersimpan dan tetap dihitung dalam analisis. Mendaftarkan kode dari alert juga dapat melengkapi
+                    <p class="mt-2 max-w-prose text-xs leading-relaxed">Transaksi dengan kode ini tetap tersimpan dan tetap dihitung dalam analisis. Mendaftarkan kode dari alert juga bisa melengkapi
                     penggunaan historis yang sebelumnya belum terpetakan dengan funnel/source yang didaftarkan.
                     Hanya penggunaan yang belum terhubung ke kode promo yang diproses; penggunaan yang sudah terhubung tidak diproses ulang meskipun funnel/source-nya kosong. Klasifikasi Funnel/Source yang sudah ada tidak akan ditimpa.</p>
                 </details>

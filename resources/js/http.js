@@ -54,11 +54,11 @@ export async function httpBlob(url) {
     };
 }
 
-export function errorMessage(error, fallback = 'Terjadi kesalahan. Silakan coba lagi.') {
+export function errorMessage(error, fallback = 'Permintaan gagal diproses. Coba lagi.') {
     // Laravel's default 403/404 messages are English and may name model classes.
     if (error?.status === 403) return 'Anda tidak memiliki akses untuk tindakan ini.';
     if (error?.status === 404) return 'Data tidak ditemukan atau sudah dihapus.';
-    if (error?.status === 419) return 'Sesi kedaluwarsa. Muat ulang halaman lalu coba lagi.';
+    if (error?.status === 419) return 'Sesi kedaluwarsa. Refresh halaman, lalu coba lagi.';
     if (error?.status === 429) return error?.data?.message || 'Terlalu banyak percobaan. Tunggu sebentar lalu coba lagi.';
     // Server errors may carry technical details (SQL, stack) when APP_DEBUG is on; never show them.
     if (error?.status >= 500) return fallback;

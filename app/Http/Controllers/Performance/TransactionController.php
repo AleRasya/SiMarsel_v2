@@ -14,7 +14,7 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /**
  * Daftar Transaksi (FIX-13-BE-01): the paginated list, its Filter Lainnya options, and the detail of one transaction.
- * Ekspor Daftar Transaksi (FIX-14-BE-02) writes the same filtered rows as Excel.
+ * Export Daftar Transaksi (FIX-14-BE-02) writes the same filtered rows as Excel.
  */
 class TransactionController extends Controller
 {

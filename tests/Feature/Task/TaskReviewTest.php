@@ -149,7 +149,7 @@ class TaskReviewTest extends TestCase
                 ->postJson($this->url($task), $this->approve())
                 ->assertUnprocessable()
                 ->assertJsonValidationErrors([
-                    'decision' => "Keputusan review hanya dapat diberikan pada tugas berstatus On Review, bukan {$status->label()}.",
+                    'decision' => "Keputusan review hanya bisa diberikan pada tugas berstatus On Review, bukan {$status->label()}.",
                 ]);
 
             $this->assertSame($status, $task->fresh()->status);
@@ -190,7 +190,7 @@ class TaskReviewTest extends TestCase
             ->postJson($this->url($task), ['decision' => 'reject', 'note' => str_repeat('a', 2001)])
             ->assertUnprocessable()
             ->assertJsonValidationErrors([
-                'version' => 'Versi tugas wajib dikirim. Muat ulang detail tugas.',
+                'version' => 'Versi tugas wajib dikirim. Refresh detail tugas.',
                 'decision' => 'Keputusan review tidak valid.',
                 'note' => 'Catatan review maksimal 2000 karakter.',
             ]);

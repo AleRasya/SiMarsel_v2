@@ -16,7 +16,7 @@
         >
             <span x-show="exporting" x-cloak class="{{ $spinner }} border-ink" aria-hidden="true"></span>
             <x-icon name="table" x-show="!exporting" class="size-4" />
-            <span x-text="exporting ? 'Mengekspor…' : 'Ekspor Excel'">Ekspor Excel</span>
+            <span x-text="exporting ? 'Menyiapkan file…' : 'Export Excel'">Export Excel</span>
         </button>
     </div>
 

@@ -6,7 +6,7 @@
     aria-labelledby="promo-top-codes-title"
 >
     <h3 id="promo-top-codes-title" class="text-sm font-semibold text-ink">5 Kode Promo Teratas</h3>
-    <p class="mt-1 text-xs text-muted">Jumlah penggunaan dapat melebihi jumlah transaksi unik karena satu transaksi dapat memakai dua kode promo.</p>
+    <p class="mt-1 text-xs text-muted">Jumlah penggunaan bisa melebihi jumlah transaksi unik karena satu transaksi bisa memakai dua kode promo.</p>
 
     <div class="mt-4 overflow-hidden rounded-lg border border-line">
         <div class="overflow-x-auto">
@@ -31,7 +31,7 @@
                     </template>
 
                     <tr x-show="loading && !codes.length" x-cloak>
-                        <td colspan="4" class="px-4 py-10 text-center text-sm text-muted">Memuat 5 kode promo teratas…</td>
+                        <td colspan="4" class="px-4 py-10 text-center text-sm text-muted">Mengambil 5 kode promo teratas…</td>
                     </tr>
 
                     <tr x-show="!loading && loadError" x-cloak>

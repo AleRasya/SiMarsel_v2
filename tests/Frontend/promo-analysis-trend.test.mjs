@@ -223,8 +223,8 @@ test('trend hides server details, retries, and hands 422 errors back to the filt
     const component = trendComponent(trend.default);
 
     await component.load('q=1');
-    assert.equal(component.loadError, 'Gagal memuat grafik tren promo.');
-    assert.equal(component.placeholder, 'Gagal memuat grafik tren promo.');
+    assert.equal(component.loadError, 'Grafik tren promo belum bisa ditampilkan.');
+    assert.equal(component.placeholder, 'Grafik tren promo belum bisa ditampilkan.');
 
     await component.retry();
     assert.equal(component.loadError, '');

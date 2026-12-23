@@ -470,7 +470,7 @@ class WorksheetContentService
 
             if ($locked->archived) {
                 throw ValidationException::withMessages([
-                    'content' => ['Konten sudah diarsipkan dan tidak dapat diubah.'],
+                    'content' => ['Konten sudah diarsipkan dan tidak bisa diubah.'],
                 ]);
             }
 

@@ -57,7 +57,7 @@ export default function performanceSummary() {
                 // Drop the previous filter's result so the loaded time does not show it as this one.
                 this.summary = null;
                 this.loadedAt = null;
-                this.loadError = errorMessage(error, 'Gagal memuat ringkasan performa.');
+                this.loadError = errorMessage(error, 'Ringkasan performa belum bisa ditampilkan.');
                 this.$dispatch(PERIOD_EVENT, { query: this.query, error });
             } finally {
                 if (requestId === this.requestId) this.loading = false;

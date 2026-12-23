@@ -65,10 +65,10 @@
         <span class="inline-flex items-center gap-1.5"><span class="size-2.5 rounded-sm bg-red-600"></span> Ada deadline terlewat (masih aktif)</span>
     </div>
 
-    <div x-show="state === 'loading'" class="mt-4 h-24 animate-pulse rounded-lg bg-soft" aria-label="Memuat kalender"></div>
+    <div x-show="state === 'loading'" class="mt-4 h-24 animate-pulse rounded-lg bg-soft" aria-label="Mengambil kalender"></div>
 
     <div x-show="state === 'unavailable'" x-cloak class="mt-4">
-        @include('pages.tasks.components.pending', ['text' => 'Agenda bersama dan deadline tugas akan tampil setelah API Calendar tersedia.'])
+        @include('pages.tasks.components.pending', ['text' => 'Agenda bersama dan deadline tugas akan tampil setelah fitur Calendar aktif.'])
     </div>
 
     <div x-show="state === 'error'" x-cloak class="mt-4 flex flex-col items-center gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-8 text-center" role="alert">
@@ -149,7 +149,7 @@
                 <div class="mt-4" x-show="canOpenEventTask(picked.item)">
                     <button type="button" class="{{ $primaryButton }}" @click="focusTask({ id: picked.item.task_id, can_view_detail: true })">Lihat Detail Tugas Terkait</button>
                 </div>
-                <p x-show="picked.item.task_id && !canOpenEventTask(picked.item)" class="mt-3 text-xs text-muted">Agenda ini terkait tugas yang detailnya hanya dapat dibuka oleh pengguna yang berwenang.</p>
+                <p x-show="picked.item.task_id && !canOpenEventTask(picked.item)" class="mt-3 text-xs text-muted">Agenda ini terkait tugas yang detailnya hanya bisa dibuka oleh akun yang berwenang.</p>
                 <p x-show="!picked.item.task_id" class="mt-3 text-xs text-muted">Agenda ini tidak terhubung ke tugas, sehingga tidak dibuka di Papan.</p>
             </div>
         </template>
@@ -175,7 +175,7 @@
                 </div>
 
                 <div x-show="taskPreview.state === 'loading'" class="mt-4 flex flex-col gap-2" role="status">
-                    <span class="sr-only">Memuat ringkasan tugas…</span>
+                    <span class="sr-only">Mengambil ringkasan tugas…</span>
                     <div class="h-4 w-2/3 animate-pulse rounded bg-soft"></div>
                     <div class="h-4 w-1/2 animate-pulse rounded bg-soft"></div>
                     <div class="h-4 w-3/4 animate-pulse rounded bg-soft"></div>
@@ -224,7 +224,7 @@
                 </template>
 
                 <div class="mt-5 flex flex-wrap items-center justify-end gap-2">
-                    <p x-show="taskPreview.state === 'ready' && !canOpen(taskPreview.task)" class="mr-auto text-xs text-muted">Detail tugas ini hanya dapat dibuka oleh pengguna yang berwenang.</p>
+                    <p x-show="taskPreview.state === 'ready' && !canOpen(taskPreview.task)" class="mr-auto text-xs text-muted">Detail tugas ini hanya bisa dibuka oleh akun yang berwenang.</p>
                     <button type="button" class="{{ $button }}" @click="closePreview()">Tutup</button>
                     <button x-show="taskPreview.state === 'ready' && canOpen(taskPreview.task)" type="button" class="{{ $primaryButton }}" @click="openPreviewDetail()">Lihat Detail</button>
                 </div>

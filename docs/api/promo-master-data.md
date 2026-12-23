@@ -55,7 +55,7 @@ Spasi di awal dan akhir nama otomatis dibuang.
 - **Ditolak (409)** jika masih dipakai oleh kode promo (`promo_codes_count` > 0):
 
 ```json
-{ "message": "Funnel tidak dapat dihapus karena masih digunakan oleh 3 kode promo. Ganti funnel pada kode promo tersebut terlebih dahulu." }
+{ "message": "Funnel tidak bisa dihapus karena masih digunakan oleh 3 kode promo. Ganti funnel pada kode promo tersebut terlebih dahulu." }
 ```
 
 - Boleh dihapus jika hanya muncul di **riwayat** (versi metadata lama atau snapshot transaksi). Riwayat itu tetap menyimpan **nama** funnel/source-nya, hanya `id`-nya yang menjadi `null`.

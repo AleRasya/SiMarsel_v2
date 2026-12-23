@@ -76,14 +76,14 @@
         </div>
     </div>
 
-    <div x-show="state === 'loading'" class="mt-3 flex animate-pulse flex-col gap-2" aria-label="Memuat jadwal">
+    <div x-show="state === 'loading'" class="mt-3 flex animate-pulse flex-col gap-2" aria-label="Mengambil jadwal">
         @foreach (range(1, 4) as $row)
             <div class="h-9 rounded-lg bg-soft"></div>
         @endforeach
     </div>
 
     <div x-show="state === 'unavailable'" x-cloak class="mt-3">
-        @include('pages.tasks.components.pending', ['text' => 'Jadwal tugas dan agenda bersama lintas divisi akan tampil setelah API Timeline tersedia.'])
+        @include('pages.tasks.components.pending', ['text' => 'Jadwal tugas dan agenda bersama lintas divisi akan tampil setelah fitur Timeline aktif.'])
     </div>
 
     <div x-show="state === 'error'" x-cloak class="mt-3 flex flex-col items-center gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-8 text-center" role="alert">

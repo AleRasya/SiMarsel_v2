@@ -10,7 +10,7 @@ class CannotChangeOwnRoleException extends Exception
 {
     public function __construct()
     {
-        parent::__construct('Anda tidak dapat mengubah role akun Anda sendiri.');
+        parent::__construct('Anda tidak bisa mengubah role akun Anda sendiri.');
     }
 
     public function render(Request $request): JsonResponse|false

@@ -103,7 +103,7 @@ class PerformanceFilterRequest extends FormRequest
                 }
 
                 if ($this->presetConflictsWithPeriodMode()) {
-                    $validator->errors()->add('filter', 'Preset periode tidak dapat digabung dengan filter periode lain.');
+                    $validator->errors()->add('filter', 'Preset periode tidak bisa digabung dengan filter periode lain.');
                 }
             },
         ];

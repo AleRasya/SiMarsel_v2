@@ -10,7 +10,7 @@ Wajib login. Header dan kode error umum mengikuti [authentication.md](authentica
 
 Role dan kewenangan membuat tugas berasal dari `GET /api/tasks/meta`. Jika pemuatan meta gagal, frontend memakai pemetaan role akun `ADM` → `admin`, `MGR` → `manager`, serta `SPV`, `EMP`, dan `FRL` → `staff`.
 
-Admin, Manager, Supervisor, dan Staff yang **aktif** melihat daftar dan detail tugas **seluruh divisi** (Board, Table, Calendar, histori, evidence, review, monitoring). **Freelance (`FRL`)** hanya melihat tugas di mana ia menjadi **PIC aktif** (daftar, detail, komentar, histori, evidence unduh/pratinjau, Calendar, dan angka monitoring); setelah dilepas sebagai PIC, Freelance tidak dapat membuka tugas itu lagi (`403`). Melihat tidak memberi hak mengubah; hak mengubah mengikuti permission role (`meta.permissions`), cakupan divisi, dan assignment PIC aktif.
+Admin, Manager, Supervisor, dan Staff yang **aktif** melihat daftar dan detail tugas **seluruh divisi** (Board, Table, Calendar, histori, evidence, review, monitoring). **Freelance (`FRL`)** hanya melihat tugas di mana ia menjadi **PIC aktif** (daftar, detail, komentar, histori, evidence unduh/pratinjau, Calendar, dan angka monitoring); setelah dilepas sebagai PIC, Freelance tidak bisa membuka tugas itu lagi (`403`). Melihat tidak memberi hak mengubah; hak mengubah mengikuti permission role (`meta.permissions`), cakupan divisi, dan assignment PIC aktif.
 
 | Role | Melihat | Membuat | Edit field | Atur PIC | Pindah divisi | Status | Review (termasuk self-approval) | Hapus evidence sendiri |
 |---|---|---|---|---|---|---|---|---|
@@ -33,7 +33,7 @@ Backend **wajib** menerapkan aturan ini di setiap endpoint. Aturan di frontend h
 - Nama role (Admin, Manajer, Supervisor, Staff, Freelance) berasal dari `meta.role_code`. Filter divisi tersedia untuk semua role; nilai awalnya mengikuti `meta.default_division`.
 - Papan dan Tabel memiliki cakupan **Semua Tugas** (`scope=all_tasks`) dan **Tugas Saya** (`scope=my_tasks`). Cakupan tersimpan di URL (`?scope=`) dan filter aktif dipertahankan saat berpindah cakupan.
 - `GET /api/tasks/monitoring` belum memiliki cakupan `my_tasks`, sehingga ringkasan pada Tugas Saya dihitung frontend dari daftar `my_tasks` dengan rumus yang sama.
-- Tugas tanpa `can_edit`, `can_assign`, dan `can_delete` diberi tanda **Hanya lihat**. Tombol Ubah, Atur PIC, Hapus, dan keputusan review mengikuti flag backend per tugas.
+- Tugas tanpa `can_edit`, `can_assign`, dan `can_delete` diberi tanda **Hanya lihat**. Tombol Edit, Atur PIC, Hapus, dan keputusan review mengikuti flag backend per tugas.
 - Pemilihan PIC mengirim daftar lengkap `pic_ids`. Tombol Hapus Tugas memakai `DELETE /api/tasks/{id}` dengan `version`.
 
 **Frontend (TASK-14)**: form Filter Periode di Papan dan Tabel baru berlaku setelah **Terapkan Periode**. Periode yang diterapkan dikirim sebagai parameter [Filter periode](#filter-periode-task-14) ke `GET /api/tasks` dan `GET /api/tasks/monitoring?scope=tasklist`, dan tetap berlaku saat berpindah Papan/Tabel atau Semua Tugas/Tugas Saya. **Atur Ulang Filter** menghapusnya. Pesan `422` untuk parameter periode ditampilkan di form periode.
@@ -112,8 +112,8 @@ Backend **wajib** menerapkan aturan ini di setiap endpoint. Aturan di frontend h
 | `PATCH /api/tasks/{id}/assignment` | `pic_ids`* (array ID akun, boleh `[]`, maks. 20), `version`*, `note` (opsional, maks. 1000), `division_id` (opsional; untuk meneruskan, hanya Admin/Manajer; Supervisor `422` di `errors.division_id`) | `{ data: TaskDetail, message }`. `pic_ids` adalah daftar PIC lengkap setelah perubahan: PIC yang tidak ada di daftar dilepas, PIC baru ditambahkan, PIC yang tetap tidak disentuh. `422` di `errors.pic_ids` bila tidak ada perubahan, PIC terkunci, atau daftar kosong untuk tugas yang bukan `backlog`; `422` di `errors.pic_ids.N` bila akun tidak memenuhi syarat; `409` bila `version` usang. |
 | `GET /api/tasks/{id}/evidences` | – | `{ data: [Evidence] }` |
 | `DELETE /api/tasks/{id}/evidences/{evidence}` | – | `{ message: "Evidence berhasil dihapus." }` (TASK-13). Hanya PIC aktif yang mengunggahnya; PIC lain, PIC yang sudah dilepas, Admin/Manajer/Supervisor bukan pengunggah, dan evidence lama tanpa pengunggah `403`. `422` di `errors.evidence` bila tugas tidak berstatus `backlog`/`todo`/`in_progress`. `404` bila bukan evidence tugas itu atau sudah dihapus |
-| `GET /api/tasks/{id}/evidences/{evidence}/download` | – | File evidence sebagai unduhan (hanya untuk yang dapat melihat tugas; `404` bila bukan evidence tugas itu, berupa tautan, atau sudah dihapus) |
-| `GET /api/tasks/{id}/evidences/{evidence}/preview` | – | Gambar JPG/PNG (dan WEBP lama) ditampilkan inline untuk thumbnail atau preview (TASK-18). Akses sama dengan download; `404` untuk dokumen, tautan, atau evidence yang sudah dihapus. Pakai `preview_url` dari Evidence |
+| `GET /api/tasks/{id}/evidences/{evidence}/download` | – | File evidence sebagai unduhan (hanya untuk yang dapat melihat tugas; `404` bila bukan evidence tugas itu, berupa link, atau sudah dihapus) |
+| `GET /api/tasks/{id}/evidences/{evidence}/preview` | – | Gambar JPG/PNG (dan WEBP lama) ditampilkan inline untuk thumbnail atau preview (TASK-18). Akses sama dengan download; `404` untuk dokumen, link, atau evidence yang sudah dihapus. Pakai `preview_url` dari Evidence |
 | `POST /api/tasks/{id}/evidences` | multipart: `file` **atau** `url`, `note` | `201 { data: Evidence, message }`; hanya PIC (`403` untuk yang lain); dibatasi **20 permintaan per menit per akun** (`429` + header `Retry-After`); `422` dengan pesan di `errors.file`/`errors.url`, atau di `errors.evidence` bila status tugas tidak menerima evidence |
 | `GET /api/tasks/{id}/reviews` | – | `{ data: [Review] }`, terbaru lebih dulu; dapat dilihat siapa pun yang dapat melihat tugas (termasuk PIC) |
 | `POST /api/tasks/{id}/reviews` | `decision`* (`approve`\|`revision`), `note` (wajib untuk `revision`, maks. 2000), `version`* | `{ data: TaskDetail, message }`; `403` bila bukan Admin/Manajer atau Supervisor divisi tugas atau tugas tidak wajib review; `422` di `errors.note` bila revisi tanpa alasan, di `errors.decision` bila tugas tidak berstatus `on_review`; `409 { message, current_version }` bila `version` usang |
@@ -125,8 +125,8 @@ Backend **wajib** menerapkan aturan ini di setiap endpoint. Aturan di frontend h
 
 `*` = wajib.
 
-- **Evidence**: `{ id, task_id, type, kind, file_name, mime_type, file_size, file_url, preview_url, url, note, submitter: { id, fullname }, can_delete, created_at }`. `can_delete` = `true` bila user boleh menghapus evidence ini sekarang. `type` = `file` (isi `file_name`/`file_url`) atau `link` (isi `url`). `kind` (TASK-18) = `document`, `image`, atau `link` untuk tampilan. `mime_type` (hasil deteksi isi file di server) dan `file_size` (byte) hanya untuk file; evidence lama tanpa metadata membaca `mime_type` dari ekstensi nama file dan `file_size`-nya `null`. `preview_url` hanya terisi untuk gambar. `submitter` = pengunggah, `created_at` = waktu unggah. Detail tugas mengirimnya di `evidence`, terbaru lebih dulu; `[]` bila tugas belum punya evidence.
-- **Review**: `{ id, task_id, cycle, decision, decision_label, note, reviewer: { id, fullname }, created_at }`. `decision` = `approve` (label Approve) atau `revision` (label Request Revision). `cycle` = urutan pemeriksaan tugas itu (1, 2, ...), dihitung dari urutan review (tidak disimpan sebagai kolom sejak ERD TASK-19). Review tidak dapat diubah atau dihapus.
+- **Evidence**: `{ id, task_id, type, kind, file_name, mime_type, file_size, file_url, preview_url, url, note, submitter: { id, fullname }, can_delete, created_at }`. `can_delete` = `true` bila user boleh menghapus evidence ini sekarang. `type` = `file` (isi `file_name`/`file_url`) atau `link` (isi `url`). `kind` (TASK-18) = `document`, `image`, atau `link` untuk tampilan. `mime_type` (hasil deteksi isi file di server) dan `file_size` (byte) hanya untuk file; evidence lama tanpa metadata membaca `mime_type` dari ekstensi nama file dan `file_size`-nya `null`. `preview_url` hanya terisi untuk gambar. `submitter` = pengunggah, `created_at` = waktu upload. Detail tugas mengirimnya di `evidence`, terbaru lebih dulu; `[]` bila tugas belum punya evidence.
+- **Review**: `{ id, task_id, cycle, decision, decision_label, note, reviewer: { id, fullname }, created_at }`. `decision` = `approve` (label Approve) atau `revision` (label Request Revision). `cycle` = urutan pemeriksaan tugas itu (1, 2, ...), dihitung dari urutan review (tidak disimpan sebagai kolom sejak ERD TASK-19). Review tidak bisa diubah atau dihapus.
 - **Comment**: `{ id, task_id, parent_comment_id, content, author: { id, fullname, role: { code_role, name } }, reply_to: { id, author: { id, fullname } } | null, created_at }`. `parent_comment_id` dan `reply_to` bernilai `null` untuk komentar utama. `role` = role penulis saat ini.
 - **Activity**: lihat bentuk JSON di atas (`action`, `action_label`, `description`, `changes`, `actor`). Histori hanya ditambahkan oleh sistem, tidak bisa diedit.
 - **Assignment** (di `TaskDetail.assignments`): `{ id, account: { id, fullname }, assigned_by: { id, fullname } | null, assigned_at, unassigned_by: { id, fullname } | null, unassigned_at, is_active, note }`. Assignment aktif = `unassigned_at` `null`. Melepas PIC tidak menghapus barisnya; menugaskan ulang PIC yang sudah dilepas membuat assignment baru.
@@ -134,7 +134,7 @@ Backend **wajib** menerapkan aturan ini di setiap endpoint. Aturan di frontend h
 - **ScheduleItem**: `{ id, type: "task"|"event", title, division, is_shared, target_divisions, start_date, end_date, status, priority, task_id, can_view_detail }`. `status` dan `priority` dipakai agar filter Tasklist ikut berlaku di Timeline (agenda bersama tidak disaring), dan bernilai `null` untuk `event`; sebaliknya `is_shared` hanya untuk `event` (`null` untuk tugas). Untuk `event`, `task_id` selalu `null` dan `can_view_detail` selalu `false` (agenda tidak terhubung ke tugas di ERD). Untuk tugas, `can_view_detail` hanya `true` bila user berhak membuka detailnya. Lihat [Timeline](#timeline-task-10).
 - **Event** (Calendar): `{ id, title, division, is_shared, target_divisions, start_date, end_date, description, task_id, can_view_detail }`. `task_id` selalu `null` dan `can_view_detail` selalu `false`: agenda tidak terhubung ke tugas, sehingga tombol "Lihat Detail Tugas Terkait" tidak muncul. `deadlines` hanya berisi tugas dalam cakupan user dan yang memiliki deadline, berupa objek Task ditambah `task_id` (sama dengan `id`), `description` (boleh `null`), dan `is_overdue`. Lihat [Calendar](#calendar-task-11).
 - **Lihat Detail dari Calendar (TASK-15)**: frontend membawa `task_id` ke Board dan membuka detail lewat `GET /api/tasks/{id}`. Bila tugas tersembunyi oleh filter atau pagination, frontend menyesuaikan filter yang menghalangi (cari, prioritas, status, PIC, periode, divisi, dan cakupan `my_tasks`) dan tetap menampilkan Task Card dari respons detail. Navigasi tidak mengubah data dan tidak menambah hak edit: akses tetap diputuskan backend (`403`/`404`), dan tombol mengikuti flag `can_*`.
-- **Tautan langsung**: `/tasks?task={id}` membuka Board dengan detail tugas tersebut memakai alur yang sama. Parameter `task` diperbarui saat panel detail dibuka dan dihapus saat ditutup.
+- **Link langsung**: `/tasks?task={id}` membuka Board dengan detail tugas tersebut memakai alur yang sama. Parameter `task` diperbarui saat panel detail dibuka dan dihapus saat ditutup.
 
 ## Filter periode (TASK-14)
 
@@ -216,7 +216,7 @@ Semua PIC aktif menjalankan workflow bersama; satu PIC dapat memindahkan status 
 **PIC (TASK-04, multi-PIC TASK-19)**
 - Satu tugas dapat memiliki banyak PIC aktif, dan satu akun dapat menjadi PIC di banyak tugas. Seluruh penugasan aktif dan riwayatnya disimpan di `task_assignments`.
 - PIC harus akun aktif dengan role Staff (`EMP`), Freelance (`FRL`), atau Supervisor (`SPV`). PIC lintas divisi tidak memerlukan divisi kolaborator.
-- Yang boleh mengatur PIC: Admin dan Manajer untuk semua divisi dengan PIC dari divisi mana pun; Supervisor untuk tugas divisinya dengan PIC **baru** hanya dari divisinya (TASK-13). Supervisor tetap boleh mempertahankan atau melepas PIC divisi lain yang sudah ada; menambah PIC divisi lain ditolak `422` di `errors.pic_ids.N` ("Supervisor hanya dapat menugaskan PIC dari divisinya sendiri."). Aturan yang sama berlaku di `POST /api/tasks`.
+- Yang boleh mengatur PIC: Admin dan Manajer untuk semua divisi dengan PIC dari divisi mana pun; Supervisor untuk tugas divisinya dengan PIC **baru** hanya dari divisinya (TASK-13). Supervisor tetap boleh mempertahankan atau melepas PIC divisi lain yang sudah ada; menambah PIC divisi lain ditolak `422` di `errors.pic_ids.N` ("Supervisor hanya bisa menugaskan PIC dari divisinya sendiri."). Aturan yang sama berlaku di `POST /api/tasks`.
 - Memindahkan tugas ke divisi lain (lewat `division_id` di assignment maupun form edit) hanya oleh Admin dan Manajer (TASK-13). Supervisor ditolak `422` di `errors.division_id`. Setelah dipindah, tugas keluar dari cakupan Supervisor divisi asal.
 - Menambah atau melepas satu PIC tidak mengubah assignment PIC lain dan tidak mengubah status tugas.
 - PIC tidak boleh diubah saat status `ready_review`, `on_review`, atau `done`. Tugas selain `backlog` harus selalu punya minimal satu PIC.
@@ -228,17 +228,17 @@ Semua PIC aktif menjalankan workflow bersama; satu PIC dapat memindahkan status 
 - Task Detail mengembalikan `can_submit_evidence` sebagai dasar UI untuk membuka form. Izin diperiksa ulang pada setiap request upload.
 - File yang dipilih bersama tetap dikirim satu per request. File sukses langsung tampil dan file gagal tetap ada di antrean dengan pesan validasi masing-masing.
 - Satu evidence berisi `file` **atau** `url`, tidak keduanya. `note` opsional, maks. 2000 karakter.
-- File yang diterima (TASK-18): PDF, DOC, DOCX, JPG, JPEG, PNG. Jenis file dideteksi dari isinya, bukan dari ekstensi atau tipe yang dikirim browser, dan harus sama dengan ekstensi nama file. File PDF yang diganti namanya menjadi `.png`, atau file skrip, ditolak `422` di `errors.file`. Evidence lama berformat lain (WEBP, XLS/XLSX, PPT/PPTX, ZIP) tetap dapat dilihat dan diunduh.
+- File yang diterima (TASK-18): PDF, DOC, DOCX, JPG, JPEG, PNG. Jenis file dideteksi dari isinya, bukan dari ekstensi atau tipe yang dikirim browser, dan harus sama dengan ekstensi nama file. File PDF yang diganti namanya menjadi `.png`, atau file skrip, ditolak `422` di `errors.file`. Evidence lama berformat lain (WEBP, XLS/XLSX, PPT/PPTX, ZIP) tetap dapat dilihat dan di-download.
 - Batas ukuran mengikuti konfigurasi `tasklist.evidence.max_kilobytes` (env `TASK_EVIDENCE_MAX_KB`, default 10240 = 10 MB); pesan error menyebut batas yang berlaku. Batas ini harus tidak lebih besar dari `upload_max_filesize` dan `post_max_size` PHP.
-- File disimpan privat dengan nama acak dari server dan hanya dapat diakses lewat endpoint download/preview, dengan header `X-Content-Type-Options: nosniff`. Pemindaian antivirus belum tersedia di infrastruktur.
-- Tautan wajib URL valid dengan `http://` atau `https://`, maks. 2048 karakter.
+- File disimpan privat dengan nama acak dari server dan hanya bisa diakses lewat endpoint download/preview, dengan header `X-Content-Type-Options: nosniff`. Pemindaian antivirus belum tersedia di infrastruktur.
+- Link wajib URL valid dengan `http://` atau `https://`, maks. 2048 karakter.
 - Evidence terikat pada tugas di URL; `task_id` di body diabaikan.
 - PIC diperiksa ulang saat evidence disimpan (row tugas dikunci). Bila PIC diganti ketika evidence sedang dikirim, evidence dari PIC lama ditolak `403` dan file yang sudah terunggah dihapus.
 - `evidence_required` mengikuti kategori: kategori dengan `evidence_required = true` selalu mewajibkan evidence. Untuk kategori lain, pembuat tugas boleh mengirim `evidence_required` di `POST /api/tasks`. Memindahkan tugas ke kategori yang mewajibkan evidence membuat evidence wajib.
 - Submission tetap lewat `PATCH /api/tasks/{id}/status` (`ready_review` bila wajib review; tanpa review, `done` diberikan Admin/Manajer atau Supervisor divisinya); ditolak `422` bila evidence wajib tapi belum ada.
 - Setelah revisi (`on_review` → `backlog`), PIC dapat langsung mengirim evidence baru, lalu menjalankan lagi workflow sampai submit ulang. Evidence lama tetap tersimpan dan tampil di detail (terbaru lebih dulu).
 - Setiap evidence yang dikirim dicatat di histori dengan action `evidence_submitted`.
-- **Hapus evidence (TASK-13)**: hanya PIC aktif yang mengunggahnya, dengan permission `task.update`, saat status `backlog`, `todo`, atau `in_progress` (evidence yang sedang/sudah direview tetap). Soft delete: `deleted_at`, `deleted_by`; file tetap disimpan untuk penelusuran, tetapi evidence hilang dari daftar dan tidak dapat diunduh (`404`). Tugas, statusnya, `version`, dan evidence lain tidak berubah. Dicatat di histori sebagai `evidence_deleted` dengan `changes.evidence.old` = `{ id, type, name }`. Bila evidence wajib dan evidence terakhir dihapus, PIC harus mengunggah lagi sebelum Ready Review. Mengubah evidence tidak tersedia: hapus lalu unggah ulang.
+- **Hapus evidence (TASK-13)**: hanya PIC aktif yang mengunggahnya, dengan permission `task.update`, saat status `backlog`, `todo`, atau `in_progress` (evidence yang sedang/sudah direview tetap). Soft delete: `deleted_at`, `deleted_by`; file tetap disimpan untuk penelusuran, tetapi evidence hilang dari daftar dan tidak bisa di-download (`404`). Tugas, statusnya, `version`, dan evidence lain tidak berubah. Dicatat di histori sebagai `evidence_deleted` dengan `changes.evidence.old` = `{ id, type, name }`. Bila evidence wajib dan evidence terakhir dihapus, PIC harus mengunggah lagi sebelum Ready Review. Mengubah evidence tidak tersedia: hapus lalu upload ulang.
 
 **Review & revisi (TASK-07)**
 - Hanya tugas `requires_review = true` yang direview. Mulai pemeriksaan = `PATCH /status` dari `ready_review` ke `on_review` oleh Admin/Manajer atau Supervisor divisinya.
@@ -258,7 +258,7 @@ Semua PIC aktif menjalankan workflow bersama; satu PIC dapat memindahkan status 
 - Histori hanya dibuat setelah aktivitas berhasil; aksi yang ditolak tidak meninggalkan catatan.
 - Urutan: terbaru lebih dulu; aktivitas pada detik yang sama diurutkan berdasarkan `id`. Tanpa aktivitas → `{ data: [] }`.
 - Akses mengikuti detail tugas: semua akun aktif.
-- Histori tidak dapat diedit atau dihapus, dan tetap tersedia setelah status atau PIC berubah.
+- Histori tidak bisa diedit atau dihapus, dan tetap tersedia setelah status atau PIC berubah.
 - Nama pelaku disimpan saat aktivitas dicatat, sehingga tetap tampil walaupun akunnya dihapus.
 - Frontend: bagian Histori Aktivitas di detail mengambil `GET /api/tasks/{id}/activities` setelah detail tampil, dengan state loading, kosong, dan error (tombol "Coba lagi") sendiri, sehingga kegagalan histori tidak menutup detail. Setelah perubahan berhasil, histori diperbarui dari `history` pada respons TaskDetail; respons histori yang lebih lama diabaikan.
 
@@ -267,7 +267,7 @@ Semua PIC aktif menjalankan workflow bersama; satu PIC dapat memindahkan status 
 ## Komentar & Balasan (TASK-16)
 
 - **Siapa yang boleh mengirim**: Admin dan Manajer di semua divisi, Supervisor di divisinya, dan setiap PIC aktif tugas itu, termasuk semua PIC pada tugas Multi-PIC. Selain itu hanya bisa membaca (`403`), termasuk PIC yang sudah dilepas. FE cukup mengikuti `can_comment` di TaskDetail.
-- **Status**: komentar diterima pada `backlog`, `todo`, `in_progress`, `ready_review`, dan `on_review`. Pada `done` komentar tetap bisa dibaca, tetapi komentar baru ditolak `422`: "Tugas yang sudah selesai tidak dapat dikomentari."
+- **Status**: komentar diterima pada `backlog`, `todo`, `in_progress`, `ready_review`, dan `on_review`. Pada `done` komentar tetap bisa dibaca, tetapi komentar baru ditolak `422`: "Tugas yang sudah selesai tidak bisa dikomentari."
 - **Balasan**: kirim `parent_comment_id` berisi ID komentar pada tugas yang sama, baik komentar utama maupun balasan lain. Semua komentar tugas berada dalam satu thread; FE menyusun balasan memakai `parent_comment_id` atau `reply_to`.
 - **Isi**: `content` dipangkas spasinya; isi kosong atau hanya spasi ditolak. Penulis selalu akun yang login (`author_id` dari body diabaikan). Isi dikembalikan apa adanya, jadi **FE wajib menampilkannya sebagai teks** (`x-text`), bukan HTML.
 - **Pengiriman ganda**: FE membuat `client_request_id` baru (UUID, mis. `crypto.randomUUID()`) setiap kali user menekan Kirim, dan memakai ID yang sama bila request itu diulang (retry atau koneksi putus). Request dengan ID yang sudah tersimpan mengembalikan komentar tersebut (`200`) tanpa membuat komentar atau histori baru, kapan pun diulang. Pengiriman baru dengan ID baru selalu membuat komentar baru, meskipun teksnya sama. ID berlaku per akun; ID yang sama dari akun lain adalah pengiriman terpisah. Tampilkan komentar hanya setelah respons sukses.
@@ -281,7 +281,7 @@ Semua PIC aktif menjalankan workflow bersama; satu PIC dapat memindahkan status 
 |---|---|
 | `403` | "Anda tidak memiliki akses untuk tindakan ini." / detail: Akses ditolak |
 | `404` | "Tugas tidak ditemukan atau sudah dihapus." / detail: Tugas tidak ditemukan |
-| `409` | Data sudah diubah pengguna lain, data dimuat ulang |
+| `409` | Data sudah diubah akun lain, data dimuat ulang |
 | `422` | Pesan validasi tampil di bawah field. Pesan aturan bisnis diambil dari `message`, mis. alasan transisi ditolak |
 
 ## Ringkasan (TASK-09)
@@ -307,7 +307,7 @@ Tugas tanpa deadline tidak dihitung pada Overdue maupun Due Today.
 | Param | Nilai | Keterangan |
 |---|---|---|
 | `scope` | `report` (default) \| `tasklist` | `report` = seluruh divisi, boleh dibaca semua role. `tasklist` = cakupan Tasklist user (semua divisi untuk akun aktif), angkanya sama dengan Board/Table untuk filter yang sama. |
-| `division` | `code_division` | Pada `scope=tasklist` filter ini tidak dapat memperluas cakupan. |
+| `division` | `code_division` | Pada `scope=tasklist` filter ini tidak bisa memperluas cakupan. |
 | `status` | nilai status | |
 | `priority` | `low` \| `medium` \| `high` \| `urgent` | |
 | `search` | teks, maks. 150 | Judul tugas, sama seperti Tasklist. |

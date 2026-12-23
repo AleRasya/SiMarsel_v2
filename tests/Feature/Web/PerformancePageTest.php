@@ -484,7 +484,7 @@ class PerformancePageTest extends TestCase
             ->get('/dashboard')
             ->assertOk()
             ->assertSee('x-data="dashboardShell"', false)
-            ->assertSeeInOrder(['data-dashboard-compact-header', 'x-text="activeRangeLabel || \'Memuat periode…\'"', 'aria-label="Buka panel filter dashboard"'], false)
+            ->assertSeeInOrder(['data-dashboard-compact-header', 'x-text="activeRangeLabel || \'Mengambil periode…\'"', 'aria-label="Buka panel filter dashboard"'], false)
             ->assertSee('aria-controls="dashboard-filter-panel"', false)
             ->assertSee(':aria-expanded="filterPanelOpen.toString()"', false)
             ->assertSeeInOrder(['id="dashboard-filter-panel"', 'x-dialog="filterPanelOpen"', 'aria-modal="true"', '@keydown.escape.stop="closeFilterPanel()"', 'data-dashboard-slot="filter-panel"'], false)
@@ -498,8 +498,8 @@ class PerformancePageTest extends TestCase
             ->get('/dashboard')
             ->assertOk()
             ->assertSeeInOrder(['x-ref="pageHeader"', '</header>', 'data-dashboard-section="filter"', 'data-dashboard-slot="dashboard-export"', 'Export Data', 'data-dashboard-section="sales-summary"'], false)
-            ->assertSeeInOrder(['data-dashboard-section="transactions"', 'data-dashboard-slot="transactions-export"', 'Ekspor Daftar Transaksi'], false)
-            ->assertSeeInOrder(['x-data="transactionExport"', '@click="exportList()"', 'Ekspor Daftar Transaksi', '</main>'], false);
+            ->assertSeeInOrder(['data-dashboard-section="transactions"', 'data-dashboard-slot="transactions-export"', 'Export Daftar Transaksi'], false)
+            ->assertSeeInOrder(['x-data="transactionExport"', '@click="exportList()"', 'Export Daftar Transaksi', '</main>'], false);
 
         $html = $response->getContent();
         $headerStart = strpos($html, 'x-ref="pageHeader"');

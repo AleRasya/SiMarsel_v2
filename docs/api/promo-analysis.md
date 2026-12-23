@@ -626,7 +626,7 @@ File `promo-analisis_{date_from}_{date_to}.xlsx`, misalnya `promo-analisis_2026-
 - Transaksi anomali dikecualikan dari semua sheet, sama seperti halaman.
 - Revenue di Detail adalah revenue atribusi kode (Rp0 untuk kode utama di transaksi dua-kode). Jumlah kolom Revenue Detail sama dengan jumlah Revenue di Rekap.
 - Angka disimpan sebagai angka, bukan teks. Nilai kosong (misalnya perubahan tanpa pembanding, atau bucket setelah hari ini) dibiarkan kosong.
-- Jika filter tidak punya data, file tetap diunduh dengan semua sheet: tabel kosong hanya berisi judul kolom.
+- Jika filter tidak punya data, file tetap di-download dengan semua sheet: tabel kosong hanya berisi judul kolom.
 - Sheet Rekap dan Detail **dibaca dan ditulis bertahap** sampai ke file: Rekap dibaca per 500 baris (penulisan asli Markaz diambil per kelompok itu juga), Detail per 1.000 baris. Tidak pernah seluruh baris dimuat ke memori sekaligus, dan export tidak terbatas pagination.
 
 ### Gagal
@@ -636,13 +636,13 @@ Respons JSON dengan `message` yang bisa langsung ditampilkan:
 | Status | Kondisi | Pesan |
 |---|---|---|
 | 422 | Filter, `period`, atau `sort` tidak valid | Sama dengan endpoint lain (lihat di bawah) |
-| 422 | Penggunaan kode lebih dari batas satu sheet Excel (1.048.575 baris) | `Data terlalu besar untuk diekspor: sheet Detail Penggunaan berisi N baris, maksimal 1048575 baris. Persempit periode atau filter, lalu coba lagi.` |
+| 422 | Penggunaan kode lebih dari batas satu sheet Excel (1.048.575 baris) | `Data terlalu besar untuk di-export: sheet Detail Penggunaan berisi N baris, maksimal 1048575 baris. Persempit periode atau filter, lalu coba lagi.` |
 | 429 | Ekspor XLSX melebihi 5 permintaan/menit per akun (berbagi kuota antar endpoint ekspor XLSX) | `Terlalu banyak permintaan. Coba lagi dalam N detik.` (header `Retry-After`) |
 | 500 | Kesalahan tak terduga | Pesan umum Laravel, tanpa detail teknis. Tampilkan pesan gagal umum di FE. |
 
 ### Tombol Salin
 
-**Ekspor Excel** berada di baris ringkasan filter aktif, di sebelah **Ubah filter**; ekspor mengikuti filter yang sudah diterapkan, periode grafik, dan urutan rekap. Perubahan pada form filter tidak memengaruhi ekspor sebelum diterapkan. Pemilih bagian dan tombol Salin di toolbar dihapus agar tidak disalahartikan sebagai pengatur grafik. Tab **Top 5 Kode Promo** tetap tersedia di Rincian Performa.
+**Export Excel** berada di baris ringkasan filter aktif, di sebelah **Ubah filter**; ekspor mengikuti filter yang sudah diterapkan, periode grafik, dan urutan rekap. Perubahan pada form filter tidak memengaruhi ekspor sebelum diterapkan. Pemilih bagian dan tombol Salin di toolbar dihapus agar tidak disalahartikan sebagai pengatur grafik. Tab **Top 5 Kode Promo** tetap tersedia di Rincian Performa.
 
 Tombol **Salin** tetap tersedia di dialog **Detail Penggunaan Kode Promo** untuk menyalin seluruh transaksi kode tersebut sesuai filter saat detail dibuka. Prosesnya di frontend, tanpa endpoint khusus, dan status berhasil/gagal ditampilkan di dialog.
 

@@ -28,7 +28,7 @@
         x-transition
         class="relative max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-panel border border-line bg-surface p-5 shadow-lg sm:p-6 motion-reduce:transition-none! motion-reduce:transform-none!"
     >
-        <h2 id="{{ $mode }}-division-title" class="text-xl font-semibold text-navy">{{ $isCreate ? 'Tambah Divisi' : 'Ubah Divisi' }}</h2>
+        <h2 id="{{ $mode }}-division-title" class="text-xl font-semibold text-navy">{{ $isCreate ? 'Tambah Divisi' : 'Edit Divisi' }}</h2>
         <p id="{{ $mode }}-division-desc" class="mt-1 text-sm text-muted">{{ $isCreate ? 'Tambahkan divisi baru. Divisi bisa dipilih saat membuat atau mengubah akun.' : 'Perbarui kode atau nama divisi. Anggota divisi tidak berubah.' }}</p>
 
         <p class="mt-2 text-xs text-muted">Kolom bertanda * wajib diisi.</p>

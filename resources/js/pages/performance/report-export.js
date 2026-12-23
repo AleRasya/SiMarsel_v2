@@ -6,8 +6,8 @@ const FALLBACK_FILE_NAME = 'laporan_dashboard.xlsx';
 
 export const EXPORT_STATUS = Object.freeze({
     loading: 'Menyiapkan Laporan Dashboard…',
-    done: 'Laporan Dashboard berhasil diunduh.',
-    failed: 'Gagal mengekspor Laporan Dashboard. Coba lagi.',
+    done: 'Laporan Dashboard berhasil di-download.',
+    failed: 'Laporan Dashboard gagal di-export. Coba lagi.',
 });
 
 /**

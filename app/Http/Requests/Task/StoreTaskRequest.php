@@ -117,7 +117,7 @@ class StoreTaskRequest extends FormRequest
             }
 
             if (! Division::query()->taskCreatableBy($this->user())->whereKey($value)->exists()) {
-                $fail('Anda hanya dapat membuat tugas untuk divisi yang Anda kelola.');
+                $fail('Anda hanya bisa membuat tugas untuk divisi yang Anda kelola.');
             }
         };
     }
@@ -145,7 +145,7 @@ class StoreTaskRequest extends FormRequest
             }
 
             if (! Account::query()->assignableAsPicBy($this->user())->whereKey($value)->exists()) {
-                $fail('Supervisor hanya dapat menugaskan PIC dari divisinya sendiri.');
+                $fail('Supervisor hanya bisa menugaskan PIC dari divisinya sendiri.');
             }
         };
     }

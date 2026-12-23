@@ -97,7 +97,7 @@ class TaskDeletionAndPreviewTest extends TestCase
         $this->actingAs($this->accounts['admin'])
             ->deleteJson("/api/tasks/{$task->id}", ['version' => 1])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['status' => 'Tugas yang sudah selesai tidak dapat dihapus.']);
+            ->assertJsonValidationErrors(['status' => 'Tugas yang sudah selesai tidak bisa dihapus.']);
 
         $this->assertNotSoftDeleted($task);
     }

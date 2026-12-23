@@ -141,10 +141,10 @@ test('parent AC-04: the ratio shows only for an available Downloader above 0', a
     assert.deepEqual([cell(ratio.contributionRows[0], 'downloader').value, cell(ratio.contributionRows[0], 'success_ratio').value], ['200', '32,5%']);
 
     const zero = await downloader(0);
-    assert.deepEqual([cell(zero.contributionRows[0], 'downloader').value, cell(zero.contributionRows[0], 'success_ratio').value], ['0', 'Belum dapat dihitung']);
+    assert.deepEqual([cell(zero.contributionRows[0], 'downloader').value, cell(zero.contributionRows[0], 'success_ratio').value], ['0', 'Belum bisa dihitung']);
 
     const empty = await downloader(null);
-    assert.deepEqual([cell(empty.contributionRows[0], 'downloader').value, cell(empty.contributionRows[0], 'success_ratio').value], ['Belum tersedia', 'Belum dapat dihitung']);
+    assert.deepEqual([cell(empty.contributionRows[0], 'downloader').value, cell(empty.contributionRows[0], 'success_ratio').value], ['Belum tersedia', 'Belum bisa dihitung']);
 
     empty.setContributionMode('transactions');
     assert.deepEqual(plain(empty.contributionRows[0].cells.map(({ value }) => value)), ['65', '65', '100%', 'Rp 11.700.000', '100%'], 'Transaksi stays usable');
@@ -174,8 +174,8 @@ test('parent AC-06: the ratio uses non-claim Success payments over Downloader of
 
     assert.equal(await ratioOf({}), '10%', 'the claim is left out: 1 of 10');
     assert.equal(await ratioOf({ status: 'failed' }), '0%');
-    assert.equal(await ratioOf({ downloaders: null }), 'Belum dapat dihitung');
-    assert.equal(await ratioOf({ downloaders: 0 }), 'Belum dapat dihitung');
+    assert.equal(await ratioOf({ downloaders: null }), 'Belum bisa dihitung');
+    assert.equal(await ratioOf({ downloaders: 0 }), 'Belum bisa dihitung');
 });
 
 test('Konversi with a purchase without status is marked Sementara with its count', async () => {

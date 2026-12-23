@@ -55,7 +55,7 @@ class TaskMonitoringRequest extends FormRequest
     {
         return [
             ...$this->periodMessages(),
-            'filter_mode.prohibits' => 'Filter periode tidak dapat digabung dengan date_basis, date_from, atau date_to.',
+            'filter_mode.prohibits' => 'Filter periode tidak bisa digabung dengan date_basis, date_from, atau date_to.',
             'task_scope.prohibited_unless' => ':attribute hanya berlaku untuk cakupan Tasklist.',
             'string' => ':attribute harus berupa teks.',
             'exists' => ':attribute tidak ditemukan.',

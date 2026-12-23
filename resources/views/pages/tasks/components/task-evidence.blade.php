@@ -18,7 +18,7 @@
     <form x-show="canSubmitEvidence" x-cloak class="mt-3 flex flex-col gap-3 rounded-lg border border-line p-4" novalidate @submit.prevent="sendEvidence()" :aria-busy="sendingEvidence">
         <div class="inline-flex self-start rounded-lg border border-line bg-soft p-1" role="group" aria-label="Jenis evidence">
             <button type="button" class="rounded-md px-3 py-1 text-xs font-semibold" :class="evidenceForm.type === 'file' ? 'bg-white text-ink shadow-sm' : 'text-muted'" :aria-pressed="evidenceForm.type === 'file'" :disabled="sendingEvidence" @click="evidenceForm.type = 'file'; evidenceErrors = {}">Dokumen / Gambar</button>
-            <button type="button" class="rounded-md px-3 py-1 text-xs font-semibold" :class="evidenceForm.type === 'link' ? 'bg-white text-ink shadow-sm' : 'text-muted'" :aria-pressed="evidenceForm.type === 'link'" :disabled="sendingEvidence" @click="evidenceForm.type = 'link'; evidenceErrors = {}">Tautan</button>
+            <button type="button" class="rounded-md px-3 py-1 text-xs font-semibold" :class="evidenceForm.type === 'link' ? 'bg-white text-ink shadow-sm' : 'text-muted'" :aria-pressed="evidenceForm.type === 'link'" :disabled="sendingEvidence" @click="evidenceForm.type = 'link'; evidenceErrors = {}">Link</button>
         </div>
 
         <div x-show="evidenceForm.type === 'file'">
@@ -55,7 +55,7 @@
         </div>
 
         <div x-show="evidenceForm.type === 'link'" x-cloak>
-            <label for="evidence-url" class="{{ $labelClass }}">Tautan</label>
+            <label for="evidence-url" class="{{ $labelClass }}">Link</label>
             <input id="evidence-url" type="url" x-model="evidenceForm.url" maxlength="2048" inputmode="url" autocomplete="off" class="{{ $inputClass }}" :class="evidenceErrors.url && 'border-red-500!'" :aria-invalid="Boolean(evidenceErrors.url)" placeholder="https://" :disabled="sendingEvidence" @input="evidenceErrors.url = null">
             <p x-show="evidenceErrors.url" x-cloak x-text="evidenceErrors.url" class="{{ $errorClass }}" role="alert"></p>
         </div>
@@ -106,7 +106,7 @@
                         </p>
                         <p x-show="evidence.note" x-cloak class="mt-0.5 text-sm text-ink" x-text="evidence.note"></p>
                         <p class="mt-0.5 text-xs text-muted">
-                            <span x-text="evidence.submitter?.fullname ?? 'Pengguna tidak diketahui'"></span>
+                            <span x-text="evidence.submitter?.fullname ?? 'Akun tidak diketahui'"></span>
                             <span x-show="isOwnEvidence(evidence)" x-cloak class="rounded bg-primary/10 px-1 font-semibold text-primary">Anda</span>
                             · <time :datetime="evidence.created_at" x-text="formatDateTime(evidence.created_at)"></time>
                         </p>
@@ -122,8 +122,8 @@
                     </div>
 
                     <div class="flex shrink-0 flex-col items-end gap-1">
-                        <a x-show="evidence.file_url" x-cloak :href="evidence.file_url" download class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold text-primary hover:bg-primary/5 focus-visible:outline-2 focus-visible:outline-primary" :aria-label="`Unduh ${evidenceTitle(evidence)}`">
-                            <x-icon name="download" class="size-3.5" />Unduh
+                        <a x-show="evidence.file_url" x-cloak :href="evidence.file_url" download class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold text-primary hover:bg-primary/5 focus-visible:outline-2 focus-visible:outline-primary" :aria-label="`Download ${evidenceTitle(evidence)}`">
+                            <x-icon name="download" class="size-3.5" />Download
                         </a>
                         <button x-show="evidence.can_delete === true && confirmingEvidenceId !== evidence.id" type="button" class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold text-red-700 hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-primary"
                             :aria-label="`Hapus evidence ${evidenceTitle(evidence)}`" @click="confirmingEvidenceId = evidence.id" data-delete-evidence>

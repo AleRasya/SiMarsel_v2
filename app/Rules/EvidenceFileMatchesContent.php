@@ -27,7 +27,7 @@ class EvidenceFileMatchesContent implements ValidationRule
         $detected = $this->normalize((string) $value->guessExtension());
 
         if ($claimed !== $detected) {
-            $fail('Isi file tidak sesuai dengan ekstensinya. Unggah file asli tanpa mengganti ekstensinya.');
+            $fail('Isi file tidak sesuai dengan ekstensinya. Upload file aslinya, jangan ganti ekstensinya.');
         }
     }
 

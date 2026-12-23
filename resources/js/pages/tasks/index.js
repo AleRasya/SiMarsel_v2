@@ -124,7 +124,7 @@ function myTaskMetrics(tasks, asOf) {
         completion_rate: tasks.length ? Math.round((completed / tasks.length) * 10000) / 100 : 0,
     };
 }
-const BACKEND_PENDING = 'Menunggu pengerjaan Back End.';
+const BACKEND_PENDING = 'Fitur Tasklist belum aktif.';
 const PERIOD_DATE_FORMAT = /^\d{4}-\d{2}-\d{2}$/;
 const PERIOD_YEAR_FORMAT = /^[1-9]\d{3}$/;
 const PERIOD_MONTH_FORMAT = /^[1-9]\d{3}-(0[1-9]|1[0-2])$/;
@@ -178,7 +178,7 @@ const emptyPeriodFilter = () => ({
     endDate: '',
 });
 
-const conflictMessage = 'Tugas ini sudah diperbarui oleh pengguna lain. Data terbaru dimuat ulang, silakan periksa kembali.';
+const conflictMessage = 'Tugas ini sudah diperbarui oleh akun lain. Data terbaru sudah diambil. Cek lagi sebelum menyimpan.';
 
 // Pesan untuk respons umum operasi tugas: 403 akses ditolak, 404 tidak ditemukan, 409 data lama.
 function taskErrorMessage(error, fallback) {
@@ -191,7 +191,7 @@ function taskErrorMessage(error, fallback) {
 }
 
 const notifyFailure = (error, fallback) =>
-    showToast({ type: 'info', title: error?.unavailable ? 'Menunggu Back End' : 'Gagal', text: taskErrorMessage(error, fallback), duration: 5000 });
+    showToast({ type: 'info', title: error?.unavailable ? 'Belum tersedia' : 'Gagal', text: taskErrorMessage(error, fallback), duration: 5000 });
 
 const isValidUrl = (value) => {
     try {
@@ -476,7 +476,7 @@ Alpine.data('tasklist', () => ({
 
             this.tasks = [];
             this.status = error?.unavailable ? 'unavailable' : 'error';
-            this.error = taskErrorMessage(error, 'Gagal memuat daftar tugas.');
+            this.error = taskErrorMessage(error, 'Daftar tugas belum bisa ditampilkan.');
             // Periode yang ditolak backend (422) dijelaskan di form periode.
             if (error?.status === 422) {
                 const errors = validationErrors(error);
@@ -516,7 +516,7 @@ Alpine.data('tasklist', () => ({
         } catch (error) {
             if (sequence !== this.summarySequence) return;
             this.summaryState = 'error';
-            this.summaryError = taskErrorMessage(error, 'Ringkasan tugas gagal dimuat.');
+            this.summaryError = taskErrorMessage(error, 'Ringkasan tugas belum bisa ditampilkan.');
         }
     },
 
@@ -677,7 +677,7 @@ Alpine.data('tasklist', () => ({
 
     openTask(task, { focus = null } = {}) {
         if (!this.canOpen(task)) {
-            showToast({ type: 'info', title: 'Akses terbatas', text: 'Detail tugas ini hanya dapat dibuka oleh pengguna yang berwenang.' });
+            showToast({ type: 'info', title: 'Akses terbatas', text: 'Detail tugas ini hanya bisa dibuka oleh akun yang berwenang.' });
             return;
         }
 
@@ -907,7 +907,7 @@ Alpine.data('taskCreateForm', () => ({
             if (request !== this.optionsRequest) return;
 
             this.optionsState = 'error';
-            this.optionsError = taskErrorMessage(error, 'Gagal memuat pilihan pembuatan tugas.');
+            this.optionsError = taskErrorMessage(error, 'Pilihan pembuatan tugas belum bisa ditampilkan.');
         }
     },
 
@@ -985,7 +985,7 @@ Alpine.data('taskCreateForm', () => ({
                 this.load();
             } else if (error?.unavailable) {
                 this.formPending = true;
-                this.formError = `${BACKEND_PENDING} Isian sudah valid, tetapi penyimpanan tugas belum tersedia.`;
+                this.formError = `${BACKEND_PENDING} Isian sudah valid, tetapi tugas belum bisa disimpan.`;
             } else {
                 this.formError = taskErrorMessage(error, 'Tugas gagal disimpan.');
             }
@@ -1086,14 +1086,14 @@ Alpine.data('taskDetail', () => ({
             // Form revisi dari Board hanya dibuka bila backend mengizinkan user memberi keputusan QA saat ini.
             if (this.detailFocus === 'revision') {
                 if (data.can_review === true) this.startReview('revision');
-                else showToast({ type: 'info', title: 'Revisi tidak dapat diminta', text: 'Anda tidak dapat memberi keputusan QA untuk tugas ini saat ini.', duration: 5000 });
+                else showToast({ type: 'info', title: 'Revisi tidak bisa diminta', text: 'Anda tidak bisa memberi keputusan QA untuk tugas ini saat ini.', duration: 5000 });
             }
             if (this.detailFocus === 'edit' && this.canEditThis) this.startEdit();
             await Promise.all([this.loadActivities(), this.loadComments()]);
         } catch (error) {
             if (this.highlightId === id) this.highlightId = null;
             this.state = error?.unavailable ? 'unavailable' : { 403: 'forbidden', 404: 'not_found' }[error?.status] ?? 'error';
-            this.message = taskErrorMessage(error, 'Detail tugas gagal dimuat.');
+            this.message = taskErrorMessage(error, 'Detail tugas belum bisa ditampilkan.');
         } finally {
             this.detailFocus = null;
         }
@@ -1142,7 +1142,7 @@ Alpine.data('taskDetail', () => ({
         } catch (error) {
             if (request !== this.activityRequest) return;
             this.activityState = 'error';
-            this.activityError = taskErrorMessage(error, 'Histori aktivitas gagal dimuat.');
+            this.activityError = taskErrorMessage(error, 'Histori aktivitas belum bisa ditampilkan.');
         }
     },
 
@@ -1170,7 +1170,7 @@ Alpine.data('taskDetail', () => ({
         } catch (error) {
             if (request !== this.commentRequest || this.task?.id !== id || quiet) return;
             this.commentState = 'error';
-            this.commentError = taskErrorMessage(error, 'Komentar gagal dimuat.');
+            this.commentError = taskErrorMessage(error, 'Komentar belum bisa ditampilkan.');
         }
     },
 
@@ -1208,9 +1208,9 @@ Alpine.data('taskDetail', () => ({
 
     get commentReadOnlyNote() {
         if (this.canComment || !this.task) return '';
-        if (this.task.status === 'done') return 'Tugas sudah selesai. Diskusi tetap dapat dibaca, tetapi komentar baru tidak dapat ditambahkan.';
+        if (this.task.status === 'done') return 'Tugas sudah selesai. Diskusi tetap bisa dibaca, tetapi komentar baru tidak bisa ditambahkan.';
 
-        return 'Anda dapat membaca diskusi ini. Komentar hanya dapat dikirim oleh Admin, Manajer, Supervisor divisi tugas, dan PIC aktif.';
+        return 'Anda bisa membaca diskusi ini. Komentar hanya bisa dikirim oleh Admin, Manajer, Supervisor divisi tugas, dan PIC aktif.';
     },
 
     get replyTarget() {
@@ -1282,7 +1282,7 @@ Alpine.data('taskDetail', () => ({
             if (errors.client_request_id) this.commentSend = null;
             this.commentFormError = errors.content ?? errors.parent_comment_id ?? errors.client_request_id
                 ?? (error?.status === 403
-                    ? 'Anda tidak lagi dapat mengirim komentar pada tugas ini.'
+                    ? 'Anda tidak lagi bisa mengirim komentar pada tugas ini.'
                     : taskErrorMessage(error, 'Komentar gagal dikirim. Periksa koneksi Anda, lalu kirim lagi.'));
             // Status atau PIC mungkin sudah berubah sejak detail dibuka: ambil can_comment terbaru.
             if (error?.status === 403 || errors.content) this.refreshDetail('Histori aktivitas gagal diperbarui.');
@@ -1391,9 +1391,9 @@ Alpine.data('taskDetail', () => ({
     // Alasan form evidence tidak tersedia (bukan PIC aktif, atau status tidak lagi menerima evidence); '' bila tersedia.
     get evidenceLock() {
         if (!this.task || this.canSubmitEvidence) return '';
-        if (!this.isPicOfTask) return 'Hanya PIC aktif tugas ini yang dapat menambahkan evidence.';
+        if (!this.isPicOfTask) return 'Hanya PIC aktif tugas ini yang bisa menambahkan evidence.';
 
-        return 'Evidence tidak dapat ditambahkan saat tugas berstatus ' + statusOf(this.task.status).label + '.';
+        return 'Evidence tidak bisa ditambahkan saat tugas berstatus ' + statusOf(this.task.status).label + '.';
     },
 
     // --- Edit informasi utama (TASK-03 C) -----------------------------------------------------
@@ -1421,7 +1421,7 @@ Alpine.data('taskDetail', () => ({
             this.editOptionsState = 'ready';
         } catch (error) {
             this.editOptionsState = 'error';
-            this.editOptionsError = taskErrorMessage(error, 'Gagal memuat pilihan edit tugas.');
+            this.editOptionsError = taskErrorMessage(error, 'Pilihan edit tugas belum bisa ditampilkan.');
         }
     },
 
@@ -1479,7 +1479,7 @@ Alpine.data('taskDetail', () => ({
             }
             this.assigneeState = 'ready';
         } catch (error) {
-            this.assignmentError = taskErrorMessage(error, 'Daftar PIC gagal dimuat.');
+            this.assignmentError = taskErrorMessage(error, 'Daftar PIC belum bisa ditampilkan.');
             this.assigneeState = 'error';
         }
     },
@@ -1550,7 +1550,7 @@ Alpine.data('taskDetail', () => ({
                 notifyFailure(error, 'Evidence gagal dihapus.');
             }
             // Status tugas atau PIC mungkin sudah berubah: muat ulang daftar evidence beserta flag can_delete terbaru.
-            await this.refreshDetail('Daftar evidence gagal dimuat ulang. Tutup dan buka kembali detail tugas.');
+            await this.refreshDetail('Daftar evidence belum bisa diperbarui. Tutup lalu buka lagi detail tugasnya.');
         } finally {
             this.deletingEvidenceId = null;
             this.confirmingEvidenceId = null;
@@ -1742,7 +1742,7 @@ Alpine.data('taskDetail', () => ({
         this.evidenceErrors = {};
 
         if (type === 'link' && !isValidUrl(url)) {
-            this.evidenceErrors = { url: 'Masukkan tautan lengkap yang valid, diawali http:// atau https://.' };
+            this.evidenceErrors = { url: 'Masukkan link lengkap yang valid, diawali http:// atau https://.' };
             return;
         }
         if (type === 'file' && !this.evidenceFiles.length) {
@@ -1920,7 +1920,7 @@ Alpine.data('taskTimeline', () => ({
             if (sequence !== this.periodSequence) return;
             this.items = [];
             this.state = error?.unavailable ? 'unavailable' : 'error';
-            this.message = taskErrorMessage(error, 'Jadwal gagal dimuat.');
+            this.message = taskErrorMessage(error, 'Jadwal belum bisa ditampilkan.');
         }
     },
 
@@ -1966,7 +1966,7 @@ Alpine.data('taskTimeline', () => ({
         showToast({
             type: 'info',
             title: item.title,
-            text: `${item.division?.name ?? 'Lintas divisi'} · ${formatDate(item.start_date ?? item.end_date)}${item.end_date && item.start_date ? ` – ${formatDate(item.end_date)}` : ''}${item.type === 'task' ? ' · Detail hanya untuk pengguna berwenang.' : ''}`,
+            text: `${item.division?.name ?? 'Lintas divisi'} · ${formatDate(item.start_date ?? item.end_date)}${item.end_date && item.start_date ? ` – ${formatDate(item.end_date)}` : ''}${item.type === 'task' ? ' · Detail hanya untuk akun berwenang.' : ''}`,
             duration: 5000,
         });
     },
@@ -2109,7 +2109,7 @@ Alpine.data('taskCalendar', () => ({
                 id: task.id,
                 state: missing ? 'missing' : 'error',
                 task,
-                message: missing ? 'Tugas ini sudah dihapus atau tidak ditemukan.' : taskErrorMessage(error, 'Ringkasan tugas gagal dimuat.'),
+                message: missing ? 'Tugas ini sudah dihapus atau tidak ditemukan.' : taskErrorMessage(error, 'Ringkasan tugas belum bisa ditampilkan.'),
             };
             // Tugas yang sudah dihapus juga dilepas dari Board, dan KPI dimuat ulang, seperti setelah Hapus Tugas.
             if (missing) {
@@ -2190,7 +2190,7 @@ Alpine.data('taskCalendar', () => ({
             this.events = [];
             this.deadlines = [];
             this.state = error?.unavailable ? 'unavailable' : 'error';
-            this.message = taskErrorMessage(error, 'Kalender gagal dimuat.');
+            this.message = taskErrorMessage(error, 'Kalender belum bisa ditampilkan.');
         }
     },
 }));

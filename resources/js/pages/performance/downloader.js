@@ -123,7 +123,7 @@ export default function performanceDownloader({ resolve = fetchDownloaderData, r
                 if (!isCurrent()) return;
 
                 this.downloaderBuckets = [];
-                this.downloaderError = errorMessage(error, 'Gagal memuat data Downloader.');
+                this.downloaderError = errorMessage(error, 'Data Downloader belum bisa ditampilkan.');
             } finally {
                 if (isCurrent()) {
                     this.downloaderLoading = false;

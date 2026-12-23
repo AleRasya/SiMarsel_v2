@@ -111,7 +111,7 @@ test('failed loading remains distinct from empty results and supports retry', as
     });
     await page.fetchDivisions();
     assert.equal(page.loaded, false);
-    assert.equal(page.loadError, 'Gagal memuat daftar divisi.');
+    assert.equal(page.loadError, 'Daftar divisi belum bisa ditampilkan.');
     fail = false;
     await page.fetchDivisions();
     assert.equal(page.loaded, true);

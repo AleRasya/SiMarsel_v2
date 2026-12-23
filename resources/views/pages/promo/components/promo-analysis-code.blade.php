@@ -68,7 +68,7 @@
                     </template>
 
                     <tr x-show="loading && !rows.length" x-cloak>
-                        <td colspan="7" class="px-4 py-10 text-center text-sm text-muted">Memuat rekap kode promo…</td>
+                        <td colspan="7" class="px-4 py-10 text-center text-sm text-muted">Mengambil rekap kode promo…</td>
                     </tr>
 
                     <tr x-show="!loading && loadError" x-cloak>

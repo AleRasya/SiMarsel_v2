@@ -55,7 +55,7 @@ export default function promoAnalysisTopCodes() {
                 if (error.status === 422 && error.data?.errors) {
                     this.$dispatch('promo-analysis-errors', validationErrors(error));
                 } else {
-                    this.loadError = errorMessage(error, 'Gagal memuat 5 kode promo teratas.');
+                    this.loadError = errorMessage(error, '5 kode promo teratas belum bisa ditampilkan.');
                 }
             } finally {
                 if (requestId === this.requestId) this.loading = false;

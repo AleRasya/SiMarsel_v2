@@ -91,7 +91,7 @@ export default function promoCodeBulkEntry() {
 
                 this.options = { platforms: platforms.data, funnels: funnels.data, sources: sources.data };
             } catch (error) {
-                this.optionsError = errorMessage(error, 'Gagal memuat pilihan platform, funnel, dan source.');
+                this.optionsError = errorMessage(error, 'Pilihan platform, funnel, dan source belum bisa ditampilkan.');
             } finally {
                 this.optionsLoading = false;
             }
@@ -239,7 +239,7 @@ export default function promoCodeBulkEntry() {
                     text: `${this.summary.succeeded} kode berhasil disimpan, ${this.summary.failed} gagal.`,
                 });
             } catch (error) {
-                this.formError = errorMessage(error, 'Gagal menyimpan kode promo. Silakan coba lagi.');
+                this.formError = errorMessage(error, 'Kode promo gagal disimpan. Coba lagi.');
             } finally {
                 this.saving = false;
             }

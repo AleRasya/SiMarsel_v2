@@ -13,11 +13,11 @@ class MarkazSyncLogResource extends JsonResource
         if ($this->error_message !== null) {
             preg_match('/reason=([a-z_]+)/', $this->error_message, $match);
             $error = match ($match[1] ?? '') {
-                'http_error', 'connection_failed' => 'Markaz tidak dapat dihubungi atau menolak request. Coba tarik ulang setelah koneksi pulih.',
+                'http_error', 'connection_failed' => 'Markaz tidak bisa dihubungi atau menolak request. Coba tarik ulang setelah koneksi pulih.',
                 'token_missing_or_expired', 'invalid_token', 'token_rejected' => 'Token Markaz kedaluwarsa. Perbarui token sebelum menarik ulang data.',
                 'local_rate_limit', 'request_busy', 'unit_busy' => 'Proses menunggu batas request atau pekerjaan lain. Periksa antrean.',
                 'job_terminated' => 'Proses terhenti sebelum selesai. Periksa worker lalu tarik ulang.',
-                default => 'Data belum dapat diproses lengkap. Periksa konfigurasi atau coba tarik ulang.',
+                default => 'Data belum bisa diproses lengkap. Periksa konfigurasi atau coba tarik ulang.',
             };
         }
 

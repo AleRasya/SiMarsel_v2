@@ -76,7 +76,7 @@
                     </template>
 
                     <tr x-show="loading" x-cloak>
-                        <td colspan="{{ $columns }}" class="px-4 py-10 text-center text-sm text-muted">Memuat daftar {{ $noun }}…</td>
+                        <td colspan="{{ $columns }}" class="px-4 py-10 text-center text-sm text-muted">Mengambil daftar {{ $noun }}…</td>
                     </tr>
 
                     <tr x-show="!loading && loadError" x-cloak>

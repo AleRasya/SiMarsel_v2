@@ -53,7 +53,7 @@ export function promoMasterTable(type, label) {
                 const { data } = await fetchMasters(type);
                 this.items = data;
             } catch (error) {
-                this.loadError = errorMessage(error, `Gagal memuat daftar ${label.toLowerCase()}.`);
+                this.loadError = errorMessage(error, `Daftar ${label.toLowerCase()} belum bisa ditampilkan.`);
             } finally {
                 this.loading = false;
             }
@@ -180,7 +180,7 @@ export function promoPlatformTable() {
                 const { data } = await fetchPlatforms();
                 this.platforms = data;
             } catch (error) {
-                this.loadError = errorMessage(error, 'Gagal memuat daftar platform.');
+                this.loadError = errorMessage(error, 'Daftar platform belum bisa ditampilkan.');
             } finally {
                 this.loading = false;
             }

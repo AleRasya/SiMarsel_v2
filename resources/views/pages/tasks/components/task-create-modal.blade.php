@@ -93,7 +93,7 @@
 
                 <div class="sm:col-span-2" role="group" aria-labelledby="create-task-pic-label">
                     <span id="create-task-pic-label" class="{{ $labelClass }}">PIC <span class="font-normal">(dapat lebih dari satu)</span></span>
-                    <p x-show="assigneeState !== 'ready'" class="{{ $helperClass }}" x-text="{ idle: 'Memuat pilihan…', loading: 'Memuat pilihan…', error: 'Pilihan gagal dimuat', empty: 'Belum ada akun yang dapat menjadi PIC' }[assigneeState]"></p>
+                    <p x-show="assigneeState !== 'ready'" class="{{ $helperClass }}" x-text="{ idle: 'Mengambil pilihan…', loading: 'Mengambil pilihan…', error: 'Pilihan belum bisa ditampilkan', empty: 'Belum ada akun yang dapat menjadi PIC' }[assigneeState]"></p>
                     <div x-show="assigneeState === 'ready'" class="max-h-44 divide-y divide-line overflow-y-auto rounded-lg border" :class="errors.pic_ids ? 'border-red-500' : 'border-line'">
                         <template x-for="person in assignees" :key="person.id">
                             <label class="flex cursor-pointer items-center gap-2.5 px-3 py-2 text-sm hover:bg-soft">
@@ -132,7 +132,7 @@
                 </div>
             </fieldset>
 
-            <div x-show="optionsState === 'loading'" class="rounded-lg border border-line bg-soft px-3 py-2 text-xs text-muted" role="status">Memuat pilihan divisi, kategori, dan PIC…</div>
+            <div x-show="optionsState === 'loading'" class="rounded-lg border border-line bg-soft px-3 py-2 text-xs text-muted" role="status">Mengambil pilihan divisi, kategori, dan PIC…</div>
             <div x-show="optionsState === 'error'" class="flex items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700" role="alert">
                 <span x-text="optionsError"></span>
                 <button type="button" class="shrink-0 font-semibold underline" @click="loadOptions()">Coba Lagi</button>

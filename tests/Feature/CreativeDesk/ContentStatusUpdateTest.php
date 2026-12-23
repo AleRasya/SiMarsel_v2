@@ -536,7 +536,7 @@ class ContentStatusUpdateTest extends TestCase
         $this->actingAs($this->marketing)
             ->patchJson("/api/creative-desk/contents/{$archived->id}/production-status", ['production_status' => 'creative:5'])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['content' => 'Konten sudah diarsipkan dan tidak dapat diubah.']);
+            ->assertJsonValidationErrors(['content' => 'Konten sudah diarsipkan dan tidak bisa diubah.']);
 
         $this->assertSame($archivedAt, $archived->fresh()->production_done_at?->format('Y-m-d H:i:s'));
         $this->assertSame(0, ContentEvent::where('content_id', $archived->id)->count());
@@ -587,7 +587,7 @@ class ContentStatusUpdateTest extends TestCase
 
         $this->patchJson("/api/creative-desk/contents/{$archivedContent->id}/production-status", ['production_status' => 'creative:2'])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['content' => 'Konten sudah diarsipkan dan tidak dapat diubah.']);
+            ->assertJsonValidationErrors(['content' => 'Konten sudah diarsipkan dan tidak bisa diubah.']);
 
         $this->assertSame('creative:1', $archivedContent->fresh()->production_status);
         $this->assertSame(0, ContentEvent::where('content_id', $archivedContent->id)->count());
@@ -705,7 +705,7 @@ class ContentStatusUpdateTest extends TestCase
         // Archived content rejected with 422.
         $this->patchJson("/api/creative-desk/contents/{$archivedVideo->id}/talent-status", ['talent_status' => 'talent:2'])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['content' => 'Konten sudah diarsipkan dan tidak dapat diubah.']);
+            ->assertJsonValidationErrors(['content' => 'Konten sudah diarsipkan dan tidak bisa diubah.']);
 
         $this->assertSame('talent:1', $video->fresh()->talent_status);
         $this->assertSame('talent:1', $archivedVideo->fresh()->talent_status);
@@ -966,7 +966,7 @@ class ContentStatusUpdateTest extends TestCase
                 'published_date' => '2026-12-07',
             ])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['content' => 'Konten sudah diarsipkan dan tidak dapat diubah.']);
+            ->assertJsonValidationErrors(['content' => 'Konten sudah diarsipkan dan tidak bisa diubah.']);
 
         $this->assertSame('creative:6', $archived->fresh()->production_status);
         $this->assertSame('2026-12-01', $archived->fresh()->published_date?->toDateString());
@@ -1081,7 +1081,7 @@ class ContentStatusUpdateTest extends TestCase
             foreach (['creative:2', 'creative:6'] as $status) {
                 $this->patchStatus($actor, $content, $status)
                     ->assertForbidden()
-                    ->assertExactJson(['message' => 'Hanya PIC yang ditugaskan, Admin, Manager, atau Supervisor yang dapat mengubah Status Produksi.']);
+                    ->assertExactJson(['message' => 'Hanya PIC yang ditugaskan, Admin, Manager, atau Supervisor yang bisa mengubah Status Produksi.']);
             }
         }
 
@@ -1124,7 +1124,7 @@ class ContentStatusUpdateTest extends TestCase
 
         $this->patchStatus($this->creativePic, $archived, 'creative:3')
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['content' => 'Konten sudah diarsipkan dan tidak dapat diubah.']);
+            ->assertJsonValidationErrors(['content' => 'Konten sudah diarsipkan dan tidak bisa diubah.']);
 
         // Stage ownership reads options.semantic, not the label.
         Option::where('id', 'creative:3')->update(['label' => 'Tahap Khusus Kustom']);

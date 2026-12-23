@@ -185,7 +185,7 @@ class ContentProductionCreditKpiTest extends TestCase
             ])
             ->assertUnprocessable()
             ->assertJsonValidationErrors([
-                'pic_account_id' => 'PIC Produksi dan divisi PIC tidak dapat diubah saat konten berstatus Posted. Ubah status ke Revision terlebih dahulu.',
+                'pic_account_id' => 'PIC Produksi dan divisi PIC tidak bisa diubah saat konten berstatus Posted. Ubah status ke Revision terlebih dahulu.',
             ]);
 
         // Change both division and account -> 422.
@@ -262,7 +262,7 @@ class ContentProductionCreditKpiTest extends TestCase
                 'pic_account_id' => $this->creativePicTwo->id,
             ])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['content' => 'Konten sudah diarsipkan dan tidak dapat diubah.']);
+            ->assertJsonValidationErrors(['content' => 'Konten sudah diarsipkan dan tidak bisa diubah.']);
 
         $this->assertSame($this->creativePicOne->id, $archivedPosted->fresh()->pic_account_id);
         $this->assertSame(0, ContentEvent::where('content_id', $archivedPosted->id)->count());

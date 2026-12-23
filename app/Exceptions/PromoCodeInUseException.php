@@ -14,13 +14,13 @@ class PromoCodeInUseException extends Exception
 {
     public static function delete(int $usages): self
     {
-        return new self("Kode promo tidak dapat dihapus karena sudah digunakan oleh {$usages} transaksi.");
+        return new self("Kode promo tidak bisa dihapus karena sudah digunakan oleh {$usages} transaksi.");
     }
 
     public static function identityChange(int $usages): self
     {
         return new self(
-            "Kode promo dan platform tidak dapat diubah karena kode ini sudah digunakan oleh {$usages} transaksi. "
+            "Kode promo dan platform tidak bisa diubah karena kode ini sudah digunakan oleh {$usages} transaksi. "
             .'Funnel dan source tetap bisa diubah; buat kode promo baru jika kodenya berbeda.'
         );
     }

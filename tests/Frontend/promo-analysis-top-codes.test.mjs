@@ -111,7 +111,7 @@ test('top codes hide server details, retry, and hand 422 errors back to the filt
     widget.$dispatch = (name, detail) => dispatched.push({ name, detail });
 
     await widget.load('q=1');
-    assert.equal(widget.loadError, 'Gagal memuat 5 kode promo teratas.');
+    assert.equal(widget.loadError, '5 kode promo teratas belum bisa ditampilkan.');
     assert.equal(widget.codes.length, 0);
 
     await widget.retry();

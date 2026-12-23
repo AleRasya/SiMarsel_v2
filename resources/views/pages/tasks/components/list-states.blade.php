@@ -1,5 +1,5 @@
 {{-- Kondisi data Board/Table selain siap tampil. Variabel: $skeleton (board|table). --}}
-<div x-show="loading && status !== 'ready'" aria-label="Memuat tugas" class="animate-pulse">
+<div x-show="loading && status !== 'ready'" aria-label="Mengambil tugas" class="animate-pulse">
     @if ($skeleton === 'board')
         <div class="grid grid-flow-col auto-cols-[minmax(240px,1fr)] gap-3 overflow-hidden">
             @foreach (range(1, 6) as $column)
@@ -44,8 +44,8 @@
 
     <div class="absolute inset-0 grid place-items-center p-4">
         <div class="max-w-sm rounded-lg border border-amber-200 bg-white px-5 py-4 text-center shadow-sm" role="status">
-            <p class="text-sm font-semibold text-ink">Daftar tugas menunggu pengerjaan Back End</p>
-            <p class="mt-1 text-sm text-muted">Tugas akan tampil otomatis setelah API daftar tugas tersedia.</p>
+            <p class="text-sm font-semibold text-ink">Daftar tugas belum tersedia</p>
+            <p class="mt-1 text-sm text-muted">Tugas akan tampil otomatis setelah fitur Tasklist aktif.</p>
         </div>
     </div>
 </div>

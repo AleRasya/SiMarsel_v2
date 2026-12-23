@@ -14,7 +14,7 @@ class AccountHasTaskHistoryException extends Exception
 {
     public function __construct()
     {
-        parent::__construct('Akun ini memiliki riwayat tugas dan tidak dapat dihapus. Nonaktifkan akun ini sebagai gantinya.');
+        parent::__construct('Akun ini memiliki riwayat tugas dan tidak bisa dihapus. Nonaktifkan akun ini sebagai gantinya.');
     }
 
     public function render(Request $request): JsonResponse|false

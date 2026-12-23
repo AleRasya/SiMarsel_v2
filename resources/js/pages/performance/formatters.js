@@ -10,7 +10,7 @@
  */
 
 export const UNAVAILABLE = 'Belum tersedia';
-export const NOT_COMPUTABLE = 'Belum dapat dihitung';
+export const NOT_COMPUTABLE = 'Belum bisa dihitung';
 export const COMPARISON_UNAVAILABLE = 'Pembanding belum tersedia';
 export const STATUS_UNAVAILABLE = 'Status belum tersedia';
 export const PAID_AT_UNAVAILABLE = 'Tanggal bayar belum tersedia';

@@ -296,7 +296,7 @@ class CreativeDeskTargetManagementTest extends TestCase
             $this->actingAs($actor)
                 ->putJson(self::SHARED_ENDPOINT, $payload)
                 ->assertForbidden()
-                ->assertJsonPath('message', 'Hanya Admin, Manager, atau Supervisor divisi Creative atau Marketing yang dapat mengatur target bersama.');
+                ->assertJsonPath('message', 'Hanya Admin, Manager, atau Supervisor divisi Creative atau Marketing yang bisa mengatur target bersama.');
         }
     }
 
@@ -511,7 +511,7 @@ class CreativeDeskTargetManagementTest extends TestCase
         $this->actingAs($this->marketingSupervisor)
             ->putJson(self::INDIVIDUAL_ENDPOINT, $this->individualPayload($this->marketingStaff, 'marketing', 3))
             ->assertOk()
-            ->assertJsonPath('warnings', ['Alokasi divisi Marketing untuk slot target ini belum diatur, sehingga total target individu (3) belum dapat dibandingkan.']);
+            ->assertJsonPath('warnings', ['Alokasi divisi Marketing untuk slot target ini belum diatur, sehingga total target individu (3) belum bisa dibandingkan.']);
     }
 
     public function test_shared_target_warns_when_existing_individual_targets_differ_from_new_allocation(): void
@@ -797,7 +797,7 @@ class CreativeDeskTargetManagementTest extends TestCase
                 ],
             ])
             ->assertForbidden()
-            ->assertJsonPath('message', 'Hanya Admin, Manager, atau Supervisor divisi Creative atau Marketing yang dapat mengatur target bersama.');
+            ->assertJsonPath('message', 'Hanya Admin, Manager, atau Supervisor divisi Creative atau Marketing yang bisa mengatur target bersama.');
     }
 
     public function test_kpi_dashboard_divisions_only_includes_crt_and_mkt_codes_ignoring_display_name(): void

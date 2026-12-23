@@ -184,7 +184,7 @@
                                     class="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold transition-colors disabled:opacity-50"
                                     :class="darkMode ? 'text-[#8FB0D6] hover:bg-white/10' : 'text-[#3D5A80] hover:bg-black/5'"
                                 >
-                                    <span x-text="selectedContent.editor_account_id ? 'Ubah' : 'Pilih'"></span>
+                                    <span x-text="selectedContent.editor_account_id ? 'Edit' : 'Pilih'"></span>
                                     <svg class="size-3 transition-transform duration-150" :class="openMenu === 'detail-editor' ? 'rotate-180' : ''" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
                                 </button>
                             </div>
@@ -220,7 +220,7 @@
                                 aria-label="Daftar kandidat PIC Produksi"
                             >
                                 <div x-show="editorCandidatesLoading" class="px-2 py-2.5 text-xs text-tile-sub">
-                                    Memuat kandidat PIC Produksi...
+                                    Mengambil kandidat PIC Produksi…
                                 </div>
 
                                 <div x-show="!editorCandidatesLoading && editorCandidatesError" class="px-2 py-2.5 text-xs text-[#DC2626]">
@@ -273,11 +273,11 @@
                                     x-show="detailEditable && !selectedContent.archived"
                                     @click="openDeadlineModal()"
                                     :disabled="workflowState === 'saving' || deadlineSaving"
-                                    aria-label="Tetapkan atau Ubah Deadline"
+                                    aria-label="Tetapkan atau Edit Deadline"
                                     class="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold transition-colors disabled:opacity-50"
                                     :class="darkMode ? 'text-[#8FB0D6] hover:bg-white/10' : 'text-[#3D5A80] hover:bg-black/5'"
                                 >
-                                    <span x-text="selectedContent.upload_date ? 'Ubah' : 'Tetapkan'"></span>
+                                    <span x-text="selectedContent.upload_date ? 'Edit' : 'Tetapkan'"></span>
                                 </button>
                             </div>
                             <p class="mt-1 text-sm font-medium" x-text="readableDate(selectedContent.upload_date)"></p>
@@ -295,11 +295,11 @@
                                     :disabled="workflowState === 'saving'"
                                     :aria-expanded="openMenu === 'detail-status'"
                                     aria-haspopup="listbox"
-                                    aria-label="Ubah Status Produksi"
+                                    aria-label="Edit Status Produksi"
                                     class="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold transition-colors disabled:opacity-50"
                                     :class="darkMode ? 'text-[#8FB0D6] hover:bg-white/10' : 'text-[#3D5A80] hover:bg-black/5'"
                                 >
-                                    <span>Ubah</span>
+                                    <span>Edit</span>
                                     <svg class="size-3 transition-transform duration-150" :class="openMenu === 'detail-status' ? 'rotate-180' : ''" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
                                 </button>
                             </div>
@@ -363,11 +363,11 @@
                                     :disabled="workflowState === 'saving'"
                                     :aria-expanded="openMenu === 'detail-talent'"
                                     aria-haspopup="listbox"
-                                    aria-label="Ubah Talent"
+                                    aria-label="Edit Talent"
                                     class="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold transition-colors disabled:opacity-50"
                                     :class="darkMode ? 'text-[#8FB0D6] hover:bg-white/10' : 'text-[#3D5A80] hover:bg-black/5'"
                                 >
-                                    <span>Ubah</span>
+                                    <span>Edit</span>
                                     <svg class="size-3 transition-transform duration-150" :class="openMenu === 'detail-talent' ? 'rotate-180' : ''" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
                                 </button>
                             </div>
@@ -500,7 +500,7 @@
                                     aria-label="Kelola Link Hasil"
                                     class="rounded-md px-1.5 py-0.5 text-[11px] font-semibold transition-colors disabled:opacity-50"
                                     :class="darkMode ? 'text-[#8FB0D6] hover:bg-white/10' : 'text-[#3D5A80] hover:bg-black/5'"
-                                    x-text="selectedContent.link ? 'Ubah' : 'Isi Link'"
+                                    x-text="selectedContent.link ? 'Edit' : 'Isi Link'"
                                 ></button>
                             </div>
 
@@ -740,7 +740,7 @@
                     </div>
 
                     {{-- History Loading State --}}
-                    <div x-show="historyState === 'loading'" x-cloak class="space-y-2.5" aria-busy="true" aria-label="Memuat riwayat konten">
+                    <div x-show="historyState === 'loading'" x-cloak class="space-y-2.5" aria-busy="true" aria-label="Mengambil riwayat konten">
                         <div class="h-16 animate-pulse rounded-xl border border-tile-line bg-tile"></div>
                         <div class="h-16 animate-pulse rounded-xl border border-tile-line bg-tile"></div>
                     </div>
@@ -753,7 +753,7 @@
                         class="rounded-xl border p-3 text-xs"
                         :class="darkMode ? 'border-[#7F1D1D] bg-[#2B1418] text-[#FCA5A5]' : 'border-[#FECACA] bg-[#FEF2F2] text-[#B91C1C]'"
                     >
-                        <p x-text="historyError || 'Gagal memuat riwayat konten.'"></p>
+                        <p x-text="historyError || 'Riwayat konten belum bisa ditampilkan.'"></p>
                         <button
                             type="button"
                             @click="retryHistoryLoad()"
@@ -807,7 +807,7 @@
             </aside>
         </div>
 
-        {{-- Dialog: Tetapkan / Ubah Deadline & Alasan Perubahan (SAV-44) --}}
+        {{-- Dialog: Tetapkan / Edit Deadline & Alasan Perubahan (SAV-44) --}}
         <div
             x-show="deadlineModalOpen"
             x-cloak
@@ -837,7 +837,7 @@
             >
                 <div class="flex items-start justify-between gap-3">
                     <div>
-                        <h3 id="ck-deadline-dialog-title" class="text-base font-semibold" x-text="selectedContent.upload_date ? 'Ubah Deadline Konten' : 'Tetapkan Deadline Konten'"></h3>
+                        <h3 id="ck-deadline-dialog-title" class="text-base font-semibold" x-text="selectedContent.upload_date ? 'Edit Deadline Konten' : 'Tetapkan Deadline Konten'"></h3>
                         <p class="mt-1 text-xs leading-relaxed text-tile-sub">
                             <template x-if="!selectedContent.upload_date">
                                 <span>Pengisian deadline pertama kali akan dicatat di Riwayat Konten tanpa alasan perubahan.</span>
@@ -929,7 +929,7 @@
                         class="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-[#3D5A80] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#324B6B] disabled:opacity-50"
                     >
                         <svg x-show="deadlineSaving" x-cloak class="size-3.5 animate-spin" viewBox="0 0 24 24" fill="none"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 0 1 8-8v4a4 4 0 0 0-4 4H4z"/></svg>
-                        <span x-text="deadlineSaving ? 'Menyimpan...' : (selectedContent.upload_date ? 'Simpan Perubahan' : 'Tetapkan Deadline')"></span>
+                        <span x-text="deadlineSaving ? 'Menyimpan…' : (selectedContent.upload_date ? 'Simpan Perubahan' : 'Tetapkan Deadline')"></span>
                     </button>
                 </div>
             </div>

@@ -90,7 +90,7 @@ class TaskCreationTest extends TestCase
         $this->actingAs($supervisor)
             ->postJson('/api/tasks', $this->payload(['division_id' => $this->finance->id, 'pic_ids' => null, 'status' => 'backlog']))
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['division_id' => 'Anda hanya dapat membuat tugas untuk divisi yang Anda kelola.']);
+            ->assertJsonValidationErrors(['division_id' => 'Anda hanya bisa membuat tugas untuk divisi yang Anda kelola.']);
         $this->actingAs($supervisor)->getJson('/api/tasks/meta')->assertJsonPath('data.can_create', true);
         $this->actingAs($supervisor)->getJson('/api/tasks/create-options')->assertJsonCount(1, 'data.divisions');
 

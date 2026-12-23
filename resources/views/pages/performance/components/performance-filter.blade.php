@@ -162,7 +162,7 @@
     <div>
         <dt class="font-semibold text-label">Rentang aktif</dt>
         <dd class="mt-0.5 flex flex-wrap items-center gap-2 text-ink">
-            <span x-text="periodInfo?.active ?? 'Memuat periode…'">Memuat periode…</span>
+            <span x-text="periodInfo?.active ?? 'Mengambil periode…'">Mengambil periode…</span>
             <span
                 x-show="periodInfo?.provisional"
                 x-cloak
@@ -173,22 +173,22 @@
     </div>
     <div>
         <dt class="font-semibold text-label">Rentang pembanding</dt>
-        <dd class="mt-0.5 text-ink" x-text="periodInfo?.comparison ?? 'Memuat periode…'">Memuat periode…</dd>
+        <dd class="mt-0.5 text-ink" x-text="periodInfo?.comparison ?? 'Mengambil periode…'">Mengambil periode…</dd>
     </div>
     <div>
         <dt class="font-semibold text-label">Batas lengkap</dt>
-        <dd class="mt-0.5 text-ink" x-text="periodInfo?.completeUntil ?? 'Memuat periode…'">Memuat periode…</dd>
+        <dd class="mt-0.5 text-ink" x-text="periodInfo?.completeUntil ?? 'Mengambil periode…'">Mengambil periode…</dd>
     </div>
     <div>
         <dt class="font-semibold text-label">Status cakupan</dt>
         <dd class="mt-0.5 text-ink">
-            <span x-text="periodInfo?.coverage ?? 'Memuat periode…'">Memuat periode…</span>
+            <span x-text="periodInfo?.coverage ?? 'Mengambil periode…'">Mengambil periode…</span>
             <span class="text-muted" x-text="periodInfo?.coverageNote"></span>
         </dd>
     </div>
     <div>
         <dt class="font-semibold text-label">Catatan pembanding</dt>
-        <dd class="mt-0.5 text-ink" x-text="periodInfo?.snapshot ?? 'Memuat periode…'">Memuat periode…</dd>
+        <dd class="mt-0.5 text-ink" x-text="periodInfo?.snapshot ?? 'Mengambil periode…'">Mengambil periode…</dd>
     </div>
     <template x-if="periodInfo?.change">
         <div class="sm:col-span-2">

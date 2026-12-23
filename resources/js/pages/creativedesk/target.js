@@ -90,7 +90,7 @@ export function caption(metrics) {
     }
 
     if (metrics.target === 0 || metrics.target_status === 'zero') {
-        return 'Target bernilai 0 sehingga persentase capaian tidak dapat dihitung.';
+        return 'Target bernilai 0 sehingga persentase capaian tidak bisa dihitung.';
     }
 
     if (typeof metrics.achievement !== 'number') {

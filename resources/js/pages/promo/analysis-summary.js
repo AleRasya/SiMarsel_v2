@@ -91,7 +91,7 @@ export default function promoAnalysisSummary() {
                 if (error.status === 422 && error.data?.errors) {
                     this.$dispatch('promo-analysis-errors', validationErrors(error));
                 } else {
-                    this.loadError = errorMessage(error, 'Gagal memuat ringkasan promo.');
+                    this.loadError = errorMessage(error, 'Ringkasan promo belum bisa ditampilkan.');
                 }
             } finally {
                 if (requestId === this.requestId) this.loading = false;

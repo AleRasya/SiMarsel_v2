@@ -301,7 +301,7 @@ class PromoCodeApiTest extends TestCase
         $this->patchJson(self::URL."/{$code->id}", ['code' => 'CPNS27'])
             ->assertStatus(409)
             ->assertExactJson([
-                'message' => 'Kode promo dan platform tidak dapat diubah karena kode ini sudah digunakan oleh 1 transaksi. '
+                'message' => 'Kode promo dan platform tidak bisa diubah karena kode ini sudah digunakan oleh 1 transaksi. '
                     .'Funnel dan source tetap bisa diubah; buat kode promo baru jika kodenya berbeda.',
             ]);
         $this->patchJson(self::URL."/{$code->id}", ['platform_id' => $this->cerebrum->id])->assertStatus(409);
@@ -337,7 +337,7 @@ class PromoCodeApiTest extends TestCase
         $this->actingAs($this->employee)
             ->deleteJson(self::URL."/{$code->id}")
             ->assertStatus(409)
-            ->assertExactJson(['message' => 'Kode promo tidak dapat dihapus karena sudah digunakan oleh 2 transaksi.']);
+            ->assertExactJson(['message' => 'Kode promo tidak bisa dihapus karena sudah digunakan oleh 2 transaksi.']);
 
         $this->assertNotNull(PromoCode::find($code->id));
         $this->assertSame(1, $code->versions()->count());

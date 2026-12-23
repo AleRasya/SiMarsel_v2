@@ -123,7 +123,7 @@ test('product type table hides server details, retries, and hands 422 errors bac
     table.$dispatch = (name, detail) => dispatched.push({ name, detail });
 
     await table.load('q=1');
-    assert.equal(table.loadError, 'Gagal memuat rekap tipe produk.');
+    assert.equal(table.loadError, 'Rekap tipe produk belum bisa ditampilkan.');
     assert.equal(table.rows.length, 0);
 
     await table.retry();

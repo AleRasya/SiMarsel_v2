@@ -43,8 +43,8 @@ class StoreTaskCommentRequest extends FormRequest
             'content.max' => 'Komentar maksimal 2000 karakter.',
             'parent_comment_id.integer' => 'Komentar yang dibalas tidak valid.',
             'parent_comment_id.min' => 'Komentar yang dibalas tidak valid.',
-            'client_request_id.required' => 'ID pengiriman komentar wajib dikirim. Muat ulang halaman lalu coba lagi.',
-            'client_request_id.uuid' => 'ID pengiriman komentar tidak valid. Muat ulang halaman lalu coba lagi.',
+            'client_request_id.required' => 'ID pengiriman komentar wajib dikirim. Refresh halaman, lalu coba lagi.',
+            'client_request_id.uuid' => 'ID pengiriman komentar tidak valid. Refresh halaman, lalu coba lagi.',
         ];
     }
 }

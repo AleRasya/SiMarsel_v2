@@ -92,7 +92,7 @@ export default function promoCodeManagement() {
                 this.meta = meta ?? null;
             } catch (error) {
                 if (requestId !== this.requestId) return;
-                this.loadError = errorMessage(error, 'Gagal memuat daftar kode promo.');
+                this.loadError = errorMessage(error, 'Daftar kode promo belum bisa ditampilkan.');
             } finally {
                 if (requestId === this.requestId) this.loading = false;
             }
@@ -131,7 +131,7 @@ export default function promoCodeManagement() {
 
                 this.options = { platforms: platforms.data, funnels: funnels.data, sources: sources.data };
             } catch (error) {
-                this.optionsError = errorMessage(error, 'Gagal memuat pilihan platform, funnel, dan source.');
+                this.optionsError = errorMessage(error, 'Pilihan platform, funnel, dan source belum bisa ditampilkan.');
             } finally {
                 this.optionsLoading = false;
             }

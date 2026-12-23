@@ -29,7 +29,7 @@
         x-transition
         class="relative max-h-[calc(100dvh-2rem)] w-full max-w-2xl overflow-y-auto rounded-panel border border-line bg-surface p-5 shadow-lg sm:p-6 motion-reduce:transition-none! motion-reduce:transform-none!"
     >
-        <h2 id="{{ $mode }}-user-title" class="text-xl font-semibold text-navy">{{ $isCreate ? 'Tambah Akun' : 'Ubah Akun' }}</h2>
+        <h2 id="{{ $mode }}-user-title" class="text-xl font-semibold text-navy">{{ $isCreate ? 'Tambah Akun' : 'Edit Akun' }}</h2>
         <p id="{{ $mode }}-user-desc" class="mt-1 text-sm text-muted">{{ $isCreate ? 'Daftarkan anggota tim dan tentukan role serta divisinya.' : 'Perbarui data anggota tim. Password hanya berubah jika diisi.' }}</p>
 
         <p class="mt-2 text-xs text-muted">Kolom bertanda * wajib diisi.</p>
@@ -70,7 +70,7 @@
                             {!! $chevron !!}
                         </div>
                         @unless ($isCreate)
-                            <p id="{{ $mode }}-role-help" x-show="editingId === currentUserId" class="mt-1.5 text-xs text-muted">Role akun sendiri tidak dapat diubah.</p>
+                            <p id="{{ $mode }}-role-help" x-show="editingId === currentUserId" class="mt-1.5 text-xs text-muted">Role akun sendiri tidak bisa diubah.</p>
                         @endunless
                         <p id="{{ $mode }}-role_id-error" aria-live="polite" x-show="{{ $fieldErrors }}.role_id" x-text="{{ $fieldErrors }}.role_id" class="{{ $errorClass }}"></p>
                     </div>

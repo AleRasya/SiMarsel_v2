@@ -90,7 +90,7 @@ class TaskUpdateTest extends TestCase
             $this->actingAs($this->staff)
                 ->patchJson($this->url(), $this->payload([...$change, 'status' => 'in_progress']))
                 ->assertUnprocessable()
-                ->assertJsonValidationErrors(array_fill_keys(array_keys($change), 'PIC hanya dapat mengubah status tugas.'));
+                ->assertJsonValidationErrors(array_fill_keys(array_keys($change), 'PIC hanya bisa mengubah status tugas.'));
         }
 
         $this->assertSame(TaskStatus::Todo, $this->task->fresh()->status);
@@ -129,20 +129,20 @@ class TaskUpdateTest extends TestCase
         $this->actingAs($this->staff)
             ->patchJson($this->url(), $this->payload(['status' => 'done']))
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['status' => 'Status tidak dapat diubah dari To Do ke Done. Tugas ini wajib melalui Ready Review dan On Review sebelum Done.']);
+            ->assertJsonValidationErrors(['status' => 'Status tidak bisa diubah dari To Do ke Done. Tugas ini wajib melalui Ready Review dan On Review sebelum Done.']);
 
         $this->task->forceFill(['status' => TaskStatus::InProgress])->save();
 
         $this->patchJson($this->url(), $this->payload(['status' => 'done']))
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['status' => 'Status tidak dapat diubah dari On Process ke Done. Tugas ini wajib melalui Ready Review dan On Review sebelum Done.']);
+            ->assertJsonValidationErrors(['status' => 'Status tidak bisa diubah dari On Process ke Done. Tugas ini wajib melalui Ready Review dan On Review sebelum Done.']);
     }
 
     public function test_staff_only_moves_their_work_forward(): void
     {
         $cases = [
-            [TaskStatus::Todo, 'backlog', 'Status tidak dapat diubah dari To Do ke Back Log.'],
-            [TaskStatus::InProgress, 'todo', 'Status tidak dapat diubah dari On Process ke To Do.'],
+            [TaskStatus::Todo, 'backlog', 'Status tidak bisa diubah dari To Do ke Back Log.'],
+            [TaskStatus::InProgress, 'todo', 'Status tidak bisa diubah dari On Process ke To Do.'],
         ];
 
         foreach ($cases as [$current, $next, $message]) {
@@ -333,7 +333,7 @@ class TaskUpdateTest extends TestCase
         $this->actingAs($this->admin)
             ->patchJson($this->url(), ['title' => 'Baru'])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['version' => 'Versi tugas wajib dikirim. Muat ulang detail tugas.']);
+            ->assertJsonValidationErrors(['version' => 'Versi tugas wajib dikirim. Refresh detail tugas.']);
     }
 
     public function test_field_values_are_validated(): void
@@ -445,7 +445,7 @@ class TaskUpdateTest extends TestCase
         $this->actingAs($this->admin)
             ->patchJson($this->url(), $this->payload(['status' => 'on_review']))
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['status' => 'Status tidak dapat diubah dari To Do ke On Review.']);
+            ->assertJsonValidationErrors(['status' => 'Status tidak bisa diubah dari To Do ke On Review.']);
 
         $backlog = $this->task(['status' => TaskStatus::Backlog]);
 
@@ -474,7 +474,7 @@ class TaskUpdateTest extends TestCase
             ->patchJson($this->url(), $this->payload(['status' => 'done']))
             ->assertUnprocessable()
             ->assertJsonValidationErrors([
-                'status' => 'Status tidak dapat diubah dari On Process ke Done. Tugas ini wajib melalui Ready Review dan On Review sebelum Done.',
+                'status' => 'Status tidak bisa diubah dari On Process ke Done. Tugas ini wajib melalui Ready Review dan On Review sebelum Done.',
             ]);
     }
 
@@ -547,7 +547,7 @@ class TaskUpdateTest extends TestCase
         $this->actingAs($this->admin)
             ->patchJson("/api/tasks/{$task->id}", ['version' => 1, 'requires_review' => false])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['requires_review' => 'Kewajiban review tidak dapat diubah setelah tugas masuk tahap review.']);
+            ->assertJsonValidationErrors(['requires_review' => 'Kewajiban review tidak bisa diubah setelah tugas masuk tahap review.']);
     }
 
     // Histori
@@ -592,7 +592,7 @@ class TaskUpdateTest extends TestCase
         $this->actingAs($this->manager)
             ->patchJson($this->url(), $this->payload(['title' => 'Edit kedua']))
             ->assertConflict()
-            ->assertJsonPath('message', 'Tugas telah diubah oleh pengguna lain. Muat ulang detail tugas sebelum menyimpan perubahan.')
+            ->assertJsonPath('message', 'Tugas telah diubah oleh akun lain. Refresh detail tugas sebelum menyimpan perubahan.')
             ->assertJsonPath('current_version', 2);
 
         $this->assertSame('Edit pertama', $this->task->fresh()->title);

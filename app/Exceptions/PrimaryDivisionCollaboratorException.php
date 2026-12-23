@@ -13,7 +13,7 @@ class PrimaryDivisionCollaboratorException extends Exception
 {
     public function __construct()
     {
-        parent::__construct('Divisi utama tugas tidak dapat ditambahkan sebagai divisi kolaborator.');
+        parent::__construct('Divisi utama tugas tidak bisa ditambahkan sebagai divisi kolaborator.');
     }
 
     public function render(Request $request): JsonResponse|false

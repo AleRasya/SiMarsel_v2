@@ -32,7 +32,7 @@
                 class="inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-[#3D5A80] px-4 text-sm font-medium text-white shadow-xs transition-colors hover:bg-[#324B6B] disabled:opacity-60"
             >
                 <svg x-show="saving" class="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 0 1 8-8v4a4 4 0 0 0-4 4H4z"/></svg>
-                <span x-text="saving ? 'Menyimpan...' : (form.mode === 'edit' ? 'Simpan Perubahan' : 'Simpan Konten')"></span>
+                <span x-text="saving ? 'Menyimpan…' : (form.mode === 'edit' ? 'Simpan Perubahan' : 'Simpan Konten')"></span>
             </button>
         </div>
     </div>
@@ -64,7 +64,7 @@
                     <div>
                         <h2 class="text-sm font-semibold">Kontrol produksi &amp; penugasan</h2>
                         <p class="mt-0.5 text-xs" :class="darkMode ? 'text-[#94A3B8]' : 'text-[#64748B]'">
-                            Klik Ubah pada kotak di bawah untuk memperbarui penugasan, deadline, status, atau link hasil.
+                            Klik Edit pada kotak di bawah untuk memperbarui penugasan, deadline, status, atau link hasil.
                         </p>
                     </div>
                 </div>
@@ -111,7 +111,7 @@
                                 class="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold transition-colors"
                                 :class="darkMode ? 'text-[#8FB0D6] hover:bg-white/10' : 'text-[#3D5A80] hover:bg-black/5'"
                             >
-                                <span>Ubah</span>
+                                <span>Edit</span>
                                 <svg class="size-3 transition-transform duration-150" :class="openMenu === 'form-editor' ? 'rotate-180' : ''" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
                             </button>
                         </div>
@@ -144,7 +144,7 @@
                         >
                             <template x-if="editorCandidatesLoading">
                                 <p class="px-2.5 py-3 text-center text-xs text-tile-sub">
-                                    Memuat kandidat PIC Produksi...
+                                    Mengambil kandidat PIC Produksi…
                                 </p>
                             </template>
                             <template x-if="!editorCandidatesLoading && editorCandidatesError">
@@ -206,7 +206,7 @@
                                 class="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold transition-colors"
                                 :class="darkMode ? 'text-[#8FB0D6] hover:bg-white/10' : 'text-[#3D5A80] hover:bg-black/5'"
                             >
-                                <span x-text="form.upload_date ? 'Ubah' : 'Tetapkan'"></span>
+                                <span x-text="form.upload_date ? 'Edit' : 'Tetapkan'"></span>
                                 <svg class="size-3 transition-transform duration-150" :class="openMenu === 'form-edit-deadline' ? 'rotate-180' : ''" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
                             </button>
                         </div>
@@ -302,7 +302,7 @@
                                 class="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold transition-colors"
                                 :class="darkMode ? 'text-[#8FB0D6] hover:bg-white/10' : 'text-[#3D5A80] hover:bg-black/5'"
                             >
-                                <span>Ubah</span>
+                                <span>Edit</span>
                                 <svg class="size-3 transition-transform duration-150" :class="openMenu === 'form-production-status' ? 'rotate-180' : ''" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
                             </button>
                         </div>
@@ -482,7 +482,7 @@
                                 class="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold transition-colors"
                                 :class="darkMode ? 'text-[#8FB0D6] hover:bg-white/10' : 'text-[#3D5A80] hover:bg-black/5'"
                             >
-                                <span>Ubah</span>
+                                <span>Edit</span>
                                 <svg class="size-3 transition-transform duration-150" :class="openMenu === 'form-edit-talent' ? 'rotate-180' : ''" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
                             </button>
                         </div>
@@ -778,7 +778,7 @@
                         </div>
                         <p x-show="formErrors.platform_id" class="mt-1 text-xs text-[#DC2626]" x-text="formErrors.platform_id"></p>
                         <p x-show="optionsError" x-cloak role="alert" class="mt-1 text-xs text-[#DC2626]">
-                            Daftar Apps gagal dimuat.
+                            Daftar Apps belum bisa ditampilkan.
                             <button type="button" class="font-semibold underline" @click="loadFilterOptions()">Coba lagi</button>
                         </p>
                     </div>
@@ -876,7 +876,7 @@
                                 formErrors.editor_account_id ? 'border-[#DC2626]' : ''
                             ]"
                         >
-                            <option value="" :selected="form.editor_account_id === null" x-text="editorCandidatesLoading ? 'Memuat kandidat PIC...' : 'Pilih PIC Produksi'"></option>
+                            <option value="" :selected="form.editor_account_id === null" x-text="editorCandidatesLoading ? 'Mengambil kandidat PIC…' : 'Pilih PIC Produksi'"></option>
                             <template x-for="ed in editorCandidates" :key="ed.id">
                                 <option :value="ed.id" :selected="form.editor_account_id === ed.id" x-text="`${ed.fullname} · ${ed.division_name ?? 'Tanpa Divisi'}`"></option>
                             </template>
@@ -901,7 +901,7 @@
                                 formErrors.marketing_user_id ? 'border-[#DC2626]' : ''
                             ]"
                         >
-                            <option value="" :selected="form.marketing_user_id === null" x-text="editorCandidatesLoading ? 'Memuat kandidat PIC...' : 'Pilih PIC Marketing'"></option>
+                            <option value="" :selected="form.marketing_user_id === null" x-text="editorCandidatesLoading ? 'Mengambil kandidat PIC…' : 'Pilih PIC Marketing'"></option>
                             <template x-for="mk in marketingCandidates" :key="mk.id">
                                 <option :value="mk.id" :selected="form.marketing_user_id === mk.id" x-text="mk.fullname"></option>
                             </template>
@@ -1231,7 +1231,7 @@
                         <div>
                             <h2 class="text-sm font-semibold">Naskah &amp; tahapan Video</h2>
                             <p class="mt-0.5 text-xs" :class="darkMode ? 'text-[#94A3B8]' : 'text-[#64748B]'">
-                                Pisahkan naskah, tautan footage, dan catatan editing per tahapan.
+                                Pisahkan naskah, link footage, dan catatan editing per tahapan.
                             </p>
                         </div>
                         <button
@@ -1321,7 +1321,7 @@
                                                 :class="darkMode ? 'border-field-line bg-field text-[#E8EDF2] placeholder:text-[#64748B]' : 'border-field-line bg-white text-[#17212B] placeholder:text-[#94A3B8]'"
                                             />
                                             <div x-show="stage.footage_status === 'error'" class="mt-1 flex items-center gap-1.5 text-[11px] text-[#DC2626]">
-                                                <span>Unggah file gagal. Periksa tautan atau unggah ulang.</span>
+                                                <span>Upload file gagal. Cek link atau upload ulang.</span>
                                             </div>
                                             <div x-show="stage.footage_status === 'uploading'" class="mt-1.5">
                                                 <div class="h-1.5 w-full overflow-hidden rounded-full bg-[#E2E8F0]">
@@ -1523,7 +1523,7 @@
                                 type="text"
                                 x-model="form.singlepost.reference"
                                 @input="markDirty()"
-                                placeholder="Tautan referensi, riset, atau catatan sumber"
+                                placeholder="Link referensi, riset, atau catatan sumber"
                                 class="h-10 w-full rounded-lg border px-3 text-sm focus:border-[#3D5A80] focus:outline-none"
                                 :class="darkMode ? 'border-field-line bg-field text-[#E8EDF2] placeholder:text-[#64748B]' : 'border-field-line bg-field text-[#17212B] placeholder:text-[#94A3B8]'"
                             />
@@ -1747,7 +1747,7 @@
                     @click="submitForm()"
                     :disabled="saving"
                     class="inline-flex h-9 items-center justify-center rounded-lg bg-[#3D5A80] px-4 text-sm font-medium text-white transition-colors hover:bg-[#324B6B] disabled:opacity-60"
-                    x-text="saving ? 'Menyimpan...' : (form.mode === 'edit' ? 'Simpan Perubahan' : 'Simpan Konten')"
+                    x-text="saving ? 'Menyimpan…' : (form.mode === 'edit' ? 'Simpan Perubahan' : 'Simpan Konten')"
                 ></button>
             </div>
         </div>

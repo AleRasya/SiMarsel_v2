@@ -443,7 +443,7 @@ Bucket `snapshot` dihitung dari catatan `dashboard_snapshots` satu hari (`date_f
 
 ### Batasan
 
-- Baris `transactions` tanpa `markaz_transaction_id` atau `markaz_created_at` (impor lama sebelum FIX-15) tidak dapat dibaca kontrak tanggal dan tidak dihitung.
+- Baris `transactions` tanpa `markaz_transaction_id` atau `markaz_created_at` (impor lama sebelum FIX-15) tidak bisa dibaca kontrak tanggal dan tidak dihitung.
 - Batas `hourly` 31 hari dipilih agar satu grafik tidak lebih dari 744 titik. Implementasi lama mendukung `daily`/`weekly` sampai 366 hari dan `monthly` tanpa batas; batas itu dipertahankan.
 
 ## `GET /api/performance/trend/downloaders`

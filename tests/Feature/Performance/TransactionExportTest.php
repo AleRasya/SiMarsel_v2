@@ -14,7 +14,7 @@ use OpenSpout\Reader\XLSX\Reader as XlsxReader;
 use Tests\TestCase;
 
 /**
- * FIX-14-BE-02: Ekspor Daftar Transaksi in Excel, with the list filter, 14 columns, and every row.
+ * FIX-14-BE-02: Export Daftar Transaksi in Excel, with the list filter, 14 columns, and every row.
  */
 class TransactionExportTest extends TestCase
 {

@@ -76,11 +76,11 @@
                     </div>
                 </template>
             </div>
-            <p class="mt-1 text-[11px] text-label">Seret kartu ke kolom lain untuk mengubah status. Hanya kolom dengan perpindahan yang sah yang dapat menerima kartu.</p>
+            <p class="mt-1 text-[11px] text-label">Seret kartu ke kolom lain untuk mengubah status. Hanya kolom dengan perpindahan yang sah yang bisa menerima kartu.</p>
         </div>
 
         <div x-show="loading && status === 'ready'" x-cloak class="absolute inset-0 grid place-items-center rounded-lg bg-surface/70">
-            <span class="rounded-lg border border-line bg-white px-3 py-1.5 text-xs font-semibold text-muted shadow-sm">Memuat tugas…</span>
+            <span class="rounded-lg border border-line bg-white px-3 py-1.5 text-xs font-semibold text-muted shadow-sm">Mengambil tugas…</span>
         </div>
 
         @include('pages.tasks.components.list-states', ['skeleton' => 'board'])

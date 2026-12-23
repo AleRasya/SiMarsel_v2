@@ -144,7 +144,7 @@ export default function promoAnalysisCodeUsage() {
                 this.result = null;
 
                 const errors = error.status === 422 ? Object.values(validationErrors(error)) : [];
-                this.loadError = errors[0] ?? errorMessage(error, 'Gagal memuat detail penggunaan kode promo.');
+                this.loadError = errors[0] ?? errorMessage(error, 'Detail penggunaan kode promo belum bisa ditampilkan.');
             } finally {
                 if (requestId === this.requestId) this.loading = false;
             }

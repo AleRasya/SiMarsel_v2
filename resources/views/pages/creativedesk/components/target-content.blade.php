@@ -117,7 +117,7 @@
                                                 : (typeof row.on_time_achievement === 'number'
                                                     ? 'font-bold'
                                                     : (darkMode ? 'rounded-md bg-[#243041] px-2 py-0.5 text-[#9AA6B2]' : 'rounded-md bg-[#FBFDFF] px-2 py-0.5 text-[#556270]'))"
-                                            :title="row.target === 0 || row.target_status === 'zero' ? 'Target 0: capaian tidak dapat dihitung' : null"
+                                            :title="row.target === 0 || row.target_status === 'zero' ? 'Target 0: capaian tidak bisa dihitung' : null"
                                             x-text="row.target === 0 || row.target_status === 'zero' ? (formatPercent(row.on_time_achievement) ?? 'N/A') : (formatPercent(row.on_time_achievement) ?? 'Belum tersedia')"
                                         ></span>
                                         <span class="whitespace-nowrap text-xs tabular-nums" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'" x-show="lateNote(row)" x-text="lateNote(row)"></span>

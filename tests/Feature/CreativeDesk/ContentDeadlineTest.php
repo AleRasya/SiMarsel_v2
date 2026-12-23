@@ -294,8 +294,8 @@ class ContentDeadlineTest extends TestCase
                 'reason' => 'Perubahan pada arsip',
             ])
             ->assertStatus(422)
-            ->assertJsonPath('message', 'Konten sudah diarsipkan dan tidak dapat diubah.')
-            ->assertJsonPath('errors.content.0', 'Konten sudah diarsipkan dan tidak dapat diubah.');
+            ->assertJsonPath('message', 'Konten sudah diarsipkan dan tidak bisa diubah.')
+            ->assertJsonPath('errors.content.0', 'Konten sudah diarsipkan dan tidak bisa diubah.');
 
         $this->assertSame('2026-12-10', $content->fresh()->upload_date->toDateString());
         $this->assertSame(1, ContentEvent::query()->where('content_id', $content->id)->count());

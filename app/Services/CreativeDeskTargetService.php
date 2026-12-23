@@ -153,11 +153,11 @@ class CreativeDeskTargetService
                 throw new AuthorizationException('Target individu hanya untuk staff Marketing dengan kpi_type marketing atau staff Creative dengan kpi_type creative.');
             }
         } elseif (! $actor->isSupervisor() || (! $actorIsMarketing && ! $actorIsCreative)) {
-            throw new AuthorizationException('Hanya Admin, Manager, atau Supervisor divisi Creative atau Marketing yang dapat mengatur target individu.');
+            throw new AuthorizationException('Hanya Admin, Manager, atau Supervisor divisi Creative atau Marketing yang bisa mengatur target individu.');
         } elseif ($actorIsMarketing && ($kpiType !== CreativeDeskDashboardFilter::KPI_TYPE_MARKETING || ! $targetIsMarketing)) {
-            throw new AuthorizationException('Supervisor Marketing hanya dapat mengatur target individu untuk staff divisi Marketing dengan kpi_type marketing.');
+            throw new AuthorizationException('Supervisor Marketing hanya bisa mengatur target individu untuk staff divisi Marketing dengan kpi_type marketing.');
         } elseif ($actorIsCreative && ($kpiType !== CreativeDeskDashboardFilter::KPI_TYPE_CREATIVE || ! $targetIsCreative)) {
-            throw new AuthorizationException('Supervisor Creative hanya dapat mengatur target individu untuk staff divisi Creative dengan kpi_type creative.');
+            throw new AuthorizationException('Supervisor Creative hanya bisa mengatur target individu untuk staff divisi Creative dengan kpi_type creative.');
         }
 
         return DB::transaction(function () use ($accountId, $kpiType, $platformId, $type, $workDate, $amount): array {
@@ -249,7 +249,7 @@ class CreativeDeskTargetService
         $individualTotal = (int) $this->individualTargetTotal($kpiType, $platformId, $type, $date);
 
         if ($allocationRows->isEmpty()) {
-            return ["Alokasi divisi {$divisionLabel} untuk slot target ini belum diatur, sehingga total target individu ({$individualTotal}) belum dapat dibandingkan."];
+            return ["Alokasi divisi {$divisionLabel} untuk slot target ini belum diatur, sehingga total target individu ({$individualTotal}) belum bisa dibandingkan."];
         }
 
         $allocation = (int) $allocationRows->sum('amount');

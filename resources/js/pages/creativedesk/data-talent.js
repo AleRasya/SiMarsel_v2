@@ -43,7 +43,7 @@ export function dataTalent() {
                 this.items = response.data;
                 this.canManage = response.meta?.can_manage === true;
             } catch (error) {
-                this.loadError = errorMessage(error, 'Gagal memuat Data Talent.');
+                this.loadError = errorMessage(error, 'Data Talent belum bisa ditampilkan.');
             } finally {
                 this.loading = false;
             }
@@ -96,7 +96,7 @@ export function dataTalent() {
                 if (error.status === 422 && error.data?.errors) {
                     this.errors = validationErrors(error);
                 } else {
-                    this.formError = errorMessage(error, 'Data Talent gagal disimpan. Silakan coba lagi.');
+                    this.formError = errorMessage(error, 'Data Talent gagal disimpan. Coba lagi.');
                 }
 
                 return null;

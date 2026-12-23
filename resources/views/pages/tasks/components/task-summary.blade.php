@@ -40,7 +40,7 @@
             Cakupan: <span class="font-semibold text-ink" x-text="scopeLabel"></span><span x-show="hasActiveFilter" x-cloak> · mengikuti filter aktif</span>
         </p>
         <p x-show="summaryState !== 'error'">
-            <span x-show="summaryState === 'loading'" x-cloak class="mr-2 font-semibold text-label">Memuat ringkasan…</span>
+            <span x-show="summaryState === 'loading'" x-cloak class="mr-2 font-semibold text-label">Mengambil ringkasan…</span>
             Completed <span class="font-semibold text-ink tabular-nums" x-text="metric('completed')">—</span>
             <span class="text-line">|</span> Belum Selesai <span class="font-semibold text-ink tabular-nums" x-text="metric('unfinished')">—</span>
             <span class="text-line">|</span> Urgent <span class="font-semibold text-red-700 tabular-nums" x-text="metric('urgent')">—</span>

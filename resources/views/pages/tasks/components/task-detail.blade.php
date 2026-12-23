@@ -24,19 +24,19 @@
 
         <div class="flex-1 overflow-y-auto px-5 py-5">
             {{-- Kondisi selain data siap --}}
-            <div x-show="state === 'loading'" class="flex animate-pulse flex-col gap-3" aria-label="Memuat detail">
+            <div x-show="state === 'loading'" class="flex animate-pulse flex-col gap-3" aria-label="Mengambil detail">
                 <div class="h-6 w-2/3 rounded bg-soft"></div>
                 <div class="h-4 w-1/3 rounded bg-soft"></div>
                 <div class="mt-4 h-40 rounded-lg bg-soft"></div>
             </div>
 
             <div x-show="state === 'unavailable'" x-cloak>
-                @include('pages.tasks.components.pending', ['text' => 'Detail tugas diambil dari API detail tugas yang belum tersedia.'])
+                @include('pages.tasks.components.pending', ['text' => 'Detail tugas akan tampil setelah fitur ini aktif.'])
             </div>
 
             <div x-show="['not_found', 'forbidden', 'error'].includes(state)" x-cloak class="flex flex-col items-center gap-2 rounded-lg border border-line bg-soft px-4 py-12 text-center" role="alert">
                 <x-icon name="alert" class="size-6 text-label" />
-                <p class="text-sm font-semibold text-ink" x-text="{ not_found: 'Tugas tidak ditemukan', forbidden: 'Akses ditolak', error: 'Detail gagal dimuat' }[state]"></p>
+                <p class="text-sm font-semibold text-ink" x-text="{ not_found: 'Tugas tidak ditemukan', forbidden: 'Akses ditolak', error: 'Detail belum bisa ditampilkan' }[state]"></p>
                 <p class="text-sm text-muted" x-text="message"></p>
                 <button x-show="state === 'error'" type="button" class="{{ $button }} mt-2" @click="reload()">Coba Lagi</button>
             </div>
@@ -83,7 +83,7 @@
                                     <span x-text="acting === transition.to ? 'Menyimpan…' : transition.label"></span>
                                 </button>
                             </template>
-                            <button x-show="canEditThis && !editing" type="button" class="{{ $button }}" @click="startEdit()">Ubah Tugas</button>
+                            <button x-show="canEditThis && !editing" type="button" class="{{ $button }}" @click="startEdit()">Edit Tugas</button>
                             <button x-show="task.can_delete === true && !confirmingDelete" type="button" class="{{ $button }} border-red-200! text-red-700!" @click="confirmingDelete = true">Hapus Tugas</button>
                             <p x-show="!transitions.length && task.status !== 'done' && !isReadOnlyThis" class="self-center text-xs text-muted">
                                 Tidak ada perubahan status yang dapat Anda lakukan pada tahap ini.
@@ -91,7 +91,7 @@
                         </div>
 
                         <p x-show="isReadOnlyThis" class="rounded-lg border border-line bg-soft px-3 py-2 text-xs text-muted" role="status" data-read-only-notice>
-                            <span class="font-semibold text-ink">Hanya lihat.</span> Anda dapat melihat tugas ini, tetapi tidak memiliki kewenangan untuk mengubahnya.
+                            <span class="font-semibold text-ink">Hanya lihat.</span> Anda bisa melihat tugas ini, tetapi tidak memiliki kewenangan untuk mengubahnya.
                         </p>
 
                         <div x-show="confirmingDelete" x-cloak class="rounded-lg border border-red-200 bg-red-50 p-3" role="alertdialog" aria-label="Konfirmasi hapus tugas">
@@ -145,7 +145,7 @@
                         </dl>
 
                         <form x-show="editing" x-cloak class="mt-3 grid gap-4 sm:grid-cols-2" novalidate @submit.prevent="saveEdit()">
-                            <div x-show="editOptionsState === 'loading'" class="h-9 animate-pulse rounded-lg bg-soft sm:col-span-2" aria-label="Memuat pilihan edit"></div>
+                            <div x-show="editOptionsState === 'loading'" class="h-9 animate-pulse rounded-lg bg-soft sm:col-span-2" aria-label="Mengambil pilihan edit"></div>
                             <div x-show="editOptionsState === 'error'" class="flex items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 sm:col-span-2" role="alert">
                                 <span x-text="editOptionsError"></span>
                                 <button type="button" class="shrink-0 font-semibold underline" @click="startEdit()">Coba lagi</button>
@@ -167,7 +167,7 @@
                                         <option :value="category.id" x-text="category.name" :selected="String(editForm.category_id) === String(category.id)"></option>
                                     </template>
                                 </select>
-                                <p class="mt-1.5 text-xs text-muted">Mengubah kategori dapat mengubah kewajiban QA.</p>
+                                <p class="mt-1.5 text-xs text-muted">Mengubah kategori bisa mengubah kewajiban QA.</p>
                             </div>
                             <div>
                                 <label for="edit-platform" class="{{ $labelClass }}">Platform</label>
@@ -245,7 +245,7 @@
                                                     </label>
                                                 </template>
                                             </div>
-                                            <p x-show="!assignmentPics.length" class="mt-1.5 text-xs text-muted">Belum ada akun yang dapat menjadi PIC.</p>
+                                            <p x-show="!assignmentPics.length" class="mt-1.5 text-xs text-muted">Belum ada akun yang bisa menjadi PIC.</p>
                                             <p x-show="!assignForm.pic_ids.length && task.status !== 'backlog'" class="mt-1.5 text-xs text-red-600">Tugas pada status ini wajib memiliki PIC.</p>
                                         </div>
                                         <p class="text-xs text-muted">Mengatur PIC tidak mengubah status tugas. PIC yang ditambah dan dilepas tercatat di histori.</p>
@@ -275,7 +275,7 @@
                         <p class="mt-0.5 text-xs text-muted">Untuk koordinasi dan masukan. Mengirim komentar tidak mengubah status, PIC, atau keputusan review.</p>
 
                         <div class="mt-3" :aria-busy="commentState === 'loading'">
-                            <div x-show="commentState === 'loading'" class="flex animate-pulse flex-col gap-3" aria-label="Memuat diskusi">
+                            <div x-show="commentState === 'loading'" class="flex animate-pulse flex-col gap-3" aria-label="Mengambil diskusi">
                                 <div class="h-14 rounded-lg bg-soft"></div>
                                 <div class="h-14 rounded-lg bg-soft"></div>
                             </div>
@@ -290,7 +290,7 @@
                                         <template x-for="comment in [thread.root, ...thread.replies]" :key="comment.id">
                                             <article :data-comment="comment.id" :class="comment.id === thread.root.id ? '' : 'mt-3 ml-3 border-l-2 border-line pl-3 sm:ml-5'">
                                                 <p class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
-                                                    <span class="font-semibold text-ink" x-text="comment.author?.fullname ?? 'Pengguna tidak dikenal'"></span>
+                                                    <span class="font-semibold text-ink" x-text="comment.author?.fullname ?? 'Akun tidak dikenal'"></span>
                                                     <span x-show="comment.author?.role?.name" class="rounded bg-soft px-1.5 py-0.5 text-[10px] font-semibold text-label" x-text="comment.author?.role?.name"></span>
                                                     <time class="text-muted" :datetime="comment.created_at" x-text="formatDateTime(comment.created_at)"></time>
                                                 </p>
@@ -334,7 +334,7 @@
                     <section>
                         <h3 class="{{ $sectionTitle }}">Histori Aktivitas</h3>
                         <div class="mt-3" :aria-busy="activityState === 'loading'">
-                            <div x-show="activityState === 'loading'" class="flex animate-pulse flex-col gap-3" aria-label="Memuat histori aktivitas">
+                            <div x-show="activityState === 'loading'" class="flex animate-pulse flex-col gap-3" aria-label="Mengambil histori aktivitas">
                                 <div class="h-10 rounded-lg bg-soft"></div>
                                 <div class="h-10 rounded-lg bg-soft"></div>
                                 <div class="h-10 rounded-lg bg-soft"></div>

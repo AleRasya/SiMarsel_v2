@@ -27,11 +27,11 @@
                         <p class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
                             <span>Data keseluruhan performa perusahaan</span>
                             <span x-show="loadedLabel" x-cloak aria-hidden="true">·</span>
-                            <span x-show="loadedLabel" x-cloak>Dimuat <span x-text="loadedLabel"></span></span>
+                            <span x-show="loadedLabel" x-cloak>Diperbarui <span x-text="loadedLabel"></span></span>
                         </p>
                     </div>
 
-                    <button type="button" x-show="!loading && loadError" x-cloak class="{{ $exportButton }} self-start sm:self-auto" @click="load()">Muat Ulang</button>
+                    <button type="button" x-show="!loading && loadError" x-cloak class="{{ $exportButton }} self-start sm:self-auto" @click="load()">Coba Lagi</button>
                 </header>
 
                 <p x-show="loadError" x-cloak x-text="loadError" class="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-700" role="alert"></p>
@@ -116,7 +116,7 @@
                     @include('pages.performance.components.performance-purchase-time')
                 </section>
 
-                {{-- 10. Daftar Transaksi: Ekspor Daftar Transaksi lives in this section (FIX-14-FE-01). --}}
+                {{-- 10. Daftar Transaksi: Export Daftar Transaksi lives in this section (FIX-14-FE-01). --}}
                 <section data-dashboard-section="transactions" class="{{ $card }} mt-4 min-w-0 p-5" aria-labelledby="dashboard-transactions-title">
                     @include('pages.performance.components.performance-transactions')
                 </section>

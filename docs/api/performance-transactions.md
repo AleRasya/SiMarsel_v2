@@ -8,7 +8,7 @@ Filter lokal hanya memilih baris daftar. Filter ini tidak mengubah angka ringkas
 |---|---|---|
 | GET | `/api/performance/transactions` | Daftar berpaginasi |
 | GET | `/api/performance/transactions/options` | Nilai yang bisa dipilih di Filter Lainnya |
-| GET | `/api/performance/transactions/export` | Ekspor Daftar Transaksi Excel (FIX-14), lihat di bawah |
+| GET | `/api/performance/transactions/export` | Export Daftar Transaksi Excel (FIX-14), lihat di bawah |
 | GET | `/api/performance/transactions/{id}` | Detail satu transaksi (id lokal `transactions.id`) |
 
 ## Filter utama
