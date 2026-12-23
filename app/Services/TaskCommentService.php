@@ -85,6 +85,12 @@ class TaskCommentService
             'client_request_id' => $data['client_request_id'],
         ]);
 
+        $recipientIds = $parentId === null
+            ? $locked->activeAssignments()->pluck('account_id')->push($locked->creator_id)->all()
+            : $locked->comments()->whereKey($parentId)->pluck('author_id')->merge($locked->activeAssignments()->pluck('account_id'))->all();
+        $notifications = app(NotificationService::class);
+        $notifications->send($recipientIds, 'task.commented', $notifications->taskPayload($locked, 'Komentar baru', $data['content']), $author);
+
         $locked->activities()->create([
             'account_id' => $author->id,
             'action' => TaskActivity::COMMENT_ADDED,
