@@ -48,6 +48,7 @@ class NotificationCoverageTest extends TestCase
             ->assertJsonPath('data.unread_count', 25)->assertJsonPath('data.latest_id', $latest->id);
         $first = $this->getJson('/api/notifications?per_page=20')->assertOk();
         $ids1 = collect($first->json('data'))->pluck('id')->all();
+        $this->travel(2)->seconds();
         $owner->notifications()->create(['id' => (string) Str::uuid(), 'type' => 'content.assigned', 'data' => ['title' => 'Inserted']]);
         $second = $this->getJson('/api/notifications?per_page=20&cursor='.urlencode($first->json('meta.next_cursor')))->assertOk();
         $ids2 = collect($second->json('data'))->pluck('id')->all();
