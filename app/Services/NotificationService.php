@@ -13,6 +13,18 @@ use Throwable;
 
 class NotificationService
 {
+    private const ACTION_TYPES = [
+        'task.assigned',
+        'task.ready_review',
+        'task.revision_requested',
+        'content.assigned',
+        'content.qc_requested',
+        'content.revision_requested',
+        'content.deadline_changed',
+        'markaz.sync_failed',
+        'markaz.token_expiring',
+    ];
+
     public function taskPayload(Task $task, string $title, ?string $body = null, ?string $url = null): array
     {
         $task->loadMissing(['division', 'category', 'platform']);
@@ -20,7 +32,6 @@ class NotificationService
         return [
             'title' => $title,
             'body' => $body,
-            'severity' => 'action',
             'action_url' => $url ?? '/tasks?task='.$task->id,
             'subject' => [
                 'type' => 'task', 'id' => $task->id, 'label' => $task->title,
@@ -57,8 +68,8 @@ class NotificationService
             return;
         }
 
-        $payload = $this->payload($type, $data);
-        $ids = collect($recipientIds)->unique()->reject(fn ($id) => (int) $id === $actor?->id)->values();
+        $payload = $this->payload($type, $data, $actor);
+        $ids = collect($recipientIds)->filter()->unique()->reject(fn ($id) => (int) $id === $actor?->id)->values();
         if ($ids->isEmpty()) {
             return;
         }
@@ -87,7 +98,7 @@ class NotificationService
         });
     }
 
-    private function payload(string $type, array $data): array
+    private function payload(string $type, array $data, ?Account $actor = null): array
     {
         foreach (['title' => 100, 'body' => 120] as $key => $limit) {
             if (isset($data[$key])) {
@@ -101,6 +112,8 @@ class NotificationService
             : null;
         $data['schema_version'] ??= 1;
         $data['module'] ??= str_starts_with($type, 'task.') ? 'task' : (str_starts_with($type, 'content.') ? 'creative_desk' : 'system');
+        $data['severity'] ??= in_array($type, self::ACTION_TYPES, true) ? 'action' : 'info';
+        $data['actor'] ??= $actor ? ['id' => $actor->id, 'name' => strip_tags((string) $actor->fullname)] : null;
 
         return $data;
     }

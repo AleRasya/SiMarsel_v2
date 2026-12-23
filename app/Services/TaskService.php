@@ -193,7 +193,8 @@ class TaskService
 
             if ($locked->status === TaskStatus::ReadyReview && $locked->wasChanged('status')) {
                 $notifications = app(NotificationService::class);
-                $notifications->send($notifications->taskSupervisors($locked), 'task.ready_review', $notifications->taskPayload($locked, 'Tugas siap direview'), $editor);
+                $title = $resubmitted ? 'Hasil revisi diajukan ulang' : 'Tugas siap direview';
+                $notifications->send($notifications->taskSupervisors($locked), 'task.ready_review', [...$notifications->taskPayload($locked, $title), 'resubmitted' => $resubmitted], $editor);
             }
 
             if ($divisionMoved) {
@@ -298,7 +299,8 @@ class TaskService
 
             if ($status === TaskStatus::ReadyReview) {
                 $notifications = app(NotificationService::class);
-                $notifications->send($notifications->taskSupervisors($locked), 'task.ready_review', $notifications->taskPayload($locked, 'Tugas siap direview'), $actor);
+                $title = $resubmitted ? 'Hasil revisi diajukan ulang' : 'Tugas siap direview';
+                $notifications->send($notifications->taskSupervisors($locked), 'task.ready_review', [...$notifications->taskPayload($locked, $title), 'resubmitted' => $resubmitted], $actor);
             }
 
             $locked->activities()->create([
@@ -380,6 +382,12 @@ class TaskService
                 ]);
             }
 
+            $locked->division_id = $divisionId;
+            $changes += $this->describeChanges($locked);
+
+            $locked->version = $baseVersion + 1;
+            $locked->save();
+
             $notifications = app(NotificationService::class);
             if ($added->isNotEmpty()) {
                 $notifications->send($added->all(), 'task.assigned', $notifications->taskPayload($locked, 'Tugas baru ditugaskan'), $actor);
@@ -387,12 +395,6 @@ class TaskService
             if ($released->isNotEmpty()) {
                 $notifications->send($released->all(), 'task.unassigned', $notifications->taskPayload($locked, 'Penugasan tugas dilepas', null, ''), $actor);
             }
-
-            $locked->division_id = $divisionId;
-            $changes += $this->describeChanges($locked);
-
-            $locked->version = $baseVersion + 1;
-            $locked->save();
 
             if ($forwarded) {
                 $this->dropOwnerFromCollaborators($locked);
