@@ -207,7 +207,7 @@
                             <div>
                                 @foreach ([true, false] as $clickable)
                                     <template x-if="{{ $clickable ? 'item._clickable' : '!item._clickable' }}">
-                                        <{{ $clickable ? 'button type="button" @click="$store.notifications.openNotification(item.raw)"' : 'div' }}
+                                        <{{ $clickable ? 'button' : 'div' }} @if ($clickable) type="button" @click="$store.notifications.openNotification(item.raw)" @endif
                                             class="{{ $clickable
                                                 ? 'flex w-full cursor-pointer items-start gap-3 border-b border-sidebar-line px-4 py-3.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-sidebar-accent lg:px-5'
                                                 : 'notif-row-read flex w-full items-start gap-3 border-b border-sidebar-line px-4 py-3.5 text-left lg:px-5' }}"

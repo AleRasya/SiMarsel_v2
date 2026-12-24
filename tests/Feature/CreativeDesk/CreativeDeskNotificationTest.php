@@ -60,6 +60,7 @@ class CreativeDeskNotificationTest extends TestCase
         }
         $qc = $marketingPic->notifications()->where('type', 'content.qc_requested')->firstOrFail();
         $this->assertSame('Konten masuk QC: '.$content->title, $qc->data['title']);
+        $this->assertSame('PIC: creative-pic', $qc->data['body']);
         $this->assertSame('action', $qc->data['severity']);
         $this->assertNotEmpty($qc->data['subject']['label']);
         $this->assertNotEmpty($qc->data['actor']['name']);

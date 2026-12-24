@@ -46,6 +46,8 @@ class NotificationBellPageTest extends TestCase
                     ->assertSee('size-11', false)
                     ->assertSee('id="notification-drawer"', false)
                     ->assertSee('x-dialog="$store.notifications.open"', false)
+                    ->assertSee('@click="$store.notifications.openNotification(item.raw)"', false)
+                    ->assertDontSee('&quot;$store.notifications.openNotification', false)
                     ->assertSee('Tandai semua dibaca')
                     ->assertSee('Semua')
                     ->assertSee('Belum dibaca')

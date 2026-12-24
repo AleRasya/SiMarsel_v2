@@ -385,8 +385,8 @@ class ContentWorkflowService
                     };
                     if ($event !== null) {
                         [$title, $body] = match ($semantic) {
-                            'QC' => ['Konten masuk QC: '.$locked->title, 'PIC: '.($locked->picAccount?->fullname ?? 'Belum ditugaskan')],
-                            'Revision' => ['Revisi diminta: '.$locked->title, 'PIC: '.($locked->picAccount?->fullname ?? 'Belum ditugaskan')],
+                            'QC' => ['Konten masuk QC: '.$locked->title, 'PIC: '.($locked->pic?->fullname ?? 'Belum ditugaskan')],
+                            'Revision' => ['Revisi diminta: '.$locked->title, 'PIC: '.($locked->pic?->fullname ?? 'Belum ditugaskan')],
                             'Ready' => ['Siap diposting: '.$locked->title, 'PIC Marketing: '.($locked->marketingUser?->fullname ?? 'Belum ditugaskan')],
                             default => ['', null],
                         };
