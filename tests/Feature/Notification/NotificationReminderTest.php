@@ -116,6 +116,7 @@ class NotificationReminderTest extends TestCase
             ['2026-12-23', TaskStatus::Done],
             ['2026-12-23', TaskStatus::Todo],
             ['2026-12-25', TaskStatus::Todo],
+            ['2026-12-21', TaskStatus::Todo],
         ] as $index => [$deadline, $status]) {
             $task = Task::factory()->create(['division_id' => $division->id, 'deadline' => $deadline, 'status' => $status]);
             TaskAssignment::create(['task_id' => $task->id, 'account_id' => $pic->id, 'assigned_by' => $pic->id, 'assigned_at' => now()]);

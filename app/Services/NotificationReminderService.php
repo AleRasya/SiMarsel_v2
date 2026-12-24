@@ -40,7 +40,7 @@ class NotificationReminderService
         Task::query()->where('deadline', '>=', $today->subDay()->toDateString())
             ->where('deadline', '<', $today->addDays(2)->toDateString())
             ->whereIn('status', $activeTaskStatuses)
-            ->with('activeAssignments:id,task_id,account_id')
+            ->with(['activeAssignments:id,task_id,account_id', 'division', 'category', 'platform'])
             ->get()
             ->each(function (Task $task) use ($dates, $today, $notificationService, $supervisorsByDivision): void {
                 [$type, $kind] = $dates[$task->deadline->format('Y-m-d')];
