@@ -3,7 +3,9 @@
 namespace App\Services;
 
 use App\Enums\TaskStatus;
+use App\Models\Account;
 use App\Models\Content;
+use App\Models\Role;
 use App\Models\Task;
 use Carbon\CarbonImmutable;
 
@@ -21,41 +23,44 @@ class NotificationReminderService
             $today->addDay()->toDateString() => ['task.deadline_reminder', 'due'],
             $today->subDay()->toDateString() => ['task.overdue', 'overdue'],
         ];
+        $activeTaskStatuses = array_map(
+            fn (TaskStatus $status) => $status->value,
+            array_filter(TaskStatus::cases(), fn (TaskStatus $status) => $status !== TaskStatus::Done),
+        );
+        $notificationService = app(NotificationService::class);
+        $overdueDivisionIds = Task::query()->where('deadline', '>=', $today->subDay()->toDateString())
+            ->where('deadline', '<', $today->toDateString())
+            ->whereIn('status', $activeTaskStatuses)
+            ->distinct()->pluck('division_id')->all();
+        $supervisorsByDivision = Account::query()->where('is_active', true)->whereIn('division_id', $overdueDivisionIds)
+            ->whereHas('role', fn ($query) => $query->where('code_role', Role::SUPERVISOR))
+            ->get(['id', 'division_id'])->groupBy('division_id')
+            ->map(fn ($accounts) => $accounts->pluck('id')->all());
 
-        Task::query()->where(function ($query) use ($dates): void {
-            foreach (array_keys($dates) as $date) {
-                $query->orWhereDate('deadline', $date);
-            }
-        })
-            ->where('status', '!=', TaskStatus::Done->value)
-            ->with(['division', 'category', 'platform', 'activeAssignments.account'])
+        Task::query()->where('deadline', '>=', $today->subDay()->toDateString())
+            ->where('deadline', '<', $today->addDays(2)->toDateString())
+            ->whereIn('status', $activeTaskStatuses)
+            ->with('activeAssignments:id,task_id,account_id')
             ->get()
-            ->each(function (Task $task) use ($dates, $today): void {
+            ->each(function (Task $task) use ($dates, $today, $notificationService, $supervisorsByDivision): void {
                 [$type, $kind] = $dates[$task->deadline->format('Y-m-d')];
                 $dedupeKey = $kind === 'overdue' ? 'task.overdue:'.$task->id.':'.$today->toDateString() : 'task.due:'.$task->id.':'.$today->toDateString();
                 $recipientIds = $task->activeAssignments->pluck('account_id')->all();
                 if ($kind === 'overdue') {
-                    $recipientIds = [...$recipientIds, ...app(NotificationService::class)->taskSupervisors($task)];
+                    $recipientIds = [...$recipientIds, ...($supervisorsByDivision[$task->division_id] ?? [])];
                 }
-                app(NotificationService::class)->send($recipientIds, $type, [
-                    'title' => $kind === 'overdue' ? 'Tugas melewati tenggat: '.$task->title : 'Tenggat tugas: '.$task->title,
-                    'body' => 'Tenggat '.$task->deadline->format('d M Y'),
-                    'action_url' => '/tasks?task='.$task->id,
-                    'subject' => [
-                        'type' => 'task', 'id' => $task->id, 'label' => $task->title,
-                        'division_name' => $task->division?->name,
-                        'category_name' => $task->category?->name,
-                        'platform_name' => $task->platform?->name,
-                    ],
-                ], dedupeKey: $dedupeKey);
+                $notificationService->send($recipientIds, $type, $notificationService->taskPayload(
+                    $task,
+                    $kind === 'overdue' ? 'Tugas melewati tenggat: '.$task->title : 'Tenggat tugas: '.$task->title,
+                    'Tenggat '.$task->deadline->format('d M Y'),
+                ), dedupeKey: $dedupeKey);
             });
 
-        Content::query()->where(function ($query) use ($today): void {
-            $query->whereDate('upload_date', $today->toDateString())->orWhereDate('upload_date', $today->addDay()->toDateString());
-        })
+        Content::query()->where('upload_date', '>=', $today->toDateString())
+            ->where('upload_date', '<', $today->addDays(2)->toDateString())
             ->where('archived', false)
             ->whereDoesntHave('productionStatusOption', fn ($query) => $query->where('semantic', 'Posted'))
-            ->with(['platform', 'pic', 'marketingUser'])
+            ->with('platform')
             ->get()
             ->each(function (Content $content) use ($today): void {
                 app(NotificationService::class)->send([$content->pic_account_id, $content->marketing_user_id], 'content.deadline_reminder', [

@@ -93,7 +93,9 @@ class NotificationReminderTest extends TestCase
         $pic = $this->account(Role::EMPLOYEE, 'overdue-pic', $otherDivision);
         $supervisor = $this->account(Role::SUPERVISOR, 'overdue-spv', $taskDivision);
         $otherSupervisor = $this->account(Role::SUPERVISOR, 'other-spv', $otherDivision);
+        $collaboratorSupervisor = $this->account(Role::SUPERVISOR, 'collaborator-spv', $otherDivision);
         $task = Task::factory()->create(['division_id' => $taskDivision->id, 'deadline' => '2026-12-22', 'status' => TaskStatus::InProgress]);
+        $task->collaboratingDivisions()->attach($otherDivision->id);
         TaskAssignment::create(['task_id' => $task->id, 'account_id' => $pic->id, 'assigned_by' => $pic->id, 'assigned_at' => now()]);
 
         app(NotificationReminderService::class)->send();
@@ -101,6 +103,30 @@ class NotificationReminderTest extends TestCase
         $this->assertSame('task.overdue', $pic->notifications()->sole()->type);
         $this->assertSame('task.overdue', $supervisor->notifications()->sole()->type);
         $this->assertSame(0, $otherSupervisor->notifications()->count());
+        $this->assertSame(0, $collaboratorSupervisor->notifications()->count());
+    }
+
+    public function test_done_soft_deleted_and_h_plus_two_tasks_are_skipped(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+        $this->travelTo(CarbonImmutable::parse('2026-12-23 08:00:00', 'Asia/Jakarta'));
+        $division = Division::create(['code_division' => 'SKIP', 'name' => 'Skip']);
+        $pic = $this->account(Role::EMPLOYEE, 'skip-pic', $division);
+        foreach ([
+            ['2026-12-23', TaskStatus::Done],
+            ['2026-12-23', TaskStatus::Todo],
+            ['2026-12-25', TaskStatus::Todo],
+        ] as $index => [$deadline, $status]) {
+            $task = Task::factory()->create(['division_id' => $division->id, 'deadline' => $deadline, 'status' => $status]);
+            TaskAssignment::create(['task_id' => $task->id, 'account_id' => $pic->id, 'assigned_by' => $pic->id, 'assigned_at' => now()]);
+            if ($index === 1) {
+                $task->delete();
+            }
+        }
+
+        app(NotificationReminderService::class)->send();
+
+        $this->assertSame(0, $pic->notifications()->count());
     }
 
     public function test_rerun_same_day_creates_no_duplicate_and_skips_inactive_pics(): void
@@ -143,6 +169,11 @@ class NotificationReminderTest extends TestCase
     public function test_disabled_flag_skips_reminders(): void
     {
         $this->seed(DatabaseSeeder::class);
+        $division = Division::create(['code_division' => 'OFF', 'name' => 'Disabled']);
+        $pic = $this->account(Role::EMPLOYEE, 'disabled-pic', $division);
+        $task = Task::factory()->create(['division_id' => $division->id, 'deadline' => now()->toDateString(), 'status' => TaskStatus::Todo]);
+        TaskAssignment::create(['task_id' => $task->id, 'account_id' => $pic->id, 'assigned_by' => $pic->id, 'assigned_at' => now()]);
+        $content = Content::factory()->create(['upload_date' => now()->toDateString(), 'pic_account_id' => $pic->id, 'marketing_user_id' => $pic->id]);
         config(['notifications.enabled' => false]);
 
         app(NotificationReminderService::class)->send();
@@ -150,6 +181,8 @@ class NotificationReminderTest extends TestCase
         $this->assertDatabaseCount('notifications', 0);
 
         config(['notifications.enabled' => true, 'notifications.reminders_enabled' => false]);
+        $this->assertDatabaseHas('tasks', ['id' => $task->id]);
+        $this->assertDatabaseHas('contents', ['id' => $content->id]);
         app(NotificationReminderService::class)->send();
         $this->assertDatabaseCount('notifications', 0);
     }
