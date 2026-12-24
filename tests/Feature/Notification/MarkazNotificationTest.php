@@ -98,6 +98,55 @@ class MarkazNotificationTest extends TestCase
         $this->assertDatabaseHas('notifications', ['dedupe_key' => 'markaz.fail:2026-12-24']);
     }
 
+    public function test_failure_window_uses_application_timezone_at_0630_and_2330_wib(): void
+    {
+        $recipient = $this->account(Role::ADMIN, 'markaz-window');
+        $today = Platform::factory()->create(['name' => 'Hari ini']);
+        $yesterday = Platform::factory()->create(['name' => 'Kemarin']);
+        foreach ([[$today, '2026-12-23 06:00:00'], [$yesterday, '2026-12-22 23:30:00']] as [$platform, $finishedAt]) {
+            SyncLog::create([
+                'platform_id' => $platform->id, 'sync_type' => 'transaction', 'trigger_type' => 'scheduler',
+                'date_from' => '2026-12-20', 'date_to' => '2026-12-20', 'status' => 'failed',
+                'started_at' => $finishedAt, 'finished_at' => $finishedAt,
+            ]);
+        }
+        $job = new SyncMarkazUnit($today->id, 'downloader', '2026-12-20', '2026-12-20', now()->toIso8601String());
+
+        $this->travelTo(CarbonImmutable::parse('2026-12-23 06:30:00', 'Asia/Jakarta'));
+        app(MarkazNotificationService::class)->syncFailed($job, null);
+        $notice = $recipient->notifications()->sole();
+        $this->assertSame(2, $notice->data['failed_units_count']);
+        $this->assertStringNotContainsString('Kemarin (transaction)', $notice->data['body']);
+
+        $this->travelTo(CarbonImmutable::parse('2026-12-23 23:30:00', 'Asia/Jakarta'));
+        $recipient->notifications()->delete();
+        app(MarkazNotificationService::class)->syncFailed($job, null);
+        $lateNotice = $recipient->notifications()->sole();
+        $this->assertSame(2, $lateNotice->data['failed_units_count']);
+        $this->assertStringNotContainsString('Kemarin (transaction)', $lateNotice->data['body']);
+    }
+
+    public function test_failed_job_notifies_end_to_end_without_mock(): void
+    {
+        $admin = $this->account(Role::ADMIN, 'markaz-failed-e2e');
+        $platform = Platform::factory()->create();
+        $log = SyncLog::create([
+            'platform_id' => $platform->id, 'sync_type' => 'transaction', 'trigger_type' => 'scheduler',
+            'date_from' => '2026-12-20', 'date_to' => '2026-12-20', 'status' => 'running',
+            'started_at' => now(), 'finished_at' => null,
+        ]);
+        $job = new SyncMarkazUnit($platform->id, 'transaction', '2026-12-20', '2026-12-20', now()->toIso8601String());
+        $job->runId = 'failed-e2e-test';
+        $guard = app(MarkazExecutionGuard::class);
+        $guard->cache()->put('markaz:job:failed-e2e-test:log', $log->id);
+
+        $job->failed(new MarkazApiException('token_rejected', 401));
+
+        $this->assertSame('failed', $log->fresh()->status);
+        $this->assertSame('token_rejected', $admin->notifications()->sole()->data['error_code']);
+        $this->assertNull($guard->cache()->get('markaz:job:failed-e2e-test:log'));
+    }
+
     public function test_notification_error_does_not_break_failed_cleanup(): void
     {
         $guard = app(MarkazExecutionGuard::class);
@@ -157,6 +206,24 @@ class MarkazNotificationTest extends TestCase
         $token->delete();
         app(MarkazNotificationService::class)->sendTokenExpiring();
         $this->assertSame(0, $admin->notifications()->count());
+    }
+
+    public function test_token_alert_respects_reminders_flag_and_new_token_id_same_day(): void
+    {
+        $admin = $this->account(Role::ADMIN, 'markaz-rotate');
+        MarkazApiToken::create(['token' => 'old-secret', 'expires_at' => now()->addDays(2)]);
+        config(['notifications.reminders_enabled' => false]);
+        app(MarkazNotificationService::class)->sendTokenExpiring();
+        $this->assertSame(0, $admin->notifications()->count());
+
+        config(['notifications.reminders_enabled' => true]);
+        app(MarkazNotificationService::class)->sendTokenExpiring();
+        MarkazApiToken::query()->delete();
+        $rotated = MarkazApiToken::create(['token' => 'new-secret', 'expires_at' => now()->addDays(2)]);
+        app(MarkazNotificationService::class)->sendTokenExpiring();
+
+        $this->assertSame(2, $admin->notifications()->count());
+        $this->assertDatabaseHas('notifications', ['dedupe_key' => 'markaz.token:'.$rotated->id.':2026-12-23']);
     }
 
     private function account(string $roleCode, string $name, bool $active = true): Account

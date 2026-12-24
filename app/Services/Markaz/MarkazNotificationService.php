@@ -19,7 +19,9 @@ class MarkazNotificationService
 {
     private const ERROR_CODES = [
         'connection_failed', 'http_error', 'request_busy', 'unit_busy', 'local_rate_limit',
-        'invalid_execution_configuration', 'token_missing_or_expired', 'invalid_payload',
+        'invalid_execution_configuration', 'token_missing_or_expired', 'token_rejected', 'invalid_payload',
+        'invalid_token', 'invalid_base_url', 'invalid_timeout_configuration', 'invalid_downloader',
+        'invalid_json', 'invalid_envelope', 'invalid_pagination', 'inconsistent_pagination', 'unknown_platform',
         'database_error', 'job_terminated', 'unknown_error',
     ];
 
@@ -30,8 +32,9 @@ class MarkazNotificationService
         }
 
         $date = now('Asia/Jakarta')->toDateString();
-        $start = now('Asia/Jakarta')->startOfDay()->utc();
-        $end = $start->copy()->addDay();
+        $wibStart = now('Asia/Jakarta')->startOfDay();
+        $start = $wibStart->copy()->setTimezone(config('app.timezone'));
+        $end = $wibStart->copy()->addDay()->setTimezone(config('app.timezone'));
         $units = SyncLog::query()->whereIn('status', ['failed', 'partial'])
             ->where('finished_at', '>=', $start)->where('finished_at', '<', $end)
             ->get(['platform_id', 'sync_type'])
@@ -53,7 +56,7 @@ class MarkazNotificationService
             'title' => 'Sinkronisasi Markaz gagal: '.$units->count().' unit',
             'body' => $unitName,
             'action_url' => '/markaz',
-            'subject' => ['type' => 'markaz', 'id' => $job->platformId, 'label' => $unitName],
+            'subject' => ['type' => 'markaz', 'id' => $job->platformId, 'label' => 'Sinkronisasi Markaz'],
             'error_code' => $errorCode,
             'failed_units_count' => $units->count(),
             'units' => $unitPayload,
@@ -95,7 +98,9 @@ class MarkazNotificationService
     private function errorCode(?Throwable $exception): string
     {
         $code = match (true) {
-            $exception instanceof MarkazApiException => $exception->reason,
+            $exception instanceof MarkazApiException => in_array($exception->reason, ['invalid_json', 'invalid_envelope', 'invalid_pagination', 'inconsistent_pagination'], true)
+                ? 'invalid_payload'
+                : $exception->reason,
             $exception instanceof QueryException => 'database_error',
             $exception instanceof InvalidMarkazTransactionException, $exception instanceof InvalidArgumentException => 'invalid_payload',
             $exception === null => 'job_terminated',
