@@ -41,3 +41,7 @@ Schedule::call(fn () => app(MarkazNotificationService::class)->sendTokenExpiring
     ->name('markaz-token-expiring')->dailyAt('08:00')->timezone('Asia/Jakarta')
     ->when(fn () => config('notifications.enabled') && config('notifications.reminders_enabled'))
     ->onOneServer()->withoutOverlapping();
+
+Schedule::command('model:prune --model="App\\Models\\Notification"')
+    ->name('notifications-prune')->weeklyOn(0, '02:00')->timezone('Asia/Jakarta')
+    ->onOneServer();
