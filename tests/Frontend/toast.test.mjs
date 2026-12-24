@@ -243,6 +243,20 @@ test('notification toast pauses on hover, supports action CTA textContent, repla
 
     assert.equal(popup1.className, 'toast toast-notification');
     assert.equal(popup1.parentNode.className, 'toast-stack-notification');
+    assert.equal(popup1.children[1].children[0].className, 'toast-meta');
+
+    const reminderPopup = showToast({
+        variant: 'notification',
+        icon: 'clock',
+        tone: 'warning',
+        meta: 'Pengingat',
+        metaTone: 'warning',
+        title: 'Tenggat tugas',
+        duration: 0,
+    });
+    assert.equal(reminderPopup.children[1].children[0].className, 'toast-meta toast-meta-warning');
+    assert.equal(reminderPopup.children[1].children[0].textContent, 'Pengingat');
+    reminderPopup.remove();
 
     // Hover pauses auto-close
     popup1.dispatchEvent({ type: 'mouseenter' });

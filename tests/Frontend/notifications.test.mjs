@@ -253,6 +253,21 @@ test('meta_line formats module, category, brand, reminder, system, and unknown f
         'Notifikasi',
     );
     assert.equal(notificationVisual({ type: 'unknown.event' }).icon, 'bell');
+
+    for (const reminderType of ['task.deadline_reminder', 'task.overdue', 'content.deadline_reminder']) {
+        assert.equal(formatMetaLine({ type: reminderType, data: { module: 'task' } }), 'Pengingat');
+        assert.equal(notificationVisual({ type: reminderType }).metaTone, 'warning');
+    }
+    for (const mutedMetaType of [
+        'content.deadline_changed',
+        'markaz.token_expiring',
+        'task.revision_requested',
+        'content.revision_requested',
+        'markaz.sync_failed',
+        'task.assigned',
+    ]) {
+        assert.equal(notificationVisual({ type: mutedMetaType }).metaTone, 'muted');
+    }
 });
 
 test('state_loading_empty_error_and_retry handles loading, error, empty per tab, and cursor loadMore', async (t) => {
@@ -754,6 +769,7 @@ test('xss_payload_rendered_as_text_in_drawer_and_popup blocks HTML injection', a
 
 test('contrast_aa_tokens meets WCAG AA (>=4.5:1) for light and dark notification tokens', async () => {
     const css = await readFile(new URL('../../resources/css/app.css', import.meta.url), 'utf8');
+    const toastCss = await readFile(new URL('../../resources/css/components/toast.css', import.meta.url), 'utf8');
     const blade = await readFile(new URL('../../resources/views/components/notifications.blade.php', import.meta.url), 'utf8');
     const sidebar = await readFile(new URL('../../resources/views/components/sidebar.blade.php', import.meta.url), 'utf8');
 
@@ -780,6 +796,24 @@ test('contrast_aa_tokens meets WCAG AA (>=4.5:1) for light and dark notification
     assert.ok(ratio(hex('--color-muted', darkBlock), hex('--color-primary-soft', darkBlock)) >= 4.5, 'dark muted on unread bg >= 4.5');
     assert.ok(ratio(hex('--color-muted', darkBlock), hex('--color-surface', darkBlock)) >= 4.5, 'dark muted on surface >= 4.5');
     assert.ok(ratio(hex('--color-ink', darkBlock), hex('--color-primary-soft', darkBlock)) >= 4.5, 'dark ink on unread bg >= 4.5');
+    // Pengingat amber meta tokens (light and dark across read, unread, hover)
+    const metaLight = css.match(/\.notif-meta-warning\s*\{\s*color:\s*(#[0-9a-f]{6})/i)[1];
+    const metaDark = css.match(/html\[data-ck-theme="dark"\]\s+\.notif-meta-warning\s*\{\s*color:\s*(#[0-9a-f]{6})/i)[1];
+    const toastMetaLight = toastCss.match(/\.toast-meta-warning\s*\{\s*color:\s*(#[0-9a-f]{6})/i)[1];
+    const toastMetaDark = toastCss.match(/html\[data-ck-theme="dark"\]\s+\.toast-meta-warning\s*\{\s*color:\s*(#[0-9a-f]{6})/i)[1];
+    assert.equal(metaDark.toLowerCase(), '#fcd34d');
+    assert.equal(toastMetaDark.toLowerCase(), '#fcd34d');
+    for (const bg of ['#ffffff', '#f6f7f7', '#e8eef5', '#dfe8f2']) {
+        assert.ok(ratio(metaLight, bg) >= 4.5, `light Pengingat meta ${metaLight} on ${bg} >= 4.5`);
+    }
+    for (const bg of ['#18212b', '#1e2a38', '#243242']) {
+        assert.ok(ratio(metaDark, bg) >= 4.5, `dark Pengingat meta ${metaDark} on ${bg} >= 4.5`);
+    }
+    assert.ok(ratio(toastMetaLight, '#ffffff') >= 4.5, 'light toast Pengingat meta on white >= 4.5');
+    assert.ok(ratio(toastMetaDark, '#18212b') >= 4.5, 'dark toast Pengingat meta on dark surface >= 4.5');
+    assert.match(blade, /:class="item\._metaTone === 'warning' \? 'notif-meta-warning' : 'text-muted'"/);
+    assert.equal(/notif-meta-warning[^}]*(background|border|padding|radius)/i.test(css), false, 'Pengingat meta stays plain text without pill styles');
+    assert.equal(/item\._metaTone === 'warning'[^>]*(rounded-full|bg-amber|border-amber)/.test(blade), false);
     // Red unread counter uses fixed #dc2626 so dark mode --color-red-600 override (#f87171) does not drop contrast
     assert.ok(ratio('#ffffff', '#dc2626') >= 4.5, 'white on #dc2626 badge >= 4.5');
     assert.match(blade, /data-notification-badge="tab"[^>]*bg-\[#dc2626\][^>]*text-white/s);
@@ -996,5 +1030,56 @@ test('drawer_and_popup_render_subject_label_and_actor_name', async (t) => {
 
     const groupedPopup = buildPopupPayload([qcItem, revItem], 'http://localhost');
     assert.equal(groupedPopup.mode, 'grouped');
+    assert.equal(groupedPopup.metaTone, 'muted');
     assert.equal(groupedPopup.title, 'Konten masuk QC: Video Tips TKD');
+
+    const reminderItem = notifItem('t-rem', {
+        type: 'task.deadline_reminder',
+        data: {
+            module: 'task',
+            severity: 'action',
+            title: 'Deadline hari ini: Riset Keyword',
+            body: 'Tenggat 23 Des 2026',
+            action_url: '/tasks?task=15',
+            actor: null,
+            subject: { type: 'task', id: 15, label: 'Riset Keyword' },
+        },
+    });
+    const overdueItem = notifItem('t-ovd', {
+        type: 'task.overdue',
+        data: {
+            module: 'task',
+            severity: 'action',
+            title: 'Tugas melewati deadline',
+            action_url: '/tasks?task=16',
+        },
+    });
+    const reminderStore = createNotificationsStore({
+        doc: createFakeDoc('{"unread_count":3,"latest_id":"t-rem"}'),
+        win: createFakeWindow(),
+        BroadcastChannelCtor: null,
+        http: async () => ({
+            data: [reminderItem, overdueItem, deadlineItem, revItem],
+            meta: { next_cursor: null },
+        }),
+    });
+    t.after(() => reminderStore.destroy());
+    reminderStore.init();
+    await reminderStore.openDrawer();
+    const reminderRows = reminderStore.groups.flatMap((g) => g.items);
+
+    assert.equal(reminderRows[0]._meta, 'Pengingat');
+    assert.equal(reminderRows[0]._metaTone, 'warning');
+    assert.equal(reminderRows[1]._meta, 'Pengingat');
+    assert.equal(reminderRows[1]._metaTone, 'warning');
+    assert.equal(reminderRows[2]._meta, 'CreativeDesk · JadiBUMN');
+    assert.equal(reminderRows[2]._metaTone, 'muted');
+    assert.equal(reminderRows[3]._tone, 'danger');
+    assert.equal(reminderRows[3]._metaTone, 'muted');
+
+    const remPopup = buildPopupPayload([reminderItem], 'http://localhost');
+    assert.equal(remPopup.meta, 'Pengingat');
+    assert.equal(remPopup.metaTone, 'warning');
+    assert.equal(revPopup.metaTone, 'muted');
+    assert.equal(dlPopup.metaTone, 'muted');
 });

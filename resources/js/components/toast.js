@@ -87,6 +87,7 @@ export function showToast({
     icon = null,
     tone = 'primary',
     meta = '',
+    metaTone = 'muted',
     metaEmphasized = false,
     action = null,
     dismissOnEscape = false,
@@ -119,7 +120,9 @@ export function showToast({
 
     if (isNotification && meta) {
         const metaEl = document.createElement('p');
-        metaEl.className = metaEmphasized ? 'toast-meta toast-meta-emphasized' : 'toast-meta';
+        metaEl.className = metaEmphasized
+            ? 'toast-meta toast-meta-emphasized'
+            : (metaTone === 'warning' ? 'toast-meta toast-meta-warning' : 'toast-meta');
         metaEl.textContent = meta;
         body.appendChild(metaEl);
     }

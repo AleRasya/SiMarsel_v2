@@ -234,7 +234,8 @@
                                             <span class="min-w-0 flex-1">
                                                 <span
                                                     x-show="item._meta"
-                                                    class="mb-1 block text-[10px] font-semibold text-muted"
+                                                    class="mb-1 block text-[10px] font-semibold"
+                                                    :class="item._metaTone === 'warning' ? 'notif-meta-warning' : 'text-muted'"
                                                     x-text="item._meta"
                                                 ></span>
                                                 <span

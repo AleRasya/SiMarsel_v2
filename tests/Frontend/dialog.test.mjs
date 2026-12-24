@@ -5,20 +5,31 @@ import { createDialogManager } from '../../resources/js/components/dialog.js';
 function fixture() {
     const listeners = new Map();
     const doc = {
-        addEventListener: (name, listener) => listeners.set(name, listener),
-        removeEventListener: (name, listener) => { if (listeners.get(name) === listener) listeners.delete(name); },
+        addEventListener: (name, listener) => {
+            if (!listeners.has(name)) listeners.set(name, new Set());
+            listeners.get(name).add(listener);
+        },
+        removeEventListener: (name, listener) => {
+            const set = listeners.get(name);
+            if (!set) return;
+            set.delete(listener);
+            if (set.size === 0) listeners.delete(name);
+        },
+        emit: (name, event = {}) => {
+            for (const listener of [...(listeners.get(name) ?? [])]) listener(event);
+        },
     };
     function node(parent = null, { focusable = false, initial = false, disabled = false, shown = true } = {}) {
         const element = {
             parentElement: parent, children: [], inert: false, style: {}, disabled,
-            focusable, initial, shown,
+            focusable, initial, shown, lastFocusOptions: undefined,
             get isConnected() { return this === doc.body || Boolean(this.parentElement?.isConnected); },
             contains(other) { return other === this || this.children.some((child) => child.contains(other)); },
             closest() { return this.inert ? this : this.parentElement?.closest() ?? null; },
             getClientRects() { return this.shown ? [{}] : []; },
             querySelectorAll() { return this.children.flatMap((child) => [...(child.focusable ? [child] : []), ...child.querySelectorAll()]); },
             querySelector() { return this.querySelectorAll().find((child) => child.initial) ?? null; },
-            focus() { doc.activeElement = this; listeners.get('focusin')?.({ target: this }); },
+            focus(options) { this.lastFocusOptions = options; doc.activeElement = this; doc.emit('focusin', { target: this }); },
         };
         parent?.children.push(element);
         return element;
@@ -33,7 +44,7 @@ function fixture() {
     const manager = createDialogManager(doc);
     const tab = (shiftKey = false) => {
         const event = { key: 'Tab', shiftKey, prevented: false, preventDefault() { this.prevented = true; } };
-        listeners.get('keydown')?.(event);
+        doc.emit('keydown', event);
         return event;
     };
     return { doc, node, page, opener, dialog, first, last, manager, tab, listeners };
@@ -56,7 +67,9 @@ test('dialog traps both Tab directions, excludes disabled controls and restores 
     f.manager.close(f.dialog);
     assert.equal(f.opener.inert, false);
     assert.equal(f.doc.activeElement, f.opener);
-    assert.equal(f.listeners.size, 0);
+    assert.equal(f.listeners.get('focusin'), undefined);
+    assert.equal(f.listeners.get('keydown')?.size, 1);
+    assert.equal(f.listeners.get('pointerdown')?.size, 1);
 });
 
 test('stacked confirmations isolate the top dialog and restore focus through both layers', () => {
@@ -106,4 +119,41 @@ test('native disclosure summaries remain reachable at the end of the dialog tab 
     assert.equal(f.doc.activeElement, f.first);
     assert.equal(f.tab(true).prevented, true);
     assert.equal(f.doc.activeElement, summary);
+});
+
+test('pointer open hides focus ring while keyboard open and Tab keep visible focus', () => {
+    const f = fixture();
+    const drawer = f.node(f.page);
+    const closeBtn = f.node(drawer, { focusable: true, initial: true });
+    const actionBtn = f.node(drawer, { focusable: true });
+
+    f.doc.emit('pointerdown', {});
+    f.doc.emit('keydown', { key: 'Shift' });
+    f.manager.open(drawer);
+    assert.equal(f.doc.activeElement, closeBtn);
+    assert.deepEqual(closeBtn.lastFocusOptions, { focusVisible: false });
+
+    assert.equal(f.tab(true).prevented, true);
+    assert.equal(f.doc.activeElement, actionBtn);
+    assert.equal(actionBtn.lastFocusOptions, undefined);
+
+    f.doc.emit('pointerdown', {});
+    f.manager.close(drawer);
+    assert.equal(f.doc.activeElement, f.opener);
+    assert.deepEqual(f.opener.lastFocusOptions, { focusVisible: false });
+
+    f.doc.emit('keydown', { key: 'Enter' });
+    f.manager.open(drawer);
+    assert.equal(f.doc.activeElement, closeBtn);
+    assert.equal(closeBtn.lastFocusOptions, undefined);
+
+    f.doc.emit('keydown', { key: 'Escape' });
+    f.manager.close(drawer);
+    assert.equal(f.doc.activeElement, f.opener);
+    assert.equal(f.opener.lastFocusOptions, undefined);
+
+    f.doc.emit('pointerdown', {});
+    f.manager.open(drawer);
+    assert.deepEqual(closeBtn.lastFocusOptions, { focusVisible: false });
+    f.manager.close(drawer);
 });

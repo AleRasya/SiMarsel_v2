@@ -245,7 +245,13 @@ function ctaLabelFor(type) {
 export function notificationVisual(notification) {
     const type = String(notification?.type ?? '');
     const [icon, tone] = VISUAL_MAP.get(type) ?? ['bell', 'primary'];
-    return { icon, tone, ctaLabel: ctaLabelFor(type), italicBody: QUOTE_TYPES.has(type) };
+    return {
+        icon,
+        tone,
+        metaTone: REMINDER_TYPES.has(type) ? 'warning' : 'muted',
+        ctaLabel: ctaLabelFor(type),
+        italicBody: QUOTE_TYPES.has(type),
+    };
 }
 
 function formatTitleText(notification, fallback = '') {
@@ -303,6 +309,7 @@ export function buildPopupPayload(newItems, origin = globalThis.location?.origin
             icon: visual.icon,
             tone: visual.tone,
             meta: formatMetaLine(item),
+            metaTone: visual.metaTone,
             metaEmphasized: false,
             title: formatTitleText(item, 'Notifikasi baru'),
             text: formatBodyText(item),
@@ -320,6 +327,7 @@ export function buildPopupPayload(newItems, origin = globalThis.location?.origin
         icon: 'bell',
         tone: 'primary',
         meta: `${actionItems.length} notifikasi baru`,
+        metaTone: 'muted',
         metaEmphasized: true,
         title: formatTitleText(latest, 'Notifikasi baru'),
         text: `dan ${restCount} notifikasi lainnya.`,
@@ -392,6 +400,7 @@ export function createNotificationsStore(deps = {}) {
                     _date: validDate,
                     _dateKey: parts ? parts.dateKey : 'unknown',
                     _meta: formatMetaLine(item),
+                    _metaTone: visual.metaTone,
                     _title: formatTitleText(item),
                     _body: formatBodyText(item),
                     _timeLabel: validDate ? formatNotificationTime(item.created_at, dayRef.refNow, dayRef, { date: validDate, parts }) : '',
@@ -646,6 +655,7 @@ export function createNotificationsStore(deps = {}) {
                     icon: payload.icon,
                     tone: payload.tone,
                     meta: payload.meta,
+                    metaTone: payload.metaTone,
                     metaEmphasized: payload.metaEmphasized,
                     title: payload.title,
                     text: payload.text,
