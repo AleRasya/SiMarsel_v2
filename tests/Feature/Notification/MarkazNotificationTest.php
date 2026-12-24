@@ -1,0 +1,172 @@
+<?php
+
+namespace Tests\Feature\Notification;
+
+use App\Exceptions\MarkazApiException;
+use App\Jobs\Markaz\SyncMarkazUnit;
+use App\Models\Account;
+use App\Models\MarkazApiToken;
+use App\Models\Platform;
+use App\Models\Role;
+use App\Models\SyncLog;
+use App\Services\Markaz\MarkazExecutionGuard;
+use App\Services\Markaz\MarkazNotificationService;
+use Carbon\CarbonImmutable;
+use Database\Seeders\DatabaseSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class MarkazNotificationTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(DatabaseSeeder::class);
+        config(['notifications.enabled' => true, 'notifications.reminders_enabled' => true]);
+        $this->travelTo(CarbonImmutable::parse('2026-12-23 08:00:00', 'Asia/Jakarta'));
+    }
+
+    public function test_failed_job_alerts_gate_authorized_active_accounts_once_per_day(): void
+    {
+        $admin = $this->account(Role::ADMIN, 'markaz-admin');
+        $manager = $this->account(Role::MANAGER, 'markaz-manager');
+        $staff = $this->account(Role::EMPLOYEE, 'markaz-staff');
+        $supervisor = $this->account(Role::SUPERVISOR, 'markaz-supervisor');
+        $freelance = $this->account(Role::FREELANCE, 'markaz-freelance');
+        $inactive = $this->account(Role::EMPLOYEE, 'markaz-inactive', false);
+        $platform = Platform::factory()->create(['name' => 'JadiASN']);
+        $job = new SyncMarkazUnit($platform->id, 'transaction', '2026-12-23', '2026-12-23', now()->toIso8601String());
+
+        app(MarkazNotificationService::class)->syncFailed($job, new MarkazApiException('http_error', 500));
+
+        foreach ([$admin, $manager, $staff, $supervisor] as $recipient) {
+            $notice = $recipient->notifications()->sole();
+            $this->assertSame('markaz.sync_failed', $notice->type);
+            $this->assertSame('markaz.fail:2026-12-23', $notice->dedupe_key);
+            $this->assertSame('/markaz', $notice->data['action_url']);
+        }
+        foreach ([$freelance, $inactive] as $excluded) {
+            $this->assertSame(0, $excluded->notifications()->count());
+        }
+    }
+
+    public function test_failed_job_payload_contains_only_safe_error_code_and_unit_context(): void
+    {
+        $recipient = $this->account(Role::ADMIN, 'markaz-safe');
+        $platform = Platform::factory()->create(['name' => 'JadiASN']);
+        $job = new SyncMarkazUnit($platform->id, 'transaction', '2026-12-23', '2026-12-23', now()->toIso8601String());
+
+        app(MarkazNotificationService::class)->syncFailed($job, new \RuntimeException('SQLSTATE token=secret https://private.example'));
+
+        $data = $recipient->notifications()->sole()->data;
+        $this->assertSame('unknown_error', $data['error_code']);
+        $this->assertSame(1, $data['failed_units_count']);
+        $this->assertSame('JadiASN', $data['units'][0]['platform_name']);
+        $this->assertStringNotContainsString('secret', json_encode($data));
+        $this->assertStringNotContainsString('SQLSTATE', json_encode($data));
+        $this->assertStringNotContainsString('private.example', json_encode($data));
+    }
+
+    public function test_failed_job_merges_unit_names_and_suppresses_later_failure_until_next_wib_day(): void
+    {
+        $recipient = $this->account(Role::ADMIN, 'markaz-merge');
+        $first = Platform::factory()->create(['name' => 'JadiASN']);
+        $second = Platform::factory()->create(['name' => 'JadiBUMN']);
+        SyncLog::create([
+            'platform_id' => $first->id, 'sync_type' => 'transaction', 'trigger_type' => 'scheduler',
+            'date_from' => '2026-12-20', 'date_to' => '2026-12-20', 'status' => 'failed',
+            'started_at' => now()->subMinute(), 'finished_at' => now(),
+        ]);
+        $service = app(MarkazNotificationService::class);
+        $job = new SyncMarkazUnit($second->id, 'downloader', '2026-12-20', '2026-12-20', now()->toIso8601String());
+
+        $service->syncFailed($job, new MarkazApiException('http_error', 503));
+        $notice = $recipient->notifications()->first();
+        $this->assertNotNull($notice);
+        $this->assertSame(2, $notice->data['failed_units_count']);
+        $this->assertStringContainsString('JadiASN (transaction)', $notice->data['body']);
+        $this->assertStringContainsString('JadiBUMN (downloader)', $notice->data['body']);
+
+        $third = Platform::factory()->create(['name' => 'JadiCPNS']);
+        $service->syncFailed(new SyncMarkazUnit($third->id, 'transaction', '2026-12-20', '2026-12-20', now()->toIso8601String()), null);
+        $this->assertSame(1, $recipient->notifications()->where('type', 'markaz.sync_failed')->count());
+
+        $this->travelTo(CarbonImmutable::parse('2026-12-24 00:00:00', 'Asia/Jakarta'));
+        $service->syncFailed(new SyncMarkazUnit($third->id, 'transaction', '2026-12-20', '2026-12-20', now()->toIso8601String()), null);
+        $this->assertDatabaseHas('notifications', ['dedupe_key' => 'markaz.fail:2026-12-24']);
+    }
+
+    public function test_notification_error_does_not_break_failed_cleanup(): void
+    {
+        $guard = app(MarkazExecutionGuard::class);
+        $job = new SyncMarkazUnit(1, 'transaction', '2026-12-20', '2026-12-20', now()->toIso8601String());
+        $log = SyncLog::create([
+            'platform_id' => Platform::factory()->create()->id, 'sync_type' => 'transaction', 'trigger_type' => 'scheduler',
+            'date_from' => '2026-12-20', 'date_to' => '2026-12-20', 'status' => 'running',
+            'started_at' => now(), 'finished_at' => null,
+        ]);
+        $job->runId = 'failed-cleanup-test';
+        $guard->cache()->put('markaz:job:failed-cleanup-test:log', $log->id);
+        $guard->cache()->put('markaz:job:failed-cleanup-test:failures', 2);
+        $service = $this->mock(MarkazNotificationService::class);
+        $service->shouldReceive('syncFailed')->once()->andThrow(new \RuntimeException('delivery unavailable'));
+
+        $job->failed(new \RuntimeException('sync failed'));
+
+        $this->assertSame('failed', $log->fresh()->status);
+        $this->assertNull($guard->cache()->get('markaz:job:failed-cleanup-test:log'));
+        $this->assertNull($guard->cache()->get('markaz:job:failed-cleanup-test:failures'));
+    }
+
+    public function test_token_expiring_is_per_token_and_sent_only_to_gate_authorized_accounts(): void
+    {
+        $admin = $this->account(Role::ADMIN, 'markaz-token-admin');
+        $freelance = $this->account(Role::FREELANCE, 'markaz-token-freelance');
+        $token = MarkazApiToken::create(['token' => 'super-secret-token-value', 'expires_at' => now()->addDays(2)]);
+
+        app(MarkazNotificationService::class)->sendTokenExpiring();
+        app(MarkazNotificationService::class)->sendTokenExpiring();
+
+        $notice = $admin->notifications()->sole();
+        $this->assertSame('markaz.token_expiring', $notice->type);
+        $this->assertSame('markaz.token:'.$token->id.':2026-12-23', $notice->dedupe_key);
+        $this->assertSame('/markaz', $notice->data['action_url']);
+        $this->assertStringNotContainsString('super-secret-token-value', json_encode($notice->data));
+        $this->assertSame(0, $freelance->notifications()->count());
+    }
+
+    public function test_expired_token_alerts_and_missing_or_distant_token_does_not(): void
+    {
+        $admin = $this->account(Role::ADMIN, 'markaz-expired');
+        $token = MarkazApiToken::create(['token' => 'expired-secret-token', 'expires_at' => now()->subDay()]);
+
+        app(MarkazNotificationService::class)->sendTokenExpiring();
+
+        $notice = $admin->notifications()->sole();
+        $this->assertSame('expired', $notice->data['state']);
+        $this->assertSame($token->id, $notice->data['token_id']);
+        $this->assertStringNotContainsString('expired-secret-token', json_encode($notice->data));
+
+        $admin->notifications()->delete();
+        $token->update(['expires_at' => now()->addDays(5)]);
+        app(MarkazNotificationService::class)->sendTokenExpiring();
+        $this->assertSame(0, $admin->notifications()->count());
+
+        $token->delete();
+        app(MarkazNotificationService::class)->sendTokenExpiring();
+        $this->assertSame(0, $admin->notifications()->count());
+    }
+
+    private function account(string $roleCode, string $name, bool $active = true): Account
+    {
+        return Account::create([
+            'role_id' => Role::where('code_role', $roleCode)->value('id'),
+            'fullname' => $name,
+            'username' => $name.'.markaz',
+            'password' => 'Secret123!',
+            'is_active' => $active,
+        ]);
+    }
+}

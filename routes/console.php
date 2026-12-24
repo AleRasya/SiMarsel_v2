@@ -3,6 +3,7 @@
 use App\Services\Markaz\MarkazHeartbeat;
 use App\Services\Markaz\MarkazHistoryDispatcher;
 use App\Services\Markaz\MarkazManualRequestService;
+use App\Services\Markaz\MarkazNotificationService;
 use App\Services\Markaz\MarkazSyncDispatcher;
 use App\Services\NotificationReminderService;
 use Illuminate\Foundation\Inspiring;
@@ -36,3 +37,7 @@ Schedule::call(fn () => app(NotificationReminderService::class)->send())
     ->when(fn () => config('notifications.enabled') && config('notifications.reminders_enabled'))
     ->onOneServer()->withoutOverlapping();
 
+Schedule::call(fn () => app(MarkazNotificationService::class)->sendTokenExpiring())
+    ->name('markaz-token-expiring')->dailyAt('08:00')->timezone('Asia/Jakarta')
+    ->when(fn () => config('notifications.enabled') && config('notifications.reminders_enabled'))
+    ->onOneServer()->withoutOverlapping();

@@ -12,6 +12,7 @@ use App\Services\Markaz\DownloaderSyncResult;
 use App\Services\Markaz\DownloaderSyncService;
 use App\Services\Markaz\MarkazExecutionGuard;
 use App\Services\Markaz\MarkazManualRequestService;
+use App\Services\Markaz\MarkazNotificationService;
 use App\Services\Markaz\TransactionSyncService;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Cache\Repository;
@@ -19,6 +20,7 @@ use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Throwable;
@@ -179,6 +181,11 @@ class SyncMarkazUnit implements ShouldBeUnique, ShouldQueue
         }
         $cache->forget($prefix.':log');
         $cache->forget($prefix.':failures');
+        try {
+            app(MarkazNotificationService::class)->syncFailed($this, $exception);
+        } catch (Throwable $notificationException) {
+            Log::warning('Markaz failure notification could not be sent.', ['exception' => $notificationException::class]);
+        }
     }
 
     protected function executionCacheTtl(): ?int
