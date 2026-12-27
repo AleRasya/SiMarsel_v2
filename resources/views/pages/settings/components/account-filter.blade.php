@@ -1,10 +1,7 @@
 <div class="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center">
     <label class="relative block w-full sm:max-w-sm">
         <span class="sr-only">Cari Akun</span>
-        <svg class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-label" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
-            <circle cx="11" cy="11" r="7" />
-            <path d="M20 20l-3.5-3.5" />
-        </svg>
+        <x-icon name="search" class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-label" />
         <input
             type="search"
             x-model="search"
@@ -25,9 +22,7 @@
                 <option :value="division.code_division" x-text="division.name"></option>
             </template>
         </select>
-        <svg class="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-label" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M6 9l6 6 6-6" />
-        </svg>
+        <x-icon name="chevron-down" class="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-label" />
     </label>
 
     <x-dropdown id="account-filter-status" model="filterStatus" options="statusOptions" label="Filter Status"

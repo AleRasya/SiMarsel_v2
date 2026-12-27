@@ -57,9 +57,7 @@
             @click="toggleStatusDetails()"
         >
             <span>Tampilkan Rincian Status</span>
-            <svg class="size-4 transition-transform" :class="statusDetailsShown && 'rotate-180'" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-                <path fill-rule="evenodd" d="M5.22 7.22a.75.75 0 0 1 1.06 0L10 10.94l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 8.28a.75.75 0 0 1 0-1.06Z" clip-rule="evenodd" />
-            </svg>
+            <x-icon name="chevron-down" class="size-4 transition-transform" ::class="statusDetailsShown && 'rotate-180'" />
         </button>
 
         {{-- The Platform column stays pinned while the other columns scroll on phones. --}}

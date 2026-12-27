@@ -8,7 +8,7 @@
                 class="mb-1 inline-flex items-center gap-1.5 text-xs font-medium transition-colors"
                 :class="darkMode ? 'text-[#94A3B8] hover:text-[#E8EDF2]' : 'text-[#64748B] hover:text-[#17212B]'"
             >
-                <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+                <x-icon name="chevron-left" class="size-3.5" />
                 <span>CreativeDesk / Manajemen Konten / <span x-text="form.mode === 'edit' ? 'Edit ' + form.code : 'Buat Konten'"></span></span>
             </button>
             <div class="flex flex-wrap items-center gap-2.5">
@@ -45,7 +45,7 @@
         class="flex items-start gap-2.5 rounded-xl border px-4 py-3 text-sm"
         :class="darkMode ? 'border-[#7F1D1D] bg-[#2B1418] text-[#FCA5A5]' : 'border-[#FECACA] bg-[#FEF2F2] text-[#B91C1C]'"
     >
-        <svg class="mt-0.5 h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+        <x-icon name="alert" class="mt-0.5 size-4" />
         <span x-text="formSubmitError"></span>
     </div>
 
@@ -112,7 +112,7 @@
                                 :class="darkMode ? 'text-[#8FB0D6] hover:bg-white/10' : 'text-[#3D5A80] hover:bg-black/5'"
                             >
                                 <span>Ubah</span>
-                                <svg class="size-3 transition-transform duration-150" :class="openMenu === 'form-editor' ? 'rotate-180' : ''" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                                <x-icon name="chevron-down" class="size-3 transition-transform duration-150" ::class="openMenu === 'form-editor' ? 'rotate-180' : ''" />
                             </button>
                         </div>
                         <p class="mt-1 truncate text-sm font-medium" x-text="editorObj(form.editor_account_id)?.fullname ?? 'Belum ditugaskan'"></p>
@@ -207,7 +207,7 @@
                                 :class="darkMode ? 'text-[#8FB0D6] hover:bg-white/10' : 'text-[#3D5A80] hover:bg-black/5'"
                             >
                                 <span x-text="form.upload_date ? 'Ubah' : 'Tetapkan'"></span>
-                                <svg class="size-3 transition-transform duration-150" :class="openMenu === 'form-edit-deadline' ? 'rotate-180' : ''" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                                <x-icon name="chevron-down" class="size-3 transition-transform duration-150" ::class="openMenu === 'form-edit-deadline' ? 'rotate-180' : ''" />
                             </button>
                         </div>
                         <p class="mt-1 text-sm font-medium" x-text="readableDate(form.upload_date)"></p>
@@ -303,7 +303,7 @@
                                 :class="darkMode ? 'text-[#8FB0D6] hover:bg-white/10' : 'text-[#3D5A80] hover:bg-black/5'"
                             >
                                 <span>Ubah</span>
-                                <svg class="size-3 transition-transform duration-150" :class="openMenu === 'form-production-status' ? 'rotate-180' : ''" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                                <x-icon name="chevron-down" class="size-3 transition-transform duration-150" ::class="openMenu === 'form-production-status' ? 'rotate-180' : ''" />
                             </button>
                         </div>
                         <p class="mt-1 text-sm font-medium" x-text="productionStatusObj(form.production_status).label"></p>
@@ -483,7 +483,7 @@
                                 :class="darkMode ? 'text-[#8FB0D6] hover:bg-white/10' : 'text-[#3D5A80] hover:bg-black/5'"
                             >
                                 <span>Ubah</span>
-                                <svg class="size-3 transition-transform duration-150" :class="openMenu === 'form-edit-talent' ? 'rotate-180' : ''" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                                <x-icon name="chevron-down" class="size-3 transition-transform duration-150" ::class="openMenu === 'form-edit-talent' ? 'rotate-180' : ''" />
                             </button>
                         </div>
                         <p class="mt-1 text-sm font-medium" x-text="talentLabel(form.talent_name, 'Belum dipilih')"></p>
@@ -712,7 +712,7 @@
                             class="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium"
                             :class="darkMode ? 'border-[#2B3746] bg-[#0F141A] text-[#94A3B8]' : 'border-[#E2E8F0] bg-[#F8FAFC] text-[#475569]'"
                         >
-                            <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                            <x-icon name="lock" class="size-3.5" />
                             <span>Tipe terkunci: <strong x-text="form.type"></strong></span>
                         </span>
                     </template>
@@ -1610,9 +1610,9 @@
                             ? (darkMode ? 'bg-[#261E3B] text-[#C4B5FD]' : 'bg-[#F5F3FF] text-[#7C3AED]')
                             : (darkMode ? 'bg-[#122D2B] text-[#5EEAD4]' : 'bg-[#F0FDFA] text-[#3D5A80]')"
                 >
-                    <svg x-show="form.type === 'Video'" class="h-4.5 w-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 3 20 12 6 21 6 3"/></svg>
-                    <svg x-show="form.type === 'Carousel'" class="h-4.5 w-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
-                    <svg x-show="form.type === 'Singlepost'" class="h-4.5 w-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
+                    <x-icon name="video" x-show="form.type === 'Video'" class="size-4.5" />
+                    <x-icon name="carousel" x-show="form.type === 'Carousel'" class="size-4.5" />
+                    <x-icon name="image" x-show="form.type === 'Singlepost'" class="size-4.5" />
                 </div>
                 <div class="min-w-0">
                     <p class="text-sm font-semibold leading-tight">Resume konten</p>
@@ -1666,9 +1666,9 @@
                 <ul class="mt-3 space-y-2">
                     <template x-for="(check, idx) in formCompletion.items" :key="idx">
                         <li class="flex items-start gap-2 text-xs">
-                            <svg x-show="check.status === 'ok'" class="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#3D5A80]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-                            <svg x-show="check.status === 'pending'" class="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#94A3B8]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/></svg>
-                            <svg x-show="check.status === 'error'" class="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#DC2626]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                            <x-icon name="check" x-show="check.status === 'ok'" class="mt-0.5 size-3.5 text-[#3D5A80]" />
+                            <x-icon name="circle" x-show="check.status === 'pending'" class="mt-0.5 size-3.5 text-[#94A3B8]" />
+                            <x-icon name="alert" x-show="check.status === 'error'" class="mt-0.5 size-3.5 text-[#DC2626]" />
                             <span
                                 :class="check.status === 'error'
                                     ? 'text-[#DC2626]'
