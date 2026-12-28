@@ -710,12 +710,18 @@ export function createNotificationsStore(deps = {}) {
             }
         },
 
-        // shortcut: assumes the alert is on the first Sistem page (it is the newest action item); page through if alerts pile up.
-        openDetail(item) {
+        // Pages through Sistem until the chosen alert is loaded, so "Lihat rincian" lands on it even past page one.
+        async openDetail(item) {
             this.tab = 'all';
             this.module = 'system';
             this.focusId = item?.id ?? null;
-            return this.openDrawer();
+            await this.openDrawer();
+            const loaded = () => this.items.some((entry) => entry.id === this.focusId);
+            while (this.focusId && this.open && !loaded() && this.nextCursor && !this.loadMoreError) {
+                const cursor = this.nextCursor;
+                await this.loadList({ append: true });
+                if (this.nextCursor === cursor) break; // no progress (request skipped or superseded)
+            }
         },
 
         openDrawer() {

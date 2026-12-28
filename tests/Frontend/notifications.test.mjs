@@ -1508,3 +1508,31 @@ test('markaz alert with four failed ranges keeps popup short and lists every ran
         'JadiASN (transaction) 27 Des 2026',
     ]);
 });
+
+test('lihat rincian pages through Sistem until the chosen alert on page two is loaded', async (t) => {
+    const { createNotificationsStore } = await loadNotificationsModule();
+    const alert = markazFourRangesAlert();
+    const urls = [];
+    const store = createNotificationsStore({
+        doc: createFakeDoc('{"unread_count":1,"latest_seq":9}'),
+        win: createFakeWindow(),
+        BroadcastChannelCtor: null,
+        setTimeoutFn: () => 0,
+        clearTimeoutFn: () => {},
+        http: async (url) => {
+            urls.push(url);
+            if (url.includes('cursor=c2')) return { data: [alert], meta: { next_cursor: 'c3' } };
+            if (url.includes('cursor=c3')) return { data: [notifItem('old', { type: 'markaz.token_expiring' })], meta: { next_cursor: null } };
+            return { data: [notifItem('newer', { type: 'markaz.token_expiring' })], meta: { next_cursor: 'c2' } };
+        },
+    });
+    t.after(() => store.destroy());
+    store.init();
+
+    await store.openDetail(alert);
+
+    assert.deepEqual([...store.items].map((item) => item.id), ['newer', 'mk4']);
+    assert.equal(store.focusId, 'mk4');
+    assert.equal(urls.filter((url) => url.includes('cursor=')).length, 1);
+    assert.ok(urls.every((url) => url.includes('module=system')));
+});
