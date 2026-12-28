@@ -1,16 +1,29 @@
 const FOCUSABLE = 'button, [href], input, select, textarea, summary, [tabindex]:not([tabindex="-1"])';
+const MODIFIER_KEYS = new Set(['Shift', 'Control', 'Alt', 'Meta']);
 
 export function createDialogManager(doc = document) {
     const stack = [];
     const background = new Map();
     let overflow;
+    let keyboard = false;
+    const markPointer = () => { keyboard = false; };
+    const markKeyboard = (event) => {
+        if (!MODIFIER_KEYS.has(event.key)) keyboard = true;
+    };
+    doc.addEventListener('pointerdown', markPointer, true);
+    doc.addEventListener('keydown', markKeyboard, true);
     const visible = (element) => !element.disabled && !element.closest('[inert]') && element.getClientRects().length > 0;
     const controls = (element) => [...element.querySelectorAll(FOCUSABLE)].filter(visible);
     const top = () => stack.at(-1);
 
-    function focus(element) {
+    function applyFocus(target, showRing = keyboard) {
+        if (showRing) target.focus();
+        else target.focus({ focusVisible: false });
+    }
+
+    function focus(element, showRing = keyboard) {
         const initial = element.querySelector('[data-dialog-initial]');
-        (initial && visible(initial) ? initial : controls(element)[0] ?? element).focus();
+        applyFocus(initial && visible(initial) ? initial : controls(element)[0] ?? element, showRing);
     }
 
     function sync() {
@@ -79,7 +92,7 @@ export function createDialogManager(doc = document) {
                 doc.removeEventListener('focusin', focusin, true);
             }
             if (!wasTop) return;
-            if (opener?.isConnected && visible(opener) && (!top() || top().element.contains(opener))) opener.focus();
+            if (opener?.isConnected && visible(opener) && (!top() || top().element.contains(opener))) applyFocus(opener);
             else if (top()) focus(top().element);
         },
     };

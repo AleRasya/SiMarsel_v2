@@ -11,6 +11,7 @@ export function initLogout(selector = '[data-logout]') {
 
             leaving = true;
             link.setAttribute('aria-disabled', 'true');
+            globalThis.Alpine?.store?.('notifications')?.stopPolling?.();
 
             try {
                 await http('/api/logout', { method: 'POST' });

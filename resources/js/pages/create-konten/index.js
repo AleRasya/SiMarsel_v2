@@ -47,6 +47,13 @@ import {
     validateResultLink,
 } from './state';
 
+const POSITIVE_CONTENT_ID = /^[1-9]\d{0,17}$/;
+
+function parseContentQueryId(search) {
+    const raw = new URLSearchParams(search ?? '').get('content');
+    return raw && POSITIVE_CONTENT_ID.test(raw) ? Number(raw) : null;
+}
+
 // `initial.contents` seeds the list without calling the API (used by tests); the page itself loads from the backend.
 export function createKonten(initial = {}) {
     const seeded = Array.isArray(initial.contents);
@@ -110,6 +117,7 @@ export function createKonten(initial = {}) {
         historyState: 'success',
         historyError: '',
         historyRequestToken: 0,
+        detailRequestToken: 0,
         workflowVersions: {},
         recentRowId: null,
         removingRowId: null,
@@ -167,17 +175,26 @@ export function createKonten(initial = {}) {
         // A URL with deep-link parameters waits for the master options so unknown ids can be dropped before the first request.
         async start() {
             const search = window.location?.search ?? '';
+            const requestedContentId = parseContentQueryId(search);
             if (!parseWorksheetDeepLink(search).recognized) {
-                this.loadFilterOptions();
-                this.loadContents();
+                const optionsPromise = this.loadFilterOptions();
+                const listPromise = this.loadContents();
                 this.syncUrlEnabled = true;
+                if (requestedContentId !== null) {
+                    await Promise.all([optionsPromise, listPromise]);
+                    await this.openDetail(requestedContentId);
+                }
                 return;
             }
             const optionsLoaded = await this.loadFilterOptions();
             this.applyDeepLink(parseWorksheetDeepLink(search, optionsLoaded ? this.deepLinkMaster() : null));
-            this.loadContents();
+            const listPromise = this.loadContents();
             this.syncUrl();
             this.syncUrlEnabled = true;
+            if (requestedContentId !== null) {
+                await listPromise;
+                await this.openDetail(requestedContentId);
+            }
         },
 
         deepLinkMaster() {
@@ -889,10 +906,13 @@ export function createKonten(initial = {}) {
         openDetail(id) {
             const exists = this.contents.some((item) => item.id === id);
             if (!exists) {
-                this.selectedId = null;
-                this.uiState = 'not-found';
-                this.view = 'worksheet';
-                return;
+                if (seeded) {
+                    this.selectedId = null;
+                    this.uiState = 'not-found';
+                    this.view = 'worksheet';
+                    return;
+                }
+                return this.openDetailFromBackend(id);
             }
             this.selectedId = id;
             this.uiState = 'success';
@@ -904,6 +924,50 @@ export function createKonten(initial = {}) {
             this.openMenu = null;
             this.view = 'detail';
             this.loadDeadlineHistory(id);
+        },
+
+        async openDetailFromBackend(id) {
+            const token = ++this.detailRequestToken;
+            this.uiState = 'loading';
+            try {
+                const detail = await fetchWorksheetContent(id);
+                if (token !== this.detailRequestToken) {
+                    return;
+                }
+                if (!detail) {
+                    this.selectedId = null;
+                    this.uiState = 'not-found';
+                    this.view = 'worksheet';
+                    return;
+                }
+                const mapped = this.mergeWorkflowInto(mapWorksheetContent(detail), detail);
+                if (!this.contents.some((item) => item.id === mapped.id)) {
+                    this.contents = [...this.contents, mapped];
+                }
+                this.selectedId = mapped.id;
+                this.uiState = 'success';
+                this.workflowState = 'idle';
+                this.workflowError = '';
+                this.linkEditorOpen = false;
+                this.linkDraft = '';
+                this.linkError = '';
+                this.openMenu = null;
+                this.view = 'detail';
+                this.historyState = 'success';
+                this.historyError = '';
+            } catch (error) {
+                if (token !== this.detailRequestToken) {
+                    return;
+                }
+                this.selectedId = null;
+                this.view = 'worksheet';
+                if (error?.status === 404) {
+                    this.uiState = 'not-found';
+                    return;
+                }
+                this.listError = describeCreateKontenError(error, 'Detail konten gagal dimuat.').message;
+                this.uiState = 'error';
+            }
         },
 
         async loadDeadlineHistory(contentId) {
