@@ -45,6 +45,9 @@ class SyncMarkazUnit implements ShouldBeUnique, ShouldQueue
 
     public ?int $requestUnitId = null;
 
+    /** Sync process this unit belongs to; set by MarkazNotificationService::trackProcess(). */
+    public ?string $processKey = null;
+
     public function __construct(
         public int $platformId,
         public string $dataset,
@@ -129,6 +132,7 @@ class SyncMarkazUnit implements ShouldBeUnique, ShouldQueue
             }
             $cache->forget($prefix.':log');
             $cache->forget($prefix.':failures');
+            $this->notifyProcess(fn (MarkazNotificationService $notifications) => $notifications->unitFinished($this->processKey, $this->runId));
         } catch (MarkazApiException $exception) {
             if (! $exception->isRetryable()) {
                 $this->fail($exception);
@@ -181,8 +185,13 @@ class SyncMarkazUnit implements ShouldBeUnique, ShouldQueue
         }
         $cache->forget($prefix.':log');
         $cache->forget($prefix.':failures');
+        $this->notifyProcess(fn (MarkazNotificationService $notifications) => $notifications->unitFailed($this, $exception));
+    }
+
+    private function notifyProcess(\Closure $callback): void
+    {
         try {
-            app(MarkazNotificationService::class)->syncFailed($this, $exception);
+            $callback(app(MarkazNotificationService::class));
         } catch (Throwable $notificationException) {
             Log::warning('Markaz failure notification could not be sent.', ['exception' => $notificationException::class]);
         }

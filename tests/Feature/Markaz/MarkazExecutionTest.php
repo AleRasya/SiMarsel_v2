@@ -4,8 +4,10 @@ namespace Tests\Feature\Markaz;
 
 use App\Exceptions\MarkazApiException;
 use App\Jobs\Markaz\SyncMarkazUnit;
+use App\Models\Account;
 use App\Models\MarkazApiToken;
 use App\Models\Platform;
+use App\Models\Role;
 use App\Models\SyncLog;
 use App\Services\Markaz\DownloaderSyncService;
 use App\Services\Markaz\MarkazApiClient;
@@ -243,6 +245,31 @@ class MarkazExecutionTest extends TestCase
         $this->assertSame('running', $other->refresh()->status);
         $this->assertStringNotContainsString('private', $own->error_message);
         $this->assertLessThan(config('queue.connections.markaz.retry_after'), $job->timeout);
+    }
+
+    public function test_database_worker_alerts_once_after_the_whole_scheduled_process_even_when_the_last_unit_succeeds(): void
+    {
+        config(['markaz.enabled' => true, 'markaz.platforms' => ['jadiasn'], 'notifications.enabled' => true]);
+        Platform::factory()->create(['slug' => 'jadiasn', 'name' => 'JadiASN']);
+        $admin = Account::create(['role_id' => Role::firstOrCreate(['code_role' => Role::ADMIN], ['name' => 'Admin'])->id,
+            'username' => 'markaz-process-admin', 'fullname' => 'Admin', 'password' => 'synthetic1234']);
+        Http::fake(fn ($request) => str_contains($request->url(), '/api/transaction')
+            ? Http::response([], 401)
+            : Http::response($this->downloader()));
+
+        app(MarkazSyncDispatcher::class)->hourly();
+        $this->assertDatabaseCount('jobs', 2);
+        $work = fn () => $this->artisan('queue:work', ['connection' => 'markaz', '--queue' => 'markaz-sync', '--once' => true, '--timeout' => 900])->assertSuccessful();
+
+        $work();
+        $this->assertSame(1, DB::table('failed_jobs')->count());
+        $this->assertSame(0, $admin->notifications()->count(), 'no alert while a unit of the process is still queued');
+
+        $work();
+        $notice = $admin->notifications()->sole();
+        $this->assertSame('markaz.fail:scheduler:hourly:2026-11-24T14:00:00+07:00', $notice->dedupe_key);
+        $this->assertSame(1, $notice->data['failed_units_count']);
+        $this->assertSame('transaction', $notice->data['units'][0]['dataset']);
     }
 
     public function test_database_queue_worker_consumes_a_real_serialized_job(): void

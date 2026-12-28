@@ -15,10 +15,13 @@ use App\Models\Task;
 use App\Models\TaskAssignment;
 use App\Services\Markaz\MarkazExecutionGuard;
 use App\Services\Markaz\MarkazNotificationService;
+use App\Services\Markaz\MarkazSyncDispatcher;
 use App\Services\NotificationReminderService;
 use Carbon\CarbonImmutable;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\Cache;
 use Tests\TestCase;
 
 class MarkazNotificationTest extends TestCase
@@ -33,7 +36,42 @@ class MarkazNotificationTest extends TestCase
         $this->travelTo(CarbonImmutable::parse('2026-12-23 08:00:00', 'Asia/Jakarta'));
     }
 
-    public function test_failed_job_alerts_gate_authorized_active_accounts_once_per_day(): void
+    /**
+     * Runs one tracked sync process without a worker: queued jobs are captured, then finished in the
+     * given order with a matching SyncLog, as SyncMarkazUnit::handle()/failed() would.
+     *
+     * @param  list<array{0: Platform, 1: string, 2: string, 3: string}>  $units  platform, dataset, date, outcome
+     */
+    private function runProcess(string $key, array $units, ?callable $beforeLast = null): void
+    {
+        Bus::fake();
+        $service = app(MarkazNotificationService::class);
+        $jobs = [];
+        $service->trackProcess($key, function ($queue) use ($units, &$jobs) {
+            foreach ($units as [$platform, $dataset, $date]) {
+                $job = new SyncMarkazUnit($platform->id, $dataset, $date, $date, now()->toIso8601String());
+                $queue($job);
+                $jobs[] = $job;
+            }
+        });
+        foreach ($units as $i => [$platform, $dataset, $date, $outcome]) {
+            if ($i === count($units) - 1 && $beforeLast) {
+                $beforeLast();
+            }
+            if ($outcome !== 'failed-before-log') {
+                SyncLog::create([
+                    'platform_id' => $platform->id, 'sync_type' => $dataset, 'trigger_type' => 'scheduler',
+                    'date_from' => $date, 'date_to' => $date, 'status' => $outcome === 'success' ? 'success' : 'failed',
+                    'started_at' => now(), 'finished_at' => now(),
+                ]);
+            }
+            $outcome === 'success'
+                ? $service->unitFinished($jobs[$i]->processKey, $jobs[$i]->runId)
+                : $service->unitFailed($jobs[$i], new MarkazApiException('http_error', 500));
+        }
+    }
+
+    public function test_process_alert_goes_to_gate_authorized_active_accounts_once_after_last_unit(): void
     {
         $admin = $this->account(Role::ADMIN, 'markaz-admin');
         $manager = $this->account(Role::MANAGER, 'markaz-manager');
@@ -42,28 +80,29 @@ class MarkazNotificationTest extends TestCase
         $freelance = $this->account(Role::FREELANCE, 'markaz-freelance');
         $inactive = $this->account(Role::EMPLOYEE, 'markaz-inactive', false);
         $platform = Platform::factory()->create(['name' => 'JadiASN']);
-        $job = new SyncMarkazUnit($platform->id, 'transaction', '2026-12-23', '2026-12-23', now()->toIso8601String());
 
-        app(MarkazNotificationService::class)->syncFailed($job, new MarkazApiException('http_error', 500));
+        $this->runProcess('scheduler:hourly:2026-12-23T08:00:00+07:00', [[$platform, 'transaction', '2026-12-23', 'failed']]);
 
         foreach ([$admin, $manager, $staff, $supervisor] as $recipient) {
             $notice = $recipient->notifications()->sole();
             $this->assertSame('markaz.sync_failed', $notice->type);
-            $this->assertSame('markaz.fail:2026-12-23', $notice->dedupe_key);
+            $this->assertSame('markaz.fail:scheduler:hourly:2026-12-23T08:00:00+07:00', $notice->dedupe_key);
             $this->assertSame('/markaz', $notice->data['action_url']);
+            $this->assertSame('http_error', $notice->data['error_code']);
         }
         foreach ([$freelance, $inactive] as $excluded) {
             $this->assertSame(0, $excluded->notifications()->count());
         }
     }
 
-    public function test_failed_job_payload_contains_only_safe_error_code_and_unit_context(): void
+    public function test_failed_payload_contains_only_safe_error_code_and_unit_context(): void
     {
         $recipient = $this->account(Role::ADMIN, 'markaz-safe');
         $platform = Platform::factory()->create(['name' => 'JadiASN']);
         $job = new SyncMarkazUnit($platform->id, 'transaction', '2026-12-23', '2026-12-23', now()->toIso8601String());
 
-        app(MarkazNotificationService::class)->syncFailed($job, new \RuntimeException('SQLSTATE token=secret https://private.example'));
+        // A job without a process (queued before tracking existed) still alerts for its own unit.
+        app(MarkazNotificationService::class)->unitFailed($job, new \RuntimeException('SQLSTATE token=secret https://private.example'));
 
         $data = $recipient->notifications()->sole()->data;
         $this->assertSame('unknown_error', $data['error_code']);
@@ -74,131 +113,125 @@ class MarkazNotificationTest extends TestCase
         $this->assertStringNotContainsString('private.example', json_encode($data));
     }
 
-    public function test_failed_job_merges_unit_names_and_suppresses_later_failure_until_next_wib_day(): void
+    public function test_two_failures_at_different_times_and_one_success_send_one_alert_after_the_last_unit(): void
     {
-        $recipient = $this->account(Role::ADMIN, 'markaz-merge');
-        $first = Platform::factory()->create(['name' => 'JadiASN']);
-        $second = Platform::factory()->create(['name' => 'JadiBUMN']);
-        SyncLog::create([
-            'platform_id' => $first->id, 'sync_type' => 'transaction', 'trigger_type' => 'scheduler',
-            'date_from' => '2026-12-20', 'date_to' => '2026-12-20', 'status' => 'failed',
-            'started_at' => now()->subMinute(), 'finished_at' => now(),
-        ]);
-        $service = app(MarkazNotificationService::class);
-        $job = new SyncMarkazUnit($second->id, 'downloader', '2026-12-20', '2026-12-20', now()->toIso8601String());
+        $recipient = $this->account(Role::ADMIN, 'markaz-a');
+        $asn = Platform::factory()->create(['name' => 'JadiASN']);
+        $bumn = Platform::factory()->create(['name' => 'JadiBUMN']);
 
-        $service->syncFailed($job, new MarkazApiException('http_error', 503));
-        $notice = $recipient->notifications()->first();
-        $this->assertNotNull($notice);
-        $this->assertSame(2, $notice->data['failed_units_count']);
-        $this->assertStringContainsString('JadiASN (transaction)', $notice->data['body']);
-        $this->assertStringContainsString('JadiBUMN (downloader)', $notice->data['body']);
+        $this->runProcess('scheduler:hourly:a', [
+            [$asn, 'transaction', '2026-12-23', 'failed'],
+            [$bumn, 'downloader', '2026-12-23', 'success'],
+            [$bumn, 'transaction', '2026-12-23', 'failed'],
+        ], beforeLast: fn () => $this->assertSame(0, $recipient->notifications()->count(), 'no alert before the last unit finishes'));
 
-        $third = Platform::factory()->create(['name' => 'JadiCPNS']);
-        $service->syncFailed(new SyncMarkazUnit($third->id, 'transaction', '2026-12-20', '2026-12-20', now()->toIso8601String()), null);
-        $this->assertSame(1, $recipient->notifications()->where('type', 'markaz.sync_failed')->count());
-
-        $this->travelTo(CarbonImmutable::parse('2026-12-24 00:00:00', 'Asia/Jakarta'));
-        $service->syncFailed(new SyncMarkazUnit($third->id, 'transaction', '2026-12-20', '2026-12-20', now()->toIso8601String()), null);
-        $this->assertDatabaseHas('notifications', ['dedupe_key' => 'markaz.fail:2026-12-24']);
+        $notice = $recipient->notifications()->sole();
+        $this->assertSame('Sinkronisasi Markaz gagal: 2 unit', $notice->data['title']);
+        $this->assertSame('JadiASN (transaction) 23 Des 2026, JadiBUMN (transaction) 23 Des 2026', $notice->data['body']);
     }
 
-    public function test_unit_that_succeeded_on_retry_is_not_listed_as_failed(): void
+    public function test_process_where_every_unit_succeeds_sends_no_alert(): void
+    {
+        $recipient = $this->account(Role::ADMIN, 'markaz-b');
+        $platform = Platform::factory()->create();
+
+        $this->runProcess('scheduler:hourly:b', [
+            [$platform, 'transaction', '2026-12-23', 'success'],
+            [$platform, 'downloader', '2026-12-23', 'success'],
+        ]);
+
+        $this->assertSame(0, $recipient->notifications()->count());
+    }
+
+    public function test_alert_is_sent_when_the_last_unit_to_finish_succeeds(): void
+    {
+        $recipient = $this->account(Role::ADMIN, 'markaz-c');
+        $platform = Platform::factory()->create(['name' => 'JadiASN']);
+
+        $this->runProcess('scheduler:hourly:c', [
+            [$platform, 'transaction', '2026-12-23', 'failed'],
+            [$platform, 'downloader', '2026-12-23', 'success'],
+        ]);
+
+        $this->assertSame(1, $recipient->notifications()->sole()->data['failed_units_count']);
+    }
+
+    public function test_two_processes_on_the_same_day_send_two_alerts(): void
+    {
+        $recipient = $this->account(Role::ADMIN, 'markaz-d');
+        $platform = Platform::factory()->create();
+
+        $this->runProcess('scheduler:hourly:2026-12-23T08:00:00+07:00', [[$platform, 'transaction', '2026-12-23', 'failed']]);
+        $this->travelTo(CarbonImmutable::parse('2026-12-23 09:00:00', 'Asia/Jakarta'));
+        $this->runProcess('scheduler:hourly:2026-12-23T09:00:00+07:00', [[$platform, 'transaction', '2026-12-23', 'failed']]);
+
+        $this->assertSame(2, $recipient->notifications()->where('type', 'markaz.sync_failed')->count());
+    }
+
+    public function test_unit_that_failed_before_writing_a_log_still_counts(): void
+    {
+        $recipient = $this->account(Role::ADMIN, 'markaz-nolog');
+        $platform = Platform::factory()->create(['name' => 'JadiASN']);
+
+        $this->runProcess('history:backfill:nolog', [
+            [$platform, 'transaction', '2026-12-21', 'failed-before-log'],
+            [$platform, 'transaction', '2026-12-22', 'success'],
+        ]);
+
+        $this->assertSame('JadiASN (transaction) 21 Des 2026', $recipient->notifications()->sole()->data['body']);
+    }
+
+    public function test_unit_that_succeeded_on_retry_inside_the_process_is_not_listed_as_failed(): void
     {
         $recipient = $this->account(Role::ADMIN, 'markaz-retry');
         $retried = Platform::factory()->create(['name' => 'Platform A']);
         $failed = Platform::factory()->create(['name' => 'Platform B']);
-        $log = fn (string $status, int $minutesAgo) => SyncLog::create([
-            'platform_id' => $retried->id, 'sync_type' => 'transaction', 'trigger_type' => 'scheduler',
-            'date_from' => '2026-12-20', 'date_to' => '2026-12-20', 'status' => $status,
-            'started_at' => now()->subMinutes($minutesAgo + 1), 'finished_at' => now()->subMinutes($minutesAgo),
-        ]);
-        $log('failed', 10);
-        $log('success', 5);
 
-        $service = app(MarkazNotificationService::class);
-        $service->syncFailed(new SyncMarkazUnit($failed->id, 'transaction', '2026-12-20', '2026-12-20', now()->toIso8601String()), null);
-        $service->syncFailed(new SyncMarkazUnit($failed->id, 'transaction', '2026-12-20', '2026-12-20', now()->toIso8601String()), null);
+        $this->runProcess('scheduler:hourly:retry', [
+            [$failed, 'transaction', '2026-12-20', 'failed'],
+            [$retried, 'transaction', '2026-12-20', 'success'],
+        ], beforeLast: fn () => SyncLog::create([
+            // An earlier attempt of the retried unit in the same process failed, then the retry succeeded.
+            'platform_id' => $retried->id, 'sync_type' => 'transaction', 'trigger_type' => 'scheduler',
+            'date_from' => '2026-12-20', 'date_to' => '2026-12-20', 'status' => 'failed',
+            'started_at' => now(), 'finished_at' => now(),
+        ]));
 
         $notice = $recipient->notifications()->sole();
         $this->assertSame('Sinkronisasi Markaz gagal: 1 unit', $notice->data['title']);
         $this->assertSame('Platform B (transaction) 20 Des 2026', $notice->data['body']);
-        $this->assertSame([$failed->id], array_column($notice->data['units'], 'platform_id'));
     }
 
-    public function test_same_platform_and_dataset_on_different_dates_count_as_separate_units(): void
-    {
-        $recipient = $this->account(Role::ADMIN, 'markaz-dates');
-        $platform = Platform::factory()->create(['name' => 'JadiASN']);
-        $log = fn (string $date, string $status, int $minutesAgo) => SyncLog::create([
-            'platform_id' => $platform->id, 'sync_type' => 'transaction', 'trigger_type' => 'scheduler',
-            'date_from' => $date, 'date_to' => $date, 'status' => $status,
-            'started_at' => now()->subMinutes($minutesAgo + 1), 'finished_at' => now()->subMinutes($minutesAgo),
-        ]);
-        $log('2026-12-21', 'failed', 30);
-        $log('2026-12-20', 'failed', 20);
-        $log('2026-12-20', 'success', 10);
-
-        app(MarkazNotificationService::class)->syncFailed(new SyncMarkazUnit($platform->id, 'transaction', '2026-12-22', '2026-12-22', now()->toIso8601String()), null);
-
-        $notice = $recipient->notifications()->sole();
-        $this->assertSame('Sinkronisasi Markaz gagal: 2 unit', $notice->data['title']);
-        $this->assertSame(2, $notice->data['failed_units_count']);
-        $this->assertSame('JadiASN (transaction) 21 Des 2026, JadiASN (transaction) 22 Des 2026', $notice->data['body']);
-        $this->assertSame(['2026-12-21', '2026-12-22'], array_column($notice->data['units'], 'date_from'));
-    }
-
-    public function test_four_failed_ranges_stay_in_one_alert_with_every_range_in_units(): void
+    public function test_four_failed_ranges_of_one_process_stay_in_one_alert_with_every_range_in_units(): void
     {
         $recipient = $this->account(Role::ADMIN, 'markaz-four');
         $platform = Platform::factory()->create(['name' => 'JadiASN']);
-        foreach (['2026-12-24', '2026-12-25', '2026-12-26'] as $i => $date) {
-            SyncLog::create([
-                'platform_id' => $platform->id, 'sync_type' => 'transaction', 'trigger_type' => 'scheduler',
-                'date_from' => $date, 'date_to' => $date, 'status' => 'failed',
-                'started_at' => now()->subMinutes(40 - $i), 'finished_at' => now()->subMinutes(30 - $i),
-            ]);
-        }
 
-        $service = app(MarkazNotificationService::class);
-        $service->syncFailed(new SyncMarkazUnit($platform->id, 'transaction', '2026-12-27', '2026-12-27', now()->toIso8601String()), null);
-        $service->syncFailed(new SyncMarkazUnit($platform->id, 'transaction', '2026-12-27', '2026-12-27', now()->toIso8601String()), null);
+        $this->runProcess('history:backfill:four', array_map(
+            fn (string $date) => [$platform, 'transaction', $date, 'failed'],
+            ['2026-12-24', '2026-12-25', '2026-12-26', '2026-12-27'],
+        ));
 
         $notice = $recipient->notifications()->sole();
         $this->assertSame('Sinkronisasi Markaz gagal: 4 unit', $notice->data['title']);
-        $this->assertSame(
-            ['2026-12-24', '2026-12-25', '2026-12-26', '2026-12-27'],
-            array_column($notice->data['units'], 'date_from'),
-        );
+        $this->assertSame(['2026-12-24', '2026-12-25', '2026-12-26', '2026-12-27'], array_column($notice->data['units'], 'date_from'));
         $this->assertSame(array_column($notice->data['units'], 'date_from'), array_column($notice->data['units'], 'date_to'));
     }
 
-    public function test_failure_window_uses_application_timezone_at_0630_and_2330_wib(): void
+    public function test_hourly_dispatcher_tracks_every_queued_unit_as_one_process(): void
     {
-        $recipient = $this->account(Role::ADMIN, 'markaz-window');
-        $today = Platform::factory()->create(['name' => 'Hari ini']);
-        $yesterday = Platform::factory()->create(['name' => 'Kemarin']);
-        foreach ([[$today, '2026-12-23 06:00:00'], [$yesterday, '2026-12-22 23:30:00']] as [$platform, $finishedAt]) {
-            SyncLog::create([
-                'platform_id' => $platform->id, 'sync_type' => 'transaction', 'trigger_type' => 'scheduler',
-                'date_from' => '2026-12-20', 'date_to' => '2026-12-20', 'status' => 'failed',
-                'started_at' => $finishedAt, 'finished_at' => $finishedAt,
-            ]);
-        }
-        $job = new SyncMarkazUnit($today->id, 'downloader', '2026-12-20', '2026-12-20', now()->toIso8601String());
+        config(['markaz.enabled' => true, 'markaz.platforms' => [Platform::factory()->create()->slug]]);
+        $this->mock(MarkazExecutionGuard::class, function ($mock) {
+            $mock->shouldReceive('assertSharedConfiguration');
+            $mock->shouldReceive('cache')->andReturn(Cache::store('array'));
+        });
+        Bus::fake();
 
-        $this->travelTo(CarbonImmutable::parse('2026-12-23 06:30:00', 'Asia/Jakarta'));
-        app(MarkazNotificationService::class)->syncFailed($job, null);
-        $notice = $recipient->notifications()->sole();
-        $this->assertSame(2, $notice->data['failed_units_count']);
-        $this->assertStringNotContainsString('Kemarin (transaction)', $notice->data['body']);
+        app(MarkazSyncDispatcher::class)->hourly();
 
-        $this->travelTo(CarbonImmutable::parse('2026-12-23 23:30:00', 'Asia/Jakarta'));
-        $recipient->notifications()->delete();
-        app(MarkazNotificationService::class)->syncFailed($job, null);
-        $lateNotice = $recipient->notifications()->sole();
-        $this->assertSame(2, $lateNotice->data['failed_units_count']);
-        $this->assertStringNotContainsString('Kemarin (transaction)', $lateNotice->data['body']);
+        $keys = Bus::dispatched(SyncMarkazUnit::class)->map(fn ($job) => $job->processKey)->unique()->values()->all();
+        $this->assertSame(['scheduler:hourly:2026-12-23T08:00:00+07:00'], $keys);
+        $this->assertSame(2, Bus::dispatched(SyncMarkazUnit::class)->count());
     }
 
     public function test_failed_job_notifies_end_to_end_without_mock(): void
@@ -235,7 +268,7 @@ class MarkazNotificationTest extends TestCase
         $guard->cache()->put('markaz:job:failed-cleanup-test:log', $log->id);
         $guard->cache()->put('markaz:job:failed-cleanup-test:failures', 2);
         $service = $this->mock(MarkazNotificationService::class);
-        $service->shouldReceive('syncFailed')->once()->andThrow(new \RuntimeException('delivery unavailable'));
+        $service->shouldReceive('unitFailed')->once()->andThrow(new \RuntimeException('delivery unavailable'));
 
         $job->failed(new \RuntimeException('sync failed'));
 

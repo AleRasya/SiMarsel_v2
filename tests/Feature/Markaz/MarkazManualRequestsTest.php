@@ -127,6 +127,25 @@ class MarkazManualRequestsTest extends TestCase
         $this->submit()->assertAccepted();
     }
 
+    public function test_manual_request_alerts_once_after_its_last_unit_with_the_final_failed_count(): void
+    {
+        config(['notifications.enabled' => true]);
+        Http::fake(fn ($request) => str_contains($request->url(), '/api/transaction')
+            ? Http::response([], 401)
+            : Http::response(['status' => true, 'data' => ['date' => '2026-11-25', 'total' => 2, 'is_final' => false]]));
+        $id = $this->submit(['date_from' => '2026-11-25'])->assertAccepted()->json('request_id');
+
+        $this->work();
+        $this->assertSame(0, $this->account->notifications()->count(), 'no alert while the request still has an open unit');
+        $this->work();
+
+        $notice = $this->account->notifications()->sole();
+        $this->assertSame('markaz.fail:manual:'.$id, $notice->dedupe_key);
+        $this->assertSame(1, $notice->data['failed_units_count']);
+        $this->assertSame('transaction', $notice->data['units'][0]['dataset']);
+        $this->assertSame('token_rejected', $notice->data['error_code']);
+    }
+
     public function test_exhausted_failure_is_terminal_and_old_failed_job_cannot_reopen_completed_request(): void
     {
         Http::fake(['*' => Http::response([], 401)]);
