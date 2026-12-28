@@ -103,6 +103,29 @@ class MarkazNotificationTest extends TestCase
         $this->assertDatabaseHas('notifications', ['dedupe_key' => 'markaz.fail:2026-12-24']);
     }
 
+    public function test_unit_that_succeeded_on_retry_is_not_listed_as_failed(): void
+    {
+        $recipient = $this->account(Role::ADMIN, 'markaz-retry');
+        $retried = Platform::factory()->create(['name' => 'Platform A']);
+        $failed = Platform::factory()->create(['name' => 'Platform B']);
+        $log = fn (string $status, int $minutesAgo) => SyncLog::create([
+            'platform_id' => $retried->id, 'sync_type' => 'transaction', 'trigger_type' => 'scheduler',
+            'date_from' => '2026-12-20', 'date_to' => '2026-12-20', 'status' => $status,
+            'started_at' => now()->subMinutes($minutesAgo + 1), 'finished_at' => now()->subMinutes($minutesAgo),
+        ]);
+        $log('failed', 10);
+        $log('success', 5);
+
+        $service = app(MarkazNotificationService::class);
+        $service->syncFailed(new SyncMarkazUnit($failed->id, 'transaction', '2026-12-20', '2026-12-20', now()->toIso8601String()), null);
+        $service->syncFailed(new SyncMarkazUnit($failed->id, 'transaction', '2026-12-20', '2026-12-20', now()->toIso8601String()), null);
+
+        $notice = $recipient->notifications()->sole();
+        $this->assertSame('Sinkronisasi Markaz gagal: 1 unit', $notice->data['title']);
+        $this->assertSame('Platform B (transaction)', $notice->data['body']);
+        $this->assertSame([$failed->id], array_column($notice->data['units'], 'platform_id'));
+    }
+
     public function test_failure_window_uses_application_timezone_at_0630_and_2330_wib(): void
     {
         $recipient = $this->account(Role::ADMIN, 'markaz-window');

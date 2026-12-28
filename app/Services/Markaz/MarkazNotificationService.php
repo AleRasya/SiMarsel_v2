@@ -35,9 +35,13 @@ class MarkazNotificationService
         $wibStart = now('Asia/Jakarta')->startOfDay();
         $start = $wibStart->copy()->setTimezone(config('app.timezone'));
         $end = $wibStart->copy()->addDay()->setTimezone(config('app.timezone'));
-        $units = SyncLog::query()->whereIn('status', ['failed', 'partial'])
+        $units = SyncLog::query()
             ->where('finished_at', '>=', $start)->where('finished_at', '<', $end)
-            ->get(['platform_id', 'sync_type'])
+            ->orderBy('finished_at')->orderBy('id')
+            ->get(['platform_id', 'sync_type', 'date_from', 'date_to', 'status'])
+            // Later logs overwrite earlier ones: a unit that succeeded on retry is no longer failed.
+            ->keyBy(fn ($log) => $log->platform_id.':'.$log->sync_type.':'.$log->getRawOriginal('date_from').':'.$log->getRawOriginal('date_to'))
+            ->filter(fn ($log) => in_array($log->status, ['failed', 'partial'], true))
             ->push((object) ['platform_id' => $job->platformId, 'sync_type' => $job->dataset])
             ->unique(fn ($unit) => $unit->platform_id.':'.$unit->sync_type)
             ->values();
