@@ -137,7 +137,9 @@ class TaskPostCompletionTest extends TestCase
         $activity = $task->activities()->where('action', TaskActivity::REOPENED)->sole();
         $this->assertSame($this->accounts['supervisor']->id, $activity->account_id);
         $this->assertSame('Footage kurang', $activity->changes['reason']['new']);
-        $this->assertSame(['old' => 'done', 'new' => 'backlog'], $activity->changes['status']);
+        // Key JSON `old`/`new` dibandingkan terpisah: MySQL tidak menjamin urutan key.
+        $this->assertSame('done', $activity->changes['status']['old']);
+        $this->assertSame('backlog', $activity->changes['status']['new']);
         $this->assertStringContainsString('Alasan: Footage kurang', $activity->description());
 
         // The PIC works it again and may not skip review straight back to Done.

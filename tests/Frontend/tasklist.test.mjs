@@ -2882,6 +2882,32 @@ test('The Arsip list asks for archived=1 and only selectable Done tasks can be b
     assert.equal(board.selectable(board.tasks[0]), false, 'the archive list has no bulk selection');
 });
 
+test('Switching between the Aktif and Arsip tabs clears every filter and returns to page 1, in both directions', async () => {
+    const { board, requests } = await tasklistPage({
+        'GET /api/tasks': () => ({ json: { data: [], meta: { status_counts: {} } } }),
+        'GET /api/tasks/monitoring': () => ({ json: { data: monitoringOf({}) } }),
+    }, ADMIN);
+    await board.load();
+    const lastListUrl = () => requests.filter(({ url }) => url.startsWith('/api/tasks?')).at(-1).url;
+    const dirty = () => {
+        Object.assign(board.filters, { search: 'poster', priority: 'high', status: 'backlog', pic: '5' });
+        board.sort = { key: 'title', dir: 'desc' };
+        board.page = 3;
+    };
+
+    for (const archived of [true, false]) {
+        dirty();
+        board.showArchived = archived;
+        await board.switchArchiveTab(archived);
+
+        assert.deepEqual({ ...board.filters, division: '' }, { search: '', division: '', priority: '', status: '', pic: '' });
+        assert.deepEqual({ ...board.sort }, { key: 'deadline', dir: 'asc' });
+        assert.equal(board.page, 1);
+        assert.doesNotMatch(lastListUrl(), /status=|priority=|search=|pic_id=/, `no old filter is sent when archived=${archived}`);
+        assert.equal(/archived=1/.test(lastListUrl()), archived);
+    }
+});
+
 test('Create Task needs a category, and a description for Lainnya, before anything is sent', async () => {
     const { form, requests } = await createFormPage(() => ({ status: 201, json: { data: task() } }));
     Object.assign(form.form, { title: 'A', division_id: '3' });

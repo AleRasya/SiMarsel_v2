@@ -311,13 +311,7 @@ Alpine.data('tasklist', () => ({
             this.page = 1;
             this.load();
         });
-        this.$watch('showArchived', (archived) => {
-            this.page = 1;
-            this.selectedIds = [];
-            this.bulkError = '';
-            if (archived) this.view = 'table';
-            this.load();
-        });
+        this.$watch('showArchived', (archived) => this.switchArchiveTab(archived));
         // Papan, Linimasa, dan Kalender hanya menampilkan tugas aktif: keluar dari mode Arsip bila pindah tampilan.
         this.$watch('view', (view) => {
             if (view !== 'table' && this.showArchived) this.showArchived = false;
@@ -451,6 +445,17 @@ Alpine.data('tasklist', () => ({
         this.periodFilter = emptyPeriodFilter();
         this.appliedPeriod = null;
         this.periodError = '';
+    },
+
+    // Pindah tab Aktif/Arsip: filter tab lama tidak berlaku di tab baru (mis. Status Back Log membuat Arsip tampak kosong).
+    switchArchiveTab(archived) {
+        this.resetFilters();
+        this.page = 1;
+        this.selectedIds = [];
+        this.bulkError = '';
+        if (archived) this.view = 'table';
+
+        return this.load();
     },
 
     resetFilters() {
