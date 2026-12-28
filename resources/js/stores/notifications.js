@@ -282,7 +282,7 @@ function formatBodyText(notification) {
     return actor ? `Oleh ${actor} · ${rawBody}` : rawBody;
 }
 
-export function buildPopupPayload(newItems, origin = globalThis.location?.origin ?? 'http://localhost') {
+export function buildPopupPayload(newItems, origin = globalThis.location?.origin ?? 'http://localhost', hasMore = false) {
     const actionItems = (Array.isArray(newItems) ? newItems : [])
         .filter((item) => !item?.read_at && item?.data?.severity === 'action');
     if (actionItems.length === 0) return null;
@@ -308,17 +308,19 @@ export function buildPopupPayload(newItems, origin = globalThis.location?.origin
 
     const latest = actionItems[0];
     const restCount = actionItems.length - 1;
+    // hasMore: the popup query hit its page size, so the real count is higher.
+    const plus = hasMore ? '+' : '';
     return {
         mode: 'grouped',
         count: actionItems.length,
         item: latest,
         icon: 'bell',
         tone: 'primary',
-        meta: `${actionItems.length} notifikasi baru`,
+        meta: `${actionItems.length}${plus} notifikasi baru`,
         metaTone: 'muted',
         metaEmphasized: true,
         title: formatTitleText(latest, 'Notifikasi baru'),
-        text: `dan ${restCount} notifikasi lainnya.`,
+        text: `dan ${restCount}${plus} notifikasi lainnya.`,
         ctaLabel: 'Buka notifikasi',
         actionUrl: null,
     };
@@ -568,6 +570,7 @@ export function createNotificationsStore(deps = {}) {
                 if (typeof message.unread_count === 'number') this.unreadCount = Math.max(0, message.unread_count);
                 const target = message.id ? this.items.find((item) => item.id === message.id) : null;
                 if (target && !target.read_at) target.read_at = message.read_at ?? new Date(now()).toISOString();
+                if (message.confirmed && this.tab === 'unread') this.items = this.items.filter((item) => item.id !== message.id);
                 return;
             }
             if (message.type === 'read-rollback') {
@@ -634,7 +637,6 @@ export function createNotificationsStore(deps = {}) {
         async showNewActionPopup() {
             const targetSeq = this.latestSeq;
             try {
-                // shortcut: popup reads the newest 30 new actions only; the grouped count caps there too.
                 const res = await httpFn(`/api/notifications?filter=unread&severity=action&after_seq=${this.popupSeq}&per_page=30`);
                 if (this.stopped || !this.isLeader || doc?.visibilityState !== 'visible') return;
 
@@ -642,7 +644,7 @@ export function createNotificationsStore(deps = {}) {
                 this.popupSeq = Math.max(this.popupSeq, targetSeq, ...items.map((item) => Number(item?.seq) || 0));
                 this.postMessage({ type: 'sync', unread_count: this.unreadCount, latest_seq: this.latestSeq, popup_seq: this.popupSeq, tabId: this.tabId });
 
-                const payload = buildPopupPayload(items, getOrigin());
+                const payload = buildPopupPayload(items, getOrigin(), Boolean(res?.meta?.next_cursor));
                 if (!payload) return;
 
                 showToastFn({
@@ -756,19 +758,15 @@ export function createNotificationsStore(deps = {}) {
                 try {
                     const res = await httpFn(`/api/notifications/${encodeURIComponent(target.id)}/read`, { method: 'PATCH' });
                     if (this.tab === 'unread') this.items = this.items.filter((entry) => entry.id !== target.id);
-                    if (typeof res?.data?.unread_count === 'number') {
-                        const serverUnread = Math.max(0, res.data.unread_count);
-                        if (serverUnread !== this.unreadCount) {
-                            this.unreadCount = serverUnread;
-                            this.postMessage({
-                                type: 'read',
-                                id: target.id,
-                                unread_count: serverUnread,
-                                read_at: optimisticReadAt,
-                                tabId: this.tabId,
-                            });
-                        }
-                    }
+                    if (typeof res?.data?.unread_count === 'number') this.unreadCount = Math.max(0, res.data.unread_count);
+                    this.postMessage({
+                        type: 'read',
+                        confirmed: true,
+                        id: target.id,
+                        unread_count: this.unreadCount,
+                        read_at: optimisticReadAt,
+                        tabId: this.tabId,
+                    });
                 } catch (error) {
                     target.read_at = prevReadAt;
                     this.unreadCount = prevUnread;

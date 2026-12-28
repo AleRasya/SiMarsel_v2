@@ -279,9 +279,5 @@
             </div>
         </div>
 
-        {{-- Footer --}}
-        <div class="shrink-0 border-t border-sidebar-line bg-field px-4 py-3 text-center lg:px-5">
-            <span class="text-[11px] text-muted">Notifikasi disimpan 90 hari</span>
-        </div>
     </aside>
 </div>

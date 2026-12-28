@@ -60,7 +60,8 @@ class NotificationBellPageTest extends TestCase
                     ->assertSee('Gagal memuat notifikasi')
                     ->assertSee('Muat Ulang')
                     ->assertDontSee('x-html', false)
-                    ->assertDontSee('innerHTML', false);
+                    ->assertDontSee('innerHTML', false)
+                    ->assertDontSee('Notifikasi disimpan');
             }
         }
     }

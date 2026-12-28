@@ -552,7 +552,7 @@ test('broadcast_sync coordinates leadership and read state across tabs', async (
     assert.equal(tabA.unreadCount, 1);
     assert.equal(tabB.unreadCount, 1);
     assert.equal(tabBCalls, 0);
-    assert.equal(peerEvents.filter((m) => m.type === 'read').length, 1);
+    assert.deepEqual(peerEvents.filter((m) => m.type === 'read').map((m) => Boolean(m.confirmed)), [false, true]);
 
     await tabA.markAllRead();
     assert.equal(tabA.unreadCount, 0);
@@ -1136,4 +1136,75 @@ test('drawer_and_popup_render_subject_label_and_actor_name', async (t) => {
     assert.equal(remPopup.metaTone, 'warning');
     assert.equal(revPopup.metaTone, 'muted');
     assert.equal(dlPopup.metaTone, 'muted');
+});
+
+test('popup_count_shows_plus_when_more_than_page_size_are_new', async (t) => {
+    const { createNotificationsStore } = await loadNotificationsModule();
+    const toasts = [];
+    const server = createFakeServer([]);
+    const store = createNotificationsStore({
+        doc: createFakeDoc('{"unread_count":0,"latest_seq":0}'),
+        win: createFakeWindow(),
+        BroadcastChannelCtor: null,
+        setTimeoutFn: () => 0,
+        clearTimeoutFn: () => {},
+        showToast: (opts) => toasts.push(opts),
+        http: async (url, opts) => {
+            const res = await server.http(url, opts);
+            if (url.includes('severity=action') && server.items.filter((item) => !item.read_at).length > 30) res.meta.next_cursor = 'next';
+            return res;
+        },
+    });
+    t.after(() => store.destroy());
+    store.init();
+
+    for (let i = 1; i <= 30; i++) server.add(notifItem(`a${i}`));
+    await store.poll();
+    assert.equal(toasts.at(-1).meta, '30 notifikasi baru');
+
+    for (let i = 1; i <= 31; i++) server.add(notifItem(`b${i}`));
+    await store.poll();
+    assert.equal(store.unreadCount, 61);
+    assert.equal(toasts.at(-1).meta, '30+ notifikasi baru');
+    assert.equal(toasts.at(-1).text, 'dan 29+ notifikasi lainnya.');
+});
+
+test('confirmed_read_removes_item_from_unread_tab_in_other_tabs_and_failure_keeps_it', async (t) => {
+    const { createNotificationsStore } = await loadNotificationsModule();
+    const FakeBC = createFakeBroadcastHub();
+    const server = createFakeServer([
+        notifItem('n1', { data: { action_url: null } }),
+        notifItem('n2', { data: { action_url: null } }),
+    ]);
+    const make = (visibility) => createNotificationsStore({
+        doc: createFakeDoc('{"unread_count":2,"latest_seq":2}', '{"id":10}', visibility),
+        win: createFakeWindow(),
+        BroadcastChannelCtor: FakeBC,
+        setTimeoutFn: () => 0,
+        clearTimeoutFn: () => {},
+        http: server.http,
+    });
+    const tabA = make('visible');
+    const tabB = make('hidden');
+    t.after(() => {
+        tabA.destroy();
+        tabB.destroy();
+    });
+    tabA.init();
+    tabB.init();
+    await tabA.openDrawer();
+    await tabB.openDrawer();
+    await tabB.setTab('unread');
+    assert.deepEqual(tabB.items.map((item) => item.id), ['n2', 'n1']);
+
+    await tabA.openNotification(tabA.items.find((item) => item.id === 'n2'));
+    assert.deepEqual(tabB.items.map((item) => item.id), ['n1']);
+    assert.equal(tabB.unreadCount, 1);
+
+    server.failRead = { status: 500, data: {} };
+    await tabA.openNotification(tabA.items.find((item) => item.id === 'n1'));
+    assert.deepEqual(tabB.items.map((item) => item.id), ['n1']);
+    assert.equal(tabB.items[0].read_at, null);
+    assert.equal(tabB.unreadCount, 1);
+    assert.equal(tabA.unreadCount, 1);
 });
