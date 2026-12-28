@@ -195,7 +195,7 @@ test('a missing comparison reads Pembanding belum tersedia while the bars stay',
     component.toggleProductTypeComparison();
 
     assert.equal(component.productTypeComparisonVisible, false);
-    assert.equal(component.productTypeComparisonMessage, 'Pembanding belum tersedia');
+    assert.equal(component.productTypeComparisonMessage, 'Periode ini tidak punya pembanding.');
     assert.deepEqual(bars(component), [['Perdana', '80', '80%'], ['Perpanjangan', '20', '20%']]);
 });
 

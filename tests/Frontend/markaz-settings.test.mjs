@@ -190,10 +190,10 @@ test('each stopped process gets its own warning and the warning clears when the 
     const page = await fixture(async () => monitoring);
     const process = (alive) => ({ alive, seen_at: null });
     page.queue = { pending: 0, processing: 0, scheduler: process(false), worker: process(true) };
-    assert.deepEqual(JSON.parse(JSON.stringify(page.processWarnings)), ['Penjadwalan sinkronisasi sedang tidak berjalan. Permintaan baru mungkin tertunda.']);
+    assert.deepEqual(JSON.parse(JSON.stringify(page.processWarnings)), ['Jadwal sinkronisasi berhenti, jadi data tidak ditarik otomatis.']);
 
     page.queue = { pending: 0, processing: 0, scheduler: process(true), worker: process(false) };
-    assert.deepEqual(JSON.parse(JSON.stringify(page.processWarnings)), ['Pemrosesan sinkronisasi sedang tidak berjalan. Permintaan yang sudah masuk mungkin tertunda.']);
+    assert.deepEqual(JSON.parse(JSON.stringify(page.processWarnings)), ['Antrean tidak diproses, jadi permintaan yang masuk menunggu.']);
 
     page.queue = { pending: 0, processing: 0, scheduler: process(false), worker: process(false) };
     assert.equal(page.processWarnings.length, 2);

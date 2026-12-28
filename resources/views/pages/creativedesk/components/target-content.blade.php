@@ -21,10 +21,10 @@
 
                 <dl class="grid grid-cols-2 gap-x-6 gap-y-3 sm:flex sm:gap-x-0 sm:divide-x sm:divide-tile-line">
                     @foreach ([
-                        ['Target', "formatCount(calendar.target) ?? 'Belum diatur'"],
-                        ['Realisasi produksi', "formatCount(calendar.realization) ?? 'Belum tersedia'"],
-                        ['Selisih', "formatSigned(calendar.difference) ? `\${formatSigned(calendar.difference)} konten` : 'Belum tersedia'"],
-                        ['Sisa', "formatCount(calendar.remaining) ?? 'Belum tersedia'"],
+                        ['Target', "formatCount(calendar.target) ?? '—'"],
+                        ['Realisasi produksi', "formatCount(calendar.realization) ?? '—'"],
+                        ['Selisih', "formatSigned(calendar.difference) ? `\${formatSigned(calendar.difference)} konten` : '—'"],
+                        ['Sisa', "formatCount(calendar.remaining) ?? '—'"],
                     ] as [$label, $expr])
                         <div class="sm:px-5 first:sm:pl-0 last:sm:pr-0">
                             <dt class="text-xs" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">{{ $label }}</dt>
@@ -94,8 +94,8 @@
                                         x-text="row.kpi_type"
                                     ></span>
                                 </td>
-                                <td class="px-2 py-3 lg:px-3 text-right tabular-nums" :class="row.target === null && (darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]')" x-text="row.target ?? 'Belum diatur'"></td>
-                                <td class="px-2 py-3 lg:px-3 text-right font-bold tabular-nums" :class="row.realization === null && (darkMode ? 'font-normal text-[#9AA6B2]' : 'font-normal text-[#556270]')" x-text="row.realization ?? 'Belum tersedia'"></td>
+                                <td class="px-2 py-3 lg:px-3 text-right tabular-nums" :class="row.target === null && (darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]')" x-text="row.target ?? '—'"></td>
+                                <td class="px-2 py-3 lg:px-3 text-right font-bold tabular-nums" :class="row.realization === null && (darkMode ? 'font-normal text-[#9AA6B2]' : 'font-normal text-[#556270]')" x-text="row.realization ?? '—'"></td>
                                 <td class="px-2 py-3 lg:px-3">
                                     <div class="flex items-center gap-3">
                                         <span
@@ -118,7 +118,7 @@
                                                     ? 'font-bold'
                                                     : (darkMode ? 'rounded-md bg-[#243041] px-2 py-0.5 text-[#9AA6B2]' : 'rounded-md bg-[#FBFDFF] px-2 py-0.5 text-[#556270]'))"
                                             :title="row.target === 0 || row.target_status === 'zero' ? 'Target 0: capaian tidak bisa dihitung' : null"
-                                            x-text="row.target === 0 || row.target_status === 'zero' ? (formatPercent(row.on_time_achievement) ?? 'N/A') : (formatPercent(row.on_time_achievement) ?? 'Belum tersedia')"
+                                            x-text="row.target === 0 || row.target_status === 'zero' ? (formatPercent(row.on_time_achievement) ?? '—') : (formatPercent(row.on_time_achievement) ?? '—')"
                                         ></span>
                                         <span class="whitespace-nowrap text-xs tabular-nums" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'" x-show="lateNote(row)" x-text="lateNote(row)"></span>
                                     </div>
@@ -155,13 +155,13 @@
                                 :class="reached(row.on_time_achievement)
                                     ? (darkMode ? 'text-emerald-400' : 'text-emerald-600')
                                     : (darkMode ? 'text-[#E8EDF2]' : 'text-[#17212B]')"
-                                x-text="row.target === 0 || row.target_status === 'zero' ? (formatPercent(row.on_time_achievement) ?? 'N/A') : (formatPercent(row.on_time_achievement) ?? 'Belum tersedia')"
+                                x-text="row.target === 0 || row.target_status === 'zero' ? (formatPercent(row.on_time_achievement) ?? '—') : (formatPercent(row.on_time_achievement) ?? '—')"
                             ></p>
                         </div>
                         <p
                             class="mt-1 text-xs tabular-nums"
                             :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'"
-                            x-text="`Target ${row.target ?? 'belum diatur'} · Realisasi produksi ${row.realization ?? 'belum tersedia'} · Selisih ${formatSigned(row.difference) ?? '—'} · Sisa ${row.remaining ?? '—'}${lateNote(row) ? ` · ${lateNote(row)}` : ''}`"
+                            x-text="`Target ${row.target ?? '—'} · Realisasi produksi ${row.realization ?? '—'} · Selisih ${formatSigned(row.difference) ?? '—'} · Sisa ${row.remaining ?? '—'}${lateNote(row) ? ` · ${lateNote(row)}` : ''}`"
                         ></p>
                     </li>
                 </template>

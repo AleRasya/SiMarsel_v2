@@ -66,8 +66,8 @@
                             <span class="font-semibold text-ink" x-text="bar.label"></span>
                             <span class="performance-value text-ink">
                                 <span class="font-semibold" x-text="bar.value"></span>
-                                <span x-show="bar.share" class="text-muted" aria-hidden="true">·</span>
-                                <span class="text-muted" x-text="bar.share"></span>
+                                <span x-show="bar.share && bar.value !== '—'" class="text-muted" aria-hidden="true">·</span>
+                                <span class="text-muted" x-show="bar.value !== '—'" x-text="bar.share"></span>
                             </span>
                         </span>
                         <span class="mt-1.5 block h-3 overflow-hidden rounded-full bg-soft" aria-hidden="true">
@@ -125,8 +125,8 @@
                 <span class="font-semibold text-ink" x-text="statusSubtotal.label"></span>
                 <span class="performance-value text-ink">
                     <span class="font-semibold" x-text="statusSubtotal.value"></span>
-                    <span x-show="statusSubtotal.share" class="text-muted" aria-hidden="true">·</span>
-                    <span class="text-muted" x-text="statusSubtotal.share"></span>
+                    <span x-show="statusSubtotal.share && statusSubtotal.value !== '—'" class="text-muted" aria-hidden="true">·</span>
+                    <span class="text-muted" x-show="statusSubtotal.value !== '—'" x-text="statusSubtotal.share"></span>
                 </span>
             </div>
             <dl x-show="statusComparisonVisible" x-cloak class="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-xs">

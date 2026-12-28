@@ -136,7 +136,7 @@ test('only the comparison is missing: active values stay and the comparison plac
 
     assert.equal(component.paymentState, 'ready');
     assert.deepEqual(values(qris), ['105', '60', '20', '20', '60%', 'Rp 10.800.000']);
-    assert.ok(qris.cells.every(({ comparison, hasComparison, change }) => comparison === 'Data periode pembanding belum tersedia.' && !hasComparison && change.text === ''));
+    assert.ok(qris.cells.every(({ comparison, hasComparison, change }) => comparison === '' && !hasComparison && change.text === ''));
 });
 
 test('an empty filter result shows the empty table state with the backend message', async () => {

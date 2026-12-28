@@ -691,7 +691,7 @@
                         <x-icon name="image" x-show="selectedContent.type === 'Singlepost'" class="size-4.5" />
                     </div>
                     <div class="min-w-0">
-                        <p class="text-sm font-semibold leading-tight">Resume konten</p>
+                        <p class="text-sm font-semibold leading-tight">Ringkasan konten</p>
                         <p class="mt-0.5 text-xs" :class="darkMode ? 'text-[#94A3B8]' : 'text-[#64748B]'" x-text="selectedContent.code + ' · ' + selectedContent.type"></p>
                     </div>
                 </div>

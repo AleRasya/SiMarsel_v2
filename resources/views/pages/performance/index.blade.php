@@ -26,8 +26,6 @@
                         <h1 class="text-2xl font-bold tracking-tight text-ink">Dashboard</h1>
                         <p class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
                             <span>Data keseluruhan performa perusahaan</span>
-                            <span x-show="loadedLabel" x-cloak aria-hidden="true">·</span>
-                            <span x-show="loadedLabel" x-cloak>Halaman dimuat <span x-text="loadedLabel"></span></span>
                         </p>
                     </div>
 

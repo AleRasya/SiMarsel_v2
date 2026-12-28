@@ -1,7 +1,7 @@
 import { errorMessage } from '../../http';
 import { fetchProductTypes } from './api';
 import { createRequestTracker } from './filter';
-import { COMPARISON_UNAVAILABLE } from './formatters';
+import { COMPARISON_TOGGLE_NOTICE } from './formatters';
 import { comparisonCutoffNote } from './period';
 import {
     PRODUCT_TYPE_METRICS,
@@ -61,7 +61,7 @@ export default function performanceProductType({ resolve = fetchProductTypeData 
         },
 
         get productTypeComparisonMessage() {
-            return this.productTypeComparisonShown && !this.productTypeComparisonVisible ? COMPARISON_UNAVAILABLE : '';
+            return this.productTypeComparisonShown && !this.productTypeComparisonVisible ? COMPARISON_TOGGLE_NOTICE : '';
         },
 
         /** "Dibandingkan sampai 15.00 WIB" for the changes of an equivalent-hour comparison, else "". */

@@ -56,6 +56,7 @@ export function createKonten(initial = {}) {
         // Apps, divisions, PIC accounts and Talent lists come from the backend only; the sample lists must never be offered.
         options: { ...structuredClone(INITIAL_OPTIONS), apps: [], divisions: [], editors: [], editorCandidates: [], talentNames: [], talentStatuses: [] },
         optionsError: false,
+        optionsErrorMessage: '',
         summaryData: null,
         summaryError: false,
         summaryRequestToken: 0,
@@ -623,11 +624,13 @@ export function createKonten(initial = {}) {
                 fetchPlatforms(),
             ]);
             let hasError = false;
+            const failed = [];
 
             if (platformsResult.status === 'fulfilled') {
                 this.options.apps = platformsResult.value;
             } else {
                 hasError = true;
+                failed.push('Apps');
             }
 
             if (filterResult.status === 'fulfilled') {
@@ -642,9 +645,13 @@ export function createKonten(initial = {}) {
                 this.archivedLabels = mapped.labels;
             } else {
                 hasError = true;
+                failed.push('Status', 'PIC', 'Divisi');
             }
 
             this.optionsError = hasError;
+            this.optionsErrorMessage = hasError
+                ? `Pilihan ${failed.length > 1 ? `${failed.slice(0, -1).join(', ')} dan ${failed.at(-1)}` : failed[0]} gagal diambil.`
+                : '';
             return !hasError;
         },
 
@@ -782,7 +789,7 @@ export function createKonten(initial = {}) {
                 this.options.editorCandidates = candidates;
                 this.upsertEditorOptions(candidates);
             } catch (error) {
-                const info = describeCreateKontenError(error, 'Daftar kandidat Editor belum bisa ditampilkan.');
+                const info = describeCreateKontenError(error, 'Daftar PIC Produksi belum bisa ditampilkan.');
                 this.editorCandidatesError = info.message;
             } finally {
                 this.editorCandidatesLoading = false;

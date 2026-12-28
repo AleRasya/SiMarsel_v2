@@ -6,7 +6,7 @@
     </div>
     <div x-show="!loading && !loadError && !filteredDivisions.length" class="rounded-lg border border-line px-4 py-8 text-center">
         <p class="text-sm font-medium text-ink" x-text="divisions.length ? 'Tidak ada divisi yang cocok.' : 'Belum ada divisi.'"></p>
-        <p class="mt-1 text-sm text-muted" x-text="divisions.length ? 'Coba kata kunci lain atau atur ulang pencarian.' : 'Divisi yang terdaftar akan ditampilkan di sini.'"></p>
+        <p class="mt-1 text-sm text-muted" x-show="divisions.length" x-text="'Coba kata kunci lain atau atur ulang pencarian.'"></p>
         @if ($canManage)
             <button type="button" x-show="!divisions.length" class="mt-2 inline-flex min-h-11 items-center rounded-md px-3 text-sm font-semibold text-primary-hover hover:text-navy focus-visible:outline-2 focus-visible:outline-primary-hover" @click="openCreate()">Tambah Divisi Pertama</button>
         @endif

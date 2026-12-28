@@ -68,8 +68,8 @@ export const markazIntegration = (initiallyActive = false, today = '') => ({
     get processWarnings() {
         if (!this.queue?.scheduler) return [];
         return [
-            ...(this.queue.scheduler.alive ? [] : ['Penjadwalan sinkronisasi sedang tidak berjalan. Permintaan baru mungkin tertunda.']),
-            ...(this.queue.worker.alive ? [] : ['Pemrosesan sinkronisasi sedang tidak berjalan. Permintaan yang sudah masuk mungkin tertunda.']),
+            ...(this.queue.scheduler.alive ? [] : ['Jadwal sinkronisasi berhenti, jadi data tidak ditarik otomatis.']),
+            ...(this.queue.worker.alive ? [] : ['Antrean tidak diproses, jadi permintaan yang masuk menunggu.']),
         ];
     },
     requestStatus(value) { return ({ queued: 'Menunggu', running: 'Diproses', success: 'Selesai', partial: 'Selesai Sebagian', failed: 'Gagal' })[value] ?? value; },

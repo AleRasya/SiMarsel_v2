@@ -111,14 +111,14 @@ test('FE AC-03: a missing comparison keeps the active value and says so in the c
     const result = cards(fixtures.missingRevenueComparisonSalesSummary);
 
     assert.equal(result.revenue.value, 'Rp 1.440.000');
-    assert.equal(result.revenue.comparison, 'Pembanding belum tersedia');
+    assert.equal(result.revenue.comparison, '');
     assert.deepEqual(result.revenue.change, { text: '', symbol: '', label: '' });
     assert.equal(result.success_payments.comparison, '5', 'the other cards keep their comparison');
 
     const missing = cards(fixtures.missingComparisonSalesSummary);
     for (const key of SALES_SUMMARY_METRICS) {
-        assert.notEqual(missing[key].value, 'Belum tersedia', `${key} keeps its active value`);
-        assert.equal(missing[key].comparison, 'Pembanding belum tersedia');
+        assert.notEqual(missing[key].value, '—', `${key} keeps its active value`);
+        assert.equal(missing[key].comparison, '');
         assert.equal(missing[key].change.text, '');
     }
 });
@@ -145,8 +145,8 @@ test('parent AC-04: a valid 0 stays apart from not available', () => {
     assert.equal(empty.conversion.value, 'Belum bisa dihitung');
 
     for (const key of SALES_SUMMARY_METRICS) {
-        assert.equal(unknown[key].value, 'Belum tersedia', key);
-        assert.equal(unknown[key].comparison, 'Pembanding belum tersedia', key);
+        assert.equal(unknown[key].value, '—', key);
+        assert.equal(unknown[key].comparison, '', key);
     }
 });
 
@@ -212,7 +212,7 @@ test('parent AC-05: the cards read data.sales_summary of the page request, and C
 
     assert.equal(component.salesSummaryError, 'Ringkasan performa belum bisa ditampilkan.', 'no technical detail is shown');
     assert.equal(page.summary, null);
-    assert.equal(component.salesCards.revenue.value, 'Belum tersedia');
+    assert.equal(component.salesCards.revenue.value, '—');
 
     fail = false;
     component.retrySalesSummary();

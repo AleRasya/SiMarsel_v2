@@ -5,12 +5,8 @@
     $today = now('Asia/Jakarta')->toDateString();
 @endphp
 <div x-data="markazIntegration(true, @js($today))" class="mt-6 space-y-5 min-w-0">
-    <section class="{{ $card }}" aria-labelledby="markaz-title" :aria-busy="loading">
-        <div class="flex flex-wrap items-start justify-between gap-4">
-            <div>
-                <h2 id="markaz-title" class="text-lg font-semibold text-ink">Integrasi Markaz</h2>
-                <p class="mt-1 text-sm text-muted">Kelola koneksi dan pantau penarikan data transaksi serta downloader.</p>
-            </div>
+    <section class="{{ $card }}" aria-label="Status integrasi Markaz" :aria-busy="loading">
+        <div class="flex flex-wrap items-start justify-end gap-4">
             <button type="button" class="{{ $button }}" @click="load()" :disabled="loading" x-text="loading ? 'Mengambil data…' : 'Refresh status'">Refresh status</button>
         </div>
         <p role="alert" class="mt-3 text-sm text-red-700" x-show="loadError" x-text="loadError"></p>

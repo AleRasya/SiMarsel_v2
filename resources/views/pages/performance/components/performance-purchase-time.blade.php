@@ -69,7 +69,7 @@
         </template>
         <li x-show="unavailableHours" class="inline-flex items-center gap-2 text-label">
             <span class="block h-3 w-3 rounded-sm bg-slate-400/20 ring-1 ring-slate-300" aria-hidden="true"></span>
-            <span>Belum Tersedia</span>
+            <span>Tanpa data</span>
         </li>
     </ul>
 

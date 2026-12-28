@@ -356,7 +356,7 @@ test('FE AC-04 / AC-07: the comparison note shows the record date and hour, or B
     assert.equal(filter.periodInfo.snapshot, '10 Nov 2026, 00.00 WIB (keadaan terbaru)');
 
     filter.receivePeriod({ query: filter.filterQuery, period: plain(resolved.resolvedMissingComparisonRecord) });
-    assert.equal(filter.periodInfo.snapshot, 'Belum tersedia');
+    assert.equal(filter.periodInfo.snapshot, '—');
     assert.equal(filter.periodInfo.comparison, '10 Nov 2026, 00.00–14.00 WIB');
 });
 
@@ -390,7 +390,7 @@ test('BUG-02: the active coverage label names Lengkap, Data sebagian, or Belum t
         ...base,
         active: { ...base.active, availability: 'unavailable', cutoff_at: null },
     }));
-    assert.equal(unavailable.coverage, 'Belum tersedia');
+    assert.equal(unavailable.coverage, '—');
     assert.equal(unavailable.coverageNote, '');
 });
 

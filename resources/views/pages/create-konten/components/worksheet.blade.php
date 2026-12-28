@@ -47,7 +47,7 @@
         :class="darkMode ? 'border-tile-line bg-[#151B22]' : 'border-tile-line bg-white'"
     >
         <div>
-            <p class="text-[11px]" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'" x-text="`Resume konten · ${dateBasisLabel} (${activePeriod.badge.replace(' WIB', '')})`">Resume konten</p>
+            <p class="text-[11px]" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'" x-text="`Ringkasan konten · ${dateBasisLabel} (${activePeriod.badge.replace(' WIB', '')})`">Ringkasan konten</p>
             <p class="mt-0.5 text-sm font-bold tabular-nums" x-text="`${summary.total} konten`"></p>
             <p x-show="summaryError" x-cloak role="alert" class="text-[10px]" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">Rincian ringkasan belum bisa ditampilkan</p>
         </div>
@@ -68,12 +68,12 @@
             ></p>
         </div>
         <div x-show="summary.ready" class="col-span-2 flex items-center sm:col-span-1 sm:justify-end">
-            <p class="text-xs tabular-nums" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'" x-text="`${summary.noDeadline} konten belum ditetapkan deadline`"></p>
+            <p class="text-xs tabular-nums" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'" x-text="`Tanpa deadline: ${summary.noDeadline} konten`"></p>
         </div>
     </section>
 
     <p x-show="optionsError" x-cloak role="alert" class="text-xs text-[#DC2626]">
-        Pilihan filter belum bisa ditampilkan.
+        <span x-text="optionsErrorMessage"></span>
         <button type="button" class="font-semibold underline" @click="loadFilterOptions()">Coba lagi</button>
     </p>
 
@@ -91,7 +91,7 @@
                 role="tablist"
                 aria-label="Filter tipe konten"
             >
-                <template x-for="tab in [{ id: 'all', label: 'Semua' }, { id: 'Video', label: 'Video' }, { id: 'Carousel', label: 'Carousel' }, { id: 'Singlepost', label: 'Singlepost' }]" :key="tab.id">
+                <template x-for="tab in [{ id: 'all', label: 'Semua tipe' }, { id: 'Video', label: 'Video' }, { id: 'Carousel', label: 'Carousel' }, { id: 'Singlepost', label: 'Singlepost' }]" :key="tab.id">
                     <button
                         type="button"
                         role="tab"
@@ -112,7 +112,7 @@
                 role="group"
                 aria-label="Cakupan daftar konten"
             >
-                <template x-for="opt in [{ id: 'all', label: 'Semua' }, { id: 'mine', label: 'Tugas Saya' }]" :key="opt.id">
+                <template x-for="opt in [{ id: 'all', label: 'Semua konten' }, { id: 'mine', label: 'Tugas Saya' }]" :key="opt.id">
                     <button
                         type="button"
                         :aria-pressed="scope === opt.id"

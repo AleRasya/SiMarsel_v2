@@ -133,7 +133,7 @@ function methodLabel(row) {
  * comparison when only the comparison is missing.
  */
 export function paymentMethodRows(rows, comparisonMessage, isTrimmed) {
-    const missing = comparisonMessage || COMPARISON_UNAVAILABLE;
+    const missing = COMPARISON_UNAVAILABLE;
 
     return (rows ?? []).map((row) => ({
         key: row.key ?? 'unassigned',

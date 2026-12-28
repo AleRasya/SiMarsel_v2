@@ -1615,7 +1615,7 @@
                     <x-icon name="image" x-show="form.type === 'Singlepost'" class="size-4.5" />
                 </div>
                 <div class="min-w-0">
-                    <p class="text-sm font-semibold leading-tight">Resume konten</p>
+                    <p class="text-sm font-semibold leading-tight">Ringkasan konten</p>
                     <p class="mt-0.5 truncate text-xs" :class="darkMode ? 'text-[#94A3B8]' : 'text-[#64748B]'" x-text="form.mode === 'edit' ? 'Edit ' + form.code : 'Draft ' + form.type"></p>
                 </div>
             </div>

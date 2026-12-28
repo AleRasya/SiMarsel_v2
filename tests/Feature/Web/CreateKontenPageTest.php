@@ -54,7 +54,7 @@ class CreateKontenPageTest extends TestCase
                 ->assertSee('Singlepost')
                 ->assertSee('Caption TikTok')
                 ->assertSee('Caption Instagram')
-                ->assertSee('Resume konten')
+                ->assertSee('Ringkasan konten')
                 ->assertSee('Riwayat Konten')
                 ->assertSee('Tutup tanpa menyimpan?')
                 ->assertSee('Hapus baris?')

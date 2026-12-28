@@ -41,7 +41,7 @@ export default function promoAnalysisActions() {
 
                 download(blob, name);
                 this.status = null;
-                showToast({ title: 'Export Berhasil', text: `File ${name} berhasil di-download.` });
+                showToast({ title: 'Export Berhasil', text: name });
             } catch (error) {
                 if (error?.status === 422 && error.data?.errors) {
                     this.$dispatch('promo-analysis-errors', validationErrors(error));

@@ -3,7 +3,7 @@ import { fetchPurchaseTimes } from './api';
 import { createRequestTracker } from './filter';
 import {
     COMPACT_WIDTH,
-    NOT_AVAILABLE,
+    NO_DATA_LABEL,
     chartLabel,
     comparisonNotice,
     dayOptions,
@@ -66,7 +66,7 @@ export default function performancePurchaseTime({ resolve = fetchHourly, render 
         get hourlyPlaceholder() {
             if (this.hourlyError) return this.hourlyError;
 
-            return this.hourly === null && !this.hourlyLoading ? 'Data jam ramai belum tersedia untuk filter yang dipilih.' : '';
+            return this.hourly === null && !this.hourlyLoading ? 'Belum ada data jam ramai untuk filter ini.' : '';
         },
 
         get daySelectable() {
@@ -114,7 +114,7 @@ export default function performancePurchaseTime({ resolve = fetchHourly, render 
         },
 
         get unavailableNote() {
-            return this.unavailableHours ? `${NOT_AVAILABLE}: ${this.unavailableHours} WIB` : '';
+            return this.unavailableHours ? `${NO_DATA_LABEL}: ${this.unavailableHours} WIB` : '';
         },
 
         get chartLabel() {

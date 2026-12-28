@@ -7,7 +7,7 @@
         ['key' => 'total_tasks', 'label' => 'Total Tugas', 'hint' => 'Semua tugas dalam cakupan & filter', 'tone' => 'text-ink'],
         ['key' => 'on_process', 'label' => 'Sedang Berjalan', 'hint' => 'Tugas berstatus On Process', 'tone' => 'text-amber-700'],
         ['key' => 'overdue', 'label' => 'Terlambat', 'hint' => 'Tugas aktif yang melewati deadline', 'tone' => 'text-red-700'],
-        ['key' => 'due_today', 'label' => 'Jatuh Tempo Hari Ini', 'hint' => 'Tugas aktif dengan deadline hari ini', 'tone' => 'text-sky-700'],
+        ['key' => 'due_today', 'label' => 'Deadline hari ini', 'hint' => 'Tugas aktif dengan deadline hari ini', 'tone' => 'text-sky-700'],
     ];
 @endphp
 
@@ -41,10 +41,10 @@
         </p>
         <p x-show="summaryState !== 'error'">
             <span x-show="summaryState === 'loading'" x-cloak class="mr-2 font-semibold text-label">Mengambil ringkasan…</span>
-            Completed <span class="font-semibold text-ink tabular-nums" x-text="metric('completed')">—</span>
+            Selesai <span class="font-semibold text-ink tabular-nums" x-text="metric('completed')">—</span>
             <span class="text-line">|</span> Belum Selesai <span class="font-semibold text-ink tabular-nums" x-text="metric('unfinished')">—</span>
             <span class="text-line">|</span> Urgent <span class="font-semibold text-red-700 tabular-nums" x-text="metric('urgent')">—</span>
-            <span class="text-line">|</span> Tingkat penyelesaian <span class="font-semibold text-ink tabular-nums" x-text="completionRateText">—</span>
+            <span class="text-line">|</span> Selesai (%) <span class="font-semibold text-ink tabular-nums" x-text="completionRateText">—</span>
         </p>
         <p x-show="summaryState === 'error'" x-cloak class="text-red-600" role="alert">
             <span x-text="summaryError"></span>

@@ -80,7 +80,7 @@ test('parent AC-02: rows start from the highest Kontribusi Transaksi, with the O
     assert.deepEqual(cell(first, 'contribution'), { key: 'contribution', value: '75%', note: '' });
     assert.deepEqual(cell(second, 'contribution'), { key: 'contribution', value: '25%', note: '' });
     assert.deepEqual(cell(first, 'revenue'), { key: 'revenue', value: 'Rp 540.000', note: 'Pembanding: Rp 300.000' });
-    assert.deepEqual(cell(second, 'revenue'), { key: 'revenue', value: 'Rp 100.000', note: 'Pembanding belum tersedia' });
+    assert.deepEqual(cell(second, 'revenue'), { key: 'revenue', value: 'Rp 100.000', note: '' });
 });
 
 test('parent AC-03: Tampilkan Rincian Status on the 100-created fixture adds up to Total Transaksi', async () => {
@@ -144,7 +144,7 @@ test('parent AC-04: the ratio shows only for an available Downloader above 0', a
     assert.deepEqual([cell(zero.contributionRows[0], 'downloader').value, cell(zero.contributionRows[0], 'success_ratio').value], ['0', 'Belum bisa dihitung']);
 
     const empty = await downloader(null);
-    assert.deepEqual([cell(empty.contributionRows[0], 'downloader').value, cell(empty.contributionRows[0], 'success_ratio').value], ['Belum tersedia', 'Belum bisa dihitung']);
+    assert.deepEqual([cell(empty.contributionRows[0], 'downloader').value, cell(empty.contributionRows[0], 'success_ratio').value], ['—', 'Belum bisa dihitung']);
 
     empty.setContributionMode('transactions');
     assert.deepEqual(plain(empty.contributionRows[0].cells.map(({ value }) => value)), ['65', '65', '100%', 'Rp 11.700.000', '100%'], 'Transaksi stays usable');

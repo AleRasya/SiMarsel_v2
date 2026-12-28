@@ -25,7 +25,7 @@
         <p class="performance-value mt-1.5 text-2xl leading-tight font-bold tracking-tight break-words text-ink" x-text="{{ $card }}.value">—</p>
 
         <dl class="mt-1.5 space-y-0.5 text-[13px]">
-            <div class="flex flex-wrap gap-x-1">
+            <div x-show="{{ $card }}.comparison" class="flex flex-wrap gap-x-1">
                 <dt class="text-muted">Pembanding:</dt>
                 <dd class="performance-value font-semibold text-ink" x-text="{{ $card }}.comparison"></dd>
             </div>

@@ -27,6 +27,5 @@
 
     <p class="text-xs" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">
         <span x-text="`${periodLabel} · ${appLabel} · ${type === 'all' ? 'Semua tipe' : type}`"></span>
-        <span class="hidden sm:inline">· Dua sumber terpisah (tidak dijumlahkan)</span>
     </p>
 </div>

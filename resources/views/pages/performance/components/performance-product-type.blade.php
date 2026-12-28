@@ -81,8 +81,8 @@
                             <span class="font-semibold text-ink" x-text="bar.name"></span>
                             <span class="performance-value text-ink">
                                 <span class="font-semibold" x-text="bar.value"></span>
-                                <span x-show="bar.share" class="text-muted" aria-hidden="true">·</span>
-                                <span class="text-muted" x-text="bar.share"></span>
+                                <span x-show="bar.share && bar.value !== '—'" class="text-muted" aria-hidden="true">·</span>
+                                <span class="text-muted" x-show="bar.value !== '—'" x-text="bar.share"></span>
                             </span>
                         </span>
                         <span class="mt-1.5 block h-3 overflow-hidden rounded-full bg-soft" aria-hidden="true">

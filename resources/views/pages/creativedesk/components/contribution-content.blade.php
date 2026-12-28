@@ -29,7 +29,7 @@
                         </th>
                         <td class="px-3 py-3">
                             <span x-show="row.division" x-text="row.division?.name"></span>
-                            <span x-show="!row.division" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">Divisi tidak tersedia</span>
+                            <span x-show="!row.division" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">—</span>
                         </td>
                         @foreach ([['assigned', 'assigned', 'maxAssigned', 'px-3'], ['completed', 'completed', 'maxCompleted', 'px-5']] as [$metric, $prop, $max, $pad])
                             <td class="{{ $pad }} py-3" data-metric="{{ $metric }}" :data-account-id="row.accountId" :data-division-id="row.division?.id">
@@ -59,7 +59,7 @@
                     <span
                         class="font-normal"
                         :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'"
-                        x-text="` · ${row.division?.name ?? 'Divisi tidak tersedia'}${row.isActive ? '' : ' · Nonaktif'}`"
+                        x-text="` · ${row.division?.name ?? '—'}${row.isActive ? '' : ' · Nonaktif'}`"
                     ></span>
                 </p>
                 <p class="mt-1 text-xs tabular-nums" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">

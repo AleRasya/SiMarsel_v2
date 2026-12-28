@@ -135,7 +135,7 @@ test('Export Excel sends the active filter with the trend period and code sort, 
 
     same(calls.exports, ['platforms%5B%5D=jadiasn&payment_methods%5B%5D=BCA&year=2026&month=9&search=cpns&period=weekly&sort=usages&direction=desc']);
     same(calls.downloads, [{ blob, fileName: 'promo-analisis_2026-09-01_2026-09-30.xlsx' }]);
-    same(calls.toasts, [{ title: 'Export Berhasil', text: 'File promo-analisis_2026-09-01_2026-09-30.xlsx berhasil di-download.' }]);
+    same(calls.toasts, [{ title: 'Export Berhasil', text: 'promo-analisis_2026-09-01_2026-09-30.xlsx' }]);
     assert.equal(bar.exporting, false);
     assert.equal(bar.status, null);
 });
