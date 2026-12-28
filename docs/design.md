@@ -303,7 +303,7 @@ Role in the sidebar and header, category, brand, platform, content type, and sta
 The pattern used by `/dashboard`:
 
 - `<header class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">`.
-- Left: the `h1`, then one `text-sm text-muted` line describing the page, with extra facts appended after ` · ` (for example "Dimuat 14.05").
+- Left: the `h1`, then one `text-sm text-muted` line describing the page, with extra facts appended after ` · ` (for example "Diperbarui 14.05").
 - Right: the page's actions, with the primary one last.
 - A page-level load error appears right under the header as the error banner from 3.2, with a "Coba Lagi" button.
 
