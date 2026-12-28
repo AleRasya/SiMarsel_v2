@@ -1448,3 +1448,63 @@ test('overlapping load more calls still clear loadingMore and append the page', 
     assert.equal(store.loadingMore, false);
     assert.deepEqual([...store.items].map((item) => item.id), ['n3', 'n2', 'n1']);
 });
+
+function markazFourRangesAlert() {
+    const day = (d) => ({ platform_id: 1, platform_name: 'JadiASN', dataset: 'transaction', date_from: `2026-12-${d}`, date_to: `2026-12-${d}` });
+    return notifItem('mk4', {
+        seq: 9,
+        type: 'markaz.sync_failed',
+        data: {
+            severity: 'action',
+            module: 'system',
+            title: 'Sinkronisasi Markaz gagal: 4 unit',
+            body: 'JadiASN (transaction) 24 Des 2026, JadiASN (transaction) 25 Des 2026, JadiASN (transaction) 26 Des 2026, JadiASN (transaction) 27 Des 2026',
+            action_url: '/markaz',
+            subject: { type: 'markaz', id: 1, label: 'Sinkronisasi Markaz' },
+            units: [day(24), day(25), day(26), day(27)],
+        },
+    });
+}
+
+test('markaz alert with four failed ranges keeps popup short and lists every range in the panel', async (t) => {
+    const { buildPopupPayload, createNotificationsStore } = await loadNotificationsModule();
+    const alert = markazFourRangesAlert();
+
+    const popup = buildPopupPayload([alert], 'http://localhost');
+    assert.equal(popup.mode, 'detail');
+    assert.equal(popup.ctaLabel, 'Lihat rincian');
+    assert.equal(popup.text, 'JadiASN (transaction) 24 Des 2026 dan 3 unit lainnya');
+
+    const urls = [];
+    const toasts = [];
+    const store = createNotificationsStore({
+        doc: createFakeDoc('{"unread_count":1,"latest_seq":9}'),
+        win: createFakeWindow(),
+        BroadcastChannelCtor: null,
+        setTimeoutFn: () => 0,
+        clearTimeoutFn: () => {},
+        showToast: (opts) => toasts.push(opts),
+        http: async (url) => {
+            urls.push(url);
+            return { data: [alert], meta: { next_cursor: null } };
+        },
+    });
+    t.after(() => store.destroy());
+    store.init();
+    await store.showNewActionPopup();
+    assert.equal(toasts.length, 1);
+    assert.equal(toasts[0].action.label, 'Lihat rincian');
+
+    await toasts[0].action.onClick();
+    assert.equal(store.open, true);
+    assert.equal(store.module, 'system');
+    assert.equal(store.focusId, 'mk4');
+    assert.match(urls.at(-1), /module=system/);
+    const row = store.groups.flatMap((group) => group.items).find((item) => item.id === 'mk4');
+    assert.deepEqual([...row._units], [
+        'JadiASN (transaction) 24 Des 2026',
+        'JadiASN (transaction) 25 Des 2026',
+        'JadiASN (transaction) 26 Des 2026',
+        'JadiASN (transaction) 27 Des 2026',
+    ]);
+});

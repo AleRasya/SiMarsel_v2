@@ -218,6 +218,8 @@
                                                 ? 'flex w-full cursor-pointer items-start gap-3 border-b border-sidebar-line px-4 py-3.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-sidebar-accent lg:px-5'
                                                 : 'notif-row-read flex w-full items-start gap-3 border-b border-sidebar-line px-4 py-3.5 text-left lg:px-5' }}"
                                             @if ($clickable) :class="item.read_at ? 'notif-row-read' : 'notif-row-unread'" @endif
+                                            {{-- "Lihat rincian" in the popup opens the drawer on this alert. --}}
+                                            x-effect="if ($store.notifications.focusId === item.id) $nextTick(() => { $el.scrollIntoView({ block: 'nearest' }); $el.focus?.({ preventScroll: true }); $store.notifications.focusId = null })"
                                         >
                                             <span
                                                 class="mt-0.5 flex w-5 shrink-0 justify-center"
@@ -249,8 +251,13 @@
                                                     :class="item.read_at ? 'font-normal' : 'font-semibold'"
                                                     x-text="item._title"
                                                 ></span>
+                                                <span x-show="item._units.length > 1" class="mt-1 block space-y-0.5 text-xs leading-relaxed text-muted">
+                                                    <template x-for="(unit, unitIndex) in item._units" :key="unitIndex">
+                                                        <span class="block" x-text="unit"></span>
+                                                    </template>
+                                                </span>
                                                 <span
-                                                    x-show="item._body"
+                                                    x-show="item._body && item._units.length <= 1"
                                                     class="mt-0.5 line-clamp-2 block text-xs leading-relaxed text-muted"
                                                     :class="item._italicBody && 'italic'"
                                                     x-text="item._body"
