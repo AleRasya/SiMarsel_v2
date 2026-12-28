@@ -157,7 +157,7 @@
                 >
                     <x-icon name="calendar" class="size-3.5 opacity-75" />
                     <span x-text="activePeriod.badge"></span>
-                    <svg class="size-3.5 transition-transform duration-150" :class="openMenu === 'period' ? 'rotate-180' : ''" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                    <x-icon name="chevron-down" class="size-3.5 transition-transform duration-150" ::class="openMenu === 'period' ? 'rotate-180' : ''" />
                 </button>
 
                 <div
@@ -186,7 +186,7 @@
                                         : (darkMode ? 'text-[#CBD5E1] hover:bg-[#1B232C]' : 'text-[#334155] hover:bg-[#F5F7FA]')"
                                 >
                                     <span x-text="preset.label"></span>
-                                    <svg x-show="periodPreset === preset.id" class="size-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                                    <x-icon name="check" x-show="periodPreset === preset.id" class="size-3.5" />
                                 </button>
                             </template>
                         </div>
@@ -248,7 +248,7 @@
                             : (darkMode ? 'border-field-line bg-[#151B22] text-[#E8EDF2] hover:bg-[#1B232C]' : 'border-field-line bg-white text-[#17212B] hover:bg-[#F8FAFB]')"
                 >
                     <span class="min-w-0 truncate">Apps: <strong class="font-semibold" x-text="appFilterLabel"></strong></span>
-                    <svg class="size-3.5 shrink-0 transition-transform duration-150" :class="openMenu === 'app' ? 'rotate-180' : ''" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                    <x-icon name="chevron-down" class="size-3.5 transition-transform duration-150" ::class="openMenu === 'app' ? 'rotate-180' : ''" />
                 </button>
 
                 <div
@@ -272,7 +272,7 @@
                             : (darkMode ? 'text-[#E8EDF2] hover:bg-[#1B232C]' : 'text-[#17212B] hover:bg-[#F5F7FA]')"
                     >
                         <span>Semua</span>
-                        <svg x-show="filters.app === 'all'" class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                        <x-icon name="check" x-show="filters.app === 'all'" class="size-3.5" />
                     </button>
                     <template x-for="app in options.apps" :key="app.id">
                         <button
@@ -284,7 +284,7 @@
                                 : (darkMode ? 'text-[#E8EDF2] hover:bg-[#1B232C]' : 'text-[#17212B] hover:bg-[#F5F7FA]')"
                         >
                             <span x-text="app.label"></span>
-                            <svg x-show="filters.app === app.id" class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                            <x-icon name="check" x-show="filters.app === app.id" class="size-3.5" />
                         </button>
                     </template>
                 </div>
@@ -304,7 +304,7 @@
                                 : (darkMode ? 'border-field-line bg-[#151B22] text-[#E8EDF2] hover:bg-[#1B232C]' : 'border-field-line bg-white text-[#17212B] hover:bg-[#F8FAFB]')"
                     >
                         <span class="min-w-0 truncate">Status: <strong class="font-semibold" x-text="statusFilterLabel"></strong></span>
-                        <svg class="size-3.5 shrink-0 transition-transform duration-150" :class="openMenu === 'status' ? 'rotate-180' : ''" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                        <x-icon name="chevron-down" class="size-3.5 transition-transform duration-150" ::class="openMenu === 'status' ? 'rotate-180' : ''" />
                     </button>
 
                     <div
@@ -326,7 +326,7 @@
                             :class="filters.productionStatus === 'all' ? (darkMode ? 'bg-[#1D2C3D] text-[#8FB0D6] font-semibold' : 'bg-[#EDF2F8] text-[#3D5A80] font-semibold') : (darkMode ? 'text-[#E8EDF2] hover:bg-[#1B232C]' : 'text-[#17212B] hover:bg-[#F5F7FA]')"
                         >
                             <span>Semua</span>
-                            <svg x-show="filters.productionStatus === 'all'" class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                            <x-icon name="check" x-show="filters.productionStatus === 'all'" class="size-3.5" />
                         </button>
                         <template x-for="st in options.productionStatuses" :key="st.id">
                             <button
@@ -336,7 +336,7 @@
                                 :class="filters.productionStatus === st.id ? (darkMode ? 'bg-[#1D2C3D] text-[#8FB0D6] font-semibold' : 'bg-[#EDF2F8] text-[#3D5A80] font-semibold') : (darkMode ? 'text-[#E8EDF2] hover:bg-[#1B232C]' : 'text-[#17212B] hover:bg-[#F5F7FA]')"
                             >
                                 <span x-text="st.label"></span>
-                                <svg x-show="filters.productionStatus === st.id" class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                                <x-icon name="check" x-show="filters.productionStatus === st.id" class="size-3.5" />
                             </button>
                         </template>
                     </div>
@@ -356,7 +356,7 @@
                                 : (darkMode ? 'border-field-line bg-[#151B22] text-[#E8EDF2] hover:bg-[#1B232C]' : 'border-field-line bg-white text-[#17212B] hover:bg-[#F8FAFB]')"
                     >
                         <span class="min-w-0 truncate">PIC: <strong class="font-semibold" x-text="editorFilterLabel"></strong></span>
-                        <svg class="size-3.5 shrink-0 transition-transform duration-150" :class="openMenu === 'editor' ? 'rotate-180' : ''" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                        <x-icon name="chevron-down" class="size-3.5 transition-transform duration-150" ::class="openMenu === 'editor' ? 'rotate-180' : ''" />
                     </button>
 
                     <div
@@ -378,7 +378,7 @@
                             :class="filters.editorId === 'all' ? (darkMode ? 'bg-[#1D2C3D] text-[#8FB0D6] font-semibold' : 'bg-[#EDF2F8] text-[#3D5A80] font-semibold') : (darkMode ? 'text-[#E8EDF2] hover:bg-[#1B232C]' : 'text-[#17212B] hover:bg-[#F5F7FA]')"
                         >
                             <span>Semua</span>
-                            <svg x-show="filters.editorId === 'all'" class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                            <x-icon name="check" x-show="filters.editorId === 'all'" class="size-3.5" />
                         </button>
                         <template x-for="ed in options.editors" :key="ed.id">
                             <button
@@ -388,7 +388,7 @@
                                 :class="String(filters.editorId) === String(ed.id) ? (darkMode ? 'bg-[#1D2C3D] text-[#8FB0D6] font-semibold' : 'bg-[#EDF2F8] text-[#3D5A80] font-semibold') : (darkMode ? 'text-[#E8EDF2] hover:bg-[#1B232C]' : 'text-[#17212B] hover:bg-[#F5F7FA]')"
                             >
                                 <span x-text="ed.active ? (ed.fullname ?? ed.name) : `${ed.fullname ?? ed.name} · Nonaktif`"></span>
-                                <svg x-show="String(filters.editorId) === String(ed.id)" class="size-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                                <x-icon name="check" x-show="String(filters.editorId) === String(ed.id)" class="size-3.5" />
                             </button>
                         </template>
                     </div>
@@ -408,7 +408,7 @@
                                 : (darkMode ? 'border-field-line bg-[#151B22] text-[#E8EDF2] hover:bg-[#1B232C]' : 'border-field-line bg-white text-[#17212B] hover:bg-[#F8FAFB]')"
                     >
                         <span class="min-w-0 truncate">Divisi: <strong class="font-semibold" x-text="divisionFilterLabel"></strong></span>
-                        <svg class="size-3.5 shrink-0 transition-transform duration-150" :class="openMenu === 'division' ? 'rotate-180' : ''" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                        <x-icon name="chevron-down" class="size-3.5 transition-transform duration-150" ::class="openMenu === 'division' ? 'rotate-180' : ''" />
                     </button>
 
                     <div
@@ -430,7 +430,7 @@
                             :class="filters.divisionId === 'all' ? (darkMode ? 'bg-[#1D2C3D] text-[#8FB0D6] font-semibold' : 'bg-[#EDF2F8] text-[#3D5A80] font-semibold') : (darkMode ? 'text-[#E8EDF2] hover:bg-[#1B232C]' : 'text-[#17212B] hover:bg-[#F5F7FA]')"
                         >
                             <span>Semua</span>
-                            <svg x-show="filters.divisionId === 'all'" class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                            <x-icon name="check" x-show="filters.divisionId === 'all'" class="size-3.5" />
                         </button>
                         <template x-for="div in options.divisions" :key="div.id">
                             <button
@@ -440,7 +440,7 @@
                                 :class="String(filters.divisionId) === String(div.id) ? (darkMode ? 'bg-[#1D2C3D] text-[#8FB0D6] font-semibold' : 'bg-[#EDF2F8] text-[#3D5A80] font-semibold') : (darkMode ? 'text-[#E8EDF2] hover:bg-[#1B232C]' : 'text-[#17212B] hover:bg-[#F5F7FA]')"
                             >
                                 <span x-text="div.name"></span>
-                                <svg x-show="String(filters.divisionId) === String(div.id)" class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                                <x-icon name="check" x-show="String(filters.divisionId) === String(div.id)" class="size-3.5" />
                             </button>
                         </template>
                     </div>
@@ -460,7 +460,7 @@
                                 : (darkMode ? 'border-field-line bg-[#151B22] text-[#E8EDF2] hover:bg-[#1B232C]' : 'border-field-line bg-white text-[#17212B] hover:bg-[#F8FAFB]')"
                     >
                         <span class="min-w-0 truncate">Deadline: <strong class="font-semibold" x-text="deadlineFilterLabel"></strong></span>
-                        <svg class="size-3.5 shrink-0 transition-transform duration-150" :class="openMenu === 'deadline' ? 'rotate-180' : ''" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                        <x-icon name="chevron-down" class="size-3.5 transition-transform duration-150" ::class="openMenu === 'deadline' ? 'rotate-180' : ''" />
                     </button>
 
                     <div
@@ -483,7 +483,7 @@
                                 :class="filters.deadline === dl.id ? (darkMode ? 'bg-[#1D2C3D] text-[#8FB0D6] font-semibold' : 'bg-[#EDF2F8] text-[#3D5A80] font-semibold') : (darkMode ? 'text-[#E8EDF2] hover:bg-[#1B232C]' : 'text-[#17212B] hover:bg-[#F5F7FA]')"
                             >
                                 <span x-text="dl.label"></span>
-                                <svg x-show="filters.deadline === dl.id" class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                                <x-icon name="check" x-show="filters.deadline === dl.id" class="size-3.5" />
                             </button>
                         </template>
                     </div>
@@ -497,7 +497,7 @@
                 class="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border px-4 text-xs font-semibold transition-all duration-150 active:scale-[0.98] disabled:cursor-default disabled:opacity-50 disabled:active:scale-100"
                 :class="darkMode ? 'border-[#5C2A36] bg-[#2A1A20] text-[#FF6B8E]' : 'border-[#F2C4CF] bg-[#FDECEF] text-[#B00D3C]'"
             >
-                <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+                <x-icon name="close" class="size-3.5" />
                 <span x-text="activeFilterCount > 0 ? `Reset (${activeFilterCount})` : 'Reset'"></span>
             </button>
         </div>

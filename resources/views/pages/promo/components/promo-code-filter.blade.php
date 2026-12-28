@@ -2,10 +2,7 @@
     <div class="min-w-0 flex-1">
         <label for="promo-code-search" class="mb-1.5 block text-xs font-semibold text-label">Cari Kode Promo</label>
         <div class="relative">
-            <svg class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-label" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
-                <circle cx="11" cy="11" r="7" />
-                <path d="M20 20l-3.5-3.5" />
-            </svg>
+            <x-icon name="search" class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-label" />
             <input
                 id="promo-code-search"
                 type="search"
