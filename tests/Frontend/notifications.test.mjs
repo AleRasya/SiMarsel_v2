@@ -1282,3 +1282,88 @@ test('load_more_failure_keeps_list_shows_message_and_allows_retry', async (t) =>
     assert.equal(store.loadMoreError, '');
     assert.deepEqual([...store.items].map((item) => item.id), ['n3', 'n2', 'n1']);
 });
+
+function deferred() {
+    let resolve;
+    let reject;
+    const promise = new Promise((res, rej) => {
+        resolve = res;
+        reject = rej;
+    });
+    return { promise, resolve, reject };
+}
+
+test('failed read restores only that item and badge follows server count when another read succeeded', async (t) => {
+    const { createNotificationsStore } = await loadNotificationsModule();
+    const readA = deferred();
+    const readB = deferred();
+    const items = [notifItem('b', { data: { action_url: null } }), notifItem('a', { data: { action_url: null } })];
+    const store = createNotificationsStore({
+        doc: createFakeDoc('{"unread_count":2,"latest_seq":2}'),
+        win: createFakeWindow(),
+        BroadcastChannelCtor: null,
+        setTimeoutFn: () => 0,
+        clearTimeoutFn: () => {},
+        http: async (url) => {
+            if (url.endsWith('/a/read')) return readA.promise;
+            if (url.endsWith('/b/read')) return readB.promise;
+            if (url.includes('unread-count')) return { data: { unread_count: 1, latest_seq: 2 } };
+            return { data: items.map((item) => ({ ...item })), meta: { next_cursor: null } };
+        },
+    });
+    t.after(() => store.destroy());
+    store.init();
+    await store.openDrawer();
+    await store.setTab('unread');
+
+    const openA = store.openNotification(store.items.find((item) => item.id === 'a'));
+    const openB = store.openNotification(store.items.find((item) => item.id === 'b'));
+    assert.equal(store.unreadCount, 0);
+
+    // B succeeds first (server still has A unread), then A fails.
+    readB.resolve({ data: { unread_count: 1 } });
+    await openB;
+    readA.reject({ status: 500, data: {} });
+    await openA;
+
+    assert.equal(store.unreadCount, 1);
+    assert.deepEqual([...store.items].map((item) => [item.id, item.read_at]), [['a', null]]);
+});
+
+test('stale list response that started before a confirmed read is ignored and the list is refetched', async (t) => {
+    const { createNotificationsStore } = await loadNotificationsModule();
+    const staleList = deferred();
+    const server = { aRead: false, listCalls: 0 };
+    const store = createNotificationsStore({
+        doc: createFakeDoc('{"unread_count":2,"latest_seq":2}'),
+        win: createFakeWindow(),
+        BroadcastChannelCtor: null,
+        setTimeoutFn: () => 0,
+        clearTimeoutFn: () => {},
+        http: async (url) => {
+            if (url.endsWith('/a/read')) {
+                server.aRead = true;
+                return { data: { unread_count: 1 } };
+            }
+            server.listCalls += 1;
+            const fresh = [notifItem('b', { data: { action_url: null } })];
+            if (!server.aRead) fresh.push(notifItem('a', { data: { action_url: null } }));
+            if (server.listCalls === 2) return staleList.promise.then(() => ({ data: [notifItem('b'), notifItem('a')], meta: { next_cursor: null } }));
+            return { data: fresh, meta: { next_cursor: null } };
+        },
+    });
+    t.after(() => store.destroy());
+    store.init();
+    await store.setTab('unread');
+    store.open = true;
+
+    const refresh = store.loadList();
+    await store.openNotification(store.items.find((item) => item.id === 'a'));
+    // The refresh that started before the read now answers with A still unread.
+    staleList.resolve();
+    await refresh;
+
+    assert.deepEqual([...store.items].map((item) => item.id), ['b']);
+    assert.equal(server.listCalls, 3);
+    assert.equal(store.unreadCount, 1);
+});

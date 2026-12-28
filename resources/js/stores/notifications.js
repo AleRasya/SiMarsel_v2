@@ -346,6 +346,8 @@ export function createNotificationsStore(deps = {}) {
     let channel = null;
     let initialized = false;
     let listRequestToken = 0;
+    // Bumped on every confirmed read so a list response that started earlier is known to be stale.
+    let readVersion = 0;
     let activityHandler = null;
     let visibilityHandler = null;
     let unloadHandler = null;
@@ -700,6 +702,7 @@ export function createNotificationsStore(deps = {}) {
         async loadList({ append = false } = {}) {
             if (!this.enabled) return;
             const token = ++listRequestToken;
+            const readVersionAtStart = readVersion;
 
             if (append) {
                 if (!this.nextCursor || this.loadingMore) return;
@@ -721,6 +724,11 @@ export function createNotificationsStore(deps = {}) {
             try {
                 const res = await httpFn(`/api/notifications?${params.toString()}`);
                 if (token !== listRequestToken) return;
+                if (readVersion !== readVersionAtStart) {
+                    // A read was confirmed while this request ran, so the response may still list it as unread.
+                    if (append) this.loadingMore = false;
+                    return this.loadList({ append });
+                }
 
                 const incoming = Array.isArray(res?.data) ? res.data : [];
                 if (append) {
@@ -749,7 +757,6 @@ export function createNotificationsStore(deps = {}) {
 
             if (!target.read_at) {
                 const prevReadAt = target.read_at ?? null;
-                const prevUnread = this.unreadCount;
                 const optimisticReadAt = new Date(now()).toISOString();
 
                 target.read_at = optimisticReadAt;
@@ -764,6 +771,7 @@ export function createNotificationsStore(deps = {}) {
 
                 try {
                     const res = await httpFn(`/api/notifications/${encodeURIComponent(target.id)}/read`, { method: 'PATCH' });
+                    readVersion += 1;
                     if (this.tab === 'unread') this.items = this.items.filter((entry) => entry.id !== target.id);
                     if (typeof res?.data?.unread_count === 'number') this.unreadCount = Math.max(0, res.data.unread_count);
                     this.postMessage({
@@ -775,15 +783,25 @@ export function createNotificationsStore(deps = {}) {
                         tabId: this.tabId,
                     });
                 } catch (error) {
+                    // Undo only this item's decrement: other reads may have succeeded meanwhile.
                     target.read_at = prevReadAt;
-                    this.unreadCount = prevUnread;
+                    this.unreadCount += 1;
+                    const authError = this.handleIfAuthError(error);
+                    if (!authError) {
+                        try {
+                            const state = await httpFn('/api/notifications/unread-count');
+                            if (typeof state?.data?.unread_count === 'number') this.unreadCount = Math.max(0, state.data.unread_count);
+                        } catch {
+                            // Keep the local estimate; the next poll corrects it.
+                        }
+                    }
                     this.postMessage({
                         type: 'read-rollback',
                         id: target.id,
-                        unread_count: prevUnread,
+                        unread_count: this.unreadCount,
                         tabId: this.tabId,
                     });
-                    if (this.handleIfAuthError(error)) return;
+                    if (authError) return;
                 }
             }
 
