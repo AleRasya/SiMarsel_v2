@@ -1367,3 +1367,58 @@ test('stale list response that started before a confirmed read is ignored and th
     assert.equal(server.listCalls, 3);
     assert.equal(store.unreadCount, 1);
 });
+
+test('stale unread list response is dropped after another tab confirms a read or mark all read succeeds', async (t) => {
+    const { createNotificationsStore } = await loadNotificationsModule();
+    for (const scenario of ['other-tab-read', 'mark-all-read']) {
+        const stale = deferred();
+        const server = { readIds: new Set(), allRead: false, listCalls: 0 };
+        const FakeBC = createFakeBroadcastHub();
+        const store = createNotificationsStore({
+            doc: createFakeDoc('{"unread_count":2,"latest_seq":2}', '{"id":10}', 'hidden'),
+            win: createFakeWindow(),
+            BroadcastChannelCtor: FakeBC,
+            setTimeoutFn: () => 0,
+            clearTimeoutFn: () => {},
+            http: async (url) => {
+                if (url.endsWith('/read-all')) {
+                    server.allRead = true;
+                    return { data: { unread_count: 0 } };
+                }
+                server.listCalls += 1;
+                const unread = server.allRead ? [] : ['b', 'a'].filter((id) => !server.readIds.has(id)).map((id) => notifItem(id));
+                if (server.listCalls === 2) {
+                    // Started before the read: answers late with both items still unread.
+                    return stale.promise.then(() => ({ data: [notifItem('b'), notifItem('a')], meta: { next_cursor: null } }));
+                }
+                return { data: unread, meta: { next_cursor: null } };
+            },
+        });
+        const peer = new FakeBC('simarsel-notifications:10');
+        t.after(() => {
+            store.destroy();
+            peer.close();
+        });
+        store.init();
+        await store.setTab('unread');
+        store.open = true;
+
+        const refresh = store.loadList();
+        if (scenario === 'other-tab-read') {
+            server.readIds.add('a');
+            peer.postMessage({ type: 'read', confirmed: true, id: 'a', unread_count: 1, read_at: '2026-12-28T08:00:00+07:00', tabId: 'other' });
+            await Promise.resolve();
+            assert.deepEqual([...store.items].map((item) => item.id), ['b'], scenario);
+        } else {
+            await store.markAllRead();
+            assert.deepEqual([...store.items], [], scenario);
+        }
+        stale.resolve();
+        await refresh;
+        await new Promise((resolve) => setTimeout(resolve, 0));
+
+        const expected = scenario === 'other-tab-read' ? ['b'] : [];
+        assert.deepEqual([...store.items].map((item) => item.id), expected, scenario);
+        assert.equal(server.listCalls, 3, scenario);
+    }
+});

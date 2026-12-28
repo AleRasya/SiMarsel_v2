@@ -538,6 +538,7 @@ export function createNotificationsStore(deps = {}) {
         },
 
         applyReadAll(nextUnread = 0) {
+            readVersion += 1;
             this.unreadCount = nextUnread;
             if (this.tab === 'unread') {
                 this.items = [];
@@ -576,7 +577,10 @@ export function createNotificationsStore(deps = {}) {
                 if (typeof message.unread_count === 'number') this.unreadCount = Math.max(0, message.unread_count);
                 const target = message.id ? this.items.find((item) => item.id === message.id) : null;
                 if (target && !target.read_at) target.read_at = message.read_at ?? new Date(now()).toISOString();
-                if (message.confirmed && this.tab === 'unread') this.items = this.items.filter((item) => item.id !== message.id);
+                if (message.confirmed) {
+                    readVersion += 1;
+                    if (this.tab === 'unread') this.items = this.items.filter((item) => item.id !== message.id);
+                }
                 return;
             }
             if (message.type === 'read-rollback') {
