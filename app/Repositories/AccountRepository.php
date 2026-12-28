@@ -124,6 +124,7 @@ class AccountRepository
 
     public function delete(Account $account): void
     {
+        $account->notifications()->delete();
         $account->delete();
     }
 

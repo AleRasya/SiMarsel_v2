@@ -9,6 +9,7 @@
     <title>@yield('title', 'Beranda') — simarsel</title>
 
     <script id="session-user" type="application/json">@json($currentUser)</script>
+    <script id="notification-state" type="application/json">@json($notificationState)</script>
 
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @stack('scripts')

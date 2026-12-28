@@ -13,6 +13,7 @@ use App\Http\Controllers\CreativeDesk\TalentController;
 use App\Http\Controllers\CreativeDesk\WorksheetContentController;
 use App\Http\Controllers\Division\DivisionController;
 use App\Http\Controllers\Markaz\MarkazIntegrationController;
+use App\Http\Controllers\Notification\NotificationController;
 use App\Http\Controllers\Performance\DashboardReportController;
 use App\Http\Controllers\Performance\DownloaderTrendController;
 use App\Http\Controllers\Performance\PaymentMethodDistributionController;
@@ -56,6 +57,12 @@ Route::post('/login', [AuthController::class, 'login'])
     ->name('api.login');
 
 Route::middleware('auth')->group(function () {
+    Route::prefix('notifications')->name('api.notifications.')->group(function () {
+        Route::get('/unread-count', [NotificationController::class, 'unreadCount'])->middleware('throttle:notifications-poll')->name('unread-count');
+        Route::get('/', [NotificationController::class, 'index'])->middleware('throttle:notifications-poll')->name('index');
+        Route::patch('/{notification}/read', [NotificationController::class, 'markRead'])->whereUuid('notification')->middleware('throttle:notifications-write')->name('read');
+        Route::post('/read-all', [NotificationController::class, 'readAll'])->middleware('throttle:notifications-write')->name('read-all');
+    });
     Route::prefix('markaz')->name('api.markaz.')->middleware('can:manage-markaz-integration')->group(function () {
         Route::get('/', [MarkazIntegrationController::class, 'index'])->name('index');
         Route::post('/token', [MarkazIntegrationController::class, 'token'])

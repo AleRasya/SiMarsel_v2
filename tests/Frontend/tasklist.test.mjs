@@ -3111,3 +3111,24 @@ test('showToast renders error type with toast-error class, alert role, and error
     assert.equal(errorToast.getAttribute('role'), 'alert');
     assert.notEqual(errorToast.children[0].innerHTML, successToast.children[0].innerHTML);
 });
+
+test('deeplink_forbidden_403_and_deleted_404_friendly_message handles 403 for unassigned Freelance and 404 for deleted task', async () => {
+    const FRL = { id: 88, role: { code_role: 'FRL' }, division: { code_division: 'SEO' } };
+    const { board, detail: createDetail } = await tasklistPage({
+        'GET /api/tasks': () => ({ json: { data: [], meta: { status_counts: {} } } }),
+        'GET /api/tasks/55': () => ({ status: 403, json: { message: 'This action is unauthorized.' } }),
+        'GET /api/tasks/99': () => ({ status: 404, json: { message: 'No query results for model [App\\Models\\Task] 99' } }),
+    }, FRL);
+
+    board.focusTask({ id: 55 });
+    const panel403 = createDetail();
+    await panel403.open(55);
+    assert.equal(panel403.state, 'forbidden');
+    assert.equal(panel403.message, 'Anda tidak memiliki akses untuk tindakan ini.');
+
+    board.focusTask({ id: 99 });
+    const panel404 = createDetail();
+    await panel404.open(99);
+    assert.equal(panel404.state, 'not_found');
+    assert.equal(panel404.message, 'Tugas tidak ditemukan atau sudah dihapus.');
+});
