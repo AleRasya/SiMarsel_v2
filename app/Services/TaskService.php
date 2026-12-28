@@ -72,8 +72,8 @@ class TaskService
     }
 
     /**
-     * Create a task from validated input. The creator is the logged-in account, the status starts at
-     * Back Log unless To Do is chosen, and review is required whenever the category requires it. Each chosen PIC gets an
+     * Create a task from validated input. The creator is the logged-in account, every task starts at
+     * Back Log and requires review and evidence. Each chosen PIC gets an
      * active assignment made by the creator.
      *
      * @param  array<string, mixed>  $data
@@ -93,9 +93,10 @@ class TaskService
             ...$data,
             'creator_id' => $creator->id,
             'priority' => $data['priority'] ?? TaskPriority::Medium->value,
-            'status' => $data['status'] ?? TaskStatus::Backlog->value,
-            'requires_review' => $this->requiresReview($data),
-            'evidence_required' => $this->evidenceRequired($data),
+            'status' => TaskStatus::Backlog->value,
+            'requires_review' => true,
+            'evidence_required' => true,
+            'category_other_description' => $this->otherDescription($data['category_id'] ?? null, $data['category_other_description'] ?? null),
         ];
 
         $lock = Cache::lock(
@@ -109,6 +110,7 @@ class TaskService
 
         try {
             $task = DB::transaction(function () use ($creator, $attributes, $picIds) {
+                $this->lockSelectableCategory($attributes['category_id'] ?? null);
                 $task = Task::create($attributes);
                 $now = now();
 
@@ -159,17 +161,22 @@ class TaskService
             $statusDenial = $this->statusDenial($editor, $locked, $data['status'] ?? null);
 
             $locked->fill($data);
-            // Report a locked field before the category's review rule, which may also reject it.
-            $this->rejectLockedChanges($locked, $lockedFields);
-            $this->applyCategoryReview($locked, $data);
-            $this->applyCategoryEvidence($locked);
-            $statusDenial ??= $this->statusDenialUnderNewRules($editor, $locked);
+            // A locked description is left as sent, so guardChanges rejects it instead of it being dropped here.
+            if ($locked->isDirty(['category_id', 'category_other_description'])
+                && ! isset($lockedFields['category_other_description'])) {
+                $locked->category_other_description = $this->otherDescription($locked->category_id, $locked->category_other_description);
+            }
 
             if (! $locked->isDirty()) {
                 return;
             }
 
             $this->guardChanges($locked, $statusDenial, $lockedFields);
+
+            // A category the task already has may stay, even when it was deactivated since.
+            if ($locked->isDirty('category_id')) {
+                $this->lockSelectableCategory($locked->category_id);
+            }
 
             if ($locked->isDirty('status')) {
                 $locked->completed_at = $locked->status === TaskStatus::Done ? now() : null;
@@ -237,7 +244,7 @@ class TaskService
     /**
      * Move the task to another status following the transition matrix: an active PIC, Admin, a Manager, or the
      * division's Supervisor moves it from Back Log up to Ready Review; only those reviewers start the review
-     * (Ready Review → On Review) or finish a task that does not require review (On Process → Done). The decision
+     * (Ready Review → On Review). The decision
      * that ends a review is made through TaskReviewService. The change is appended to the history.
      *
      * @param  array{version: int|string, status: string}  $data
@@ -428,9 +435,9 @@ class TaskService
                 ->all(),
             'pics' => $this->picOptions($account),
             'categories' => TaskCategory::query()
-                ->orderBy('name')
-                ->get(['id', 'name', 'requires_review', 'evidence_required'])
-                ->map(fn (TaskCategory $category) => $category->only(['id', 'name', 'requires_review', 'evidence_required']))
+                ->selectable()
+                ->get()
+                ->map(fn (TaskCategory $category) => $category->only(['id', 'code', 'name', 'description']))
                 ->all(),
             'platforms' => Platform::query()
                 ->orderBy('name')
@@ -440,12 +447,8 @@ class TaskService
             'priorities' => collect(TaskPriority::cases())
                 ->map(fn (TaskPriority $priority) => ['value' => $priority->value, 'label' => $priority->label()])
                 ->all(),
-            'statuses' => collect(TaskStatus::initial())
-                ->map(fn (TaskStatus $status) => ['value' => $status->value, 'label' => $status->label()])
-                ->all(),
             'defaults' => [
                 'priority' => TaskPriority::Medium->value,
-                'status' => TaskStatus::Backlog->value,
             ],
         ];
     }
@@ -525,64 +528,26 @@ class TaskService
     }
 
     /**
-     * A category that requires review always does; otherwise review is required only when the creator asks for it.
-     *
-     * @param  array<string, mixed>  $data
-     */
-    private function requiresReview(array $data): bool
-    {
-        $categoryRequiresReview = isset($data['category_id'])
-            && TaskCategory::whereKey($data['category_id'])->value('requires_review');
-
-        return $categoryRequiresReview || (bool) ($data['requires_review'] ?? false);
-    }
-
-    /**
-     * A category that requires evidence always does; otherwise evidence is required only when the creator asks for it.
-     *
-     * @param  array<string, mixed>  $data
-     */
-    private function evidenceRequired(array $data): bool
-    {
-        $categoryRequiresEvidence = isset($data['category_id'])
-            && TaskCategory::whereKey($data['category_id'])->value('evidence_required');
-
-        return $categoryRequiresEvidence || (bool) ($data['evidence_required'] ?? false);
-    }
-
-    /**
-     * Moving the task to a category that requires evidence makes evidence required; leaving such a category
-     * keeps the requirement, since it may already have been communicated to the PIC.
-     */
-    private function applyCategoryEvidence(Task $task): void
-    {
-        if ($task->isDirty('category_id') && $task->category_id !== null
-            && TaskCategory::whereKey($task->category_id)->value('evidence_required')) {
-            $task->evidence_required = true;
-        }
-    }
-
-    /**
-     * A category that requires review keeps review required: choosing such a category turns it on, and it cannot be
-     * turned off while the task has one.
-     *
-     * @param  array<string, mixed>  $data
+     * Request validation ran before the transaction: check the chosen category again and hold a shared lock on
+     * it, so it cannot be deactivated or deleted until the task is saved.
      *
      * @throws ValidationException
      */
-    private function applyCategoryReview(Task $task, array $data): void
+    private function lockSelectableCategory(mixed $categoryId): void
     {
-        if ($task->category_id === null || ! TaskCategory::whereKey($task->category_id)->value('requires_review')) {
-            return;
+        if ($categoryId !== null && ! TaskCategory::query()->whereKey($categoryId)->where('is_active', true)->sharedLock()->first()) {
+            throw ValidationException::withMessages([
+                'category_id' => 'Kategori pekerjaan sudah nonaktif atau dihapus. Pilih kategori lain.',
+            ]);
         }
+    }
 
-        if (array_key_exists('requires_review', $data) && ! $data['requires_review']) {
-            throw ValidationException::withMessages(['requires_review' => 'Kategori tugas ini mewajibkan review.']);
-        }
-
-        if ($task->isDirty('category_id')) {
-            $task->requires_review = true;
-        }
+    /**
+     * The description of the work is kept only for a task in the "Lainnya" category.
+     */
+    private function otherDescription(mixed $categoryId, ?string $description): ?string
+    {
+        return $categoryId !== null && TaskCategory::withTrashed()->find($categoryId)?->isOther() ? $description : null;
     }
 
     /**
@@ -596,22 +561,6 @@ class TaskService
         }
 
         return $task->statusChangeDenialFor($editor, TaskStatus::from($status));
-    }
-
-    /**
-     * The same move judged with the review and evidence rules the edit sets, so one edit cannot change the category
-     * and skip them.
-     */
-    private function statusDenialUnderNewRules(Account $editor, Task $task): ?string
-    {
-        if (! $task->isDirty('status')) {
-            return null;
-        }
-
-        $before = clone $task;
-        $before->status = $task->getOriginal('status');
-
-        return $before->statusChangeDenialFor($editor, $task->status);
     }
 
     /**
@@ -688,7 +637,8 @@ class TaskService
      */
     private function reference(string $model, string $column, mixed $id): ?array
     {
-        return $id === null ? null : ['id' => (int) $id, 'name' => $model::whereKey($id)->value($column)];
+        // Without global scopes, so a deleted category keeps its name in the history.
+        return $id === null ? null : ['id' => (int) $id, 'name' => $model::withoutGlobalScopes()->whereKey($id)->value($column)];
     }
 
     private function plain(mixed $value): mixed
