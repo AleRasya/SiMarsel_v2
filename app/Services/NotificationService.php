@@ -56,13 +56,6 @@ class NotificationService
             ->pluck('id')->all();
     }
 
-    public function activeReviewManagerIds(array $divisionIds): array
-    {
-        return Account::query()->where('is_active', true)->whereIn('division_id', $divisionIds)
-            ->whereHas('role', fn ($query) => $query->where('code_role', Role::MANAGER))
-            ->pluck('id')->all();
-    }
-
     /** @param iterable<int> $recipientIds @param array<string, mixed> $data */
     public function send(iterable $recipientIds, string $type, array $data, ?Account $actor = null, ?string $dedupeKey = null): void
     {

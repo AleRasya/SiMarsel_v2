@@ -52,10 +52,11 @@ class CreativeDeskNotificationTest extends TestCase
         $this->assertSame(0, $actor->notifications()->count());
 
         $workflow->updateProductionStatus($content->fresh(), 'creative:4', $actor);
-        foreach ([$marketingPic, $mktSupervisor, $crtSupervisor, $crtManager, $mktManager] as $recipient) {
+        foreach ([$marketingPic, $mktSupervisor, $crtSupervisor] as $recipient) {
             $this->assertSame(1, $recipient->notifications()->where('type', 'content.qc_requested')->count(), $recipient->username);
         }
-        foreach ([$seoSupervisor, $otherManager, $admin, $actor] as $excluded) {
+        // PO decision: no Manager receives "Konten masuk QC", not even the Manager of either PIC division.
+        foreach ([$crtManager, $mktManager, $seoSupervisor, $otherManager, $admin, $actor] as $excluded) {
             $this->assertSame(0, $excluded->notifications()->where('type', 'content.qc_requested')->count(), $excluded->username);
         }
         $qc = $marketingPic->notifications()->where('type', 'content.qc_requested')->firstOrFail();

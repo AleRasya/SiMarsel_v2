@@ -425,7 +425,6 @@ class ContentWorkflowService
         return array_values(array_unique(array_merge(
             [(int) $content->marketing_user_id],
             app(NotificationService::class)->activeSupervisorIds(array_values(array_unique(array_filter([$marketingDivisionId, (int) $content->pic_division_id])))),
-            app(NotificationService::class)->activeReviewManagerIds(array_values(array_unique(array_filter([$marketingDivisionId, (int) $content->pic_division_id])))),
         )));
     }
 
