@@ -27,7 +27,7 @@
                         <p class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
                             <span>Data keseluruhan performa perusahaan</span>
                             <span x-show="loadedLabel" x-cloak aria-hidden="true">·</span>
-                            <span x-show="loadedLabel" x-cloak>Diperbarui <span x-text="loadedLabel"></span></span>
+                            <span x-show="loadedLabel" x-cloak>Halaman dimuat <span x-text="loadedLabel"></span></span>
                         </p>
                     </div>
 

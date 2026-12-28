@@ -73,7 +73,7 @@
     </section>
 
     <p x-show="optionsError" x-cloak role="alert" class="text-xs text-[#DC2626]">
-        Daftar pilihan filter (Apps, Divisi, PIC) belum bisa ditampilkan.
+        Pilihan filter belum bisa ditampilkan.
         <button type="button" class="font-semibold underline" @click="loadFilterOptions()">Coba lagi</button>
     </p>
 
@@ -559,7 +559,7 @@
         <x-icon name="alert" class="mx-auto size-6" ::class="darkMode ? 'text-[#FF6B8E]' : 'text-[#CF0F47]'" />
         <p class="mt-2 text-sm font-semibold">Daftar konten belum bisa ditampilkan</p>
         <p class="mt-1 text-xs" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">
-            Data Worksheet belum bisa diambil. Coba refresh halaman.
+            Periksa koneksi Anda, lalu coba lagi.
         </p>
         <button
             type="button"
