@@ -2787,9 +2787,9 @@ async function doneTaskPage(extraRoutes = {}) {
     return page;
 }
 
-test('Reopen needs a reason, sends { version, reason }, and shows the task as Back Log again', async () => {
+test('Reopen needs a reason, sends { version, reason }, and shows the task as On Process again', async () => {
     const { board, panel, requests, toasts } = await doneTaskPage({
-        'POST /api/tasks/7/reopen': (body) => ({ json: { data: task({ status: 'backlog', version: body.version + 1, can_reopen: false, archived_at: null }), message: 'Tugas berhasil dibuka kembali.' } }),
+        'POST /api/tasks/7/reopen': (body) => ({ json: { data: task({ status: 'in_progress', version: body.version + 1, can_reopen: false, archived_at: null }), message: 'Tugas berhasil dibuka kembali.' } }),
     });
     const reopens = () => requests.filter(({ url }) => url === '/api/tasks/7/reopen');
 
@@ -2801,7 +2801,7 @@ test('Reopen needs a reason, sends { version, reason }, and shows the task as Ba
     panel.reopenReason = '  Hasil perlu direvisi.  ';
     await panel.submitReopen();
     assert.deepEqual(reopens()[0].body, { version: 4, reason: 'Hasil perlu direvisi.' });
-    assert.equal(panel.task.status, 'backlog');
+    assert.equal(panel.task.status, 'in_progress');
     assert.equal(panel.reopening, false);
     assert.equal(toasts.at(-1).title, 'Tugas dibuka kembali');
     assert.equal(board.tasksRevision, 1);

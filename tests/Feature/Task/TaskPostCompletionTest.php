@@ -63,7 +63,7 @@ class TaskPostCompletionTest extends TestCase
                 ->postJson("/api/tasks/{$task->id}/reopen", ['version' => 1, 'reason' => 'Ada revisi dari klien'])
                 ->assertOk()
                 ->assertJsonPath('message', 'Tugas berhasil dibuka kembali.')
-                ->assertJsonPath('data.status', 'backlog')
+                ->assertJsonPath('data.status', 'in_progress')
                 ->assertJsonPath('data.completed_at', null)
                 ->assertJsonPath('data.version', 2);
         }
@@ -128,7 +128,7 @@ class TaskPostCompletionTest extends TestCase
             ->assertOk();
 
         $task->refresh();
-        $this->assertSame(TaskStatus::Backlog, $task->status);
+        $this->assertSame(TaskStatus::InProgress, $task->status);
         $this->assertNull($task->completed_at);
         $this->assertSame(1, $task->activeAssignments()->count());
         $this->assertSame(1, $task->comments()->count());
@@ -139,16 +139,46 @@ class TaskPostCompletionTest extends TestCase
         $this->assertSame('Footage kurang', $activity->changes['reason']['new']);
         // Key JSON `old`/`new` dibandingkan terpisah: MySQL tidak menjamin urutan key.
         $this->assertSame('done', $activity->changes['status']['old']);
-        $this->assertSame('backlog', $activity->changes['status']['new']);
+        $this->assertSame('in_progress', $activity->changes['status']['new']);
         $this->assertStringContainsString('Alasan: Footage kurang', $activity->description());
 
-        // The PIC works it again and may not skip review straight back to Done.
+        // It must go through Ready Review and On Review again: it cannot jump straight back to Done.
+        $this->actingAs($this->accounts['admin'])
+            ->patchJson("/api/tasks/{$task->id}/status", ['version' => 2, 'status' => 'done'])
+            ->assertUnprocessable();
         $this->actingAs($this->accounts['staff'])
             ->patchJson("/api/tasks/{$task->id}/status", ['version' => 2, 'status' => 'todo'])
-            ->assertOk()->assertJsonPath('data.status', 'todo');
+            ->assertUnprocessable();
+    }
+
+    public function test_a_reopened_task_keeps_its_pic_and_old_evidence_and_reaches_ready_review_then_on_review_then_done(): void
+    {
+        $task = $this->doneTask(['staff'], ['requires_review' => true]);
+        $task->evidences()->create(['submitter_id' => $this->accounts['staff']->id, 'type' => 'link', 'url' => 'https://example.com/hasil-lama']);
+
+        $this->actingAs($this->accounts['supervisor'])
+            ->postJson("/api/tasks/{$task->id}/reopen", ['version' => 1, 'reason' => 'Perlu revisi'])
+            ->assertOk()->assertJsonPath('data.status', 'in_progress');
+
+        $task->refresh();
+        $this->assertSame(1, $task->activeAssignments()->count(), 'the PIC stays');
+        $this->assertSame(1, $task->evidences()->count(), 'the old evidence stays');
+
+        // The old evidence counts, so the PIC may hand it to review without uploading again.
+        $this->actingAs($this->accounts['staff'])
+            ->patchJson("/api/tasks/{$task->id}/status", ['version' => 2, 'status' => 'ready_review'])
+            ->assertOk()->assertJsonPath('data.status', 'ready_review');
+
+        // Done is still not reachable from Ready Review: the review has to start first.
         $this->actingAs($this->accounts['admin'])
             ->patchJson("/api/tasks/{$task->id}/status", ['version' => 3, 'status' => 'done'])
             ->assertUnprocessable();
+        $this->actingAs($this->accounts['admin'])
+            ->patchJson("/api/tasks/{$task->id}/status", ['version' => 3, 'status' => 'on_review'])
+            ->assertOk()->assertJsonPath('data.status', 'on_review');
+        $this->actingAs($this->accounts['admin'])
+            ->postJson("/api/tasks/{$task->id}/reviews", ['version' => 4, 'decision' => 'approve'])
+            ->assertOk()->assertJsonPath('data.status', 'done');
     }
 
     public function test_reopening_an_archived_task_takes_it_out_of_the_archive(): void

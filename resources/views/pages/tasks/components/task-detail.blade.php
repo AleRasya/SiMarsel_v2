@@ -100,14 +100,14 @@
                         {{-- Tugas Done (aktif maupun arsip) hanya dapat diubah lewat Buka Kembali, Arsip, atau Hapus. --}}
                         <p x-show="task.status === 'done' && !reopening" class="rounded-lg border border-line bg-soft px-3 py-2 text-xs text-muted" role="status" data-done-notice>
                             <span class="font-semibold text-ink">Tugas selesai.</span> Data tugas hanya-baca.
-                            <span x-show="task.can_reopen === true" class="mt-1 block" data-reopen-hint><span class="font-semibold text-ink">Buka Kembali</span> memindahkan tugas ke Back Log untuk dikerjakan lagi.</span>
+                            <span x-show="task.can_reopen === true" class="mt-1 block" data-reopen-hint><span class="font-semibold text-ink">Buka Kembali</span> memindahkan tugas ke On Process; tugas tetap harus melewati Ready Review dan On Review sebelum Done lagi.</span>
                             <span x-show="task.can_unarchive === true" class="mt-1 block" data-unarchive-hint><span class="font-semibold text-ink">Keluarkan dari Arsip</span> mengembalikan tugas ke daftar Aktif dengan status tetap Done.</span>
                         </p>
 
-                        {{-- Buka Kembali (Done → Back Log): alasan wajib untuk semua role; data tugas tetap, histori mencatat alasannya. --}}
+                        {{-- Buka Kembali (Done → On Process): alasan wajib untuk semua role; data tugas tetap, histori mencatat alasannya. --}}
                         <div x-show="reopening" x-cloak class="rounded-lg border border-line bg-soft p-3" role="group" aria-label="Buka kembali tugas" data-reopen-form>
                             <p class="text-sm font-semibold text-ink">Buka kembali tugas ini?</p>
-                            <p class="mt-0.5 text-xs text-muted">Status kembali ke Back Log dan keluar dari Arsip. PIC, evidence, komentar, dan histori tetap tersimpan.</p>
+                            <p class="mt-0.5 text-xs text-muted">Status kembali ke On Process dan keluar dari Arsip; tugas harus melewati Ready Review dan On Review lagi sebelum Done. PIC, evidence, komentar, dan histori tetap tersimpan.</p>
                             <label for="reopen-reason" class="{{ $labelClass }} mt-3">Alasan <span class="text-red-500">*</span></label>
                             <textarea id="reopen-reason" x-ref="reopenReason" x-model="reopenReason" rows="3" :maxlength="reasonMax" class="{{ $textareaClass }}" @input="reopenError = ''" placeholder="Contoh: hasil desain perlu direvisi sesuai arahan terbaru."></textarea>
                             <p x-show="reopenError" x-text="reopenError" class="{{ $errorClass }}"></p>

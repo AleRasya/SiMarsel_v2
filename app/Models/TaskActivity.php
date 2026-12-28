@@ -50,7 +50,7 @@ class TaskActivity extends Model
     public const RESUBMITTED = 'resubmitted';
 
     /**
-     * A Done task was reopened, back to Back Log, with the reason.
+     * A Done task was reopened, back to On Process, with the reason.
      */
     public const REOPENED = 'reopened';
 

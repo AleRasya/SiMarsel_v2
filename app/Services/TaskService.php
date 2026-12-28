@@ -253,7 +253,7 @@ class TaskService
     }
 
     /**
-     * Reopen a Done task: it goes back to Back Log with completed_at cleared, and leaves the archive if it was archived.
+     * Reopen a Done task: it goes back to On Process (in progress) with completed_at cleared, and leaves the archive if it was archived.
      * Its PICs, evidence, comments, reviews, and history stay as they are. It must go through work, evidence, and
      * review again before it can be Done. The reason is kept in the history.
      *
@@ -278,13 +278,13 @@ class TaskService
                 throw ValidationException::withMessages(['reason' => 'Alasan membuka kembali tugas wajib diisi.']);
             }
 
-            $changes = ['status' => ['old' => $locked->status->value, 'new' => TaskStatus::Backlog->value]];
+            $changes = ['status' => ['old' => $locked->status->value, 'new' => TaskStatus::InProgress->value]];
 
             if ($locked->isArchived()) {
                 $changes['archived_at'] = ['old' => $locked->archived_at->toIso8601ZuluString(), 'new' => null];
             }
 
-            $locked->status = TaskStatus::Backlog;
+            $locked->status = TaskStatus::InProgress;
             $locked->completed_at = null;
             $locked->archived_at = null;
             $locked->archived_by = null;
