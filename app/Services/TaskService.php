@@ -272,6 +272,7 @@ class TaskService
             $locked->completed_at = null;
             $locked->archived_at = null;
             $locked->archived_by = null;
+            $locked->unarchived_at = null;
             $locked->version = $baseVersion + 1;
             $locked->save();
 
@@ -362,6 +363,7 @@ class TaskService
 
             $locked->archived_at = null;
             $locked->archived_by = null;
+            $locked->unarchived_at = now();
             $locked->version = $baseVersion + 1;
             $locked->save();
 
@@ -377,7 +379,9 @@ class TaskService
 
     /**
      * Archive the Done tasks that finished more than the given number of days ago, as the system: there is no actor,
-     * and the history says so. Run daily by the scheduler (tasks:auto-archive).
+     * and the history says so. Run daily by the scheduler (tasks:auto-archive). A task someone took out of the archive by
+     * hand (unarchived_at) is skipped while it stays Done; reopening it clears that, so the rule applies again from its
+     * next completion.
      *
      * @return int How many tasks were archived.
      */
@@ -389,6 +393,7 @@ class TaskService
         Task::query()
             ->active()
             ->where('status', TaskStatus::Done->value)
+            ->whereNull('unarchived_at')
             ->where('completed_at', '<=', $cutoff)
             ->orderBy('id')
             ->pluck('id')
@@ -402,6 +407,7 @@ class TaskService
                         if ($locked === null
                             || $locked->status !== TaskStatus::Done
                             || $locked->isArchived()
+                            || $locked->unarchived_at !== null
                             || $locked->completed_at === null
                             || $locked->completed_at->gt($cutoff)) {
                             return;

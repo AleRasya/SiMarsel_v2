@@ -17,7 +17,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 /** PIC assignments live exclusively in task_assignments. */
 #[Fillable([
     'title', 'description', 'category_id', 'division_id', 'platform_id', 'creator_id', 'priority', 'status',
-    'start_date', 'deadline', 'requires_review', 'evidence_required', 'completed_at', 'archived_at', 'archived_by',
+    'start_date', 'deadline', 'requires_review', 'evidence_required', 'completed_at', 'archived_at', 'archived_by', 'unarchived_at',
     'deleted_by',
 ])]
 class Task extends Model
@@ -57,6 +57,7 @@ class Task extends Model
             'evidence_required' => 'boolean',
             'completed_at' => 'datetime',
             'archived_at' => 'datetime',
+            'unarchived_at' => 'datetime',
             'version' => 'integer',
         ];
     }

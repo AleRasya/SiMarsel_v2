@@ -465,6 +465,44 @@ class TaskPostCompletionTest extends TestCase
         $this->assertSame(1, $old->activities()->where('action', TaskActivity::AUTO_ARCHIVED)->count());
     }
 
+    public function test_a_task_taken_out_of_the_archive_by_hand_is_not_auto_archived_again(): void
+    {
+        $admin = $this->accounts['admin'];
+        $task = $this->doneTask(['staff'], ['completed_at' => now()->subDays(40), 'archived_at' => now()->subDays(5), 'archived_by' => $admin->id]);
+
+        // Keluarkan dari arsip -> jalankan arsip otomatis -> tugas tetap ada di daftar aktif.
+        $this->actingAs($admin)->postJson("/api/tasks/{$task->id}/unarchive", ['version' => 1])->assertOk();
+        $this->assertNotNull($task->refresh()->unarchived_at);
+
+        $this->artisan('tasks:auto-archive')->expectsOutputToContain('0 tugas Done');
+
+        $task->refresh();
+        $this->assertNull($task->archived_at);
+        $this->assertSame(2, $task->version);
+        $this->assertFalse($task->activities()->where('action', TaskActivity::AUTO_ARCHIVED)->exists());
+        $this->actingAs($admin)->getJson('/api/tasks?scope=all_tasks')->assertOk()->assertJsonFragment(['id' => $task->id]);
+
+        // Tetap bisa diarsipkan lagi secara manual, dan dikeluarkan lagi tanpa diarsipkan otomatis.
+        $this->actingAs($admin)->postJson("/api/tasks/{$task->id}/archive", ['version' => 2])->assertOk();
+        $this->actingAs($admin)->postJson("/api/tasks/{$task->id}/unarchive", ['version' => 3])->assertOk();
+        $this->artisan('tasks:auto-archive')->expectsOutputToContain('0 tugas Done');
+        $this->assertNull($task->refresh()->archived_at);
+    }
+
+    public function test_auto_archive_applies_again_after_a_reopened_task_is_completed_again(): void
+    {
+        $admin = $this->accounts['admin'];
+        $task = $this->doneTask(['staff'], ['completed_at' => now()->subDays(40), 'unarchived_at' => now()->subDays(2)]);
+
+        $this->actingAs($admin)->postJson("/api/tasks/{$task->id}/reopen", ['version' => 1, 'reason' => 'Perlu revisi.'])->assertOk();
+        $this->assertNull($task->refresh()->unarchived_at);
+
+        // Selesai lagi 31 hari lalu: aturan 30 hari berlaku dari tanggal selesai yang baru.
+        $task->forceFill(['status' => TaskStatus::Done, 'completed_at' => now()->subDays(31)])->save();
+        $this->artisan('tasks:auto-archive')->expectsOutputToContain('1 tugas Done');
+        $this->assertNotNull($task->refresh()->archived_at);
+    }
+
     public function test_the_number_of_days_can_be_set_and_auto_archive_can_be_switched_off(): void
     {
         $task = $this->doneTask([], ['completed_at' => now()->subDays(10)]);
