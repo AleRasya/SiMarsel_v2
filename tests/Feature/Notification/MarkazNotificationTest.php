@@ -2,15 +2,20 @@
 
 namespace Tests\Feature\Notification;
 
+use App\Enums\TaskStatus;
 use App\Exceptions\MarkazApiException;
 use App\Jobs\Markaz\SyncMarkazUnit;
 use App\Models\Account;
+use App\Models\Division;
 use App\Models\MarkazApiToken;
 use App\Models\Platform;
 use App\Models\Role;
 use App\Models\SyncLog;
+use App\Models\Task;
+use App\Models\TaskAssignment;
 use App\Services\Markaz\MarkazExecutionGuard;
 use App\Services\Markaz\MarkazNotificationService;
+use App\Services\NotificationReminderService;
 use Carbon\CarbonImmutable;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -224,6 +229,25 @@ class MarkazNotificationTest extends TestCase
 
         $this->assertSame(2, $admin->notifications()->count());
         $this->assertDatabaseHas('notifications', ['dedupe_key' => 'markaz.token:'.$rotated->id.':2026-12-23']);
+    }
+
+    public function test_markaz_alert_followed_by_ten_reminders_still_reaches_the_popup_query(): void
+    {
+        $admin = $this->account(Role::ADMIN, 'markaz-popup');
+        $marker = $this->actingAs($admin)->getJson('/api/notifications/unread-count')->assertOk()->json('data.latest_seq');
+        MarkazApiToken::create(['token' => 'popup-secret', 'expires_at' => now()->addDays(2)]);
+        app(MarkazNotificationService::class)->sendTokenExpiring();
+        $division = Division::create(['code_division' => 'POP', 'name' => 'Popup']);
+        foreach (Task::factory()->count(10)->create(['division_id' => $division->id, 'deadline' => '2026-12-23', 'status' => TaskStatus::Todo]) as $task) {
+            TaskAssignment::create(['task_id' => $task->id, 'account_id' => $admin->id, 'assigned_by' => $admin->id, 'assigned_at' => now()]);
+        }
+        app(NotificationReminderService::class)->send();
+
+        $this->getJson('/api/notifications/unread-count')->assertOk()->assertJsonPath('data.unread_count', 11);
+        $this->getJson('/api/notifications?filter=unread&severity=action&after_seq='.$marker)->assertOk()
+            ->assertJsonCount(1, 'data')->assertJsonPath('data.0.type', 'markaz.token_expiring');
+        $panel = $this->getJson('/api/notifications?per_page=20')->assertOk()->assertJsonCount(11, 'data');
+        $this->assertSame('markaz.token_expiring', $panel->json('data.10.type'));
     }
 
     private function account(string $roleCode, string $name, bool $active = true): Account
