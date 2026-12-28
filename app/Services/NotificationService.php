@@ -13,7 +13,8 @@ use Throwable;
 
 class NotificationService
 {
-    private const ACTION_TYPES = [
+    // Popup query filters on these types, so severity must stay derived from type.
+    public const ACTION_TYPES = [
         'task.assigned',
         'task.ready_review',
         'task.revision_requested',

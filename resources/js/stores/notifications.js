@@ -282,18 +282,6 @@ function formatBodyText(notification) {
     return actor ? `Oleh ${actor} · ${rawBody}` : rawBody;
 }
 
-export function extractNewItems(items, previousLatestId) {
-    if (!Array.isArray(items) || items.length === 0) return [];
-    if (!previousLatestId) return items;
-
-    const result = [];
-    for (const item of items) {
-        if (item?.id === previousLatestId) break;
-        result.push(item);
-    }
-    return result;
-}
-
 export function buildPopupPayload(newItems, origin = globalThis.location?.origin ?? 'http://localhost') {
     const actionItems = (Array.isArray(newItems) ? newItems : [])
         .filter((item) => !item?.read_at && item?.data?.severity === 'action');
@@ -364,7 +352,9 @@ export function createNotificationsStore(deps = {}) {
         enabled: false,
         open: false,
         unreadCount: 0,
-        latestId: null,
+        latestSeq: 0,
+        // Separate from latestSeq: only advances once the popup detail fetch succeeded.
+        popupSeq: 0,
         tab: 'all',
         module: 'all',
         items: [],
@@ -491,7 +481,8 @@ export function createNotificationsStore(deps = {}) {
 
             this.enabled = true;
             this.unreadCount = Math.max(0, Number(state.unread_count) || 0);
-            this.latestId = state.latest_id ?? null;
+            this.latestSeq = Math.max(0, Number(state.latest_seq) || 0);
+            this.popupSeq = this.latestSeq;
             this.accountId = readJson(doc, 'session-user')?.id ?? null;
             this.lastActiveAt = now();
 
@@ -568,7 +559,8 @@ export function createNotificationsStore(deps = {}) {
             }
             if (message.type === 'sync') {
                 if (typeof message.unread_count === 'number') this.unreadCount = Math.max(0, message.unread_count);
-                if ('latest_id' in message) this.latestId = message.latest_id ?? null;
+                if (typeof message.latest_seq === 'number') this.latestSeq = message.latest_seq;
+                if (typeof message.popup_seq === 'number') this.popupSeq = Math.max(this.popupSeq, message.popup_seq);
                 if (this.open) this.loadList();
                 return;
             }
@@ -612,7 +604,7 @@ export function createNotificationsStore(deps = {}) {
                 return;
             }
 
-            const prevLatestId = this.latestId;
+            const prevLatestSeq = this.latestSeq;
             const prevUnreadCount = this.unreadCount;
 
             try {
@@ -620,16 +612,16 @@ export function createNotificationsStore(deps = {}) {
                 if (this.stopped) return;
 
                 const nextUnread = Math.max(0, Number(res?.data?.unread_count) || 0);
-                const nextLatestId = res?.data?.latest_id ?? null;
+                const nextLatestSeq = Math.max(0, Number(res?.data?.latest_seq) || 0);
                 this.unreadCount = nextUnread;
-                this.latestId = nextLatestId;
-                this.postMessage({ type: 'sync', unread_count: nextUnread, latest_id: nextLatestId, tabId: this.tabId });
+                this.latestSeq = nextLatestSeq;
+                this.postMessage({ type: 'sync', unread_count: nextUnread, latest_seq: nextLatestSeq, popup_seq: this.popupSeq, tabId: this.tabId });
 
-                if (this.open && (nextLatestId !== prevLatestId || nextUnread !== prevUnreadCount)) {
+                if (this.open && (nextLatestSeq !== prevLatestSeq || nextUnread !== prevUnreadCount)) {
                     this.loadList();
                 }
-                if (nextLatestId && nextLatestId !== prevLatestId && this.isLeader && doc?.visibilityState === 'visible') {
-                    await this.showNewActionPopup(prevLatestId);
+                if (nextLatestSeq > this.popupSeq && this.isLeader && doc?.visibilityState === 'visible') {
+                    await this.showNewActionPopup();
                 }
 
                 this.scheduleNextPoll();
@@ -639,12 +631,18 @@ export function createNotificationsStore(deps = {}) {
             }
         },
 
-        async showNewActionPopup(previousLatestId) {
+        async showNewActionPopup() {
+            const targetSeq = this.latestSeq;
             try {
-                const res = await httpFn('/api/notifications?filter=all&per_page=10');
+                // shortcut: popup reads the newest 30 new actions only; the grouped count caps there too.
+                const res = await httpFn(`/api/notifications?filter=unread&severity=action&after_seq=${this.popupSeq}&per_page=30`);
                 if (this.stopped || !this.isLeader || doc?.visibilityState !== 'visible') return;
 
-                const payload = buildPopupPayload(extractNewItems(res?.data, previousLatestId), getOrigin());
+                const items = Array.isArray(res?.data) ? res.data : [];
+                this.popupSeq = Math.max(this.popupSeq, targetSeq, ...items.map((item) => Number(item?.seq) || 0));
+                this.postMessage({ type: 'sync', unread_count: this.unreadCount, latest_seq: this.latestSeq, popup_seq: this.popupSeq, tabId: this.tabId });
+
+                const payload = buildPopupPayload(items, getOrigin());
                 if (!payload) return;
 
                 showToastFn({
@@ -757,6 +755,7 @@ export function createNotificationsStore(deps = {}) {
 
                 try {
                     const res = await httpFn(`/api/notifications/${encodeURIComponent(target.id)}/read`, { method: 'PATCH' });
+                    if (this.tab === 'unread') this.items = this.items.filter((entry) => entry.id !== target.id);
                     if (typeof res?.data?.unread_count === 'number') {
                         const serverUnread = Math.max(0, res.data.unread_count);
                         if (serverUnread !== this.unreadCount) {

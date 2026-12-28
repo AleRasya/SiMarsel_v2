@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Notification;
 
 use App\Http\Requests\Notification\ListNotificationsRequest;
+use App\Services\NotificationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Notifications\DatabaseNotification;
 
@@ -15,16 +16,22 @@ class NotificationController
 
         return response()->json(['data' => [
             'unread_count' => (clone $notifications)->whereNull('read_at')->count(),
-            'latest_id' => (clone $notifications)->latest('created_at')->value('id'),
+            'latest_seq' => (int) (clone $notifications)->max('seq'),
         ]])->header('Cache-Control', 'no-store');
     }
 
     public function index(ListNotificationsRequest $request): JsonResponse
     {
         abort_unless(config('notifications.enabled'), 404);
-        $query = $request->user()->notifications()->reorder()->orderByDesc('created_at')->orderByDesc('id');
+        $query = $request->user()->notifications()->reorder()->orderByDesc('seq');
         if ($request->input('filter') === 'unread') {
             $query->whereNull('read_at');
+        }
+        if ($request->has('after_seq')) {
+            $query->where('seq', '>', (int) $request->input('after_seq'));
+        }
+        if ($request->input('severity') === 'action') {
+            $query->whereIn('type', NotificationService::ACTION_TYPES);
         }
         $module = $request->input('module', 'all');
         if ($module !== 'all') {
@@ -35,7 +42,7 @@ class NotificationController
 
         return response()->json([
             'data' => $page->getCollection()->map(fn (DatabaseNotification $item) => [
-                'id' => $item->id, 'type' => $item->type, 'data' => $item->data,
+                'id' => $item->id, 'seq' => (int) $item->seq, 'type' => $item->type, 'data' => $item->data,
                 'read_at' => $item->read_at, 'created_at' => $item->created_at,
             ]),
             'meta' => ['next_cursor' => $page->nextCursor()?->encode(), 'prev_cursor' => $page->previousCursor()?->encode(), 'per_page' => $page->perPage()],

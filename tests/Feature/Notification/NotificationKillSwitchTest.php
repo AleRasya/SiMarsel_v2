@@ -30,7 +30,7 @@ class NotificationKillSwitchTest extends TestCase
 
         $this->actingAs($account)->get('/tasks')->assertOk()
             ->assertSee('"unread_count":1', false)
-            ->assertSee('"latest_id":"'.$notification->id.'"', false);
+            ->assertSee('"latest_seq":'.$notification->fresh()->seq, false);
 
         config(['notifications.enabled' => false]);
         $this->get('/tasks')->assertOk()->assertSee('id="notification-state" type="application/json">null</script>', false);

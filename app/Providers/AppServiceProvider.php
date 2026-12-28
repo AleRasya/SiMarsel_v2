@@ -51,10 +51,9 @@ class AppServiceProvider extends ServiceProvider
             $account = Auth::user()?->loadMissing(['role', 'division']);
 
             $view->with('currentUser', $account ? Arr::except(AccountResource::make($account)->resolve(), 'is_active') : null);
-            $latest = config('notifications.enabled') && $account ? $account->notifications()->latest('created_at')->first() : null;
             $view->with('notificationState', config('notifications.enabled') && $account ? [
                 'unread_count' => $account->unreadNotifications()->count(),
-                'latest_id' => $latest?->id,
+                'latest_seq' => (int) $account->notifications()->max('seq'),
             ] : null);
         });
 

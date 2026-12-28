@@ -30,7 +30,7 @@ function createFakeBroadcastHub() {
     };
 }
 
-function createFakeDoc(initialStateJson = '{"unread_count":0,"latest_id":null}', sessionUserJson = '{"id":10}', visibilityState = 'visible') {
+function createFakeDoc(initialStateJson = '{"unread_count":0,"latest_seq":0}', sessionUserJson = '{"id":10}', visibilityState = 'visible') {
     const listeners = new Map();
     return {
         visibilityState,
@@ -120,6 +120,52 @@ async function loadNotificationsModule() {
     });
     await mod.evaluate();
     return mod.namespace;
+}
+
+// Mirrors NotificationController: seq ordering, filter, severity=action and after_seq.
+function createFakeServer(initialItems = []) {
+    const server = {
+        items: [],
+        requests: [],
+        listUrls: [],
+        failList: null,
+        failRead: null,
+        nextSeq: 1,
+        add(item) {
+            server.items.push({ ...item, seq: item.seq ?? server.nextSeq });
+            server.nextSeq = Math.max(server.nextSeq, item.seq ?? server.nextSeq) + 1;
+        },
+        async http(url, opts) {
+            server.requests.push({ method: opts?.method ?? 'GET', url });
+            const unread = () => server.items.filter((item) => !item.read_at).length;
+            if (url === '/api/notifications/unread-count') {
+                return { data: { unread_count: unread(), latest_seq: Math.max(0, ...server.items.map((item) => item.seq)) } };
+            }
+            if (url.endsWith('/read')) {
+                if (server.failRead) throw server.failRead;
+                const id = decodeURIComponent(url.split('/').at(-2));
+                const item = server.items.find((entry) => entry.id === id);
+                if (item && !item.read_at) item.read_at = '2026-12-23T09:00:00+07:00';
+                return { data: { unread_count: unread() } };
+            }
+            if (url.startsWith('/api/notifications?')) {
+                server.listUrls.push(url);
+                if (server.failList) throw server.failList;
+                const params = new URLSearchParams(url.split('?')[1]);
+                const after = Number(params.get('after_seq') ?? -1);
+                const rows = server.items
+                    .filter((item) => params.get('filter') !== 'unread' || !item.read_at)
+                    .filter((item) => params.get('severity') !== 'action' || item.data?.severity === 'action')
+                    .filter((item) => item.seq > after)
+                    .sort((a, b) => b.seq - a.seq)
+                    .slice(0, Number(params.get('per_page') || 20));
+                return { data: rows.map((item) => ({ ...item, data: { ...item.data } })), meta: { next_cursor: null } };
+            }
+            return { data: {} };
+        },
+    };
+    initialItems.forEach((item) => server.add(item));
+    return server;
 }
 
 function notifItem(id, overrides = {}) {
@@ -275,7 +321,7 @@ test('state_loading_empty_error_and_retry handles loading, error, empty per tab,
     const timers = createFakeTimers();
     let mode = 'error';
     const store = createNotificationsStore({
-        doc: createFakeDoc('{"unread_count":2,"latest_id":"n2"}'),
+        doc: createFakeDoc('{"unread_count":2,"latest_seq":1}'),
         win: createFakeWindow(),
         BroadcastChannelCtor: null,
         setTimeoutFn: timers.setTimeoutFn,
@@ -356,7 +402,7 @@ test('click_null_url_marks_read_without_navigating', async (t) => {
     const item = notifItem('u-1', { type: 'task.unassigned', data: { action_url: null, severity: 'info' } });
 
     const store = createNotificationsStore({
-        doc: createFakeDoc('{"unread_count":3,"latest_id":"u-1"}'),
+        doc: createFakeDoc('{"unread_count":3,"latest_seq":1}'),
         win: createFakeWindow(),
         BroadcastChannelCtor: null,
         setTimeoutFn: timers.setTimeoutFn,
@@ -400,7 +446,7 @@ test('stops_on_401_403_419 permanently', async () => {
         let requests = 0;
         const timers = createFakeTimers();
         const store = createNotificationsStore({
-            doc: createFakeDoc('{"unread_count":1,"latest_id":"n1"}'),
+            doc: createFakeDoc('{"unread_count":1,"latest_seq":1}'),
             win: createFakeWindow(),
             BroadcastChannelCtor: null,
             setTimeoutFn: timers.setTimeoutFn,
@@ -429,7 +475,7 @@ test('backs_off_on_429_retry_after with header and >=60s fallback', async () => 
     const timers = createFakeTimers();
 
     const store = createNotificationsStore({
-        doc: createFakeDoc('{"unread_count":1,"latest_id":"n1"}'),
+        doc: createFakeDoc('{"unread_count":1,"latest_seq":1}'),
         win: createFakeWindow(),
         BroadcastChannelCtor: null,
         now: () => currentNow,
@@ -465,7 +511,7 @@ test('broadcast_sync coordinates leadership and read state across tabs', async (
     const peerEvents = [];
 
     const tabA = createNotificationsStore({
-        doc: createFakeDoc('{"unread_count":2,"latest_id":"n2"}', '{"id":10}'),
+        doc: createFakeDoc('{"unread_count":2,"latest_seq":1}', '{"id":10}'),
         win: createFakeWindow(),
         BroadcastChannelCtor: FakeBC,
         setTimeoutFn: timersA.setTimeoutFn,
@@ -478,14 +524,14 @@ test('broadcast_sync coordinates leadership and read state across tabs', async (
     });
 
     const tabB = createNotificationsStore({
-        doc: createFakeDoc('{"unread_count":2,"latest_id":"n2"}', '{"id":10}'),
+        doc: createFakeDoc('{"unread_count":2,"latest_seq":1}', '{"id":10}'),
         win: createFakeWindow(),
         BroadcastChannelCtor: FakeBC,
         setTimeoutFn: timersB.setTimeoutFn,
         clearTimeoutFn: timersB.clearTimeoutFn,
         http: async () => {
             tabBCalls += 1;
-            return { data: { unread_count: 2, latest_id: 'n2' } };
+            return { data: { unread_count: 2, latest_seq: 2 } };
         },
     });
 
@@ -518,52 +564,18 @@ test('popup_single_merged_info_only_and_baseline enforces severity=action, group
     const { createNotificationsStore } = await loadNotificationsModule();
     const timers = createFakeTimers();
     const toasts = [];
-    const requests = [];
     let navigated = null;
-    let pollStep = 0;
+    const server = createFakeServer([notifItem('n0', { read_at: '2026-12-23T07:00:00+07:00' })]);
 
     const store = createNotificationsStore({
-        doc: createFakeDoc('{"unread_count":0,"latest_id":"n0"}'),
+        doc: createFakeDoc('{"unread_count":0,"latest_seq":1}'),
         win: createFakeWindow(),
         BroadcastChannelCtor: null,
         setTimeoutFn: timers.setTimeoutFn,
         clearTimeoutFn: timers.clearTimeoutFn,
         showToast: (opts) => toasts.push(opts),
         navigate: (url) => { navigated = url; },
-        http: async (url, opts) => {
-            requests.push({ method: opts?.method ?? 'GET', url });
-            if (url === '/api/notifications/unread-count') {
-                pollStep += 1;
-                if (pollStep === 1) return { data: { unread_count: 1, latest_id: 'n1' } };
-                if (pollStep === 2) return { data: { unread_count: 4, latest_id: 'n4' } };
-                return { data: { unread_count: 5, latest_id: 'n5' } };
-            }
-            if (url.startsWith('/api/notifications?')) {
-                if (pollStep === 1) {
-                    return { data: [notifItem('n1', { data: { title: 'Tugas Baru', action_url: '/tasks?task=77', severity: 'action' } })] };
-                }
-                if (pollStep === 2) {
-                    return {
-                        data: [
-                            notifItem('n4', { type: 'task.assigned', data: { title: 'Judul Terbaru', severity: 'action' } }),
-                            notifItem('n3', { type: 'task.revision_requested', data: { title: 'Revisi', severity: 'action' } }),
-                            notifItem('n2', { type: 'task.commented', data: { title: 'Komentar', severity: 'info', action_url: '/tasks?task=10' } }),
-                            notifItem('n1'),
-                        ],
-                    };
-                }
-                return {
-                    data: [
-                        notifItem('n5', { type: 'task.approved', data: { title: 'Disetujui', severity: 'info' } }),
-                        notifItem('n4'),
-                    ],
-                };
-            }
-            if (url === '/api/notifications/n1/read') {
-                return { data: { unread_count: 0 } };
-            }
-            return { data: {} };
-        },
+        http: server.http,
     });
 
     store.init();
@@ -571,15 +583,19 @@ test('popup_single_merged_info_only_and_baseline enforces severity=action, group
     assert.equal(toasts.length, 0, 'baseline load triggers 0 popups');
 
     // Poll 1: 1 action notification -> 1 popup + CTA marks read and navigates
+    server.add(notifItem('n1', { data: { title: 'Tugas Baru', action_url: '/tasks?task=77', severity: 'action' } }));
     await store.poll();
     assert.equal(toasts.length, 1);
     assert.equal(toasts[0].title, 'Tugas Baru');
     assert.equal(toasts[0].action.label, 'Lihat tugas');
     await toasts[0].action.onClick();
-    assert.deepEqual(requests.at(-1), { method: 'PATCH', url: '/api/notifications/n1/read' });
+    assert.deepEqual(server.requests.at(-1), { method: 'PATCH', url: '/api/notifications/n1/read' });
     assert.equal(navigated, '/tasks?task=77');
 
     // Poll 2: 3 new items (2 action, 1 info) -> merged into "2 notifikasi baru"
+    server.add(notifItem('n2', { type: 'task.commented', data: { title: 'Komentar', severity: 'info', action_url: '/tasks?task=10' } }));
+    server.add(notifItem('n3', { type: 'task.revision_requested', data: { title: 'Revisi', severity: 'action' } }));
+    server.add(notifItem('n4', { type: 'task.assigned', data: { title: 'Judul Terbaru', severity: 'action' } }));
     await store.poll();
     assert.equal(toasts.length, 2);
     assert.equal(toasts[1].meta, '2 notifikasi baru');
@@ -588,6 +604,7 @@ test('popup_single_merged_info_only_and_baseline enforces severity=action, group
     assert.equal(toasts[1].action.label, 'Buka notifikasi');
 
     // Poll 3: only info -> 0 additional popups
+    server.add(notifItem('n5', { type: 'task.approved', data: { title: 'Disetujui', severity: 'info' } }));
     await store.poll();
     assert.equal(toasts.length, 2);
 });
@@ -597,10 +614,11 @@ test('popup_only_on_visible_leader_tab_not_follower prevents follower popup and 
     const FakeBC = createFakeBroadcastHub();
     const timersA = createFakeTimers();
     const timersB = createFakeTimers();
-    const docA = createFakeDoc('{"unread_count":0,"latest_id":"n0"}', '{"id":10}', 'visible');
-    const docB = createFakeDoc('{"unread_count":0,"latest_id":"n0"}', '{"id":10}', 'visible');
+    const docA = createFakeDoc('{"unread_count":0,"latest_seq":0}', '{"id":10}', 'visible');
+    const docB = createFakeDoc('{"unread_count":0,"latest_seq":0}', '{"id":10}', 'visible');
     const toastsA = [];
     const toastsB = [];
+    const server = createFakeServer([notifItem('n1')]);
 
     const tabA = createNotificationsStore({
         doc: docA,
@@ -609,10 +627,7 @@ test('popup_only_on_visible_leader_tab_not_follower prevents follower popup and 
         setTimeoutFn: timersA.setTimeoutFn,
         clearTimeoutFn: timersA.clearTimeoutFn,
         showToast: (opts) => toastsA.push(opts),
-        http: async (url) => {
-            if (url === '/api/notifications/unread-count') return { data: { unread_count: 1, latest_id: 'n1' } };
-            return { data: [] };
-        },
+        http: server.http,
     });
     const tabB = createNotificationsStore({
         doc: docB,
@@ -621,11 +636,7 @@ test('popup_only_on_visible_leader_tab_not_follower prevents follower popup and 
         setTimeoutFn: timersB.setTimeoutFn,
         clearTimeoutFn: timersB.clearTimeoutFn,
         showToast: (opts) => toastsB.push(opts),
-        http: async (url) => {
-            if (url === '/api/notifications/unread-count') return { data: { unread_count: 1, latest_id: 'n1' } };
-            if (url.startsWith('/api/notifications?')) return { data: [notifItem('n1')] };
-            return { data: {} };
-        },
+        http: server.http,
     });
 
     t.after(() => {
@@ -641,7 +652,8 @@ test('popup_only_on_visible_leader_tab_not_follower prevents follower popup and 
     assert.equal(toastsB.length, 1, 'leader tab shows 1 popup');
     assert.equal(toastsA.length, 0, 'follower tab shows 0 popups');
     assert.equal(tabA.unreadCount, 1);
-    assert.equal(tabA.latestId, 'n1');
+    assert.equal(tabA.latestSeq, 1);
+    assert.equal(tabA.popupSeq, 1, 'follower receives the advanced popup marker');
 
     // Tab B becomes hidden, Tab A claims leadership -> polling same n1 produces 0 popups
     docB.visibilityState = 'hidden';
@@ -753,7 +765,7 @@ test('xss_payload_rendered_as_text_in_drawer_and_popup blocks HTML injection', a
     assert.equal(bodyEl.children[3].textContent, titlePayload);
 
     const store = createNotificationsStore({
-        doc: createFakeDoc('{"unread_count":1,"latest_id":"xss-1"}'),
+        doc: createFakeDoc('{"unread_count":1,"latest_seq":1}'),
         win: createFakeWindow(),
         BroadcastChannelCtor: null,
         http: async () => ({ data: [xssItem], meta: { next_cursor: null } }),
@@ -820,103 +832,136 @@ test('contrast_aa_tokens meets WCAG AA (>=4.5:1) for light and dark notification
     assert.match(sidebar, /bg-\[#dc2626\][^"]*text-white/);
 });
 
-test('popup_fetches_all_and_ignores_old_unread_when_previous_latest_read', async (t) => {
+test('popup_queries_new_unread_actions_after_marker_and_backs_off_on_429', async (t) => {
     const { createNotificationsStore } = await loadNotificationsModule();
     const timers = createFakeTimers();
     let currentNow = 20_000;
     const toasts = [];
-    const listUrls = [];
-    let throw429OnList = false;
-
-    const items = [
-        notifItem('n3', {
-            type: 'task.assigned',
-            read_at: null,
-            data: {
-                severity: 'action',
-                title: 'Tugas baru ditugaskan',
-                body: null,
-                action_url: '/tasks?task=77',
-                actor: { id: 3, name: 'Sari Dewi' },
-                subject: {
-                    type: 'task',
-                    id: 77,
-                    label: 'Panduan CPNS',
-                    category_name: 'SEO - Artikel',
-                    platform_name: 'JadiASN',
-                },
-            },
-        }),
-        notifItem('n2', {
-            read_at: '2026-12-23T08:01:00+07:00',
-            data: { severity: 'action', title: 'Sudah dibaca' },
-        }),
-        notifItem('n1', {
-            read_at: null,
-            data: {
-                severity: 'action',
-                title: 'Tugas lama',
-                subject: { type: 'task', id: 10, label: 'Artikel Lama' },
-            },
-        }),
-    ];
-
-    let pollStep = 0;
+    const server = createFakeServer([
+        notifItem('n1', { seq: 1, data: { severity: 'action', title: 'Tugas lama', subject: { type: 'task', id: 10, label: 'Artikel Lama' } } }),
+        notifItem('n2', { seq: 2, read_at: '2026-12-23T08:01:00+07:00', data: { severity: 'action', title: 'Sudah dibaca' } }),
+    ]);
     const store = createNotificationsStore({
-        doc: createFakeDoc('{"unread_count":1,"latest_id":"n2"}'),
+        doc: createFakeDoc('{"unread_count":1,"latest_seq":2}'),
         win: createFakeWindow(),
         BroadcastChannelCtor: null,
         now: () => currentNow,
         setTimeoutFn: timers.setTimeoutFn,
         clearTimeoutFn: timers.clearTimeoutFn,
         showToast: (opts) => toasts.push(opts),
-        http: async (url) => {
-            if (url === '/api/notifications/unread-count') {
-                pollStep += 1;
-                if (pollStep === 1) return { data: { unread_count: 2, latest_id: 'n3' } };
-                if (pollStep === 2) return { data: { unread_count: 2, latest_id: 'n4' } };
-                return { data: { unread_count: 3, latest_id: 'n5' } };
-            }
-            if (url.startsWith('/api/notifications?')) {
-                listUrls.push(url);
-                if (throw429OnList) {
-                    throw { status: 429, data: {}, retryAfter: '90' };
-                }
-                const params = new URLSearchParams(url.split('?')[1]);
-                const filter = params.get('filter');
-                const perPage = Number(params.get('per_page') || 20);
-                const filtered = filter === 'unread' ? items.filter((item) => !item.read_at) : items;
-                return { data: filtered.slice(0, perPage) };
-            }
-            return { data: {} };
-        },
+        http: server.http,
     });
-
     t.after(() => store.destroy());
     store.init();
 
-    // Scenario A: previousLatestId (n2) is read, n1 is old unread action, n3 is the single new unread action
+    // Scenario A: old unread action n1 sits below the marker, n3 is the single new unread action
+    server.add(notifItem('n3', {
+        type: 'task.assigned',
+        data: {
+            severity: 'action', title: 'Tugas baru ditugaskan', body: null, action_url: '/tasks?task=77',
+            actor: { id: 3, name: 'Sari Dewi' },
+            subject: { type: 'task', id: 77, label: 'Panduan CPNS', category_name: 'SEO - Artikel', platform_name: 'JadiASN' },
+        },
+    }));
     await store.poll();
-    assert.equal(listUrls[0], '/api/notifications?filter=all&per_page=10');
+    assert.equal(server.listUrls[0], '/api/notifications?filter=unread&severity=action&after_seq=2&per_page=30');
     assert.equal(toasts.length, 1);
     assert.equal(toasts[0].meta, 'Tasklist · SEO - Artikel · JadiASN');
     assert.equal(toasts[0].title, 'Tugas baru ditugaskan: Panduan CPNS');
     assert.equal(toasts[0].text, 'Oleh Sari Dewi');
+    assert.equal(store.popupSeq, 3);
 
-    // Scenario B: new latest_id (n4) is already read -> 0 new popups even with old unread action n1
-    items.unshift(notifItem('n4', {
-        read_at: '2026-12-23T08:05:00+07:00',
-        data: { severity: 'action', title: 'Sudah dibaca tab lain' },
-    }));
+    // Scenario B: the new item n4 is already read -> 0 popups, marker still advances
+    server.add(notifItem('n4', { read_at: '2026-12-23T08:05:00+07:00', data: { severity: 'action', title: 'Sudah dibaca tab lain' } }));
     await store.poll();
     assert.equal(toasts.length, 1);
+    assert.equal(store.popupSeq, 4);
 
-    // Scenario C: 429 Retry-After on showNewActionPopup sets backoffUntil and schedules next poll
-    throw429OnList = true;
+    // Scenario C: 429 Retry-After on the popup query sets backoffUntil and schedules next poll
+    server.add(notifItem('n5'));
+    server.failList = { status: 429, data: {}, retryAfter: '90' };
     await store.poll();
     assert.equal(store.backoffUntil, currentNow + 90_000);
     const scheduled = [...timers.timers.values()];
     assert.equal(scheduled.at(-1)?.delay, 90_000);
+    assert.equal(store.popupSeq, 4, 'failed popup query keeps the marker');
+});
+
+test('popup_retries_failed_detail_fetch_on_next_poll_and_skips_items_read_meanwhile', async (t) => {
+    const { createNotificationsStore } = await loadNotificationsModule();
+    const timers = createFakeTimers();
+    const toasts = [];
+    const server = createFakeServer([]);
+    const store = createNotificationsStore({
+        doc: createFakeDoc('{"unread_count":0,"latest_seq":0}'),
+        win: createFakeWindow(),
+        BroadcastChannelCtor: null,
+        setTimeoutFn: timers.setTimeoutFn,
+        clearTimeoutFn: timers.clearTimeoutFn,
+        showToast: (opts) => toasts.push(opts),
+        http: server.http,
+    });
+    t.after(() => store.destroy());
+    store.init();
+
+    // Badge updates right away even though the popup detail fetch fails
+    server.add(notifItem('n1', { data: { title: 'Tugas Satu' } }));
+    server.failList = { status: 500, data: {} };
+    await store.poll();
+    assert.equal(store.unreadCount, 1);
+    assert.equal(toasts.length, 0);
+    assert.equal(store.popupSeq, 0);
+
+    // Next poll retries with the same marker and shows the popup
+    server.failList = null;
+    await store.poll();
+    assert.equal(server.listUrls.at(-1), '/api/notifications?filter=unread&severity=action&after_seq=0&per_page=30');
+    assert.equal(toasts.length, 1);
+    assert.equal(toasts[0].title, 'Tugas Satu');
+    assert.equal(store.popupSeq, 1);
+
+    // Fails again, then the item is read in another tab before the retry -> no popup
+    server.add(notifItem('n2', { data: { title: 'Tugas Dua' } }));
+    server.failList = { status: 500, data: {} };
+    await store.poll();
+    server.failList = null;
+    server.items.find((item) => item.id === 'n2').read_at = '2026-12-23T08:10:00+07:00';
+    await store.poll();
+    assert.equal(toasts.length, 1);
+    assert.equal(store.popupSeq, 2);
+});
+
+test('unread_tab_drops_item_after_mark_read_and_keeps_it_when_server_fails', async (t) => {
+    const { createNotificationsStore } = await loadNotificationsModule();
+    const server = createFakeServer([
+        notifItem('n1', { data: { action_url: null } }),
+        notifItem('n2', { data: { action_url: null } }),
+    ]);
+    const store = createNotificationsStore({
+        doc: createFakeDoc('{"unread_count":2,"latest_seq":2}'),
+        win: createFakeWindow(),
+        BroadcastChannelCtor: null,
+        http: server.http,
+    });
+    t.after(() => store.destroy());
+    store.init();
+    await store.openDrawer();
+    await store.setTab('unread');
+    assert.deepEqual(store.items.map((item) => item.id), ['n2', 'n1']);
+
+    await store.openNotification(store.items[0]);
+    assert.deepEqual(store.items.map((item) => item.id), ['n1']);
+    assert.equal(store.unreadCount, 1);
+
+    server.failRead = { status: 500, data: {} };
+    await store.openNotification(store.items[0]);
+    assert.deepEqual(store.items.map((item) => item.id), ['n1']);
+    assert.equal(store.items[0].read_at, null);
+    assert.equal(store.unreadCount, 1);
+
+    await store.setTab('all');
+    assert.deepEqual(store.items.map((item) => item.id), ['n2', 'n1']);
+    assert.ok(store.items[0].read_at);
 });
 
 test('drawer_and_popup_render_subject_label_and_actor_name', async (t) => {
@@ -983,7 +1028,7 @@ test('drawer_and_popup_render_subject_label_and_actor_name', async (t) => {
     });
 
     const store = createNotificationsStore({
-        doc: createFakeDoc('{"unread_count":5,"latest_id":"c-qc"}'),
+        doc: createFakeDoc('{"unread_count":5,"latest_seq":1}'),
         win: createFakeWindow(),
         BroadcastChannelCtor: null,
         http: async () => ({
@@ -1055,7 +1100,7 @@ test('drawer_and_popup_render_subject_label_and_actor_name', async (t) => {
         },
     });
     const reminderStore = createNotificationsStore({
-        doc: createFakeDoc('{"unread_count":3,"latest_id":"t-rem"}'),
+        doc: createFakeDoc('{"unread_count":3,"latest_seq":1}'),
         win: createFakeWindow(),
         BroadcastChannelCtor: null,
         http: async () => ({

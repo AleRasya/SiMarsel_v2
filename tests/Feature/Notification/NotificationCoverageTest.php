@@ -26,7 +26,7 @@ class NotificationCoverageTest extends TestCase
         $migration->up();
         $this->assertTrue(Schema::hasTable('notifications'));
         $indexes = collect(Schema::getIndexes('notifications'))->pluck('name')->all();
-        $this->assertCount(4, array_intersect(['idx_notif_recipient_unread', 'idx_notif_recipient_created', 'uq_notif_recipient_dedupe', 'idx_notif_prune'], $indexes));
+        $this->assertCount(4, array_intersect(['idx_notif_recipient_unread', 'idx_notif_recipient_seq', 'uq_notif_recipient_dedupe', 'idx_notif_prune'], $indexes));
         $migration->down();
         $this->assertFalse(Schema::hasTable('notifications'));
         $migration->up();
@@ -41,11 +41,11 @@ class NotificationCoverageTest extends TestCase
         for ($i = 0; $i < 25; $i++) {
             $owner->notifications()->create(['id' => (string) Str::uuid(), 'type' => $i % 2 ? 'content.assigned' : 'task.assigned', 'data' => ['title' => "Item $i"]]);
         }
-        $latest = $owner->notifications()->latest('created_at')->firstOrFail();
+        $latest = $owner->notifications()->reorder()->latest('seq')->firstOrFail();
         $otherItem = $other->notifications()->create(['id' => (string) Str::uuid(), 'type' => 'task.assigned', 'data' => ['title' => 'Foreign']]);
 
         $this->actingAs($owner)->getJson('/api/notifications/unread-count')->assertOk()
-            ->assertJsonPath('data.unread_count', 25)->assertJsonPath('data.latest_id', $latest->id);
+            ->assertJsonPath('data.unread_count', 25)->assertJsonPath('data.latest_seq', (int) $latest->seq);
         $first = $this->getJson('/api/notifications?per_page=20')->assertOk();
         $ids1 = collect($first->json('data'))->pluck('id')->all();
         $this->travel(2)->seconds();
@@ -74,6 +74,31 @@ class NotificationCoverageTest extends TestCase
         $this->assertArrayNotHasKey('notifiable_type', $payload);
         $this->assertArrayNotHasKey('notifiable_id', $payload);
         $this->assertArrayNotHasKey('dedupe_key', $payload);
+    }
+
+    public function test_same_second_notifications_keep_insert_order_and_popup_query_returns_only_new_unread_actions(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+        $owner = $this->account((int) Role::where('code_role', Role::EMPLOYEE)->value('id'), 'seq-owner');
+        $this->freezeTime(); // every row shares one created_at, so only seq can order them
+        $create = fn (string $type, string $title) => $owner->notifications()->create(['id' => (string) Str::uuid(), 'type' => $type, 'data' => ['title' => $title]]);
+        $old = $create('task.assigned', 'Old');
+        $first = $create('task.assigned', 'First');
+        $second = $create('content.assigned', 'Second');
+        $create('task.comment_added', 'Info');
+        $readAction = $create('task.assigned', 'Read');
+        $readAction->markAsRead();
+
+        $this->actingAs($owner)->getJson('/api/notifications/unread-count')->assertOk()
+            ->assertJsonPath('data.latest_seq', (int) $readAction->fresh()->seq);
+        $this->assertSame(['Read', 'Info', 'Second', 'First', 'Old'], collect($this->getJson('/api/notifications')->json('data'))->pluck('data.title')->all());
+
+        $popup = $this->getJson('/api/notifications?filter=unread&severity=action&after_seq='.$old->fresh()->seq)->assertOk();
+        $this->assertSame(['Second', 'First'], collect($popup->json('data'))->pluck('data.title')->all());
+        $this->assertSame((int) $second->fresh()->seq, $popup->json('data.0.seq'));
+        foreach (['after_seq=-1', 'after_seq=abc', 'severity=info'] as $query) {
+            $this->getJson('/api/notifications?'.$query)->assertUnprocessable();
+        }
     }
 
     public function test_notification_api_requires_auth_and_rejects_inactive_accounts(): void
