@@ -1422,3 +1422,29 @@ test('stale unread list response is dropped after another tab confirms a read or
         assert.equal(server.listCalls, 3, scenario);
     }
 });
+
+test('overlapping load more calls still clear loadingMore and append the page', async (t) => {
+    const { createNotificationsStore } = await loadNotificationsModule();
+    const page2 = deferred();
+    const store = createNotificationsStore({
+        doc: createFakeDoc('{"unread_count":3,"latest_seq":3}'),
+        win: createFakeWindow(),
+        BroadcastChannelCtor: null,
+        setTimeoutFn: () => 0,
+        clearTimeoutFn: () => {},
+        http: async (url) => (url.includes('cursor=')
+            ? page2.promise
+            : { data: [notifItem('n3'), notifItem('n2')], meta: { next_cursor: 'c1' } }),
+    });
+    t.after(() => store.destroy());
+    store.init();
+    await store.openDrawer();
+
+    const first = store.loadList({ append: true });
+    await store.loadList({ append: true });
+    page2.resolve({ data: [notifItem('n1')], meta: { next_cursor: null } });
+    await first;
+
+    assert.equal(store.loadingMore, false);
+    assert.deepEqual([...store.items].map((item) => item.id), ['n3', 'n2', 'n1']);
+});

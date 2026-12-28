@@ -705,11 +705,12 @@ export function createNotificationsStore(deps = {}) {
 
         async loadList({ append = false } = {}) {
             if (!this.enabled) return;
+            // A second "Muat lebih banyak" while one runs must not take the token, or the first never clears loadingMore.
+            if (append && (!this.nextCursor || this.loadingMore)) return;
             const token = ++listRequestToken;
             const readVersionAtStart = readVersion;
 
             if (append) {
-                if (!this.nextCursor || this.loadingMore) return;
                 this.loadingMore = true;
                 this.loadMoreError = '';
             } else {
