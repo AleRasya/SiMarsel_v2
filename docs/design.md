@@ -24,7 +24,7 @@ Design read: internal data app for Marketing Sales managers and staff, calm and 
 SiMarsel's identity comes from three things repeated on every page:
 
 1. Steel blue `primary` `#3d5a80` as the only action color.
-2. Table headers in the logo blue (`sidebar-accent`) with white text.
+2. Table headers in the logo blue (`sidebar-accent`) with `sidebar-accent-text` text, so the text follows the theme (white in light, dark `#151b22` on the lighter blue in dark).
 3. Metadata written as one line of plain text separated by ` · `, never as a row of colored labels.
 
 The final test: swap the logo and the product name, and the page should still read as SiMarsel because of these three things, not because of a template.
@@ -95,7 +95,7 @@ The dark values are already mapped in `app.css`, so the class alone is enough.
 
 ### 3.3 Measured contrast
 
-Measured with the WCAG 2.x relative luminance formula (any WCAG checker gives the same ratios, for example the WebAIM Contrast Checker). Normal text needs 4.5:1. Large text (18px and up) and component boundaries need 3:1.
+Measured with the WCAG 2.x relative luminance formula (any WCAG checker gives the same ratios, for example the WebAIM Contrast Checker). Normal text needs 4.5:1. Large text needs 3:1: at least 24px regular, or about 18.67px (14pt) bold. Regular text at 18px still needs 4.5:1. Component boundaries need 3:1 ([WCAG 2.2, 1.4.3](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html)).
 
 | Pair | Ratio | Result |
 |---|---|---|
