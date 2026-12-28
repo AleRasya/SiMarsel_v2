@@ -114,7 +114,9 @@ class NotificationCoverageTest extends TestCase
     {
         $this->seed(DatabaseSeeder::class);
         $recipient = $this->account((int) Role::where('code_role', Role::EMPLOYEE)->value('id'), 'coverage-failing');
-        DB::unprepared("CREATE TRIGGER fail_notification_insert BEFORE INSERT ON notifications BEGIN SELECT RAISE(ABORT, 'delivery failed'); END");
+        DB::unprepared(DB::getDriverName() === 'mysql'
+            ? "CREATE TRIGGER fail_notification_insert BEFORE INSERT ON notifications FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'delivery failed'"
+            : "CREATE TRIGGER fail_notification_insert BEFORE INSERT ON notifications BEGIN SELECT RAISE(ABORT, 'delivery failed'); END");
         Log::shouldReceive('warning')->once()->with('Notification delivery failed.', [
             'type' => 'task.assigned',
             'exception' => QueryException::class,
