@@ -77,9 +77,7 @@
                                     @click="togglePaymentDetail(row.key)"
                                 >
                                     <span>Rincian</span>
-                                    <svg class="size-3.5 transition-transform" :class="isPaymentDetailOpen(row.key) && 'rotate-180'" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-                                        <path fill-rule="evenodd" d="M5.22 7.22a.75.75 0 0 1 1.06 0L10 10.94l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 8.28a.75.75 0 0 1 0-1.06Z" clip-rule="evenodd" />
-                                    </svg>
+                                    <x-icon name="chevron-down" class="size-3.5 transition-transform" ::class="isPaymentDetailOpen(row.key) && 'rotate-180'" />
                                 </button>
                             </th>
                             <template x-for="cell in row.cells" :key="cell.key">

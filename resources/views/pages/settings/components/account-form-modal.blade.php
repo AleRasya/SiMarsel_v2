@@ -8,7 +8,7 @@
     $labelClass = 'mb-1.5 block text-xs font-semibold text-muted';
     $inputClass = 'h-11 w-full rounded-lg border border-label bg-surface px-3 text-sm text-ink placeholder:text-muted focus:border-primary-hover focus:ring-2 focus:ring-primary/20 focus:outline-none disabled:cursor-not-allowed disabled:bg-soft disabled:text-muted';
     $selectClass = $inputClass.' appearance-none pr-9';
-    $chevron = '<svg class="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>';
+    $chevron = 'pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted';
     $errorClass = 'mt-1.5 text-xs text-red-600';
 @endphp
 
@@ -67,7 +67,7 @@
                                     <option :value="role.id" x-text="role.name" :selected="role.id == {{ $model }}.role_id"></option>
                                 </template>
                             </select>
-                            {!! $chevron !!}
+                            <x-icon name="chevron-down" class="{{ $chevron }}" />
                         </div>
                         @unless ($isCreate)
                             <p id="{{ $mode }}-role-help" x-show="editingId === currentUserId" class="mt-1.5 text-xs text-muted">Role akun sendiri tidak dapat diubah.</p>
@@ -86,7 +86,7 @@
                                     <option :value="division.id" x-text="division.name" :selected="division.id == {{ $model }}.division_id"></option>
                                 </template>
                             </select>
-                            {!! $chevron !!}
+                            <x-icon name="chevron-down" class="{{ $chevron }}" />
                         </div>
                         <p id="{{ $mode }}-division_id-help" x-show="{{ $model }}.division_id === ''" class="mt-1.5 text-xs text-muted">Tanpa Divisi: tidak terikat pada satu divisi.</p>
                         <p id="{{ $mode }}-division_id-notice" aria-live="polite" x-show="divisionNotice" x-text="divisionNotice" class="mt-1.5 text-xs text-amber-700"></p>

@@ -14,7 +14,7 @@
             class="flex items-start gap-2.5 rounded-xl border px-4 py-3 text-sm"
             :class="darkMode ? 'border-[#78350F] bg-[#291E0F] text-[#FCD34D]' : 'border-[#FDE68A] bg-[#FFFBEB] text-[#92400E]'"
         >
-            <svg class="mt-0.5 h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></svg>
+            <x-icon name="archive" class="mt-0.5 size-4" />
             <div>
                 <p class="font-semibold">Konten diarsipkan</p>
                 <p class="mt-0.5 text-xs opacity-90">
@@ -32,7 +32,7 @@
                     class="mb-1 inline-flex items-center gap-1.5 text-xs font-medium transition-colors"
                     :class="darkMode ? 'text-[#94A3B8] hover:text-[#E8EDF2]' : 'text-[#64748B] hover:text-[#17212B]'"
                 >
-                    <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+                    <x-icon name="chevron-left" class="size-3.5" />
                     <span>CreativeDesk / Manajemen Konten / Detail <span x-text="selectedContent.code"></span></span>
                 </button>
                 <h1 class="text-xl font-semibold tracking-tight sm:text-2xl" x-text="selectedContent.title"></h1>
@@ -185,7 +185,7 @@
                                     :class="darkMode ? 'text-[#8FB0D6] hover:bg-white/10' : 'text-[#3D5A80] hover:bg-black/5'"
                                 >
                                     <span x-text="selectedContent.editor_account_id ? 'Ubah' : 'Pilih'"></span>
-                                    <svg class="size-3 transition-transform duration-150" :class="openMenu === 'detail-editor' ? 'rotate-180' : ''" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                                    <x-icon name="chevron-down" class="size-3 transition-transform duration-150" ::class="openMenu === 'detail-editor' ? 'rotate-180' : ''" />
                                 </button>
                             </div>
 
@@ -300,7 +300,7 @@
                                     :class="darkMode ? 'text-[#8FB0D6] hover:bg-white/10' : 'text-[#3D5A80] hover:bg-black/5'"
                                 >
                                     <span>Ubah</span>
-                                    <svg class="size-3 transition-transform duration-150" :class="openMenu === 'detail-status' ? 'rotate-180' : ''" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                                    <x-icon name="chevron-down" class="size-3 transition-transform duration-150" ::class="openMenu === 'detail-status' ? 'rotate-180' : ''" />
                                 </button>
                             </div>
                             <p class="mt-1 text-sm font-medium" x-text="productionStatusObj(selectedContent.production_status).label"></p>
@@ -368,7 +368,7 @@
                                     :class="darkMode ? 'text-[#8FB0D6] hover:bg-white/10' : 'text-[#3D5A80] hover:bg-black/5'"
                                 >
                                     <span>Ubah</span>
-                                    <svg class="size-3 transition-transform duration-150" :class="openMenu === 'detail-talent' ? 'rotate-180' : ''" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                                    <x-icon name="chevron-down" class="size-3 transition-transform duration-150" ::class="openMenu === 'detail-talent' ? 'rotate-180' : ''" />
                                 </button>
                             </div>
                             <p class="mt-1 text-sm font-medium" x-text="talentLabel(selectedContent.talent_name, 'Belum dipilih')"></p>
@@ -686,9 +686,9 @@
                                 ? (darkMode ? 'bg-[#261E3B] text-[#C4B5FD]' : 'bg-[#F5F3FF] text-[#7C3AED]')
                                 : (darkMode ? 'bg-[#122D2B] text-[#5EEAD4]' : 'bg-[#F0FDFA] text-[#3D5A80]')"
                     >
-                        <svg x-show="selectedContent.type === 'Video'" class="h-4.5 w-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 3 20 12 6 21 6 3"/></svg>
-                        <svg x-show="selectedContent.type === 'Carousel'" class="h-4.5 w-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
-                        <svg x-show="selectedContent.type === 'Singlepost'" class="h-4.5 w-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
+                        <x-icon name="video" x-show="selectedContent.type === 'Video'" class="size-4.5" />
+                        <x-icon name="carousel" x-show="selectedContent.type === 'Carousel'" class="size-4.5" />
+                        <x-icon name="image" x-show="selectedContent.type === 'Singlepost'" class="size-4.5" />
                     </div>
                     <div class="min-w-0">
                         <p class="text-sm font-semibold leading-tight">Resume konten</p>
@@ -857,7 +857,7 @@
                         aria-label="Tutup dialog deadline"
                         class="rounded-lg p-1 text-tile-sub transition-colors hover:bg-tile disabled:opacity-50"
                     >
-                        <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                        <x-icon name="close" class="size-4" />
                     </button>
                 </div>
 
