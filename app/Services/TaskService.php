@@ -110,6 +110,7 @@ class TaskService
 
         try {
             $task = DB::transaction(function () use ($creator, $attributes, $picIds) {
+                $this->lockSelectableCategory($attributes['category_id'] ?? null);
                 $task = Task::create($attributes);
                 $now = now();
 
@@ -171,6 +172,11 @@ class TaskService
             }
 
             $this->guardChanges($locked, $statusDenial, $lockedFields);
+
+            // A category the task already has may stay, even when it was deactivated since.
+            if ($locked->isDirty('category_id')) {
+                $this->lockSelectableCategory($locked->category_id);
+            }
 
             if ($locked->isDirty('status')) {
                 $locked->completed_at = $locked->status === TaskStatus::Done ? now() : null;
@@ -519,6 +525,21 @@ class TaskService
             ->all();
 
         return 'task-create:'.sha1(json_encode($normalized));
+    }
+
+    /**
+     * Request validation ran before the transaction: check the chosen category again and hold a shared lock on
+     * it, so it cannot be deactivated or deleted until the task is saved.
+     *
+     * @throws ValidationException
+     */
+    private function lockSelectableCategory(mixed $categoryId): void
+    {
+        if ($categoryId !== null && ! TaskCategory::query()->whereKey($categoryId)->where('is_active', true)->sharedLock()->first()) {
+            throw ValidationException::withMessages([
+                'category_id' => 'Kategori pekerjaan sudah nonaktif atau dihapus. Pilih kategori lain.',
+            ]);
+        }
     }
 
     /**

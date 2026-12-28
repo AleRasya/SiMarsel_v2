@@ -7,11 +7,13 @@ use App\Models\Division;
 use App\Models\Role;
 use App\Models\Task;
 use App\Models\TaskCategory;
+use App\Services\TaskService;
 use Database\Seeders\DivisionSeeder;
 use Database\Seeders\PermissionSeeder;
 use Database\Seeders\RoleSeeder;
 use Database\Seeders\TaskCategorySeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
 class TaskCategoryHardeningTest extends TestCase
@@ -92,6 +94,46 @@ class TaskCategoryHardeningTest extends TestCase
         $this->actingAs($this->staff)
             ->patchJson("/api/tasks/{$task->id}", ['version' => $task->version, 'category_other_description' => 'Uji'])
             ->assertUnprocessable();
+    }
+
+    /**
+     * The service is called past request validation, as when the category changes between that check and the save.
+     */
+    public function test_a_category_that_became_unavailable_after_validation_is_not_saved(): void
+    {
+        $task = $this->task('desain');
+        $inactive = $this->category('operasional');
+        $inactive->update(['is_active' => false]);
+        $deleted = $this->category('administrasi');
+        $deleted->delete();
+        $tasks = app(TaskService::class);
+
+        foreach ([$inactive, $deleted] as $category) {
+            foreach ([
+                fn () => $tasks->create($this->manager, ['title' => 'Uji', 'division_id' => $this->division->id, 'category_id' => $category->id]),
+                fn () => $tasks->update($this->manager, $task, ['version' => $task->version, 'category_id' => $category->id]),
+            ] as $save) {
+                try {
+                    $save();
+                    $this->fail('Tugas tersimpan dengan kategori yang tidak tersedia.');
+                } catch (ValidationException $e) {
+                    $this->assertArrayHasKey('category_id', $e->errors());
+                }
+            }
+        }
+
+        $this->assertSame(1, Task::count());
+        $this->assertSame($this->category('desain')->id, $task->refresh()->category_id);
+    }
+
+    public function test_a_task_keeping_its_inactive_category_is_still_saved(): void
+    {
+        $task = $this->task('desain');
+        $this->category('desain')->update(['is_active' => false]);
+
+        $this->actingAs($this->manager)
+            ->patchJson("/api/tasks/{$task->id}", ['version' => $task->version, 'title' => 'Baru', 'category_id' => $task->category_id])
+            ->assertOk();
     }
 
     private function category(string $code): TaskCategory
