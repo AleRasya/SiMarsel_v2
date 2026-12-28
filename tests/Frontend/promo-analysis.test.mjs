@@ -21,7 +21,7 @@ async function summaryModule(fetchAnalysisSummary) {
     const mocks = {
         '../../master-data-sync': { notifyMasterDataChanged() {}, syncMasterData: () => () => {} },
         '../../http': {
-            errorMessage: (error, fallback) => (error.status >= 500 ? fallback : error.data?.message ?? fallback),
+            LOAD_FAILED: 'Data belum bisa ditampilkan.', loadErrorMessage: (error) => ((error, fallback) => (error.status >= 500 ? fallback : error.data?.message ?? fallback))(error, 'Data belum bisa ditampilkan.'), errorMessage: (error, fallback) => (error.status >= 500 ? fallback : error.data?.message ?? fallback),
             validationErrors: ({ data }) => Object.fromEntries(Object.entries(data.errors).map(([key, messages]) => [key, messages[0]])),
         },
         './api': { fetchAnalysisSummary },
@@ -175,7 +175,7 @@ test('summary reports empty data, server errors, and hands 422 errors back to th
     assert.equal(summary.emptyMessage, 'Data tidak tersedia untuk filter yang dipilih.');
 
     await summary.load('q=2');
-    assert.equal(summary.loadError, 'Ringkasan promo belum bisa ditampilkan.');
+    assert.equal(summary.loadError, 'Data belum bisa ditampilkan.');
     assert.equal(summary.summary, null);
 
     await summary.load('q=3');

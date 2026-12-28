@@ -5,13 +5,18 @@
     $today = now('Asia/Jakarta')->toDateString();
 @endphp
 <div x-data="markazIntegration(true, @js($today))" class="mt-6 space-y-5 min-w-0">
+    <x-failure-banner />
     <section class="{{ $card }}" aria-label="Status integrasi Markaz" :aria-busy="loading">
         <div class="flex flex-wrap items-start justify-end gap-4">
             <button type="button" class="{{ $button }}" @click="load()" :disabled="loading" x-text="loading ? 'Mengambil data…' : 'Refresh status'">Refresh status</button>
         </div>
-        <p role="alert" class="mt-3 text-sm text-red-700" x-show="loadError" x-text="loadError"></p>
+        <div x-failure="{ id: 'monitoring', error: loadError, retry: () => load() }" x-show="$store.failures.visible(loadError, $el)" x-cloak class="mt-3 flex flex-wrap items-center gap-3" role="alert">
+            <p class="text-sm text-red-700" x-text="loadError"></p>
+            <x-retry-button @click="load()" />
+        </div>
         <div role="alert" class="mt-4 space-y-2" x-show="processWarnings.length">
             <template x-for="warning in processWarnings" :key="warning"><p class="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800" x-text="warning"></p></template>
+            <p class="text-sm text-muted">Hubungi tim teknis bila berlangsung lama.</p>
         </div>
         <template x-if="integration">
             <div class="mt-5 grid gap-5 rounded-lg border border-line bg-soft p-4 sm:grid-cols-3">

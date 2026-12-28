@@ -1,4 +1,5 @@
 import { showToast } from '../../components/toast';
+import { LOAD_FAILED } from '../../http';
 import {
     createWorksheetContent,
     describeCreateKontenError,
@@ -624,13 +625,11 @@ export function createKonten(initial = {}) {
                 fetchPlatforms(),
             ]);
             let hasError = false;
-            const failed = [];
 
             if (platformsResult.status === 'fulfilled') {
                 this.options.apps = platformsResult.value;
             } else {
                 hasError = true;
-                failed.push('Apps');
             }
 
             if (filterResult.status === 'fulfilled') {
@@ -645,13 +644,10 @@ export function createKonten(initial = {}) {
                 this.archivedLabels = mapped.labels;
             } else {
                 hasError = true;
-                failed.push('Status', 'PIC', 'Divisi');
             }
 
             this.optionsError = hasError;
-            this.optionsErrorMessage = hasError
-                ? `Pilihan ${failed.length > 1 ? `${failed.slice(0, -1).join(', ')} dan ${failed.at(-1)}` : failed[0]} gagal diambil.`
-                : '';
+            this.optionsErrorMessage = hasError ? LOAD_FAILED : '';
             return !hasError;
         },
 
@@ -789,7 +785,7 @@ export function createKonten(initial = {}) {
                 this.options.editorCandidates = candidates;
                 this.upsertEditorOptions(candidates);
             } catch (error) {
-                const info = describeCreateKontenError(error, 'Daftar PIC Produksi belum bisa ditampilkan.');
+                const info = describeCreateKontenError(error, LOAD_FAILED);
                 this.editorCandidatesError = info.message;
             } finally {
                 this.editorCandidatesLoading = false;
@@ -948,7 +944,7 @@ export function createKonten(initial = {}) {
                     this.view = 'worksheet';
                     return;
                 }
-                const info = describeCreateKontenError(error, 'Riwayat deadline dari server belum bisa ditampilkan.');
+                const info = describeCreateKontenError(error, LOAD_FAILED);
                 this.historyState = 'error';
                 this.historyError = info.message;
             }

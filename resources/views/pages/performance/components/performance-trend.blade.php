@@ -63,8 +63,11 @@
 
             <div x-show="trendLoading && !hasPoints" class="absolute inset-0 animate-pulse rounded-lg bg-soft" aria-hidden="true"></div>
 
-            <div x-show="!trendLoading && !hasPoints" x-cloak class="absolute inset-0 grid place-items-center text-center">
-                <p class="text-sm text-label" :role="trendError ? 'alert' : null" x-text="trendPlaceholder">Grafik akan tampil setelah data tersedia.</p>
+            <div x-failure="{ id: 'trend', error: trendError, retry: () => load() }" x-show="!trendLoading && !hasPoints" x-cloak class="absolute inset-0 grid place-items-center text-center">
+                <div class="flex flex-col items-center gap-3">
+                    <p class="text-sm text-label" :role="trendError ? 'alert' : null" x-text="$store.failures.visible(trendError, $el) ? trendPlaceholder : 'Grafik akan tampil setelah data tersedia.'">Grafik akan tampil setelah data tersedia.</p>
+                    <x-retry-button x-show="$store.failures.visible(trendError, $el)" @click="load()" />
+                </div>
             </div>
 
             {{-- Point detail --}}

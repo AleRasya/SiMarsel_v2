@@ -29,10 +29,12 @@
                         </p>
                     </div>
 
-                    <button type="button" x-show="!loading && loadError" x-cloak class="{{ $exportButton }} self-start sm:self-auto" @click="load()">Coba Lagi</button>
+                    <button type="button" x-show="!loading && $store.failures.visible(loadError, $el)" x-cloak class="{{ $exportButton }} self-start sm:self-auto" @click="load()">Coba Lagi</button>
                 </header>
 
-                <p x-show="loadError" x-cloak x-text="loadError" class="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-700" role="alert"></p>
+                <x-failure-banner class="mt-4" />
+
+                <p x-failure="{ id: 'summary', error: loadError, retry: () => load() }" x-show="$store.failures.visible(loadError, $el)" x-cloak x-text="loadError" class="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-700" role="alert"></p>
 
                 {{-- Export Data (FIX-14 / Item 11): follows the filter, the trend grouping and the Jam Ramai day. --}}
                 <section

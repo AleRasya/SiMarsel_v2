@@ -210,7 +210,7 @@ test('parent AC-05: the cards read data.sales_summary of the page request, and C
 
     const { page, component } = await mount({ query, answer });
 
-    assert.equal(component.salesSummaryError, 'Ringkasan performa belum bisa ditampilkan.', 'no technical detail is shown');
+    assert.equal(component.salesSummaryError, 'Data belum bisa ditampilkan.', 'no technical detail is shown');
     assert.equal(page.summary, null);
     assert.equal(component.salesCards.revenue.value, '—');
 

@@ -1,4 +1,4 @@
-import { errorMessage, validationErrors } from '../../http';
+import { errorMessage, loadErrorMessage, validationErrors } from '../../http';
 import { formatDate, formatValue } from '../../format';
 import { fetchAnalysisCodeUsages } from './api';
 import { USAGE_COLUMNS, allPages, copyAllSnapshot, runCopy } from './analysis-copy';
@@ -144,7 +144,7 @@ export default function promoAnalysisCodeUsage() {
                 this.result = null;
 
                 const errors = error.status === 422 ? Object.values(validationErrors(error)) : [];
-                this.loadError = errors[0] ?? errorMessage(error, 'Detail penggunaan kode promo belum bisa ditampilkan.');
+                this.loadError = errors[0] ?? loadErrorMessage(error);
             } finally {
                 if (requestId === this.requestId) this.loading = false;
             }

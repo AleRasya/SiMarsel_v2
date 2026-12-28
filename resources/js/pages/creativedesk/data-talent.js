@@ -1,5 +1,5 @@
 import { showToast } from '../../components/toast';
-import { errorMessage, http, validationErrors } from '../../http';
+import { errorMessage, http, loadErrorMessage, validationErrors } from '../../http';
 
 const ENDPOINT = '/api/creative-desk/talents';
 
@@ -43,7 +43,7 @@ export function dataTalent() {
                 this.items = response.data;
                 this.canManage = response.meta?.can_manage === true;
             } catch (error) {
-                this.loadError = errorMessage(error, 'Data Talent belum bisa ditampilkan.');
+                this.loadError = loadErrorMessage(error);
             } finally {
                 this.loading = false;
             }

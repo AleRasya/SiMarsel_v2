@@ -4,7 +4,7 @@
 @endphp
 
 <div x-data="promoUnregisteredCodes" @promo-codes-changed.window="refresh()" x-show="visible || totalError || reviewOpen" x-cloak class="min-w-0">
-    <p x-show="totalError && !reviewOpen" x-cloak class="mb-3 flex flex-wrap items-center gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-700" role="alert">
+    <p x-failure="{ id: 'unregistered', error: totalError, retry: () => refresh() }" x-show="totalError && !reviewOpen && $store.failures.visible(totalError, $el)" x-cloak class="mb-3 flex flex-wrap items-center gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-700" role="alert">
         <span x-text="totalError"></span>
         <button type="button" class="font-semibold underline hover:no-underline" @click="refresh()">Coba Lagi</button>
     </p>

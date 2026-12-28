@@ -50,8 +50,11 @@
 
         <div x-show="downloaderLoading && !hasDownloaderPoints" class="absolute inset-0 animate-pulse rounded-lg bg-soft" aria-hidden="true"></div>
 
-        <div x-show="!downloaderLoading && !hasDownloaderPoints" x-cloak class="absolute inset-0 grid place-items-center text-center">
-            <p class="text-sm text-label" :role="downloaderError ? 'alert' : null" x-text="downloaderPlaceholder">Grafik akan tampil setelah data tersedia.</p>
+        <div x-failure="{ id: 'downloader', error: downloaderError, retry: () => loadDownloader() }" x-show="!downloaderLoading && !hasDownloaderPoints" x-cloak class="absolute inset-0 grid place-items-center text-center">
+            <div class="flex flex-col items-center gap-3">
+                <p class="text-sm text-label" :role="downloaderError ? 'alert' : null" x-text="$store.failures.visible(downloaderError, $el) ? downloaderPlaceholder : 'Grafik akan tampil setelah data tersedia.'">Grafik akan tampil setelah data tersedia.</p>
+                <x-retry-button x-show="$store.failures.visible(downloaderError, $el)" @click="loadDownloader()" />
+            </div>
         </div>
 
         {{-- Point detail: same labels, order and values as the table row. --}}

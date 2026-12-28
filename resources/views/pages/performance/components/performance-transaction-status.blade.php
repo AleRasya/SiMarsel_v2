@@ -38,8 +38,9 @@
     </div>
 
     {{-- Error --}}
-    <div x-show="statusState === 'error'" x-cloak class="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3" role="alert">
+    <div x-failure="{ id: 'status', error: statusState === 'error' ? statusError : '', retry: () => loadStatus() }" x-show="statusState === 'error' && $store.failures.visible(statusError, $el)" x-cloak class="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3" role="alert">
         <p class="text-sm text-red-700" x-text="statusError"></p>
+        <x-retry-button class="mt-3" @click="loadStatus()" />
     </div>
 
     {{-- Chart --}}

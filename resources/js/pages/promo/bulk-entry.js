@@ -1,5 +1,5 @@
 import { showToast } from '../../components/toast';
-import { errorMessage, validationErrors } from '../../http';
+import { errorMessage, loadErrorMessage, validationErrors } from '../../http';
 import { notifyMasterDataChanged } from '../../master-data-sync';
 import { bulkCreatePromoCodes, fetchMasters, fetchPlatforms } from './api';
 
@@ -91,7 +91,7 @@ export default function promoCodeBulkEntry() {
 
                 this.options = { platforms: platforms.data, funnels: funnels.data, sources: sources.data };
             } catch (error) {
-                this.optionsError = errorMessage(error, 'Pilihan platform, funnel, dan source belum bisa ditampilkan.');
+                this.optionsError = loadErrorMessage(error);
             } finally {
                 this.optionsLoading = false;
             }

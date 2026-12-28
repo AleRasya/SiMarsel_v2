@@ -387,7 +387,7 @@ export function describeCreateKontenError(error, fallback = 'Permintaan gagal di
     if (error.status === 401 || error.status === 419) {
         return {
             kind: 'session',
-            message: error.status === 401 ? 'Sesi berakhir. Login lagi untuk lanjut.' : errorMessage(error),
+            message: error.status === 401 ? 'Sesi berakhir. Silakan login kembali.' : errorMessage(error),
             fields: {},
         };
     }

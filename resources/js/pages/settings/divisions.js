@@ -1,7 +1,7 @@
 import Alpine from 'alpinejs';
 import { showToast } from '../../components/toast';
 import { notifyMasterDataChanged, syncMasterData } from '../../master-data-sync';
-import { http, errorMessage, validationErrors } from '../../http';
+import { errorMessage, http, loadErrorMessage, validationErrors } from '../../http';
 
 const ENDPOINT = '/api/divisions';
 
@@ -76,7 +76,7 @@ Alpine.data('divisionManagement', (canManage = false, initiallyActive = false) =
                 this.deletingDivision = data.find((division) => division.id === this.deletingDivision.id) ?? this.deletingDivision;
             }
         } catch (error) {
-            this.loadError = errorMessage(error, 'Daftar divisi belum bisa ditampilkan.');
+            this.loadError = loadErrorMessage(error);
         } finally {
             this.loading = false;
         }

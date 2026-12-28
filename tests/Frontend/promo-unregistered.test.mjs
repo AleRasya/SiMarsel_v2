@@ -7,7 +7,7 @@ async function alertFixture(totals) {
     const requests = [];
     const context = vm.createContext({ Intl, Date });
     const mocks = {
-        '../../http': { errorMessage: () => 'Request failed' },
+        '../../http': { LOAD_FAILED: 'Data belum bisa ditampilkan.', loadErrorMessage: (error) => (() => 'Request failed' )(error, 'Data belum bisa ditampilkan.'), errorMessage: () => 'Request failed' },
         './api': {
             fetchUnregisteredCodes: async (query) => {
                 requests.push(query);

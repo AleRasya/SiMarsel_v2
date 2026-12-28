@@ -1,4 +1,4 @@
-import { errorMessage } from '../../http';
+import { loadErrorMessage } from '../../http';
 import { fetchDownloaderTrend } from './api';
 import { COMPACT_WIDTH } from './combined-trend';
 import {
@@ -123,7 +123,7 @@ export default function performanceDownloader({ resolve = fetchDownloaderData, r
                 if (!isCurrent()) return;
 
                 this.downloaderBuckets = [];
-                this.downloaderError = errorMessage(error, 'Data Downloader belum bisa ditampilkan.');
+                this.downloaderError = loadErrorMessage(error);
             } finally {
                 if (isCurrent()) {
                     this.downloaderLoading = false;

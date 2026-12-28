@@ -10,7 +10,7 @@ async function fixture(http = async () => ({ data: [] })) {
         alpinejs: { default: { data: (_name, value) => { factory = value; } } },
         '../../components/toast': { showToast() {} },
         '../../master-data-sync': { notifyMasterDataChanged() {}, syncMasterData: () => () => {} },
-        '../../http': { http, errorMessage: (error, fallback) => error.data?.message ?? fallback, validationErrors: ({ data }) => data.errors },
+        '../../http': { http, LOAD_FAILED: 'Data belum bisa ditampilkan.', loadErrorMessage: (error) => ((error, fallback) => error.data?.message ?? fallback)(error, 'Data belum bisa ditampilkan.'), errorMessage: (error, fallback) => error.data?.message ?? fallback, validationErrors: ({ data }) => data.errors },
     };
     const module = new vm.SourceTextModule(await readFile(new URL('../../resources/js/pages/settings/divisions.js', import.meta.url), 'utf8'), { context });
     await module.link((specifier) => new vm.SyntheticModule(Object.keys(mocks[specifier]), function () {
@@ -111,7 +111,7 @@ test('failed loading remains distinct from empty results and supports retry', as
     });
     await page.fetchDivisions();
     assert.equal(page.loaded, false);
-    assert.equal(page.loadError, 'Daftar divisi belum bisa ditampilkan.');
+    assert.equal(page.loadError, 'Data belum bisa ditampilkan.');
     fail = false;
     await page.fetchDivisions();
     assert.equal(page.loaded, true);

@@ -52,14 +52,14 @@
             </div>
         </div>
 
-        <div x-show="state === 'error'" x-cloak class="grid min-h-40 place-items-center px-4 py-8 text-center" role="alert">
+        <div x-failure="{ id: @js($key), error: state === 'error' ? errorMessage : '', retry: () => $dispatch('creativedesk-retry', { panel: @js($key) }) }" x-show="state === 'error' && $store.failures.visible(errorMessage, $el)" x-cloak class="grid min-h-40 place-items-center px-4 py-8 text-center" role="alert">
             <div class="flex flex-col items-center gap-2">
                 <x-icon name="alert" class="size-5" ::class="darkMode ? 'text-[#FF6B8E]' : 'text-[#CF0F47]'" />
-                <p class="text-sm font-bold" :class="darkMode ? 'text-[#E8EDF2]' : 'text-[#17212B]'">{{ $title }} belum bisa ditampilkan.</p>
+                <p x-show="errorMessage !== 'Data belum bisa ditampilkan.'" class="text-sm font-bold" :class="darkMode ? 'text-[#E8EDF2]' : 'text-[#17212B]'">{{ $title }} belum bisa ditampilkan.</p>
                 <p
                     x-show="typeof errorMessage === 'string' && errorMessage"
-                    class="max-w-md text-xs"
-                    :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'"
+                    class="max-w-md"
+                    :class="[errorMessage === 'Data belum bisa ditampilkan.' ? 'text-sm font-bold' : 'text-xs', darkMode ? (errorMessage === 'Data belum bisa ditampilkan.' ? 'text-[#E8EDF2]' : 'text-[#9AA6B2]') : (errorMessage === 'Data belum bisa ditampilkan.' ? 'text-[#17212B]' : 'text-[#556270]')]"
                     x-text="typeof errorMessage === 'string' ? errorMessage : ''"
                 ></p>
                 <button

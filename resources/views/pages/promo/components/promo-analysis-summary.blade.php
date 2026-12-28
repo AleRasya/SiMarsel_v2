@@ -23,7 +23,7 @@
         <p x-show="previousPeriod">Pembanding: <span class="font-medium text-ink" x-text="previousPeriod"></span>. Persentase mengikuti cakupan tanggal ini; jumlah hari bisa berbeda.</p>
     </div>
 
-    <div x-show="!loading && loadError" x-cloak class="flex flex-col items-center gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-10 text-center" role="alert">
+    <div x-failure="{ id: 'summary', error: loadError, retry: () => retry() }" x-show="!loading && $store.failures.visible(loadError, $el)" x-cloak class="flex flex-col items-center gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-10 text-center" role="alert">
         <p class="text-sm text-red-700" x-text="loadError"></p>
         <button type="button" class="{{ $stateButton }}" @click="retry()">Coba Lagi</button>
     </div>

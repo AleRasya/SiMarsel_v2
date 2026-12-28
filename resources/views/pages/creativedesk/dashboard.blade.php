@@ -33,6 +33,8 @@
 
         @include('pages.creativedesk.components.filter-bar')
 
+        <x-failure-banner class="mt-4" />
+
         @include('pages.creativedesk.components.panel', [
             'key' => 'kpi',
             'title' => 'Ringkasan KPI',

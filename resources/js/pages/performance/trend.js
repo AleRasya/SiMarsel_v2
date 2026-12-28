@@ -1,4 +1,4 @@
-import { errorMessage } from '../../http';
+import { loadErrorMessage } from '../../http';
 import { fetchSalesTrend } from './api';
 import {
     COMPACT_WIDTH,
@@ -134,7 +134,7 @@ export default function performanceTrend({ resolve = fetchTrendData, render = nu
                 if (!isCurrent()) return;
 
                 this.buckets = [];
-                this.trendError = errorMessage(error, 'Data tren belum bisa ditampilkan.');
+                this.trendError = loadErrorMessage(error);
             } finally {
                 if (isCurrent()) {
                     this.trendLoading = false;

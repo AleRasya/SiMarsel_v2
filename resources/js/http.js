@@ -54,6 +54,11 @@ export async function httpBlob(url) {
     };
 }
 
+/** One text for every data section that fails to load; failures.js merges these per page. */
+export const LOAD_FAILED = 'Data belum bisa ditampilkan.';
+
+export const loadErrorMessage = (error) => errorMessage(error, LOAD_FAILED);
+
 export function errorMessage(error, fallback = 'Permintaan gagal diproses. Coba lagi.') {
     // Laravel's default 403/404 messages are English and may name model classes.
     if (error?.status === 403) return 'Anda tidak memiliki akses untuk tindakan ini.';

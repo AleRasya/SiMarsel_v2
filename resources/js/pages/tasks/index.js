@@ -1,6 +1,6 @@
 import Alpine from 'alpinejs';
 import { showToast } from '../../components/toast';
-import { errorMessage, http, validationErrors } from '../../http';
+import { errorMessage, http, LOAD_FAILED, validationErrors } from '../../http';
 import {
     assignTask,
     changeTaskStatus,
@@ -483,7 +483,7 @@ Alpine.data('tasklist', () => ({
 
             this.tasks = [];
             this.status = error?.unavailable ? 'unavailable' : 'error';
-            this.error = taskErrorMessage(error, 'Daftar tugas belum bisa ditampilkan.');
+            this.error = taskErrorMessage(error, LOAD_FAILED);
             // Periode yang ditolak backend (422) dijelaskan di form periode.
             if (error?.status === 422) {
                 const errors = validationErrors(error);
@@ -523,7 +523,7 @@ Alpine.data('tasklist', () => ({
         } catch (error) {
             if (sequence !== this.summarySequence) return;
             this.summaryState = 'error';
-            this.summaryError = taskErrorMessage(error, 'Ringkasan tugas belum bisa ditampilkan.');
+            this.summaryError = taskErrorMessage(error, LOAD_FAILED);
         }
     },
 
@@ -914,7 +914,7 @@ Alpine.data('taskCreateForm', () => ({
             if (request !== this.optionsRequest) return;
 
             this.optionsState = 'error';
-            this.optionsError = taskErrorMessage(error, 'Pilihan pembuatan tugas belum bisa ditampilkan.');
+            this.optionsError = taskErrorMessage(error, LOAD_FAILED);
         }
     },
 
@@ -1099,7 +1099,7 @@ Alpine.data('taskDetail', () => ({
         } catch (error) {
             if (this.highlightId === id) this.highlightId = null;
             this.state = error?.unavailable ? 'unavailable' : { 403: 'forbidden', 404: 'not_found' }[error?.status] ?? 'error';
-            this.message = taskErrorMessage(error, 'Detail tugas belum bisa ditampilkan.');
+            this.message = taskErrorMessage(error, LOAD_FAILED);
         } finally {
             this.detailFocus = null;
         }
@@ -1148,7 +1148,7 @@ Alpine.data('taskDetail', () => ({
         } catch (error) {
             if (request !== this.activityRequest) return;
             this.activityState = 'error';
-            this.activityError = taskErrorMessage(error, 'Histori aktivitas belum bisa ditampilkan.');
+            this.activityError = taskErrorMessage(error, LOAD_FAILED);
         }
     },
 
@@ -1176,7 +1176,7 @@ Alpine.data('taskDetail', () => ({
         } catch (error) {
             if (request !== this.commentRequest || this.task?.id !== id || quiet) return;
             this.commentState = 'error';
-            this.commentError = taskErrorMessage(error, 'Komentar belum bisa ditampilkan.');
+            this.commentError = taskErrorMessage(error, LOAD_FAILED);
         }
     },
 
@@ -1432,7 +1432,7 @@ Alpine.data('taskDetail', () => ({
             this.editOptionsState = 'ready';
         } catch (error) {
             this.editOptionsState = 'error';
-            this.editOptionsError = taskErrorMessage(error, 'Pilihan edit tugas belum bisa ditampilkan.');
+            this.editOptionsError = taskErrorMessage(error, LOAD_FAILED);
         }
     },
 
@@ -1497,7 +1497,7 @@ Alpine.data('taskDetail', () => ({
             }
             this.assigneeState = 'ready';
         } catch (error) {
-            this.assignmentError = taskErrorMessage(error, 'Daftar PIC belum bisa ditampilkan.');
+            this.assignmentError = taskErrorMessage(error, LOAD_FAILED);
             this.assigneeState = 'error';
         }
     },
@@ -1938,7 +1938,7 @@ Alpine.data('taskTimeline', () => ({
             if (sequence !== this.periodSequence) return;
             this.items = [];
             this.state = error?.unavailable ? 'unavailable' : 'error';
-            this.message = taskErrorMessage(error, 'Jadwal belum bisa ditampilkan.');
+            this.message = taskErrorMessage(error, LOAD_FAILED);
         }
     },
 
@@ -2127,7 +2127,7 @@ Alpine.data('taskCalendar', () => ({
                 id: task.id,
                 state: missing ? 'missing' : 'error',
                 task,
-                message: missing ? 'Tugas ini sudah dihapus atau tidak ditemukan.' : taskErrorMessage(error, 'Ringkasan tugas belum bisa ditampilkan.'),
+                message: missing ? 'Tugas ini sudah dihapus atau tidak ditemukan.' : taskErrorMessage(error, LOAD_FAILED),
             };
             // Tugas yang sudah dihapus juga dilepas dari Board, dan KPI dimuat ulang, seperti setelah Hapus Tugas.
             if (missing) {
@@ -2208,7 +2208,7 @@ Alpine.data('taskCalendar', () => ({
             this.events = [];
             this.deadlines = [];
             this.state = error?.unavailable ? 'unavailable' : 'error';
-            this.message = taskErrorMessage(error, 'Kalender belum bisa ditampilkan.');
+            this.message = taskErrorMessage(error, LOAD_FAILED);
         }
     },
 }));

@@ -86,7 +86,7 @@
         @include('pages.tasks.components.pending', ['text' => 'Jadwal tugas dan agenda bersama lintas divisi akan tampil setelah fitur Timeline aktif.'])
     </div>
 
-    <div x-show="state === 'error'" x-cloak class="mt-3 flex flex-col items-center gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-8 text-center" role="alert">
+    <div x-failure="{ id: 'schedule', error: state === 'error' ? message : '', retry: () => loadPeriod() }" x-show="state === 'error' && $store.failures.visible(message, $el)" x-cloak class="mt-3 flex flex-col items-center gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-8 text-center" role="alert">
         <p class="text-sm text-red-700" x-text="message"></p>
         <button type="button" class="{{ $button }}" @click="loadPeriod()">Coba Lagi</button>
     </div>

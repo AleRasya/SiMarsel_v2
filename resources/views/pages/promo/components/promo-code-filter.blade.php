@@ -32,7 +32,7 @@
     <button type="button" x-show="hasFilter" x-cloak @click="resetFilter()" class="inline-flex h-10 shrink-0 items-center justify-center rounded-lg border border-line px-3 text-sm font-semibold text-ink hover:bg-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">Atur ulang filter</button>
 </div>
 
-<p x-show="optionsError" x-cloak class="mt-3 text-sm text-red-700" role="alert">
+<p x-failure="{ id: 'options', error: optionsError, retry: () => fetchOptions() }" x-show="$store.failures.visible(optionsError, $el)" x-cloak class="mt-3 text-sm text-red-700" role="alert">
     <span x-text="optionsError"></span>
     <button type="button" @click="fetchOptions()" class="font-semibold underline focus-visible:outline-2 focus-visible:outline-primary">Coba Lagi</button>
 </p>

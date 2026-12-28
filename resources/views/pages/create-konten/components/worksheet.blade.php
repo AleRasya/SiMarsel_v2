@@ -1,4 +1,6 @@
 <div class="space-y-4">
+    <x-failure-banner />
+
     {{-- Page Header --}}
     <header class="flex flex-wrap items-end justify-between gap-3">
         <div class="min-w-0">
@@ -49,7 +51,7 @@
         <div>
             <p class="text-[11px]" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'" x-text="`Ringkasan konten · ${dateBasisLabel} (${activePeriod.badge.replace(' WIB', '')})`">Ringkasan konten</p>
             <p class="mt-0.5 text-sm font-bold tabular-nums" x-text="`${summary.total} konten`"></p>
-            <p x-show="summaryError" x-cloak role="alert" class="text-[10px]" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">Rincian ringkasan belum bisa ditampilkan</p>
+            <p x-failure="{ id: 'summary', error: summaryError, retry: () => loadSummary() }" x-show="$store.failures.visible(summaryError, $el)" x-cloak role="alert" class="text-[10px]" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">Data belum bisa ditampilkan. <button type="button" class="font-semibold underline" @click="loadSummary()">Coba Lagi</button></p>
         </div>
         <div x-show="summary.ready">
             <p class="text-[11px]" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">Komposisi tipe</p>
@@ -72,9 +74,9 @@
         </div>
     </section>
 
-    <p x-show="optionsError" x-cloak role="alert" class="text-xs text-[#DC2626]">
+    <p x-failure="{ id: 'options', error: optionsError, retry: () => loadFilterOptions() }" x-show="$store.failures.visible(optionsError, $el)" x-cloak role="alert" class="text-xs text-[#DC2626]">
         <span x-text="optionsErrorMessage"></span>
-        <button type="button" class="font-semibold underline" @click="loadFilterOptions()">Coba lagi</button>
+        <button type="button" class="font-semibold underline" @click="loadFilterOptions()">Coba Lagi</button>
     </p>
 
     {{-- Filter Bar --}}
@@ -550,17 +552,15 @@
 
     {{-- UI State: Error --}}
     <div
-        x-show="uiState === 'error'"
+        x-failure="{ id: 'list', error: uiState === 'error', retry: () => retryLoad() }"
+        x-show="uiState === 'error' && $store.failures.visible(true, $el)"
         x-cloak
         data-state="error"
         class="rounded-xl border px-6 py-10 text-center"
         :class="darkMode ? 'border-tile-line bg-[#151B22]' : 'border-tile-line bg-white'"
     >
         <x-icon name="alert" class="mx-auto size-6" ::class="darkMode ? 'text-[#FF6B8E]' : 'text-[#CF0F47]'" />
-        <p class="mt-2 text-sm font-semibold">Daftar konten belum bisa ditampilkan</p>
-        <p class="mt-1 text-xs" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">
-            Periksa koneksi Anda, lalu coba lagi.
-        </p>
+        <p class="mt-2 text-sm font-semibold">Data belum bisa ditampilkan.</p>
         <button
             type="button"
             @click="retryLoad()"

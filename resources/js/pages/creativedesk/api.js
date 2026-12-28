@@ -1,6 +1,6 @@
 // CreativeDesk Dashboard API client (SAV-17). Uses the shared http() client (session auth, CSRF, JSON errors)
 // and the shared filter contract, so every panel sends the same parameters.
-import { errorMessage, http, validationErrors } from '../../http';
+import { errorMessage, http, loadErrorMessage, validationErrors } from '../../http';
 import { INVALID_FILTER_CODE, mapFilterOptions, toQueryString } from './filter-contract';
 
 const BASE = '/api/creative-desk/dashboard';
@@ -38,8 +38,8 @@ export function describeError(error) {
     }
 
     if (error.status === 401 || error.status === 419) {
-        return { kind: 'session', message: error.status === 401 ? 'Sesi berakhir. Login lagi untuk lanjut.' : errorMessage(error), fields: {} };
+        return { kind: 'session', message: error.status === 401 ? 'Sesi berakhir. Silakan login kembali.' : errorMessage(error), fields: {} };
     }
 
-    return { kind: 'server', message: errorMessage(error, 'Data belum bisa ditampilkan. Coba refresh halaman.'), fields: {} };
+    return { kind: 'server', message: loadErrorMessage(error), fields: {} };
 }

@@ -1,7 +1,7 @@
 import Alpine from 'alpinejs';
 import { showToast } from '../../components/toast';
 import { notifyMasterDataChanged, syncMasterData } from '../../master-data-sync';
-import { http, errorMessage, validationErrors } from '../../http';
+import { errorMessage, http, loadErrorMessage, validationErrors } from '../../http';
 
 const ENDPOINT = '/api/accounts';
 const DIVISIONS_ENDPOINT = '/api/divisions';
@@ -68,7 +68,7 @@ Alpine.data('accountSettings', (roles = [], divisions = [], canManage = false, i
             this.divisions = data.map(({ id, code_division, name }) => ({ id, code_division, name }));
             this.keepValidDivisions();
         } catch (error) {
-            this.loadError = errorMessage(error, 'Daftar divisi belum bisa ditampilkan.');
+            this.loadError = loadErrorMessage(error);
         }
     },
 
@@ -133,7 +133,7 @@ Alpine.data('accountSettings', (roles = [], divisions = [], canManage = false, i
             this.users = data;
             this.loaded = true;
         } catch (error) {
-            this.loadError = errorMessage(error, 'Daftar akun belum bisa ditampilkan.');
+            this.loadError = loadErrorMessage(error);
         } finally {
             this.loading = false;
         }

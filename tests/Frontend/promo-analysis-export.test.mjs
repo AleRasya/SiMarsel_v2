@@ -13,7 +13,7 @@ function syntheticModule(exports, context) {
 }
 
 const httpMock = {
-    errorMessage: (error, fallback) => (error?.status >= 500 ? fallback : error?.data?.message ?? fallback),
+    LOAD_FAILED: 'Data belum bisa ditampilkan.', loadErrorMessage: (error) => ((error, fallback) => (error?.status >= 500 ? fallback : error?.data?.message ?? fallback))(error, 'Data belum bisa ditampilkan.'), errorMessage: (error, fallback) => (error?.status >= 500 ? fallback : error?.data?.message ?? fallback),
     validationErrors: ({ data }) => Object.fromEntries(Object.entries(data.errors).map(([key, messages]) => [key, messages[0]])),
 };
 

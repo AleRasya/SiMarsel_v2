@@ -56,7 +56,7 @@
     </div>
 
     {{-- Error: Coba Lagi reloads with the same filter, search, sort and page. --}}
-    <div x-show="productState === 'error'" x-cloak class="mt-4 flex flex-col gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between" role="alert">
+    <div x-failure="{ id: 'products', error: productState === 'error' ? productError : '', retry: () => retryProducts() }" x-show="productState === 'error' && $store.failures.visible(productError, $el)" x-cloak class="mt-4 flex flex-col gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between" role="alert">
         <p class="text-sm text-red-700" x-text="productError"></p>
         <button type="button" class="{{ $button }} self-start sm:self-auto" @click="retryProducts()">Coba Lagi</button>
     </div>

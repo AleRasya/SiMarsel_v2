@@ -1,5 +1,5 @@
 import { showToast } from '../../components/toast';
-import { errorMessage, validationErrors } from '../../http';
+import { errorMessage, loadErrorMessage, validationErrors } from '../../http';
 import { syncMasterData } from '../../master-data-sync';
 import { createMaster, deleteMaster, fetchMasters, fetchPlatforms, updateMaster } from './api';
 
@@ -53,7 +53,7 @@ export function promoMasterTable(type, label) {
                 const { data } = await fetchMasters(type);
                 this.items = data;
             } catch (error) {
-                this.loadError = errorMessage(error, `Daftar ${label.toLowerCase()} belum bisa ditampilkan.`);
+                this.loadError = loadErrorMessage(error);
             } finally {
                 this.loading = false;
             }
@@ -180,7 +180,7 @@ export function promoPlatformTable() {
                 const { data } = await fetchPlatforms();
                 this.platforms = data;
             } catch (error) {
-                this.loadError = errorMessage(error, 'Daftar platform belum bisa ditampilkan.');
+                this.loadError = loadErrorMessage(error);
             } finally {
                 this.loading = false;
             }

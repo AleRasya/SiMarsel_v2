@@ -48,10 +48,10 @@
 
         <div x-show="loading && !hasPoints" class="absolute inset-0 animate-pulse rounded-lg bg-soft motion-reduce:animate-none" aria-hidden="true"></div>
 
-        <div x-show="!loading && !hasPoints" x-cloak class="absolute inset-0 grid place-items-center rounded-lg border border-dashed border-line px-4 text-center">
+        <div x-failure="{ id: 'trend', error: loadError, retry: () => retry() }" x-show="!loading && !hasPoints" x-cloak class="absolute inset-0 grid place-items-center rounded-lg border border-dashed border-line px-4 text-center">
             <div :role="loadError ? 'alert' : 'status'">
-                <p class="text-sm font-medium" :class="loadError ? 'text-red-600' : 'text-ink'" x-text="placeholder"></p>
-                <button x-show="loadError" type="button" class="mt-2 text-xs font-semibold text-primary hover:text-primary-hover" @click="retry()">Coba Lagi</button>
+                <p class="text-sm font-medium" :class="$store.failures.visible(loadError, $el) ? 'text-red-600' : 'text-ink'" x-text="loadError && !$store.failures.visible(loadError, $el) ? 'Grafik akan tampil setelah data tersedia.' : placeholder"></p>
+                <button x-show="$store.failures.visible(loadError, $el)" type="button" class="mt-2 text-xs font-semibold text-primary hover:text-primary-hover" @click="retry()">Coba Lagi</button>
             </div>
         </div>
     </div>

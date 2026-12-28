@@ -267,7 +267,7 @@ test('a failed request shows the error and Coba Lagi retries with the same filte
     await flush();
 
     assert.equal(component.productState, 'error');
-    assert.equal(component.productError, 'Performa produk belum bisa ditampilkan.', 'no technical detail');
+    assert.equal(component.productError, 'Data belum bisa ditampilkan.', 'no technical detail');
     assert.deepEqual(plain(component.productRows), [], 'the previous rows are not shown as this result');
 
     component.retryProducts();

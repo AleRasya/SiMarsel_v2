@@ -1,4 +1,4 @@
-import { http, errorMessage, validationErrors } from '../../http';
+import { errorMessage, http, loadErrorMessage, validationErrors } from '../../http';
 
 export const markazIntegration = (initiallyActive = false, today = '') => ({
     active: initiallyActive, loaded: false, loading: false, loadError: '',
@@ -47,7 +47,7 @@ export const markazIntegration = (initiallyActive = false, today = '') => ({
             this.integration = response.integration; this.queue = response.queue;
             this.platforms = response.platforms; this.loaded = true;
         } catch (error) {
-            if (id === this.requestId) this.loadError = errorMessage(error, 'Monitoring belum bisa ditampilkan. Coba refresh.');
+            if (id === this.requestId) this.loadError = loadErrorMessage(error);
         } finally {
             if (id === this.requestId) {
                 this.loading = false;
@@ -68,8 +68,8 @@ export const markazIntegration = (initiallyActive = false, today = '') => ({
     get processWarnings() {
         if (!this.queue?.scheduler) return [];
         return [
-            ...(this.queue.scheduler.alive ? [] : ['Jadwal sinkronisasi berhenti, jadi data tidak ditarik otomatis.']),
-            ...(this.queue.worker.alive ? [] : ['Antrean tidak diproses, jadi permintaan yang masuk menunggu.']),
+            ...(this.queue.scheduler.alive ? [] : ['Sinkronisasi otomatis berhenti. Data tidak diperbarui.']),
+            ...(this.queue.worker.alive ? [] : ['Pemrosesan permintaan berhenti. Permintaan yang masuk akan menunggu.']),
         ];
     },
     requestStatus(value) { return ({ queued: 'Menunggu', running: 'Diproses', success: 'Selesai', partial: 'Selesai Sebagian', failed: 'Gagal' })[value] ?? value; },
@@ -96,7 +96,7 @@ export const markazIntegration = (initiallyActive = false, today = '') => ({
             this.requestsMeta = response.meta; this.requestsLoaded = true;
             this.requestsPage = response.meta?.current_page ?? page;
         } catch (error) {
-            if (version === this.requestsVersion) this.requestsError = errorMessage(error, 'Daftar permintaan belum bisa ditampilkan. Coba lagi.');
+            if (version === this.requestsVersion) this.requestsError = loadErrorMessage(error);
         } finally { if (version === this.requestsVersion) this.requestsLoading = false; }
     },
     filterRequests() { this.requestsPage = 1; this.loadRequests(); },
@@ -111,7 +111,7 @@ export const markazIntegration = (initiallyActive = false, today = '') => ({
             this.detail = response.data;
             if (focus) this.$nextTick(() => this.$refs.requestDetail?.focus());
         } catch (error) {
-            if (version === this.detailVersion) this.detailError = errorMessage(error, 'Rincian pekerjaan belum bisa ditampilkan. Coba lagi.');
+            if (version === this.detailVersion) this.detailError = loadErrorMessage(error);
         } finally { if (version === this.detailVersion) this.detailLoading = false; }
     },
     closeRequest() {

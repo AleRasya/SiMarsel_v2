@@ -37,7 +37,7 @@
     </div>
 
     {{-- Error --}}
-    <div x-show="contributionState === 'error'" x-cloak class="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3" role="alert">
+    <div x-failure="{ id: 'contribution', error: contributionState === 'error' ? contributionError : '', retry: () => loadContribution() }" x-show="contributionState === 'error' && $store.failures.visible(contributionError, $el)" x-cloak class="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3" role="alert">
         <p class="text-sm text-red-700" x-text="contributionError"></p>
         <button type="button" class="{{ $button }} mt-3" @click="loadContribution()">Coba Lagi</button>
     </div>

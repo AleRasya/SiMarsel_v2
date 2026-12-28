@@ -1,4 +1,4 @@
-import { errorMessage } from '../../http';
+import { loadErrorMessage } from '../../http';
 import { resolveContribution } from './contribution-source';
 import {
     CONTRIBUTION_MODES,
@@ -98,7 +98,7 @@ export default function performanceContribution({ resolve = resolveContribution 
 
                 // Drop the previous filter's rows so they are not read as this filter's result.
                 this.contribution = null;
-                this.contributionError = errorMessage(error, 'Kontribusi platform belum bisa ditampilkan.');
+                this.contributionError = loadErrorMessage(error);
             } finally {
                 if (isCurrent()) this.contributionLoading = false;
             }

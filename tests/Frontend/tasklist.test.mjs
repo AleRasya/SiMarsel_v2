@@ -788,7 +788,7 @@ test('A failed history request shows its own error with a retry and keeps the de
     assert.equal(detail.state, 'ready', 'the rest of the detail stays usable');
     assert.equal(detail.task.title, 'Tetap tampil');
     assert.equal(detail.activityState, 'error');
-    assert.equal(detail.activityError, 'Histori aktivitas belum bisa ditampilkan.');
+    assert.equal(detail.activityError, 'Data belum bisa ditampilkan.');
 
     reply = () => ({ status: 403, json: { message: 'This action is unauthorized.' } });
     await detail.loadActivities();
@@ -1251,7 +1251,7 @@ test('Without tasks the summary shows zero, a failed summary shows its own error
     reply = () => ({ status: 500, json: { message: 'Server Error' } });
     await board.load();
     assert.equal(board.summaryState, 'error');
-    assert.equal(board.summaryError, 'Ringkasan tugas belum bisa ditampilkan.');
+    assert.equal(board.summaryError, 'Data belum bisa ditampilkan.');
     assert.equal(board.status, 'ready', 'the list stays usable when only the summary fails');
 
     reply = () => ({ status: 422, json: { message: 'Data tidak valid.', errors: { division: ['Divisi tidak ditemukan.'] } } });
@@ -1540,7 +1540,7 @@ test('The Timeline shows loading, empty, and error states, and ignores the respo
     reply = () => ({ status: 500, json: { message: 'Server Error' } });
     await timeline.loadPeriod();
     assert.equal(timeline.state, 'error');
-    assert.equal(timeline.message, 'Jadwal belum bisa ditampilkan.');
+    assert.equal(timeline.message, 'Data belum bisa ditampilkan.');
 
     // The previous week answers after the next week: the next week stays on screen.
     let releaseOld;
@@ -1773,7 +1773,7 @@ test('The task pop-up shows loading, a retryable error, a deleted task, and igno
     replies[7].shift()({ status: 500, json: { message: 'Server Error' } });
     await failed;
     assert.equal(calendar.taskPreview.state, 'error');
-    assert.equal(calendar.taskPreview.message, 'Ringkasan tugas belum bisa ditampilkan.');
+    assert.equal(calendar.taskPreview.message, 'Data belum bisa ditampilkan.');
 
     const retried = calendar.retryPreview();
     await settle();
@@ -1881,7 +1881,7 @@ test('The Calendar shows loading and error states, and ignores the response of a
     reply = () => ({ status: 500, json: { message: 'Server Error' } });
     await calendar.loadPeriod();
     assert.equal(calendar.state, 'error');
-    assert.equal(calendar.message, 'Kalender belum bisa ditampilkan.');
+    assert.equal(calendar.message, 'Data belum bisa ditampilkan.');
 
     // November answers after December: December stays on screen.
     let releaseOld;

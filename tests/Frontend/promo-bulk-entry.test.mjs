@@ -10,7 +10,7 @@ async function gridFixture() {
         '../../components/toast': { showToast() {} },
         '../../master-data-sync': { notifyMasterDataChanged() {}, syncMasterData: () => () => {} },
         '../../http': {
-            errorMessage: () => 'Request failed',
+            LOAD_FAILED: 'Data belum bisa ditampilkan.', loadErrorMessage: (error) => (() => 'Request failed')(error, 'Data belum bisa ditampilkan.'), errorMessage: () => 'Request failed',
             validationErrors: ({ data }) => Object.fromEntries(Object.entries(data.errors ?? {}).map(([key, messages]) => [key, messages[0]])),
         },
         './api': {

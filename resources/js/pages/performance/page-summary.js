@@ -1,4 +1,4 @@
-import { errorMessage } from '../../http';
+import { loadErrorMessage } from '../../http';
 import { fetchSummary } from './api';
 import { PERIOD_EVENT } from './global-filter';
 
@@ -49,7 +49,7 @@ export default function performanceSummary() {
 
                 // Drop the previous filter's result so the loaded time does not show it as this one.
                 this.summary = null;
-                this.loadError = errorMessage(error, 'Ringkasan performa belum bisa ditampilkan.');
+                this.loadError = loadErrorMessage(error);
                 this.$dispatch(PERIOD_EVENT, { query: this.query, error });
             } finally {
                 if (requestId === this.requestId) this.loading = false;

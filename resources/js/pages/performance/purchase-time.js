@@ -1,4 +1,4 @@
-import { errorMessage } from '../../http';
+import { loadErrorMessage } from '../../http';
 import { fetchPurchaseTimes } from './api';
 import { createRequestTracker } from './filter';
 import {
@@ -176,7 +176,7 @@ export default function performancePurchaseTime({ resolve = fetchHourly, render 
 
                 // Drop the previous result so it is not read as the answer for this filter or day.
                 this.hourly = null;
-                this.hourlyError = errorMessage(error, 'Jam ramai pembelian belum bisa ditampilkan.');
+                this.hourlyError = loadErrorMessage(error);
                 // The export keeps following the chosen day even when its chart failed to load.
                 this.$dispatch(DAY_EVENT, { day_of_week: Number(this.dayOfWeek) || null });
             } finally {

@@ -28,7 +28,7 @@ async function load(path, mocks) {
 // Values built inside the vm context are not reference-equal to host arrays.
 const plain = (value) => JSON.parse(JSON.stringify(value));
 
-const httpMocks = (http) => ({ '../../http': { http, errorMessage: (error, fallback) => error.data?.message ?? fallback, validationErrors: ({ data }) => data.errors } });
+const httpMocks = (http) => ({ '../../http': { http, LOAD_FAILED: 'Data belum bisa ditampilkan.', loadErrorMessage: (error) => ((error, fallback) => error.data?.message ?? fallback)(error, 'Data belum bisa ditampilkan.'), errorMessage: (error, fallback) => error.data?.message ?? fallback, validationErrors: ({ data }) => data.errors } });
 
 async function accountsPage(http) {
     const sync = await load('settings/accounts.js', httpMocks(http));
@@ -79,7 +79,7 @@ test('a failed refresh reports the panel load error instead of keeping a silent 
     const { page, sync } = await accountsPage(async () => { throw { status: 500, data: {} }; });
     page.loaded = true;
     await sync.watch.refresh();
-    assert.equal(page.loadError, 'Daftar divisi belum bisa ditampilkan.');
+    assert.equal(page.loadError, 'Data belum bisa ditampilkan.');
 });
 
 test('account create, edit, and delete tell the Division panel to refresh its member counts', async () => {
@@ -133,7 +133,7 @@ test('the Division panel does nothing before it was ever opened, and announces i
 test('promo codes reload labels and options when a funnel or source changes, keeping filters and valid choices', async () => {
     let funnels = [{ id: 1, name: 'Webinar baru' }];
     const sync = await load('promo/promo-code.js', {
-        '../../http': { errorMessage: (error, fallback) => fallback, validationErrors: () => ({}) },
+        '../../http': { LOAD_FAILED: 'Data belum bisa ditampilkan.', loadErrorMessage: (error) => ((error, fallback) => fallback)(error, 'Data belum bisa ditampilkan.'), errorMessage: (error, fallback) => fallback, validationErrors: () => ({}) },
         './api': {
             fetchPromoCodes: async () => ({ data: [{ id: 1, code: 'HEMAT', funnel: funnels[0], source: null, platform: { id: 1, name: 'A' } }], meta: null }),
             fetchMasters: async (type) => ({ data: type === 'funnel' ? funnels : [] }),

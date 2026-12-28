@@ -1,4 +1,4 @@
-import { errorMessage } from '../../http';
+import { loadErrorMessage } from '../../http';
 import { fetchProductTypes } from './api';
 import { createRequestTracker } from './filter';
 import { COMPARISON_TOGGLE_NOTICE } from './formatters';
@@ -120,7 +120,7 @@ export default function performanceProductType({ resolve = fetchProductTypeData 
 
                 // Drop the previous filter's bars so they are not read as this filter's result.
                 this.productType = null;
-                this.productTypeError = errorMessage(error, 'Perdana vs Perpanjangan belum bisa ditampilkan.');
+                this.productTypeError = loadErrorMessage(error);
             } finally {
                 if (isCurrent()) this.productTypeLoading = false;
             }

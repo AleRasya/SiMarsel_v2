@@ -46,9 +46,9 @@
             <span class="text-line">|</span> Urgent <span class="font-semibold text-red-700 tabular-nums" x-text="metric('urgent')">—</span>
             <span class="text-line">|</span> Selesai (%) <span class="font-semibold text-ink tabular-nums" x-text="completionRateText">—</span>
         </p>
-        <p x-show="summaryState === 'error'" x-cloak class="text-red-600" role="alert">
+        <p x-failure="{ id: 'summary', error: summaryState === 'error' ? summaryError : '', retry: () => loadSummary() }" x-show="summaryState === 'error' && $store.failures.visible(summaryError, $el)" x-cloak class="text-red-600" role="alert">
             <span x-text="summaryError"></span>
-            <button type="button" class="ml-1 font-semibold underline" @click="loadSummary()">Coba lagi</button>
+            <button type="button" class="ml-1 font-semibold underline" @click="loadSummary()">Coba Lagi</button>
         </p>
     </div>
 </section>

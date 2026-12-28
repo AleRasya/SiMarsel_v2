@@ -1,4 +1,4 @@
-import { errorMessage } from '../../http';
+import { loadErrorMessage } from '../../http';
 import { createRequestTracker } from './filter';
 import { resolveProductPerformance } from './product-performance-source';
 import {
@@ -146,7 +146,7 @@ export default function performanceProductPerformance({ resolve = resolveProduct
 
                 // Drop the previous rows so they are not read as the result of this filter.
                 this.products = null;
-                this.productError = errorMessage(error, 'Performa produk belum bisa ditampilkan.');
+                this.productError = loadErrorMessage(error);
             } finally {
                 if (isCurrent()) this.productLoading = false;
             }

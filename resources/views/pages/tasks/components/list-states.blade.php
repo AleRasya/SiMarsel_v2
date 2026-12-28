@@ -50,7 +50,7 @@
     </div>
 </div>
 
-<div x-show="!loading && status === 'error'" x-cloak class="flex flex-col items-center gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-10 text-center" role="alert">
+<div x-failure="{ id: 'list', error: status === 'error' ? error : '', retry: () => load() }" x-show="!loading && status === 'error' && $store.failures.visible(error, $el)" x-cloak class="flex flex-col items-center gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-10 text-center" role="alert">
     <p class="text-sm text-red-700" x-text="error"></p>
     <button type="button" class="{{ $button }}" @click="load()">Coba Lagi</button>
 </div>

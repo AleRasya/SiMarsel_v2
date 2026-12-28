@@ -92,10 +92,10 @@
 
             <div x-show="hourlyLoading && !hasSlots" class="absolute inset-0 animate-pulse rounded-lg bg-soft" aria-hidden="true"></div>
 
-            <div x-show="!hourlyLoading && !hasSlots" x-cloak class="absolute inset-0 grid place-items-center text-center">
+            <div x-failure="{ id: 'hourly', error: hourlyError, retry: () => retry() }" x-show="!hourlyLoading && !hasSlots" x-cloak class="absolute inset-0 grid place-items-center text-center">
                 <div class="flex flex-col items-center gap-3">
-                    <p class="max-w-md text-sm" :class="hourlyError ? 'font-semibold text-red-600' : 'text-label'" :role="hourlyError ? 'alert' : 'status'" x-text="hourlyPlaceholder"></p>
-                    <button x-show="hourlyError" type="button" class="{{ $control }}" @click="retry()">Coba Lagi</button>
+                    <p class="max-w-md text-sm" :class="hourlyError ? 'font-semibold text-red-600' : 'text-label'" :role="hourlyError ? 'alert' : 'status'" x-text="hourlyError && !$store.failures.visible(hourlyError, $el) ? 'Jam ramai akan tampil setelah data tersedia.' : hourlyPlaceholder"></p>
+                    <button x-show="$store.failures.visible(hourlyError, $el)" type="button" class="{{ $control }}" @click="retry()">Coba Lagi</button>
                 </div>
             </div>
 

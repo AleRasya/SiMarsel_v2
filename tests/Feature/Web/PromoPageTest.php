@@ -384,7 +384,7 @@ class PromoPageTest extends TestCase
             ->get(route('promo.index'))
             ->assertSee('x-data="promoUnregisteredCodes"', false)
             ->assertSee('x-show="visible"', false)
-            ->assertSeeInOrder(['x-show="totalError && !reviewOpen"', 'x-text="totalError"', '@click="refresh()">Coba Lagi'], false)
+            ->assertSeeInOrder(['x-show="totalError && !reviewOpen && $store.failures.visible(totalError, $el)"', 'x-text="totalError"', '@click="refresh()">Coba Lagi'], false)
             ->assertSeeInOrder([
                 'Kode transaksi belum terdaftar',
                 'Ada kode pada transaksi yang belum terdaftar pada sistem. Daftarkan kode tersebut supaya bisa dianalisis.',

@@ -32,6 +32,8 @@
 
         @include('pages.tasks.components.backend-notice')
 
+        <x-failure-banner class="mt-3" />
+
         <div x-show="canManageCategories" x-cloak class="mt-3 flex gap-2" role="tablist" aria-label="Bagian Tasklist">
             <button type="button" role="tab" class="{{ $button }}" :class="section === 'tasks' && 'bg-primary-soft! text-primary!'" :aria-selected="section === 'tasks'" @click="section = 'tasks'">Tugas</button>
             <button type="button" role="tab" class="{{ $button }}" :class="section === 'categories' && 'bg-primary-soft! text-primary!'" :aria-selected="section === 'categories'" @click="section = 'categories'">Master Kategori</button>

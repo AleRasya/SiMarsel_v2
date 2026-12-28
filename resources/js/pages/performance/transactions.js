@@ -1,4 +1,4 @@
-import { errorMessage, http, validationErrors } from '../../http';
+import { http, loadErrorMessage, validationErrors } from '../../http';
 import { createRequestTracker } from './filter';
 import {
     DATE_BASES,
@@ -235,7 +235,7 @@ export default function performanceTransactions({ api = transactionApi } = {}) {
                 this.items = [];
                 this.meta = null;
                 this.listErrors = error?.status === 422 ? validationErrors(error) : {};
-                this.listError = errorMessage(error, 'Daftar transaksi gagal diambil.');
+                this.listError = loadErrorMessage(error);
             } finally {
                 if (isCurrent()) this.listLoading = false;
             }
@@ -260,7 +260,7 @@ export default function performanceTransactions({ api = transactionApi } = {}) {
             } catch (error) {
                 if (!isCurrent()) return;
 
-                this.optionsError = errorMessage(error, 'Pilihan Filter Lainnya gagal diambil.');
+                this.optionsError = loadErrorMessage(error);
             } finally {
                 if (isCurrent()) this.optionsLoading = false;
             }
@@ -289,7 +289,7 @@ export default function performanceTransactions({ api = transactionApi } = {}) {
             } catch (error) {
                 if (!isCurrent()) return;
 
-                this.detailError = errorMessage(error, 'Detail transaksi belum bisa ditampilkan.');
+                this.detailError = loadErrorMessage(error);
             } finally {
                 if (isCurrent()) this.detailLoading = false;
             }

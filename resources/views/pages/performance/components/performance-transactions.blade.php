@@ -183,7 +183,7 @@
             </div>
         </div>
 
-        <div x-show="!listLoading && listError" x-cloak class="grid min-h-40 place-items-center px-4 py-8 text-center" role="alert">
+        <div x-failure="{ id: 'transactions', error: listError, retry: () => retry() }" x-show="!listLoading && $store.failures.visible(listError, $el)" x-cloak class="grid min-h-40 place-items-center px-4 py-8 text-center" role="alert">
             <div class="flex flex-col items-center gap-3">
                 <p class="text-sm font-semibold text-red-600" x-text="listError"></p>
                 <button type="button" class="{{ $control }}" @click="retry()">Coba Lagi</button>
@@ -225,7 +225,10 @@
             </div>
 
             <p x-show="optionsLoading" class="mt-3 text-sm text-label" role="status">Mengambil pilihan…</p>
-            <p x-show="optionsError" x-cloak class="mt-3 text-sm text-red-600" role="alert" x-text="optionsError"></p>
+            <div x-failure="{ id: 'transaction-options', error: optionsError, retry: () => loadOptions() }" x-show="$store.failures.visible(optionsError, $el)" x-cloak class="mt-3 flex flex-wrap items-center gap-3" role="alert">
+                <p class="text-sm text-red-600" x-text="optionsError"></p>
+                <x-retry-button @click="loadOptions()" />
+            </div>
 
             <template x-for="filter in moreFilters" :key="filter.key">
                 <fieldset class="mt-5">

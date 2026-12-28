@@ -1,4 +1,4 @@
-import { errorMessage, validationErrors } from '../../http';
+import { loadErrorMessage, validationErrors } from '../../http';
 import { formatValue } from '../../format';
 import { fetchAnalysisTopCodes } from './api';
 
@@ -55,7 +55,7 @@ export default function promoAnalysisTopCodes() {
                 if (error.status === 422 && error.data?.errors) {
                     this.$dispatch('promo-analysis-errors', validationErrors(error));
                 } else {
-                    this.loadError = errorMessage(error, '5 kode promo teratas belum bisa ditampilkan.');
+                    this.loadError = loadErrorMessage(error);
                 }
             } finally {
                 if (requestId === this.requestId) this.loading = false;

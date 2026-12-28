@@ -1,6 +1,6 @@
 import Alpine from 'alpinejs';
 import { formatValue } from '../../format';
-import { errorMessage, validationErrors } from '../../http';
+import { loadErrorMessage, validationErrors } from '../../http';
 import { fetchAnalysisTrend } from './api';
 import { renderChart, trendChartConfig, trendSeries } from './chart';
 
@@ -129,7 +129,7 @@ export default function promoAnalysisTrend() {
                 if (error.status === 422 && error.data?.errors) {
                     this.$dispatch('promo-analysis-errors', validationErrors(error));
                 } else {
-                    this.loadError = errorMessage(error, 'Grafik tren promo belum bisa ditampilkan.');
+                    this.loadError = loadErrorMessage(error);
                 }
             } finally {
                 if (requestId === this.requestId) {

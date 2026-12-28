@@ -19,7 +19,7 @@ async function analysisFixture() {
     const module = new vm.SourceTextModule(await source('analysis.js'), { context });
     await module.link((specifier) => {
         if (specifier === './analysis-filter') return filterModule;
-        if (specifier === '../../http') return syntheticModule({ errorMessage: (error, fallback) => fallback }, context);
+        if (specifier === '../../http') return syntheticModule({ LOAD_FAILED: 'Data belum bisa ditampilkan.', loadErrorMessage: (error) => ((error, fallback) => fallback )(error, 'Data belum bisa ditampilkan.'), errorMessage: (error, fallback) => fallback }, context);
         if (specifier === '../../master-data-sync') return syntheticModule({ syncMasterData: () => () => {} }, context);
         return syntheticModule({
             fetchAnalysisFilters: async () => ({ data: { platforms: [{ slug: 'jadiasn', name: 'JadiASN' }], payment_methods: ['BCA'] } }),

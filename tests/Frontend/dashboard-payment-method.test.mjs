@@ -154,7 +154,7 @@ test('a failed load shows the error message without rows', async () => {
     const { component } = await mount({ resolve: () => Promise.reject({ status: 500, data: {} }) });
 
     assert.equal(component.paymentState, 'error');
-    assert.equal(component.paymentError, 'Metode pembayaran belum bisa ditampilkan.');
+    assert.equal(component.paymentError, 'Data belum bisa ditampilkan.');
     assert.equal(component.paymentRows.length, 0);
 });
 
