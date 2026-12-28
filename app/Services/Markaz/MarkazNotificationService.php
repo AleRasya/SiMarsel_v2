@@ -11,6 +11,7 @@ use App\Models\Platform;
 use App\Models\SyncLog;
 use App\Services\NotificationService;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Gate;
 use InvalidArgumentException;
 use Throwable;
@@ -35,23 +36,37 @@ class MarkazNotificationService
         $wibStart = now('Asia/Jakarta')->startOfDay();
         $start = $wibStart->copy()->setTimezone(config('app.timezone'));
         $end = $wibStart->copy()->addDay()->setTimezone(config('app.timezone'));
+        // A unit is platform + dataset + date range; keep all three so two failed dates count as two units.
+        $unitKey = fn ($unit) => $unit->platform_id.':'.$unit->sync_type.':'.$unit->date_from.':'.$unit->date_to;
+        $jobUnit = (object) [
+            'platform_id' => $job->platformId, 'sync_type' => $job->dataset, 'status' => 'failed',
+            'date_from' => Carbon::parse($job->from)->toDateString(), 'date_to' => Carbon::parse($job->to)->toDateString(),
+        ];
         $units = SyncLog::query()
             ->where('finished_at', '>=', $start)->where('finished_at', '<', $end)
             ->orderBy('finished_at')->orderBy('id')
             ->get(['platform_id', 'sync_type', 'date_from', 'date_to', 'status'])
+            ->map(fn ($log) => (object) [
+                'platform_id' => $log->platform_id, 'sync_type' => $log->sync_type, 'status' => $log->status,
+                'date_from' => $log->date_from?->toDateString(), 'date_to' => $log->date_to?->toDateString(),
+            ])
             // Later logs overwrite earlier ones: a unit that succeeded on retry is no longer failed.
-            ->keyBy(fn ($log) => $log->platform_id.':'.$log->sync_type.':'.$log->getRawOriginal('date_from').':'.$log->getRawOriginal('date_to'))
-            ->filter(fn ($log) => in_array($log->status, ['failed', 'partial'], true))
-            ->push((object) ['platform_id' => $job->platformId, 'sync_type' => $job->dataset])
-            ->unique(fn ($unit) => $unit->platform_id.':'.$unit->sync_type)
+            ->keyBy($unitKey)
+            ->put($unitKey($jobUnit), $jobUnit)
+            ->filter(fn ($unit) => in_array($unit->status, ['failed', 'partial'], true))
+            ->sortBy($unitKey)
             ->values();
         $platforms = Platform::query()->whereKey($units->pluck('platform_id'))->pluck('name', 'id');
         $unitPayload = $units->map(fn ($unit) => [
             'platform_id' => (int) $unit->platform_id,
             'platform_name' => $platforms[$unit->platform_id] ?? null,
             'dataset' => $unit->sync_type,
+            'date_from' => $unit->date_from,
+            'date_to' => $unit->date_to,
         ])->all();
-        $unitNames = collect($unitPayload)->map(fn ($unit) => ($unit['platform_name'] ?? 'Platform '.$unit['platform_id']).' ('.$unit['dataset'].')');
+        $day = fn (?string $date) => $date ? Carbon::parse($date)->locale('id')->translatedFormat('j M Y') : null;
+        $unitNames = collect($unitPayload)->map(fn ($unit) => trim(($unit['platform_name'] ?? 'Platform '.$unit['platform_id']).' ('.$unit['dataset'].') '
+            .($unit['date_from'] === $unit['date_to'] ? $day($unit['date_from']) : $day($unit['date_from']).' s.d. '.$day($unit['date_to']))));
         $unitName = $unitNames->implode(', ');
         $errorCode = $this->errorCode($exception);
 

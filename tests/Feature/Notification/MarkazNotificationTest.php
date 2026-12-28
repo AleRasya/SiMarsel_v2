@@ -122,8 +122,30 @@ class MarkazNotificationTest extends TestCase
 
         $notice = $recipient->notifications()->sole();
         $this->assertSame('Sinkronisasi Markaz gagal: 1 unit', $notice->data['title']);
-        $this->assertSame('Platform B (transaction)', $notice->data['body']);
+        $this->assertSame('Platform B (transaction) 20 Des 2026', $notice->data['body']);
         $this->assertSame([$failed->id], array_column($notice->data['units'], 'platform_id'));
+    }
+
+    public function test_same_platform_and_dataset_on_different_dates_count_as_separate_units(): void
+    {
+        $recipient = $this->account(Role::ADMIN, 'markaz-dates');
+        $platform = Platform::factory()->create(['name' => 'JadiASN']);
+        $log = fn (string $date, string $status, int $minutesAgo) => SyncLog::create([
+            'platform_id' => $platform->id, 'sync_type' => 'transaction', 'trigger_type' => 'scheduler',
+            'date_from' => $date, 'date_to' => $date, 'status' => $status,
+            'started_at' => now()->subMinutes($minutesAgo + 1), 'finished_at' => now()->subMinutes($minutesAgo),
+        ]);
+        $log('2026-12-21', 'failed', 30);
+        $log('2026-12-20', 'failed', 20);
+        $log('2026-12-20', 'success', 10);
+
+        app(MarkazNotificationService::class)->syncFailed(new SyncMarkazUnit($platform->id, 'transaction', '2026-12-22', '2026-12-22', now()->toIso8601String()), null);
+
+        $notice = $recipient->notifications()->sole();
+        $this->assertSame('Sinkronisasi Markaz gagal: 2 unit', $notice->data['title']);
+        $this->assertSame(2, $notice->data['failed_units_count']);
+        $this->assertSame('JadiASN (transaction) 21 Des 2026, JadiASN (transaction) 22 Des 2026', $notice->data['body']);
+        $this->assertSame(['2026-12-21', '2026-12-22'], array_column($notice->data['units'], 'date_from'));
     }
 
     public function test_failure_window_uses_application_timezone_at_0630_and_2330_wib(): void
