@@ -1,360 +1,420 @@
-# Design SiMarsel V2
+# SiMarsel V2 design rules
 
-Dokumen ini wajib dibaca sebelum mengubah apa pun yang terlihat pengguna: Blade, CSS, JavaScript UI, teks antarmuka, grafik, tabel, form, toast, dan dialog. Isinya aturan, bukan saran. Kalau sebuah tiket atau desain yang disetujui bertentangan dengan dokumen ini, sebutkan konfliknya di PR dan tanyakan ke reviewer. Jangan diam-diam memilih salah satu.
+Read this document before changing anything a user can see: Blade views, CSS, UI JavaScript, interface copy, charts, tables, forms, toasts, and dialogs. These are rules, not suggestions. If a ticket or an approved design conflicts with this document, name the conflict in the PR and ask the reviewer. Do not quietly pick one side.
 
-Semua token di sini diambil dari `resources/css/app.css` per 28 Desember 2026. Kalau token di `app.css` berubah, perbarui dokumen ini di PR yang sama.
+Every token below comes from `resources/css/app.css` as of 28 December 2026. When a token in `app.css` changes, update this document in the same PR.
 
-## 1. Arah
+Each rule is marked by where it stands today:
 
-SiMarsel adalah alat kerja internal Cerebrum. Penggunanya manajer, supervisor, dan staf yang membuka aplikasi setiap hari untuk membaca angka penjualan, mengelola promo, mengisi worksheet konten, dan memindahkan tugas. Mereka datang untuk mengambil keputusan, bukan untuk melihat dekorasi.
+- No mark: the rule describes what the code already does.
+- **(to add)**: the rule needs a token or change that is not in the code yet. The first PR that touches the affected area adds it.
 
-Pembacaan desain: aplikasi data internal untuk manajer dan staf Marketing Sales, gaya tenang dan padat informasi, dial ENERGY 1 / RHYTHM 2 / MOTION 1.
+## 1. Direction
 
-| Dial | Nilai | Artinya di SiMarsel |
+SiMarsel is Cerebrum's internal work tool. Managers, supervisors, and staff open it every day to read sales numbers, manage promo codes, fill the content worksheet, and move tasks. They come to make decisions, not to look at decoration.
+
+Design read: internal data app for Marketing Sales managers and staff, calm and information-dense, dial ENERGY 1 / RHYTHM 2 / MOTION 1.
+
+| Dial | Value | What it means in SiMarsel |
 |---|---|---|
-| ENERGY | 1 | Tenang. Angka, tabel, dan status yang menonjol, bukan latar atau hiasan. |
-| RHYTHM | 2 | Konsisten antarhalaman, dengan variasi hanya kalau isi halamannya memang berbeda (dashboard KPI tidak harus sama dengan worksheet). |
-| MOTION | 1 | Hanya umpan balik: klik, buka panel, buka dropdown. Tidak ada animasi masuk halaman atau gerak berulang. |
+| ENERGY | 1 | Calm. Numbers, tables, and status stand out, not backgrounds or ornaments. |
+| RHYTHM | 2 | Consistent across pages, varied only where the content differs (a KPI dashboard does not have to look like the worksheet). |
+| MOTION | 1 | Feedback only: press, open a panel, open a dropdown. No page entrance animation and no looping motion. |
 
-Identitas visual SiMarsel datang dari tiga hal yang diulang di semua halaman:
+SiMarsel's identity comes from three things repeated on every page:
 
-1. Biru baja `primary` `#3d5a80` sebagai satu-satunya warna aksi.
-2. Header tabel berwarna biru logo (`sidebar-accent`) dengan teks putih.
-3. Metadata ditulis sebagai satu baris teks biasa dengan pemisah ` · `, bukan deretan label berwarna.
+1. Steel blue `primary` `#3d5a80` as the only action color.
+2. Table headers in the logo blue (`sidebar-accent`) with white text.
+3. Metadata written as one line of plain text separated by ` · `, never as a row of colored labels.
 
-Uji akhirnya: kalau logo dan nama SiMarsel diganti, halaman harus tetap terasa seperti SiMarsel karena tiga hal di atas, bukan karena template.
+The final test: swap the logo and the product name, and the page should still read as SiMarsel because of these three things, not because of a template.
 
-## 2. Larangan keras
+Reference screens named in `PRODUCT.md`: Ringkasan Performa (`/dashboard`), Kelola Kode (`/promo`, promo code panel), and Input Massal (promo code bulk modal). When a rule here is unclear, look at how these screens solve it, and fix the screen if it breaks a rule.
 
-Daftar ini berlaku untuk setiap kode UI baru dan setiap baris yang disentuh di file lama. Melanggar salah satunya berarti PR belum siap.
+## 2. Hard bans
 
-1. **Dilarang pill.** Tidak ada elemen berbentuk kapsul (`rounded-full`) yang berisi teks, baik tombol, label, status, kategori, brand, role, maupun tab. Pengecualian ada di bagian 5.3.
-2. **Dilarang label berwarna untuk metadata.** Kategori, brand, platform, divisi, role, tipe konten, dan modul ditulis sebagai teks biasa berwarna `muted` dalam satu baris meta, dipisah ` · `. Contoh: `Tasklist · SEO - Artikel · JadiASN`. Kalau dua nilai berulang (misalnya `SEO` dan `SEO - Artikel`), tulis yang lebih lengkap saja.
-3. **Dilarang badge di atas judul.** Tidak ada label kecil di atas `h1` atau judul kartu yang mengulang isi judul.
-4. **Dilarang titik status dekoratif.** Titik warna hanya boleh menandai keadaan nyata (misalnya belum dibaca). Tanpa glow, tanpa denyut berulang.
-5. **Dilarang garis warna di tepi kiri** kartu, baris, atau judul sebagai hiasan.
-6. **Dilarang gradien, glow, glassmorphism, pola grid, dan blob** sebagai latar. SiMarsel tidak punya gradien di identitasnya.
-7. **Dilarang emoji** di teks antarmuka, judul, tombol, dan toast.
-8. **Dilarang em dash** (karakter U+2014) di teks antarmuka, dokumen, komentar kode, commit, dan PR. Pakai koma, titik, titik dua, atau tanda kurung.
-9. **Dilarang angka, nama, atau data karangan.** Mockup, fixture tampilan, dan contoh di dokumentasi memakai data yang jelas contoh (`[DATA NYATA]`, `Nama Anda`) atau data dari seeder yang memang ada. Statistik tanpa sumber tidak ditampilkan.
-10. **Dilarang kontrol mati.** Tombol, tautan, dan menu yang belum punya fungsi tidak ditampilkan. Tidak ada tautan sidebar ke halaman yang belum ada.
-11. **Dilarang warna hex langsung di kode baru** (`text-[#3D5A80]`, `darkMode ? '#..' : '#..'`). Pakai token di bagian 3. Kalau token yang dibutuhkan belum ada, tambahkan di `app.css` untuk dua tema sekaligus.
-12. **Dilarang `outline: none` tanpa pengganti fokus** yang terlihat.
-13. **Dilarang menambal CSS lewat skrip** (`str.replace` pada file CSS atau Blade). Ubah langsung di sumbernya.
+These apply to all new UI code and to every line touched in an existing file. Breaking one means the PR is not ready.
 
-## 3. Warna
+1. **No pills.** No capsule-shaped element (`rounded-full`) that contains text: not a button, label, status, category, brand, role, or tab. The only exceptions are in section 5.3.
+2. **No colored labels for metadata.** Category, brand, platform, division, role, content type, and module are plain `muted` text on one meta line, separated by ` · `. Example: `Tasklist · SEO - Artikel · JadiASN`. When two values repeat each other (`SEO` and `SEO - Artikel`), write only the more specific one.
+3. **No badge above a heading.** No small label above an `h1` or a card title that repeats what the title says.
+4. **No decorative status dots.** A colored dot may only mark a real state (for example, unread). No glow, no looping pulse.
+5. **No colored left-edge stripe** on cards, rows, or headings as decoration.
+6. **No gradients, glow, glassmorphism, grid patterns, or blobs** as backgrounds. The one allowed gradient is the loading shimmer sheen (section 9). The login page is a documented exception (section 11).
+7. **No emoji** in interface copy, headings, buttons, or toasts.
+8. **No em dash** (character U+2014) in interface copy, documents, code comments, commit messages, or PRs. Use a comma, period, colon, or parentheses.
+9. **No invented numbers, names, or data.** Mockups, display fixtures, and documentation examples use data that is clearly an example (`[REAL DATA]`, `Nama Anda`) or data a seeder really creates. A statistic without a source is not shown.
+10. **No dead controls.** A button, link, or menu item with no working behavior is not shown. The sidebar never links to a page that does not exist.
+11. **No raw hex colors in new code** (`text-[#3D5A80]`, `darkMode ? '#..' : '#..'`). Use the tokens in section 3. If the needed token does not exist, add it to `app.css` for both themes.
+12. **No `outline: none` without a visible replacement** focus style.
+13. **No patching CSS or Blade with a script** (`str.replace` over source files). Change the source directly.
 
-### 3.1 Palet inti
+## 3. Color
 
-Tiga peran warna saja: netral untuk permukaan dan teks, `primary` untuk aksi, dan warna status untuk keadaan. Tidak ada warna aksen keempat.
+### 3.1 Core palette
 
-| Token Tailwind | Terang | Gelap | Dipakai untuk |
+Three color roles only: neutrals for surfaces and text, `primary` for actions, and status colors for states. There is no fourth accent color.
+
+| Tailwind token | Light | Dark | Used for |
 |---|---|---|---|
-| `canvas` | `#ffffff` | `#0f141a` | Latar halaman |
-| `surface` | `#f0f4f8` | `#18212b` | Kartu, panel, dialog, drawer, popover |
-| `soft` | `#d9e3ee` | `#0e141b` | Kotak di dalam kartu, hover baris, opsi dropdown saat disorot |
-| `field` | `#f8fafc` | `#0c1117` | Isi input. Di form `.ck-form` terang menjadi `#ffffff` |
-| `line` | `#aebdd0` | `#4d627b` | Garis pemisah dan border kartu |
-| `field-line` | `#b8c4d4` | `#41556e` | Border input (lihat 3.4, belum lolos 3:1) |
-| `ink` | `#1e293b` | `#e8edf2` | Teks utama, angka KPI |
-| `label` | `#55616f` | `#94a3b8` | Label field, judul kolom kecil, teks sekunder di atas `soft` |
-| `muted` | `#5f6b7a` | `#9aa6b2` | Baris meta, waktu, keterangan |
-| `primary` | `#3d5a80` | `#4a6f9f` | Tombol utama, tautan, item terpilih, fokus |
-| `primary-hover` | `#2f4766` | `#3d5f8c` | Hover dan tekan tombol utama |
-| `primary-soft` | `#e8eef5` | `#1e2a38` | Latar item terpilih di daftar, opsi aktif |
-| `navy` | `#0f2340` | `#5b8bd0` | Hover tombol yang sudah `primary-hover`, aksen grafik |
+| `canvas` | `#ffffff` | `#0f141a` | Page background |
+| `surface` | `#f0f4f8` | `#18212b` | Cards, panels, dialogs, drawers, popovers |
+| `soft` | `#d9e3ee` | `#0e141b` | Boxes inside a card, row hover, highlighted dropdown option |
+| `field` | `#f8fafc` | `#0c1117` | Input fill. Inside the light `.ck-form` it becomes `#ffffff` |
+| `line` | `#aebdd0` | `#4d627b` | Dividers and card borders |
+| `field-line` | `#b8c4d4` | `#41556e` | Input borders (fails 3:1, see 3.4) |
+| `ink` | `#1e293b` | `#e8edf2` | Main text, KPI numbers |
+| `label` | `#55616f` | `#94a3b8` | Field labels, small column titles, secondary text on `soft` |
+| `muted` | `#5f6b7a` | `#9aa6b2` | Meta lines, timestamps, help text |
+| `primary` | `#3d5a80` | `#4a6f9f` | Primary buttons, links, selected items, focus |
+| `primary-hover` | `#2f4766` | `#3d5f8c` | Hover and pressed state of primary buttons |
+| `primary-soft` | `#e8eef5` | `#1e2a38` | Background of a selected list item or active option |
+| `navy` | `#0f2340` | `#5b8bd0` | Hover of buttons that already use `primary-hover`, chart accent |
 
-Sidebar punya token sendiri: `sidebar` (`#f0f4f8` / `#18212b`), `sidebar-line`, `sidebar-text`, `sidebar-muted`, `sidebar-accent` (`#3d5a80` / `#8fb0d6`), `sidebar-accent-text` (`#ffffff` / `#151b22`), `sidebar-soft`. Token ini juga dipakai header tabel.
+The sidebar has its own tokens: `sidebar` (`#f0f4f8` / `#18212b`), `sidebar-line`, `sidebar-text`, `sidebar-muted`, `sidebar-accent` (`#3d5a80` / `#8fb0d6`), `sidebar-accent-text` (`#ffffff` / `#151b22`), and `sidebar-soft`. Table headers reuse them.
 
-Kartu KPI memakai `tile`, `tile-line`, `tile-label`, `tile-sub`.
+KPI tiles in Creative Desk and Manajemen Konten use `tile`, `tile-line`, `tile-label`, and `tile-sub`.
 
-Teks `text-primary` di tema gelap otomatis menjadi `#8fb0d6` (aturan di `app.css`). Jangan tulis ulang warnanya.
+`text-primary` turns into `#8fb0d6` in the dark theme through a rule in `app.css`. Do not restate the color.
 
-### 3.2 Warna status
+### 3.2 Status colors
 
-Status selalu ditulis sebagai teks berwarna, ditambah ikon untuk `danger` dan `warning`. Warna status tidak dipakai sebagai latar penuh, kecuali kotak peringatan form yang memang memuat pesan (misalnya `bg-red-50` dengan teks error).
+A status is always colored text, plus an icon for `danger` and `warning`. Status colors are not used as full backgrounds, except for a message box that holds the message itself, such as the page error banner `rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-700` with `role="alert"`.
 
-| Peran | Kelas | Terang | Gelap | Contoh pemakaian |
+| Role | Class | Light | Dark | Used for |
 |---|---|---|---|---|
-| danger | `text-red-700` | `#b91c1c` | `#fca5a5` | Error validasi, gagal sinkron, tenggat lewat |
-| warning | `text-amber-700` | `#b45309` | `#fcd34d` | Pengingat tenggat, token Markaz hampir habis |
-| info | `text-sky-700` | `#0369a1` | `#7dd3fc` | Pemberitahuan netral yang perlu dibaca |
-| success | `text-emerald-700` | `#047857` | `#6ee7b7` | Tersimpan, berhasil, sudah diposting |
-| urgent (Creative Desk) | belum ada token | `#cf0f47` | `#ff6b8e` | Prioritas Urgent di worksheet dan antrian |
+| danger | `text-red-700` | `#b91c1c` | `#fca5a5` | Validation errors, failed sync, overdue |
+| warning | `text-amber-700` | `#b45309` | `#fcd34d` | Deadline reminders, Markaz token about to expire |
+| info | `text-sky-700` | `#0369a1` | `#7dd3fc` | Neutral notices the user should read |
+| success | `text-emerald-700` | `#047857` | `#6ee7b7` | Saved, succeeded, posted |
+| urgent (Creative Desk) | no token yet | `#cf0f47` | `#ff6b8e` | Urgent priority in the worksheet and queue |
 
-Warna gelap di kolom keempat sudah dipetakan di `app.css`, jadi cukup pakai kelasnya.
+The dark values are already mapped in `app.css`, so the class alone is enough.
 
-`urgent` masih ditulis sebagai hex di `create-konten` dan `creativedesk`. PR berikutnya yang menyentuh file itu wajib menambahkan token `--color-urgent` di dua tema lalu menggantinya.
+`urgent` is still written as raw hex in `create-konten` and `creativedesk`. **(to add)** The next PR that touches those files adds `--color-urgent` for both themes and replaces the hex.
 
-### 3.3 Kontras yang sudah diukur
+### 3.3 Measured contrast
 
-Diukur dengan `contrast-check.py` (rumus WCAG 2.x). Teks normal wajib 4.5:1, teks besar (18px ke atas) dan batas komponen wajib 3:1.
+Measured with `contrast-check.py` (WCAG 2.x formula). Normal text needs 4.5:1. Large text (18px and up) and component boundaries need 3:1.
 
-| Pasangan | Rasio | Hasil |
+| Pair | Ratio | Result |
 |---|---|---|
-| `ink` di `canvas` / `surface` / `soft` | 14.63 / 13.24 / 11.27 | Lolos |
-| `muted` di `canvas` / `surface` | 5.43 / 4.91 | Lolos |
-| `muted` di `soft` | 4.18 | **Gagal.** Di atas `soft`, pakai `label` (4.86) |
-| `label` di `surface` | 5.71 | Lolos |
-| `primary` di `canvas` / `surface` / `primary-soft` | 7.06 / 6.39 / 6.05 | Lolos |
-| putih di `primary` / `primary-hover` | 7.06 / 9.48 | Lolos |
-| status terang di `surface` (danger, warning, info, success) | 5.85 / 4.54 / 5.37 / 4.96 | Lolos. `warning` mepet, jangan dipakai di atas `soft` |
-| urgent `#cf0f47` di `surface` | 4.98 | Lolos |
-| gelap: `ink` / `muted` / `label` di `surface` | 13.81 / 6.56 / 6.34 | Lolos |
-| gelap: `#8fb0d6` di `surface` | 7.24 | Lolos |
-| gelap: putih di `primary` | 5.17 | Lolos |
-| gelap: status di `surface` | 8.57 / 11.28 / 9.75 / 10.67 | Lolos |
+| `ink` on `canvas` / `surface` / `soft` | 14.63 / 13.24 / 11.27 | Pass |
+| `muted` on `canvas` / `surface` | 5.43 / 4.91 | Pass |
+| `muted` on `soft` | 4.18 | **Fail.** On `soft`, use `label` (4.86) |
+| `label` on `surface` | 5.71 | Pass |
+| `primary` on `canvas` / `surface` / `primary-soft` | 7.06 / 6.39 / 6.05 | Pass |
+| white on `primary` / `primary-hover` | 7.06 / 9.48 | Pass |
+| light status on `surface` (danger, warning, info, success) | 5.85 / 4.54 / 5.37 / 4.96 | Pass. `warning` is close to the limit: never put it on `soft` |
+| urgent `#cf0f47` on `surface` | 4.98 | Pass |
+| dark: `ink` / `muted` / `label` on `surface` | 13.81 / 6.56 / 6.34 | Pass |
+| dark: `#8fb0d6` on `surface` | 7.24 | Pass |
+| dark: white on `primary` | 5.17 | Pass |
+| dark: status on `surface` | 8.57 / 11.28 / 9.75 / 10.67 | Pass |
+| light: `sidebar-muted` on `sidebar` | 5.64 | Pass |
+| dark: `sidebar-accent-text` on `sidebar-accent` | 7.72 | Pass |
 
-Pasangan baru yang tidak ada di tabel wajib diukur dulu, lalu ditambahkan ke tabel ini di PR yang sama. Jangan menyimpulkan lolos dari mata.
+Any new pair must be measured first and added to this table in the same PR. Never conclude that a pair passes by eye.
 
-### 3.4 Batas komponen yang belum lolos
+### 3.4 Component boundaries that fail
 
-Border kartu dan input belum mencapai 3:1:
+Card and input borders do not reach 3:1:
 
-| Pasangan | Rasio |
+| Pair | Ratio |
 |---|---|
-| `line` di `canvas` | 1.91 |
-| `field-line` di `field` | 1.69 |
-| `.ck-form` `#8a9bb5` di putih | 2.82 |
-| gelap: `line` di `surface` | 2.59 |
-| gelap: border input `#3f5269` di `soft` | 2.31 |
+| `line` on `canvas` | 1.91 |
+| `field-line` on `field` | 1.69 |
+| `.ck-form` border `#8a9bb5` on white | 2.82 |
+| dark: `line` on `surface` | 2.59 |
+| dark: input border `#3f5269` on `soft` | 2.31 |
 
-Aturannya:
+Rules:
 
-- Garis pemisah dan border kartu boleh tetap `line`, karena tidak menjadi satu-satunya penanda komponen.
-- Border input, checkbox, dan tombol sekunder wajib 3:1. Token yang disiapkan: `--color-control-line` terang `#73849c` (3.81 di putih, 3.45 di `surface`) dan gelap `#62768f` (3.49 di `surface`, 3.97 di `soft`). Token ini belum ada di `app.css`. PR pertama yang menyentuh form menambahkannya, lalu input yang disentuh pindah ke token itu.
-- Saat input fokus, border berubah ke `primary` dan muncul `ring-2 ring-primary/20`, seperti komponen `x-dropdown`.
+- Dividers and card borders may stay `line`, because they are not the only thing that identifies the component.
+- Input, checkbox, and secondary button borders must reach 3:1. **(to add)** `--color-control-line`: light `#73849c` (3.81 on white, 3.45 on `surface`), dark `#62768f` (3.49 on `surface`, 3.97 on `soft`). The first PR that touches a form adds the token, and the inputs it touches move to it.
+- A focused input switches its border to `primary` and gets `ring-2 ring-primary/20`, as `x-dropdown` does today.
 
-### 3.5 Warna grafik
+### 3.5 Chart colors
 
-Grafik Chart.js saat ini memakai `#3b5b8c` (seri utama), `#059669` (seri kedua atau naik), `#f59e0b` (seri ketiga atau peringatan), `#94a3b8` (pembanding atau periode lalu), dan garis grid `#e3e6ea`.
+Chart.js charts currently use `#3b5b8c` (main series), `#059669` (second series or growth), `#f59e0b` (third series or warning), `#94a3b8` (comparison or previous period), and grid lines `#e3e6ea`.
 
-- Maksimal empat seri dalam satu grafik. Lebih dari itu, pecah grafiknya atau pakai tabel.
-- Seri periode pembanding selalu `#94a3b8` dengan garis putus-putus, supaya terbaca tanpa melihat legenda warna.
-- Judul grafik menyebut pertanyaannya, misalnya "Revenue promo per hari, 30 hari terakhir", bukan "Overview".
-- Tema gelap saat ini membalik canvas dengan `filter: invert(0.9) hue-rotate(180deg)`. Itu jalan pintas. Grafik baru boleh tetap memakainya, tapi kalau warnanya terlihat salah di tema gelap, beri warna gelap sendiri dan hapus filter untuk grafik itu.
+- At most four series per chart. Beyond that, split the chart or use a table.
+- The comparison period is drawn in `#94a3b8` with `borderDash: [6, 4]`, as in `performance/combined-trend.js` and `promo/chart.js`, so it reads without the legend.
+- The chart title states its question, for example "Revenue promo per hari, 30 hari terakhir", not "Overview".
+- Legends use `trend-series-swatch`: a solid line, a dashed line, or a `rounded-sm` bar, matching how the series is drawn.
+- The dark theme currently inverts every canvas with `filter: invert(0.9) hue-rotate(180deg)`. That is a shortcut. A new chart may keep it, but if its colors look wrong in the dark theme, give it real dark colors and remove the filter for that chart.
 
-## 4. Tipografi
+## 4. Typography
 
-Font tunggal: **Instrument Sans** (`--font-sans`). Alasannya: sudah dimuat aplikasi, angkanya jelas di tabel padat, dan bentuknya tidak sama dengan Inter yang jadi default banyak aplikasi. Jangan menambah font kedua. Monospace hanya untuk kode promo, ID teknis, dan token, dengan `font-mono` bawaan sistem.
+One typeface: **Instrument Sans** (`--font-sans`). It is already loaded, its numerals stay readable in dense tables, and it is not the Inter default most generated apps use. Do not add a second typeface. Monospace is only for promo codes, technical IDs, and tokens, through the system `font-mono`.
 
-| Peran | Kelas | Ukuran | Berat |
+| Role | Classes | Size | Weight |
 |---|---|---|---|
-| Judul halaman `h1` | `text-2xl font-bold tracking-tight text-ink` | 24px | 700 |
-| Judul halaman di mobile | `text-xl sm:text-2xl` | 20px | 600 sampai 700 |
-| Judul kartu `h2` | `text-sm font-semibold text-ink` | 14px | 600 |
-| Angka KPI | `text-2xl font-bold tabular-nums` (`text-3xl` hanya untuk satu KPI utama per layar) | 24px | 700 |
-| Teks isi, sel tabel, input | `text-sm` | 14px | 400 |
-| Label field, tombol kecil | `text-xs font-semibold` atau `text-sm font-medium` | 12 sampai 14px | 500 sampai 600 |
-| Baris meta, waktu | `text-xs text-muted` | 12px | 400 |
-| Teks paling kecil | `text-[11px]` | 11px | 400 sampai 600 |
+| Page title `h1` | `text-2xl font-bold tracking-tight text-ink` | 24px | 700 |
+| Page title on mobile | `text-xl sm:text-2xl` | 20px | 600 to 700 |
+| Card title `h2` | `text-sm font-semibold text-ink` | 14px | 600 |
+| KPI number | `text-2xl font-bold tabular-nums` (or `.performance-value`) | 24px | 700 |
+| Body, table cells, inputs | `text-sm` | 14px | 400 |
+| Field labels, small buttons | `text-xs font-semibold` or `text-sm font-medium` | 12 to 14px | 500 to 600 |
+| Meta lines, timestamps | `text-xs text-muted` | 12px | 400 |
+| Smallest text | `text-[11px]` | 11px | 400 to 600 |
 
-Aturannya:
+Rules:
 
-- Tidak ada teks di bawah 11px. `text-[10px]` dan `text-[9px]` yang masih ada adalah utang (bagian 11).
-- Semua angka yang dibandingkan antarbaris (tabel, KPI, persentase) memakai `tabular-nums`.
-- Tidak ada label huruf kapital semua dengan tracking lebar (`HOW IT WORKS`). Judul dan label memakai huruf kapital di awal kalimat saja. Singkatan tetap kapital (KPI, AOV, QC, PIC).
-- Hierarki dibuat dari ukuran dan berat, bukan dari warna baru.
+- Nothing below 11px. The remaining `text-[10px]` and `text-[9px]` are debt (section 12).
+- Every number compared across rows (tables, KPIs, percentages) uses `tabular-nums`.
+- No all-caps labels with wide tracking (`HOW IT WORKS`). Headings and labels use sentence case. Abbreviations stay uppercase (KPI, AOV, QC, PIC).
+- Hierarchy comes from size and weight, not from new colors.
 
-## 5. Bentuk
+## 5. Shape
 
 ### 5.1 Radius
 
-| Token | Nilai | Dipakai untuk |
+| Token | Value | Used for |
 |---|---|---|
-| `rounded-panel` | 14px | Kartu, panel, dialog, drawer desktop |
-| `rounded-xl` | 12px | Popover, daftar dropdown, toast |
-| `rounded-lg` | 8px | Tombol, input, select, kotak di dalam kartu, wadah segmented control |
-| `rounded-md` | 6px | Item segmented control, penghitung angka, opsi di dalam daftar |
-| `rounded-sm` | 4px | Swatch legenda grafik, checkbox |
+| `rounded-panel` | 14px | Cards, panels, dialogs, desktop drawers |
+| `rounded-xl` | 12px | Popovers, dropdown lists, toasts |
+| `rounded-lg` | 8px | Buttons, inputs, selects, boxes inside a card, segmented control container |
+| `rounded-md` | 6px | Segmented control items, number counters, options inside a list |
+| `rounded-sm` | 4px | Chart legend swatches, checkboxes |
 
-Radius menandai tingkat. Elemen di dalam kartu tidak boleh punya radius lebih besar dari kartunya.
+Radius marks the level. An element inside a card never has a larger radius than the card.
 
-### 5.2 Bayangan
+### 5.2 Shadows
 
-Komponen yang diam di halaman tidak memakai bayangan. Kartu dibedakan dengan `surface` dan border `line`.
+- Cards and panels that sit on the page use at most `shadow-sm` (the existing card style on `/dashboard`). Nothing larger.
+- Floating layers get a real shadow:
+  - Dropdown lists and popovers: `box-shadow: 0 12px 32px rgb(23 33 43 / 0.14)` (already used by `::picker(select)`, `.ck-select-list`, and `x-dropdown`).
+  - Dialogs and drawers: `shadow-lg`.
+  - Toasts: the shadow in `toast.css`.
+- `shadow-xl` and `shadow-2xl` are not used in new code.
 
-Bayangan hanya untuk lapisan yang melayang di atas halaman:
+### 5.3 When `rounded-full` is allowed
 
-- Daftar dropdown dan popover: `box-shadow: 0 12px 32px rgb(23 33 43 / 0.14)` (sudah dipakai `::picker(select)` dan `.ck-select-list`).
-- Dialog dan drawer: `shadow-lg`.
-- Toast: bayangan dari `toast.css`.
+Only for shapes that are actually round and carry no text label:
 
-### 5.3 Kapan `rounded-full` boleh
+- An avatar or initials circle.
+- A toggle switch track and knob.
+- A progress bar (`h-1.5`).
+- A 6 to 8px status dot that marks a real state.
+- The unread counter on the bell (digits only, capped at `99+`).
 
-`rounded-full` hanya untuk bentuk yang memang bulat dan tidak berisi teks label:
+Everything else uses a radius from 5.1.
 
-- Foto profil atau inisial dalam lingkaran.
-- Track dan knob toggle switch.
-- Batang progres (`h-1.5`).
-- Titik status 6 sampai 8px yang menandai keadaan nyata.
-- Penghitung angka belum dibaca di lonceng (berisi angka saja, maksimal `99+`).
+### 5.4 Layers (z-index)
 
-Di luar lima itu, pakai radius dari tabel 5.1.
-
-## 6. Komponen
-
-### 6.1 Tombol
-
-| Varian | Kelas inti | Kapan |
+| Layer | Value | Examples |
 |---|---|---|
-| Utama | `inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-white hover:bg-primary-hover` | Satu per area kerja: simpan, buat, kirim |
-| Sekunder | `h-11 rounded-lg border border-line bg-white px-4 text-sm font-semibold text-ink hover:bg-soft` | Batal, ekspor, aksi pendamping |
-| Teks | `text-sm font-semibold text-primary hover:underline` | Aksi ringan di dalam kartu ("Tandai semua dibaca") |
-| Bahaya | `bg-red-600 text-white hover:bg-red-700` (pola yang ada) atau teks `text-red-700` | Hapus, lepas PIC. Selalu lewat dialog konfirmasi |
+| Sticky table cells and headers | `z-10` | Sticky first column, sticky `thead` |
+| Sticky page chrome | `z-20`, `z-30` | Compact dashboard header (`z-20`), mobile top bar (`z-30`) |
+| Dropdowns and popovers | `z-40` | `x-dropdown`, filter menus |
+| Dialogs, drawers, mobile sidebar, toasts | `z-50` | `createDialogManager` dialogs, `toast.css` |
+| A confirmation dialog opened from another dialog | `z-60` | Promo code confirm, discard changes |
 
-- Tinggi 44px (`h-11`) di mobile. Di layar `sm` ke atas boleh `sm:h-9` untuk toolbar padat.
-- Semua tombol punya `focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary`.
-- Tombol nonaktif: atribut `disabled` dan `disabled:cursor-not-allowed disabled:opacity-50`.
-- Tombol bahaya berlatar penuh belum aman di tema gelap: `bg-red-600` dipetakan ke `#f87171`, dan teks putih di atasnya hanya 2.77:1. Di tema terang, putih di `#dc2626` 4.83:1 dan di `#b91c1c` 6.47:1. PR pertama yang menyentuh tombol bahaya menambahkan token `--color-danger-solid` (`#b91c1c` di dua tema, putih di atasnya 6.47:1) dan memakainya.
-- Tombol ikon saja wajib `aria-label`, ikonnya `aria-hidden="true"` (sudah otomatis di `x-icon`).
-- Tidak ada panah dekoratif (`→`) di tombol.
-- Label tombol menyebut aksinya: "Simpan konten", "Tambah baris", "Lihat tugas". Bukan "Submit", "Klik di sini", "Mulai".
+Do not invent a value outside this scale. If a new layer is needed, add it to this table.
 
-### 6.2 Input dan form
+## 6. Components
 
-- Setiap field punya `<label>` yang terlihat. Placeholder bukan pengganti label.
-- Tinggi input sama dengan tombol di baris yang sama (`h-11`, atau `sm:h-9` di toolbar).
-- Error ditulis sebagai teks `text-red-700` di bawah field, berisi apa yang salah dan cara memperbaikinya. Border merah saja tidak cukup.
-- Pesan error dari server ditampilkan apa adanya kalau sudah berbahasa Indonesia yang jelas. Kalau belum, petakan di `describe...Error` milik halaman.
-- Pilihan memakai `<select>` biasa (sudah bergaya lewat `appearance: base-select` dan fallback `select.js`) atau `x-dropdown`. Jangan membuat dropdown baru.
+### 6.1 Buttons
 
-### 6.3 Tabel
+| Variant | Core classes | When |
+|---|---|---|
+| Primary | `inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-white hover:bg-primary-hover` | One per working area: save, create, send |
+| Secondary | `h-11 rounded-lg border border-line bg-white px-4 text-sm font-semibold text-ink hover:bg-soft` | Cancel, export, supporting actions |
+| Text | `text-sm font-semibold text-primary hover:underline` | Light actions inside a card ("Tandai semua dibaca") |
+| Danger | `bg-red-600 text-white hover:bg-red-700` (current pattern) or text `text-red-700` | Delete, release a PIC. Always behind a confirmation dialog |
 
-- Header: `bg-sidebar-accent text-sidebar-accent-text` (sudah otomatis lewat `app.css` untuk `thead th`).
-- Isi: latar `#fbfdff` terang dan `#222d3b` gelap (otomatis).
-- Kolom dipilih dari keputusan yang diambil di tabel itu. Kolom penentu diletakkan di kiri.
-- Angka rata kanan dan `tabular-nums`. Teks rata kiri.
-- Tabel lebar di mobile dibungkus wadah `overflow-x-auto` dengan kolom pertama `sticky`. Halaman sendiri tidak boleh ikut bergeser horizontal.
-- Status di sel ditulis sebagai teks berwarna status (bagian 3.2), bukan kapsul.
+- 44px tall (`h-11`) on mobile. From `sm` up, dense toolbars may use `sm:h-9`.
+- Every button has `focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary`.
+- Disabled buttons use the `disabled` attribute with `disabled:cursor-not-allowed disabled:opacity-50`.
+- The solid danger button is not safe in the dark theme: `bg-red-600` maps to `#f87171`, and white text on it is only 2.77:1. In the light theme, white on `#dc2626` is 4.83:1 and on `#b91c1c` 6.47:1. **(to add)** `--color-danger-solid`: `#b91c1c` in both themes (white on it 6.47:1). The first PR that touches a danger button adds and uses it.
+- Icon-only buttons need `aria-label`. The icon is `aria-hidden="true"`, which `x-icon` already sets.
+- No decorative arrows (`→`) on buttons.
+- Button labels name the action: "Simpan konten", "Tambah baris", "Lihat tugas". Not "Submit", "Klik di sini", or "Mulai".
 
-### 6.4 Kartu dan panel
+### 6.2 Inputs and forms
 
-- Kartu: `rounded-panel border border-line bg-surface p-5`. Tanpa bayangan.
-- Kotak di dalam kartu memakai `rounded-lg` dan otomatis berlatar `soft`.
-- Kartu KPI tidak harus sama besar. KPI utama halaman (misalnya Revenue Promo dan Transaksi Promo di `/promo`) boleh lebih besar dari KPI pendukung.
-- Jangan membuat deretan kartu identik hanya untuk mengisi baris.
+- Every field has a visible `<label>`. A placeholder is not a label.
+- An input is as tall as the buttons in the same row (`h-11`, or `sm:h-9` in toolbars).
+- An error is `text-red-700` text under the field that says what is wrong and how to fix it. A red border alone is not enough.
+- Server error messages are shown as-is when they are already clear Indonesian. Otherwise map them in the page's `describe...Error` helper.
+- Choices use a plain `<select>` (styled through `appearance: base-select`, with the `select.js` fallback) or `x-dropdown`. Do not build another dropdown.
 
-### 6.5 Segmented control dan tab
+### 6.3 Tables
 
-- Wadah: `inline-flex rounded-lg border border-line p-1`.
-- Item: `rounded-md px-3 text-xs font-semibold`, tinggi 44px di mobile (`h-11 sm:h-9`).
-- Item terpilih: `bg-primary text-white` dan `aria-pressed="true"` (atau `role="tab"` dengan `aria-selected`).
-- Di mobile, kalau item tidak muat, wadah `overflow-x-auto`. Jangan mengecilkan teks di bawah 12px.
+- Header: `bg-sidebar-accent text-sidebar-accent-text`, applied automatically to `thead th` by `app.css`.
+- Body: `#fbfdff` in light and `#222d3b` in dark, also automatic.
+- Columns come from the decision the user makes in that table. The deciding column goes on the left.
+- Numbers are right-aligned with `tabular-nums`. Text is left-aligned.
+- On mobile, a wide table sits in an `overflow-x-auto` wrapper with a `sticky` first column. The page itself never scrolls sideways.
+- A status in a cell is status-colored text (3.2), never a capsule.
 
-### 6.6 Label dan penghitung
+### 6.4 Cards and panels
 
-Satu-satunya label berlatar yang masih boleh:
+- Card: `rounded-panel border border-line bg-surface p-5`, optionally `shadow-sm` (5.2).
+- Boxes inside a card use `rounded-lg` and get the `soft` background automatically.
+- KPI cards do not have to be equal. A page's main KPIs (Revenue Promo and Transaksi Promo on `/promo`) may be larger than the supporting ones.
+- Do not build a row of identical cards just to fill the row.
 
-- **Penghitung angka**: `rounded-md bg-primary-soft px-2 py-0.5 text-xs font-semibold tabular-nums text-primary-hover`, berisi angka saja (jumlah tab, jumlah belum dibaca).
-- **Penanda diri**: teks "Anda" di tabel akun boleh memakai bentuk yang sama karena menandai keadaan nyata (baris milik pengguna yang login).
+### 6.5 Segmented controls and tabs
 
-Role di sidebar dan header, kategori, brand, platform, tipe konten, dan status ditulis sebagai teks biasa. Contoh benar dan salah:
+- Container: `inline-flex rounded-lg border border-line p-1`.
+- Item: `rounded-md px-3 text-xs font-semibold`, 44px tall on mobile (`h-11 sm:h-9`).
+- Selected item: `bg-primary text-white` with `aria-pressed="true"`, or `role="tab"` with `aria-selected`.
+- When items do not fit on mobile, the container scrolls (`overflow-x-auto`). Do not shrink the text below 12px.
 
-| Benar | Salah |
+### 6.6 Labels and counters
+
+Only two filled labels are allowed:
+
+- **Number counter**: `rounded-md bg-primary-soft px-2 py-0.5 text-xs font-semibold tabular-nums text-primary-hover`, containing digits only (tab counts, unread counts).
+- **Self marker**: "Anda" in the account table may use the same shape, because it marks a real state (the row of the signed-in user).
+
+Role in the sidebar and header, category, brand, platform, content type, and status are plain text. Right and wrong:
+
+| Right | Wrong |
 |---|---|
-| `Tasklist · SEO - Artikel · JadiASN` sebagai satu baris `text-xs text-muted` | Tiga kapsul berwarna `Tasklist`, `SEO`, `JadiASN` |
-| Teks `Pengingat` berwarna `text-amber-700` di baris meta | Kapsul kuning bertuliskan `PENGINGAT` |
-| `Gagal sinkron` berwarna `text-red-700` dengan ikon `alert` | Titik merah berdenyut di samping judul |
+| `Tasklist · SEO - Artikel · JadiASN` as one `text-xs text-muted` line | Three colored capsules `Tasklist`, `SEO`, `JadiASN` |
+| `Pengingat` in `text-amber-700` on the meta line | A yellow capsule reading `PENGINGAT` |
+| `Gagal sinkron` in `text-red-700` with the `alert` icon | A pulsing red dot next to the title |
 
-### 6.7 Ikon
+### 6.7 Icons
 
-- Hanya lewat `<x-icon name="..." />` (`resources/views/components/icon.blade.php`). Ikon baru ditambahkan sebagai path di komponen itu, satu gaya: garis 1.7, ujung bulat, kotak 24.
-- Ukuran bawaan `size-4`. Di tombol besar boleh `size-5`. Ikon status di daftar `size-4`.
-- Ikon harus berhubungan dengan isinya (`calendar` untuk tenggat, `alert` untuk gagal). Kalau tidak ada yang cocok, jangan pakai ikon.
-- Tidak ada ikon sparkle, bintang, petir, atau robot sebagai hiasan fitur. Path `bot` di `x-icon` saat ini tidak dipakai di mana pun. Jangan dipakai sebagai hiasan.
+- Only through `<x-icon name="..." />` (`resources/views/components/icon.blade.php`). A new icon is added as a path in that component, in the same style: 1.7 stroke, round caps and joins, 24 grid.
+- Default size `size-4`. Large buttons may use `size-5`. Status icons in lists stay `size-4`.
+- An icon must relate to its content (`calendar` for deadlines, `alert` for failures). If nothing fits, use no icon.
+- No sparkle, star, lightning, or robot icons as feature decoration. The `bot` path in `x-icon` is currently unused. Do not use it as decoration.
 
-### 6.8 Dialog, drawer, toast
+### 6.8 Dialogs, drawers, toasts
 
-- Dialog: `rounded-panel border border-line bg-surface p-5 shadow-lg`, lewat `createDialogManager` (`resources/js/components/dialog.js`). Escape menutup, fokus kembali ke pemicunya.
-- Drawer: panel kanan di desktop, panel bawah setinggi maksimal 88% layar di mobile. Acuannya drawer notifikasi di PR #246.
-- Toast: lewat `showToast()` (`resources/js/components/toast.js`). Satu toast menyampaikan satu kejadian. Toast error memakai `role="alert"`. Jangan memakai toast untuk error validasi form, karena error itu ditulis di samping field.
+- Dialog: `rounded-panel border border-line bg-surface p-5 shadow-lg`, opened through `createDialogManager` (`resources/js/components/dialog.js`). Escape closes it, and focus returns to the trigger.
+- Drawer: right-side panel on desktop, bottom sheet of at most 88% of the screen height on mobile. The reference is the notification drawer in PR #246.
+- Toast: through `showToast()` (`resources/js/components/toast.js`). One toast reports one event. Error toasts use `role="alert"`. Do not use a toast for form validation errors, because those belong next to the field.
 
-### 6.9 Sidebar dan navigasi
+### 6.9 Sidebar and navigation
 
-- Item aktif: `bg-sidebar-accent text-sidebar-accent-text` dan `aria-current="page"`.
-- Submenu bisa dibuka tutup dengan tombol ber-`aria-expanded`.
-- Di mobile, sidebar dibuka dari tombol berlabel di header. Escape menutup, fokus kembali ke tombol.
-- Setiap item menuju halaman yang ada dan boleh diakses role pengguna. Menu yang tidak boleh diakses disembunyikan, dan servernya tetap menolak.
+- Active item: `bg-sidebar-accent text-sidebar-accent-text` with `aria-current="page"`.
+- Submenus open and close through a button with `aria-expanded`.
+- On mobile, the sidebar opens from a labelled button in the header. Escape closes it, and focus returns to the button.
+- Every item leads to an existing page the user's role may open. Items the role may not open are hidden, and the server still rejects the request.
 
-## 7. Tata letak dan responsif
+### 6.10 Page header
 
-- Breakpoint memakai bawaan Tailwind: `sm` 640px, `lg` 1024px, `xl` 1280px. `max-[359px]` hanya untuk perbaikan layar sangat sempit.
-- Tiga keadaan wajib dicek: di bawah 640px (satu kolom), 640 sampai 1023px (dua kolom kalau isinya muat), 1024px ke atas (tata letak penuh dengan sidebar).
-- Tidak boleh ada scroll horizontal di halaman pada lebar 360px. Tabel dan grafik lebar boleh bergeser di dalam wadahnya sendiri.
-- Target sentuh minimal 44 x 44px di mobile, dengan jarak antartarget.
-- Jarak memakai skala Tailwind 4px. Antarbagian di halaman `space-y-6`, di dalam kartu `space-y-4`, antar-field `gap-3` atau `gap-4`. Di mobile, padding kartu boleh turun ke `p-4`.
-- Satu layar punya satu fokus: angka atau daftar yang paling menentukan keputusan pengguna. Sisanya mengikuti.
-- Tinggi penuh layar memakai `dvh`, bukan `vh`.
+The pattern used by `/dashboard`:
 
-## 8. Tema gelap
+- `<header class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">`.
+- Left: the `h1`, then one `text-sm text-muted` line describing the page, with extra facts appended after ` · ` (for example "Dimuat 14.05").
+- Right: the page's actions, with the primary one last.
+- A page-level load error appears right under the header as the error banner from 3.2, with a "Muat ulang" button.
 
-- Tema diatur lewat `data-ck-theme="dark"` di `<html>`. Dua tema wajib berfungsi untuk setiap perubahan.
-- Kode baru hanya memakai token, sehingga tema gelap ikut otomatis. Ternary `darkMode ? '...' : '...'` dengan hex tidak boleh ditambah lagi.
-- Setiap PR UI menyertakan screenshot terang dan gelap untuk bagian yang berubah.
+## 7. Layout and responsive behavior
 
-## 9. Gerak
+- Breakpoints are Tailwind's defaults: `sm` 640px, `lg` 1024px, `xl` 1280px. `max-[359px]` is only for very narrow screen fixes.
+- Three states must be checked: under 640px (one column), 640 to 1023px (two columns where the content fits), and 1024px and up (full layout with the sidebar).
+- No horizontal page scroll at 360px wide. Wide tables and charts may scroll inside their own wrapper.
+- Touch targets are at least 44 x 44px on mobile, with space between them.
+- Spacing follows Tailwind's 4px scale. Sections on a page `space-y-6`, inside a card `space-y-4`, between fields `gap-3` or `gap-4`. On mobile, card padding may drop to `p-4`.
+- Each screen has one focal point: the number or list that decides the user's next move. Everything else defers to it.
+- Full-height layouts use `dvh`, not `vh`.
 
-| Gerak | Nilai | Sumber |
+## 8. Dark theme
+
+- The theme is set by `data-ck-theme="dark"` on `<html>`. Both themes must work after every change.
+- New code uses tokens only, so the dark theme follows automatically. Do not add more `darkMode ? '...' : '...'` ternaries with hex values.
+- Every UI PR includes light and dark screenshots of the changed area.
+
+## 9. Motion
+
+| Motion | Value | Source |
 |---|---|---|
-| Panel atau konten muncul | `ck-appear` 200ms, `cubic-bezier(0.16, 1, 0.3, 1)`, geser 6px | `app.css` |
-| Tombol ditekan | `scale: 0.98`, 150ms | `app.css` |
-| Daftar dropdown | 150ms buka, 100ms tutup | `app.css`, `x-dropdown` |
-| Baris baru di tabel | `ck-row-enter` 240ms | `app.css` |
+| Panel or content appears | `ck-appear` 200ms, `cubic-bezier(0.16, 1, 0.3, 1)`, 6px rise | `app.css` |
+| Button press | `scale: 0.98`, 150ms | `app.css` |
+| Dropdown list | 150ms open, 100ms close | `app.css`, `x-dropdown` |
+| New table row | `ck-row-enter` 240ms | `app.css` |
+| Loading shimmer | `animate-shimmer` 1.4s with a white sheen gradient, hidden under `motion-reduce` | `loading-shimmer.blade.php` |
 
-- Semua gerak di luar umpan balik dibungkus `prefers-reduced-motion: no-preference`.
-- Gerak berulang hanya boleh selama data dimuat (spinner, `animate-shimmer`) dan berhenti saat data datang. Tidak ada `animate-pulse` atau `animate-bounce` untuk menarik perhatian.
-- Tidak ada animasi masuk halaman, parallax, atau gerak saat scroll.
+- Any motion beyond feedback sits inside `prefers-reduced-motion: no-preference`.
+- Looping motion is only allowed while data is loading (spinner, shimmer), and it stops when the data arrives. No `animate-pulse` or `animate-bounce` to attract attention.
+- No page entrance animation, parallax, or scroll-driven motion.
 
-## 10. Teks antarmuka
+## 10. Interface copy
 
-- Bahasa Indonesia. Istilah bisnis yang sudah dipakai tim tetap (Revenue, AOV, QC, PIC, Worksheet, Board).
-- Huruf kapital di awal kalimat untuk judul, label, dan tombol. Nama fitur yang sudah baku tetap (Manajemen Konten, Creative Desk, Tasklist).
-- Kalimat langsung menyebut hal yang terjadi: "Konten tersimpan.", "Token Markaz berlaku sampai 30 Des 2026". Tanpa "Yuk", "Wah", tanda seru berderet, atau janji pemasaran.
-- Angka memakai format `id-ID` (`Intl.NumberFormat('id-ID')`): `Rp1.250.000`, `12,5%`. Tanggal `28 Des 2026`, jam `14.05 WIB`. Zona waktu selalu WIB.
-- Kosong, memuat, dan gagal punya teks sendiri:
+- Interface text is Indonesian. This document is in English, but every string shown to users is Indonesian. Business terms the team already uses stay as they are (Revenue, AOV, QC, PIC, Worksheet, Board).
+- Sentence case for headings, labels, and buttons. Established feature names keep their capitals (Manajemen Konten, Creative Desk, Tasklist).
+- Say what happened: "Konten tersimpan.", "Token Markaz berlaku sampai 30 Des 2026". No "Yuk", "Wah", stacked exclamation marks, or marketing promises.
+- Numbers use `id-ID` (`Intl.NumberFormat('id-ID')`): `Rp1.250.000`, `12,5%`. Dates `28 Des 2026`, times `14.05 WIB`. The time zone is always WIB.
+- Empty, loading, and error states each have their own text:
 
-| Keadaan | Wajib berisi | Contoh dari aplikasi |
+| State | Must contain | Example from the app |
 |---|---|---|
-| Kosong | Kenapa kosong dan, kalau ada, satu aksi untuk mengisinya | "Belum ada divisi", "Belum ada platform" |
-| Memuat | Kerangka atau spinner dengan teks yang menyebut isinya | "Memuat tugas", "Memuat status token" |
-| Gagal | Apa yang gagal dan tombol untuk mencoba lagi | "Gagal memuat daftar divisi" + tombol "Muat ulang" |
-| Tidak berhak | Penjelasan tanpa detail teknis | "Anda tidak memiliki akses untuk tindakan ini." |
-| Sudah dihapus | Penjelasan singkat | "Tugas tidak ditemukan atau sudah dihapus." |
+| Empty | Why it is empty and, when there is one, the action that fills it | "Belum ada divisi", "Belum ada platform" |
+| Loading | A skeleton or spinner with text naming what loads | "Memuat tugas", "Memuat status token" |
+| Error | What failed and a button to retry | "Gagal memuat daftar divisi" + "Muat ulang" button |
+| Forbidden | An explanation without technical detail | "Anda tidak memiliki akses untuk tindakan ini." |
+| Deleted | A short explanation | "Tugas tidak ditemukan atau sudah dihapus." |
 
-- Pesan teknis (SQLSTATE, nama tabel, stack trace, URL internal) tidak pernah tampil ke pengguna.
+- Technical messages (SQLSTATE, table names, stack traces, internal URLs) are never shown to users.
 
-## 11. Utang desain yang sudah diketahui
+## 11. Reference screens
 
-Bagian kode di bawah melanggar dokumen ini. Jangan disalin. PR yang menyentuh file tersebut wajib memperbaiki bagian yang disentuhnya.
+These rules come from `PRODUCT.md` and apply on top of everything above.
 
-| Lokasi | Masalah | Perbaikan |
+**Ringkasan Performa (`/dashboard`)**
+
+- The global filter (period and platform) sits above every section, and every section follows it. The loaded period is visible in the header meta line.
+- Comparison values always name the period they compare against.
+- Formulas and aggregation live in the backend. The UI never recomputes a KPI.
+
+**Kelola Kode and promo analysis (`/promo`)**
+
+- Revenue Promo and Transaksi Promo are the two main KPIs and get the most weight on the screen. Other metrics are supporting context.
+- The filter toolbar is compact, with details that expand on demand.
+- The trend is one combined chart with clear units and legend, not one chart per metric.
+
+**Input Massal (promo code bulk modal)**
+
+- The main flow is typing rows by hand. Tab moves between fields in visual order, adding a row keeps focus in the new row, and each row shows its own validation result.
+- Pasting from Excel or Sheets stays available as a secondary path.
+- After saving, each row shows its own result (`created`, or `failed` with the reason).
+
+**Login (`resources/css/pages/auth.css`)**
+
+The login page is a documented exception. It is always light, uses its own `--auth-*` tokens, has a hero panel with gradients and a yellow accent `#ffd073`, and uses `Segoe UI` instead of Instrument Sans. Do not copy any of these into the app. The typeface mismatch is debt (section 12).
+
+## 12. Known design debt
+
+The code below breaks this document. Do not copy it. A PR that touches one of these files fixes the part it touches.
+
+| Location | Problem | Fix |
 |---|---|---|
-| `pages/creativedesk/components/filter-bar.blade.php`, `target-header.blade.php` | Segmented control `rounded-full` | Wadah `rounded-lg`, item `rounded-md` (6.5) |
-| `pages/create-konten/components/worksheet.blade.php` (baris toggle tampilan) | Segmented control `rounded-full` | Sama seperti di atas |
-| `pages/performance/components/performance-transactions.blade.php` | Status sebagai kapsul `rounded-full ring-1` | Teks berwarna status (3.2) |
-| `pages/performance/components/sales-summary-card.blade.php`, `performance-payment-method.blade.php`, `performance-product-type.blade.php` | Catatan sebagai kapsul kuning `rounded-full border-amber-300` | Teks `text-amber-700` dengan ikon `alert` |
-| `components/sidebar.blade.php`, `layouts/dashboard.blade.php` | Role sebagai label berlatar | Teks `text-xs text-sidebar-muted` |
-| `pages/promo/...`, `pages/settings/...` (`rounded-md bg-primary-soft px-2 py-0.5`) | Label berlatar untuk nilai yang bukan angka | Teks biasa, kecuali penghitung angka dan "Anda" (6.6) |
-| `pages/create-konten/...`, `pages/creativedesk/...` | Hex langsung dan ternary `darkMode` | Token (bagian 3), termasuk `--color-urgent` |
-| Semua file dengan `text-[10px]` atau `text-[9px]` | Teks di bawah 11px | Minimal `text-[11px]` |
-| Border input di seluruh form | Kontras 1.69 sampai 2.82 | `--color-control-line` (3.4) |
-| Tombol bahaya `bg-red-600 text-white` | Tema gelap 2.77:1 | `--color-danger-solid` (6.1) |
-| Tombol "Muat Ulang" (7 tempat) | Huruf kapital di tengah label | "Muat ulang" (bagian 10) |
+| `pages/creativedesk/components/filter-bar.blade.php`, `target-header.blade.php` | `rounded-full` segmented control | Container `rounded-lg`, items `rounded-md` (6.5) |
+| `pages/create-konten/components/worksheet.blade.php` (view toggles) | `rounded-full` segmented control | Same as above |
+| `pages/performance/components/performance-transactions.blade.php` | Status as a `rounded-full ring-1` capsule | Status-colored text (3.2) |
+| `pages/performance/components/sales-summary-card.blade.php`, `performance-payment-method.blade.php`, `performance-product-type.blade.php` | Notes as yellow `rounded-full border-amber-300` capsules | `text-amber-700` text with the `alert` icon |
+| `components/sidebar.blade.php`, `layouts/dashboard.blade.php` | Role as a filled label | `text-xs text-sidebar-muted` text |
+| `pages/promo/...`, `pages/settings/...` (`rounded-md bg-primary-soft px-2 py-0.5`) | Filled labels for values that are not numbers | Plain text, except number counters and "Anda" (6.6) |
+| `pages/create-konten/...`, `pages/creativedesk/...` | Raw hex and `darkMode` ternaries | Tokens (section 3), including `--color-urgent` |
+| Every file with `text-[10px]` or `text-[9px]` | Text below 11px | At least `text-[11px]` |
+| Input borders in every form | 1.69 to 2.82:1 | `--color-control-line` (3.4) |
+| Solid danger buttons `bg-red-600 text-white` | 2.77:1 in the dark theme | `--color-danger-solid` (6.1) |
+| "Muat Ulang" buttons (7 places) | Capital letter mid-label | "Muat ulang" (section 10) |
+| `resources/css/pages/auth.css` | `Segoe UI` instead of Instrument Sans | Confirm with the team, then align |
+| Elements using `shadow-xl` or `shadow-2xl` | Shadow larger than the scale | `shadow-lg` for floating layers, `shadow-sm` at most for cards |
+| Menus in `creativedesk/components/filter-bar.blade.php` (`z-20`) and `performance/components/performance-filter.blade.php` (`z-30`) | Dropdown below the `z-40` layer | `z-40` (5.4) |
 
-Kalau menemukan pelanggaran lain, tambahkan barisnya di tabel ini.
+When you find another violation, add a row here.
 
-## 12. Cek sebelum PR UI
+## 13. UI PR checklist
 
-Isi daftar ini di deskripsi PR. Setiap butir dijawab dengan bukti, bukan centang kosong.
+Copy this list into the PR description. Answer each item with evidence, not an empty tick.
 
-- [ ] Tidak ada pill, label berwarna untuk metadata, badge di atas judul, titik dekoratif, garis tepi kiri, gradien, emoji, atau em dash (bagian 2).
-- [ ] Warna hanya dari token. Pasangan warna baru sudah diukur dan dicatat di 3.3.
-- [ ] Teks terkecil 11px, angka memakai `tabular-nums`.
-- [ ] Diuji di lebar 360px, 768px, dan 1280px. Tidak ada scroll horizontal halaman.
-- [ ] Diuji di tema terang dan gelap, screenshot dilampirkan.
-- [ ] Bisa dipakai dengan keyboard saja: Tab berurutan, Enter dan Space mengaktifkan, Escape menutup dialog, fokus terlihat.
-- [ ] Keadaan kosong, memuat, dan gagal ada dan teksnya sesuai bagian 10.
-- [ ] Tidak ada kontrol mati dan tidak ada data karangan.
-- [ ] `npm run build` dan `npm run test:frontend` lulus.
-- [ ] Kalau menyentuh file di bagian 11, bagian yang disentuh sudah diperbaiki dan barisnya diperbarui.
+- [ ] No pills, colored metadata labels, badges above headings, decorative dots, left-edge stripes, gradients, emoji, or em dashes (section 2).
+- [ ] Colors come from tokens only. Any new color pair is measured and added to 3.3.
+- [ ] Smallest text is 11px, numbers use `tabular-nums`.
+- [ ] Checked at 360px, 768px, and 1280px wide. No horizontal page scroll.
+- [ ] Checked in the light and dark themes, screenshots attached.
+- [ ] Works with the keyboard alone: logical Tab order, Enter and Space activate, Escape closes dialogs, focus is visible.
+- [ ] Empty, loading, and error states exist and their text follows section 10.
+- [ ] No dead controls and no invented data.
+- [ ] `npm run build` and `npm run test:frontend` pass.
+- [ ] If the PR touches a file listed in section 12, the touched part is fixed and the row is updated.
