@@ -959,6 +959,15 @@ test('unread_tab_drops_item_after_mark_read_and_keeps_it_when_server_fails', asy
     assert.equal(store.items[0].read_at, null);
     assert.equal(store.unreadCount, 1);
 
+    // Expired session (419) is a failed save too: roll back before polling stops
+    server.failRead = { status: 419, data: {} };
+    await store.openNotification(store.items[0]);
+    assert.deepEqual(store.items.map((item) => item.id), ['n1']);
+    assert.equal(store.items[0].read_at, null);
+    assert.equal(store.unreadCount, 1);
+    assert.equal(store.stopped, true);
+
+    server.failRead = null;
     await store.setTab('all');
     assert.deepEqual(store.items.map((item) => item.id), ['n2', 'n1']);
     assert.ok(store.items[0].read_at);

@@ -770,7 +770,6 @@ export function createNotificationsStore(deps = {}) {
                         }
                     }
                 } catch (error) {
-                    if (this.handleIfAuthError(error)) return;
                     target.read_at = prevReadAt;
                     this.unreadCount = prevUnread;
                     this.postMessage({
@@ -779,6 +778,7 @@ export function createNotificationsStore(deps = {}) {
                         unread_count: prevUnread,
                         tabId: this.tabId,
                     });
+                    if (this.handleIfAuthError(error)) return;
                 }
             }
 
