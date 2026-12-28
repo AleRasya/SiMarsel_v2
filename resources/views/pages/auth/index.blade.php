@@ -17,10 +17,10 @@
     }.'.';
 
     $features = [
-        ['Analitik & Tasklist', 'performa dan pekerjaan tim dalam satu pandangan', 'M4 4v16h16 M7 15l4-4 3 3 5-6'],
-        ['Manajemen Promo', 'promo tercatat dan mudah dipantau', 'M3 7h18v3a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4z M9 7v10'],
-        ['CreativeDesk', 'produksi konten dari Script sampai Posted', 'M6 3h8l4 4v14H6z M14 3v4h4 M9 12h6 M9 16h6'],
-        ['Organisasi & Markaz', 'data tim dan integrasi Markaz', 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M2 21v-1a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v1 M16 3.2a4 4 0 0 1 0 7.6 M22 21v-1a6 6 0 0 0-4-5.6'],
+        ['Analitik & Tasklist', 'performa dan pekerjaan tim dalam satu pandangan', 'chart'],
+        ['Manajemen Promo', 'promo tercatat dan mudah dipantau', 'ticket'],
+        ['CreativeDesk', 'produksi konten dari Script sampai Posted', 'file'],
+        ['Organisasi & Markaz', 'data tim dan integrasi Markaz', 'users'],
     ];
 @endphp
 
@@ -45,10 +45,10 @@
                 <p class="auth-lead">Pantau performa, atur tugas, dan selesaikan pekerjaan tim dari satu dashboard.</p>
 
                 <ul class="auth-features">
-                    @foreach ($features as $index => [$title, $text, $path])
+                    @foreach ($features as $index => [$title, $text, $icon])
                         <li class="auth-feature" style="--i: {{ $index }}">
                             <span class="auth-feature-icon" aria-hidden="true">
-                                <svg viewBox="0 0 24 24"><path d="{{ $path }}" /></svg>
+                                <x-icon :name="$icon" class="size-5.5" />
                             </span>
                             <div>
                                 <p class="auth-feature-title">{{ $title }}</p>
@@ -103,15 +103,8 @@
                                 required
                             >
                             <button type="button" id="toggle-password" class="auth-toggle" aria-label="Tampilkan password" aria-pressed="false">
-                                <svg class="auth-icon-eye" viewBox="0 0 24 24" aria-hidden="true">
-                                    <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" />
-                                    <circle cx="12" cy="12" r="3" />
-                                </svg>
-                                <svg class="auth-icon-eye-off" viewBox="0 0 24 24" aria-hidden="true">
-                                    <path d="M3 3l18 18" />
-                                    <path d="M10.6 5.1A10.8 10.8 0 0 1 12 5c6.4 0 10 7 10 7a17.6 17.6 0 0 1-3.2 4.1M6.6 6.6C3.9 8.3 2 12 2 12s3.6 7 10 7a9.8 9.8 0 0 0 5.4-1.6" />
-                                    <path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" />
-                                </svg>
+                                <x-icon name="eye" class="auth-icon-eye size-5.5" />
+                                <x-icon name="eye-off" class="auth-icon-eye-off size-5.5" />
                             </button>
                         </div>
                         <p id="password-error" class="auth-error" hidden></p>
