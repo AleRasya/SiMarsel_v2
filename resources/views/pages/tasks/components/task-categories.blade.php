@@ -6,7 +6,7 @@
                 <h2 id="category-master-title" class="text-base font-semibold text-ink">Master Kategori Pekerjaan</h2>
                 <p class="text-xs text-muted">Berlaku untuk seluruh divisi. Kategori nonaktif tetap tampil pada tugas lama.</p>
             </div>
-            <button type="button" class="{{ $primaryButton }}" @click="openForm()"><x-icon name="plus" class="size-4" /> Tambah Kategori</button>
+            <button type="button" class="{{ $primaryButton }}" x-ref="addCategory" @click="openForm()"><x-icon name="plus" class="size-4" /> Tambah Kategori</button>
         </div>
 
         <p x-show="state === 'loading'" class="mt-4 text-sm text-muted" role="status">Memuat kategori…</p>
@@ -41,14 +41,14 @@
         </ul>
     </section>
 
-    <div x-show="editing" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="category-form-title" @keydown.escape.window="!busy && (editing = null)">
+    <div x-show="editing" x-dialog="editing" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="category-form-title" @keydown.escape.window="!busy && (editing = null)">
         <div class="absolute inset-0 bg-slate-900/50" @click="!busy && (editing = null)"></div>
         <form class="relative flex w-full max-w-md flex-col gap-4 rounded-panel border border-line bg-surface p-5 shadow-lg" novalidate @submit.prevent="save()">
             <h2 id="category-form-title" class="text-base font-semibold text-ink" x-text="editing?.id ? 'Ubah Kategori' : 'Tambah Kategori'"></h2>
             <p x-show="editing?.code === 'lainnya'" class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">Kategori bawaan Lainnya meminta keterangan jenis pekerjaan pada setiap tugas. Perubahan di sini memengaruhi tugas yang memakainya.</p>
             <div>
                 <label for="category-name" class="mb-1.5 block text-xs font-semibold text-label">Nama Kategori <span class="text-red-500">*</span></label>
-                <input id="category-name" type="text" x-model="form.name" maxlength="100" class="h-9 w-full rounded-lg border border-line bg-white px-3 text-sm text-ink" :class="errors.name && 'border-red-500!'">
+                <input id="category-name" type="text" data-dialog-initial x-model="form.name" maxlength="100" class="h-9 w-full rounded-lg border border-line bg-white px-3 text-sm text-ink" :class="errors.name && 'border-red-500!'">
                 <p x-show="errors.name" x-text="errors.name" class="mt-1.5 text-xs text-red-600"></p>
             </div>
             <div>
@@ -63,7 +63,7 @@
         </form>
     </div>
 
-    <div x-show="deleting" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4" role="alertdialog" aria-modal="true" aria-label="Konfirmasi hapus kategori" @keydown.escape.window="!busy && (deleting = null)">
+    <div x-show="deleting" x-dialog="deleting" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4" role="alertdialog" aria-modal="true" aria-label="Konfirmasi hapus kategori" @keydown.escape.window="!busy && (deleting = null)">
         <div class="absolute inset-0 bg-slate-900/50" @click="!busy && (deleting = null)"></div>
         <div class="relative w-full max-w-md rounded-panel border border-line bg-surface p-5 shadow-lg">
             <p class="text-sm font-semibold text-ink">Hapus kategori <span x-text="deleting?.name"></span>?</p>

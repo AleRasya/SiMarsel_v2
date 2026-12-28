@@ -24,7 +24,7 @@
                 </p>
             </div>
 
-            <button x-show="canCreate" x-cloak type="button" class="{{ $primaryButton }}" @click="createOpen = true">
+            <button x-show="canCreate && section === 'tasks'" x-cloak type="button" class="{{ $primaryButton }}" @click="createOpen = true">
                 <x-icon name="plus" class="size-4" />
                 Buat Tugas
             </button>

@@ -56,6 +56,10 @@ Alpine.data('taskCategories', () => ({
 
     async remove() {
         await this.run(() => http(`${URL_BASE}/${this.deleting.id}`, { method: 'DELETE' }), () => (this.deleting = null));
+        // Baris beserta tombol Hapus pembukanya sudah hilang, jadi dialog tidak bisa mengembalikan fokus ke sana.
+        this.$nextTick(() => {
+            if (document.activeElement === document.body) this.$refs?.addCategory?.focus();
+        });
     },
 
     async run(request, done = () => {}, { fieldErrors = false } = {}) {
