@@ -272,6 +272,7 @@ Alpine.data('tasklist', () => ({
     // Arsip: daftar tugas Done yang diarsipkan (GET /api/tasks?archived=1), hanya di tampilan Tabel.
     showArchived: false,
     selectedIds: [],
+    tabResetPending: false,
     bulkArchiving: false,
     bulkError: '',
     reasonMax: REASON_MAX,
@@ -307,10 +308,7 @@ Alpine.data('tasklist', () => ({
         });
 
         this.filters.division = this.defaultDivision();
-        this.$watch('filters', () => {
-            this.page = 1;
-            this.load();
-        });
+        this.$watch('filters', () => this.onFiltersChanged());
         this.$watch('showArchived', (archived) => this.switchArchiveTab(archived));
         // Papan, Linimasa, dan Kalender hanya menampilkan tugas aktif: keluar dari mode Arsip bila pindah tampilan.
         this.$watch('view', (view) => {
@@ -447,8 +445,21 @@ Alpine.data('tasklist', () => ({
         this.periodError = '';
     },
 
+    onFiltersChanged() {
+        // Reset akibat pindah tab sudah memuat daftar sendiri (switchArchiveTab): lewati satu kali agar tidak ada request ganda.
+        if (this.tabResetPending) {
+            this.tabResetPending = false;
+            return;
+        }
+
+        this.page = 1;
+
+        return this.load();
+    },
+
     // Pindah tab Aktif/Arsip: filter tab lama tidak berlaku di tab baru (mis. Status Back Log membuat Arsip tampak kosong).
     switchArchiveTab(archived) {
+        this.tabResetPending = true;
         this.resetFilters();
         this.page = 1;
         this.selectedIds = [];

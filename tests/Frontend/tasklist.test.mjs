@@ -2908,6 +2908,30 @@ test('Switching between the Aktif and Arsip tabs clears every filter and returns
     }
 });
 
+test('One tab switch sends exactly one list request, and a later filter change still reloads', async () => {
+    const { board, requests } = await tasklistPage({
+        'GET /api/tasks': () => ({ json: { data: [], meta: { status_counts: {} } } }),
+        'GET /api/tasks/monitoring': () => ({ json: { data: monitoringOf({}) } }),
+    }, ADMIN);
+    await board.load();
+    const listRequests = () => requests.filter(({ url }) => url.startsWith('/api/tasks?')).length;
+
+    for (const archived of [true, false]) {
+        const before = listRequests();
+        board.showArchived = archived;
+        // Alpine runs the showArchived watcher, then the filters watcher that the reset triggers.
+        const loading = board.switchArchiveTab(archived);
+        await board.onFiltersChanged();
+        await loading;
+        assert.equal(listRequests() - before, 1, `Aktif/Arsip switch (archived=${archived}) sends one list request`);
+    }
+
+    const before = listRequests();
+    board.filters.status = 'backlog';
+    await board.onFiltersChanged();
+    assert.equal(listRequests() - before, 1, 'a normal filter change after a tab switch is not swallowed');
+});
+
 test('Create Task needs a category, and a description for Lainnya, before anything is sent', async () => {
     const { form, requests } = await createFormPage(() => ({ status: 201, json: { data: task() } }));
     Object.assign(form.form, { title: 'A', division_id: '3' });
