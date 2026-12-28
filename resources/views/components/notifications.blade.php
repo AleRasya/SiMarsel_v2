@@ -116,14 +116,15 @@
         </div>
 
         {{-- Module filter chips --}}
-        <div class="flex shrink-0 items-center gap-1.5 overflow-x-auto border-b border-sidebar-line bg-field px-4 py-2.5 lg:px-5" role="group" aria-label="Filter modul notifikasi">
+        {{-- Mobile: four equal columns so every module fits at 390px without a scrollbar. --}}
+        <div class="grid shrink-0 grid-cols-4 gap-1 border-b border-sidebar-line bg-field px-3 py-2.5 lg:flex lg:items-center lg:gap-1.5 lg:px-5" role="group" aria-label="Filter modul notifikasi">
             @foreach ($moduleFilters as $filter)
                 <button
                     type="button"
                     data-notification-module="{{ $filter['key'] }}"
                     :aria-pressed="$store.notifications.module === @js($filter['key']) ? 'true' : 'false'"
                     @click="$store.notifications.setModule(@js($filter['key']))"
-                    class="inline-flex min-h-11 shrink-0 cursor-pointer items-center rounded-md px-3 text-xs whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sidebar-accent lg:min-h-0 lg:px-2.5 lg:py-1 lg:text-[11px]"
+                    class="inline-flex min-h-11 min-w-0 cursor-pointer items-center justify-center rounded-md px-1 text-center text-xs leading-tight transition-colors lg:shrink-0 lg:whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sidebar-accent lg:min-h-0 lg:px-2.5 lg:py-1 lg:text-[11px]"
                     :class="$store.notifications.module === @js($filter['key'])
                         ? 'bg-sidebar-accent font-semibold text-sidebar-accent-text'
                         : 'border border-sidebar-line bg-canvas font-medium text-muted hover:bg-sidebar-soft hover:text-ink'"
@@ -275,6 +276,13 @@
                         class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-lg border border-sidebar-line px-4 py-1.5 text-xs font-semibold text-ink transition-colors hover:bg-sidebar-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sidebar-accent disabled:cursor-not-allowed disabled:opacity-60 lg:min-h-8"
                         x-text="$store.notifications.loadingMore ? 'Memuat...' : 'Muat lebih banyak'"
                     ></button>
+                    <p
+                        x-show="$store.notifications.loadMoreError"
+                        x-cloak
+                        x-text="$store.notifications.loadMoreError"
+                        role="alert"
+                        class="mt-2 text-xs text-red-700"
+                    ></p>
                 </div>
             </div>
         </div>

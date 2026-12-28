@@ -363,6 +363,7 @@ export function createNotificationsStore(deps = {}) {
         nextCursor: null,
         listState: 'idle',
         loadingMore: false,
+        loadMoreError: '',
         markAllLoading: false,
         stopped: false,
         isLeader: false,
@@ -560,10 +561,13 @@ export function createNotificationsStore(deps = {}) {
                 return;
             }
             if (message.type === 'sync') {
+                const prevUnread = this.unreadCount;
+                const prevLatestSeq = this.latestSeq;
                 if (typeof message.unread_count === 'number') this.unreadCount = Math.max(0, message.unread_count);
                 if (typeof message.latest_seq === 'number') this.latestSeq = message.latest_seq;
                 if (typeof message.popup_seq === 'number') this.popupSeq = Math.max(this.popupSeq, message.popup_seq);
-                if (this.open) this.loadList();
+                // Reloading resets "Muat lebih banyak" pages and scroll, so only do it when the data changed.
+                if (this.open && (this.unreadCount !== prevUnread || this.latestSeq !== prevLatestSeq)) this.loadList();
                 return;
             }
             if (message.type === 'read') {
@@ -700,7 +704,9 @@ export function createNotificationsStore(deps = {}) {
             if (append) {
                 if (!this.nextCursor || this.loadingMore) return;
                 this.loadingMore = true;
+                this.loadMoreError = '';
             } else {
+                this.loadMoreError = '';
                 this.nextCursor = null;
                 this.listState = 'loading';
             }
@@ -729,7 +735,8 @@ export function createNotificationsStore(deps = {}) {
             } catch (error) {
                 if (token !== listRequestToken) return;
                 this.handleIfAuthError(error);
-                if (!append) this.listState = 'error';
+                if (append) this.loadMoreError = 'Gagal mengambil notifikasi lama. Coba lagi.';
+                else this.listState = 'error';
             } finally {
                 if (token === listRequestToken) this.loadingMore = false;
             }

@@ -61,7 +61,8 @@ class NotificationBellPageTest extends TestCase
                     ->assertSee('Muat Ulang')
                     ->assertDontSee('x-html', false)
                     ->assertDontSee('innerHTML', false)
-                    ->assertDontSee('Notifikasi disimpan');
+                    ->assertDontSee('Notifikasi disimpan')
+                    ->assertSee('grid shrink-0 grid-cols-4', false);
             }
         }
     }

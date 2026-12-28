@@ -1208,3 +1208,77 @@ test('confirmed_read_removes_item_from_unread_tab_in_other_tabs_and_failure_keep
     assert.equal(tabB.unreadCount, 1);
     assert.equal(tabA.unreadCount, 1);
 });
+
+test('load_more_pages_survive_unchanged_sync_from_other_tab_and_reload_on_real_change', async (t) => {
+    const { createNotificationsStore } = await loadNotificationsModule();
+    const FakeBC = createFakeBroadcastHub();
+    const pages = { first: [notifItem('n3'), notifItem('n2')], second: [notifItem('n1')] };
+    let listCalls = 0;
+    const store = createNotificationsStore({
+        doc: createFakeDoc('{"unread_count":3,"latest_seq":3}', '{"id":10}', 'hidden'),
+        win: createFakeWindow(),
+        BroadcastChannelCtor: FakeBC,
+        setTimeoutFn: () => 0,
+        clearTimeoutFn: () => {},
+        http: async (url) => {
+            listCalls += 1;
+            return url.includes('cursor=')
+                ? { data: pages.second, meta: { next_cursor: null } }
+                : { data: pages.first, meta: { next_cursor: 'c1' } };
+        },
+    });
+    const peer = new FakeBC('simarsel-notifications:10');
+    t.after(() => {
+        store.destroy();
+        peer.close();
+    });
+    store.init();
+    await store.openDrawer();
+    await store.loadList({ append: true });
+    assert.deepEqual([...store.items].map((item) => item.id), ['n3', 'n2', 'n1']);
+    const callsAfterPaging = listCalls;
+
+    // Leader tab polled and nothing changed: keep the three loaded items.
+    peer.postMessage({ type: 'sync', unread_count: 3, latest_seq: 3, popup_seq: 3, tabId: 'leader' });
+    await Promise.resolve();
+    assert.equal(listCalls, callsAfterPaging);
+    assert.deepEqual([...store.items].map((item) => item.id), ['n3', 'n2', 'n1']);
+
+    // A new notification arrived: reload from the first page.
+    peer.postMessage({ type: 'sync', unread_count: 4, latest_seq: 4, popup_seq: 3, tabId: 'leader' });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.equal(listCalls, callsAfterPaging + 1);
+});
+
+test('load_more_failure_keeps_list_shows_message_and_allows_retry', async (t) => {
+    const { createNotificationsStore } = await loadNotificationsModule();
+    let failNext = true;
+    const store = createNotificationsStore({
+        doc: createFakeDoc('{"unread_count":3,"latest_seq":3}'),
+        win: createFakeWindow(),
+        BroadcastChannelCtor: null,
+        setTimeoutFn: () => 0,
+        clearTimeoutFn: () => {},
+        http: async (url) => {
+            if (!url.includes('cursor=')) return { data: [notifItem('n3'), notifItem('n2')], meta: { next_cursor: 'c1' } };
+            if (failNext) {
+                failNext = false;
+                throw { status: 500, data: {} };
+            }
+            return { data: [notifItem('n1')], meta: { next_cursor: null } };
+        },
+    });
+    t.after(() => store.destroy());
+    store.init();
+    await store.openDrawer();
+
+    await store.loadList({ append: true });
+    assert.equal(store.loadMoreError, 'Gagal mengambil notifikasi lama. Coba lagi.');
+    assert.equal(store.listState, 'ready');
+    assert.equal(store.nextCursor, 'c1');
+    assert.deepEqual([...store.items].map((item) => item.id), ['n3', 'n2']);
+
+    await store.loadList({ append: true });
+    assert.equal(store.loadMoreError, '');
+    assert.deepEqual([...store.items].map((item) => item.id), ['n3', 'n2', 'n1']);
+});
