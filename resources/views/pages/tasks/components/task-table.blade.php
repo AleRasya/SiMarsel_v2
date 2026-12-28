@@ -63,7 +63,9 @@
                                             :checked="selectedIds.includes(task.id)" @change="toggleSelect(task)">
                                     </td>
                                     <td class="px-4 py-3">
-                                        <span class="line-clamp-2 font-semibold break-words text-ink" x-text="task.title" :title="task.title"></span>
+                                        {{-- Judul = jalan ke Detail yang selalu terlihat (tombol Aksi bisa tergeser keluar layar di HP). --}}
+                                        <button x-show="canOpen(task)" type="button" class="line-clamp-2 text-left font-semibold break-words text-ink hover:underline focus-visible:outline-2 focus-visible:outline-primary" @click="openTask(task)" :title="task.title" :aria-label="`Buka detail tugas ${task.title}`" x-text="task.title"></button>
+                                        <span x-show="!canOpen(task)" class="line-clamp-2 font-semibold break-words text-ink" x-text="task.title" :title="task.title"></span>
                                         <span x-show="task.archived_at" class="mt-1 inline-block rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-700" x-text="`Diarsipkan ${formatDate(task.archived_at)}`"></span>
                                         <span x-show="isReadOnly(task)" class="mt-1 inline-block rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-700" data-read-only>Hanya lihat</span>
                                     </td>

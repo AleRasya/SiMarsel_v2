@@ -100,8 +100,9 @@
 
                         {{-- Tugas Done (aktif maupun arsip) hanya dapat diubah lewat Buka Kembali, Arsip, atau Hapus. --}}
                         <p x-show="task.status === 'done' && !reopening" class="rounded-lg border border-line bg-soft px-3 py-2 text-xs text-muted" role="status" data-done-notice>
-                            <span class="font-semibold text-ink" x-text="task.archived_at ? 'Tugas diarsipkan.' : 'Tugas selesai.'"></span>
-                            Data tugas hanya-baca<span x-show="task.can_reopen === true">; gunakan Buka Kembali untuk mengerjakannya lagi</span>.
+                            <span class="font-semibold text-ink">Tugas selesai.</span> Data tugas hanya-baca.
+                            <span x-show="task.can_reopen === true" class="mt-1 block" data-reopen-hint><span class="font-semibold text-ink">Buka Kembali</span> memindahkan tugas ke Back Log untuk dikerjakan lagi.</span>
+                            <span x-show="task.can_unarchive === true" class="mt-1 block" data-unarchive-hint><span class="font-semibold text-ink">Keluarkan dari Arsip</span> mengembalikan tugas ke daftar Aktif dengan status tetap Done.</span>
                         </p>
 
                         {{-- Buka Kembali (Done → Back Log): alasan wajib untuk semua role; data tugas tetap, histori mencatat alasannya. --}}

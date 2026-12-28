@@ -1709,22 +1709,31 @@ Alpine.data('taskDetail', () => ({
         this.reopening = true;
         this.reopenReason = '';
         this.reopenError = '';
-        this.$nextTick(() => this.$refs.reopenReason?.focus());
+        this.focusReopenReason();
+    },
+
+    // Form baru tampil setelah Alpine memperbarui DOM, jadi fokus dipindah satu frame setelah $nextTick.
+    focusReopenReason() {
+        const later = globalThis.requestAnimationFrame ?? ((fn) => setTimeout(fn, 0));
+        this.$nextTick(() => later(() => this.$refs.reopenReason?.focus()));
     },
 
     async submitReopen() {
         const reason = this.reopenReason.trim();
         if (!reason) {
             this.reopenError = 'Alasan membuka kembali wajib diisi.';
+            this.focusReopenReason();
             return;
         }
         if (reason.length > REASON_MAX) {
             this.reopenError = `Alasan maksimal ${REASON_MAX} karakter.`;
+            this.focusReopenReason();
             return;
         }
 
         const done = await this.runPostAction('reopen', () => reopenTask(this.task.id, { version: this.task.version, reason }), 'Tugas dibuka kembali', (errors) => {
             this.reopenError = errors.reason ?? '';
+            if (errors.reason) this.focusReopenReason();
             return Boolean(errors.reason);
         });
         if (done) this.reopening = false;
