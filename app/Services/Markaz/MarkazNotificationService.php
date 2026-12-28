@@ -98,7 +98,7 @@ class MarkazNotificationService
         $state = $token->expires_at->lte(now()) ? 'expired' : 'expiring';
         app(NotificationService::class)->send($this->authorizedAccountIds(), 'markaz.token_expiring', [
             'title' => $state === 'expired' ? 'Token Markaz kedaluwarsa' : 'Token Markaz segera kedaluwarsa',
-            'body' => 'Berlaku sampai '.$token->expires_at->timezone('Asia/Jakarta')->format('d M Y'),
+            'body' => 'Berlaku sampai '.$token->expires_at->timezone('Asia/Jakarta')->locale('id')->translatedFormat('j M Y'),
             'action_url' => '/markaz',
             'subject' => ['type' => 'markaz', 'id' => $token->id, 'label' => 'Token Markaz'],
             'token_id' => $token->id,

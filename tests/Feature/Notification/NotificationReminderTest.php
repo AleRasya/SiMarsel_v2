@@ -41,6 +41,7 @@ class NotificationReminderTest extends TestCase
         $this->assertSame('task.deadline_reminder', $notification->type);
         $this->assertSame("task.due:{$task->id}:2026-12-23", $notification->dedupe_key);
         $this->assertSame('info', $notification->data['severity']);
+        $this->assertStringContainsString('Tenggat 23 Des 2026', $notification->data['body']);
     }
 
     public function test_task_deadlines_tomorrow_today_and_yesterday_map_to_due_and_overdue(): void
@@ -165,6 +166,7 @@ class NotificationReminderTest extends TestCase
         $this->assertSame('content.deadline_reminder', $pic->notifications()->sole()->type);
         $this->assertSame('content.deadline_reminder', $marketing->notifications()->sole()->type);
         $this->assertSame('content.due:'.$due->id.':2026-12-23', $pic->notifications()->sole()->dedupe_key);
+        $this->assertSame('Tanggal upload 24 Des 2026', $pic->notifications()->sole()->data['body']);
     }
 
     public function test_disabled_flag_skips_reminders(): void

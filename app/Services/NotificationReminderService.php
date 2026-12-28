@@ -52,7 +52,7 @@ class NotificationReminderService
                 $notificationService->send($recipientIds, $type, $notificationService->taskPayload(
                     $task,
                     $kind === 'overdue' ? 'Tugas melewati tenggat: '.$task->title : 'Tenggat tugas: '.$task->title,
-                    'Tenggat '.$task->deadline->format('d M Y'),
+                    'Tenggat '.$task->deadline->locale('id')->translatedFormat('j M Y'),
                 ), dedupeKey: $dedupeKey);
             });
 
@@ -65,7 +65,7 @@ class NotificationReminderService
             ->each(function (Content $content) use ($today): void {
                 app(NotificationService::class)->send([$content->pic_account_id, $content->marketing_user_id], 'content.deadline_reminder', [
                     'title' => 'Tenggat konten: '.$content->title,
-                    'body' => 'Tanggal upload '.$content->upload_date->format('d M Y'),
+                    'body' => 'Tanggal upload '.$content->upload_date->locale('id')->translatedFormat('j M Y'),
                     'action_url' => '/creative-desk/create-konten?content='.$content->id,
                     'subject' => ['type' => 'content', 'id' => $content->id, 'label' => $content->title, 'platform_name' => $content->platform?->name],
                 ], dedupeKey: 'content.due:'.$content->id.':'.$today->toDateString());

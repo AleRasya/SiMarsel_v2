@@ -256,6 +256,7 @@ class MarkazNotificationTest extends TestCase
         $notice = $admin->notifications()->sole();
         $this->assertSame('markaz.token_expiring', $notice->type);
         $this->assertSame('markaz.token:'.$token->id.':2026-12-23', $notice->dedupe_key);
+        $this->assertSame('Berlaku sampai 25 Des 2026', $notice->data['body']);
         $this->assertSame('/markaz', $notice->data['action_url']);
         $this->assertStringNotContainsString('super-secret-token-value', json_encode($notice->data));
         $this->assertSame(0, $freelance->notifications()->count());
