@@ -11,6 +11,7 @@ use App\Models\Role;
 use App\Models\Task;
 use App\Models\TaskCategory;
 use App\Models\TaskComment;
+use App\Models\TaskEvidence;
 use App\Services\TaskCommentService;
 use App\Services\TaskReviewService;
 use App\Services\TaskService;
@@ -91,6 +92,7 @@ class TaskNotificationTest extends TestCase
             ->postJson('/api/tasks', [
                 'title' => 'Artikel Panduan SEO',
                 'division_id' => $this->seo->id,
+                'category_id' => $this->categoryId(),
                 'status' => TaskStatus::Todo->value,
                 'pic_ids' => [$this->seoEmp->id, $this->seoFrl->id, $this->seoSpv->id],
             ])
@@ -182,7 +184,7 @@ class TaskNotificationTest extends TestCase
 
     public function test_ready_review_via_change_status(): void
     {
-        $task = $this->task(['status' => TaskStatus::InProgress, 'requires_review' => true], [$this->seoEmp, $this->seoEmp2]);
+        $task = $this->task(['status' => TaskStatus::InProgress], [$this->seoEmp, $this->seoEmp2]);
         $task->collaboratingDivisions()->attach($this->mkt->id, ['added_by' => $this->admin->id]);
 
         $this->actingAs($this->seoEmp)
@@ -212,7 +214,7 @@ class TaskNotificationTest extends TestCase
 
     public function test_ready_review_via_update(): void
     {
-        $task = $this->task(['status' => TaskStatus::InProgress, 'requires_review' => true], [$this->seoEmp, $this->seoEmp2]);
+        $task = $this->task(['status' => TaskStatus::InProgress], [$this->seoEmp, $this->seoEmp2]);
         $task->collaboratingDivisions()->attach($this->mkt->id, ['added_by' => $this->admin->id]);
 
         $this->actingAs($this->seoEmp)
@@ -246,7 +248,7 @@ class TaskNotificationTest extends TestCase
 
     public function test_resubmission_flag(): void
     {
-        $viaStatusTask = $this->task(['status' => TaskStatus::OnReview, 'requires_review' => true], [$this->seoEmp]);
+        $viaStatusTask = $this->task(['status' => TaskStatus::OnReview], [$this->seoEmp]);
         $this->actingAs($this->seoSpv)
             ->postJson("/api/tasks/{$viaStatusTask->id}/reviews", [
                 'version' => 1,
@@ -258,13 +260,10 @@ class TaskNotificationTest extends TestCase
         DatabaseNotification::query()->delete();
 
         $this->actingAs($this->seoEmp)
-            ->patchJson("/api/tasks/{$viaStatusTask->id}/status", ['version' => 2, 'status' => TaskStatus::Todo->value])
+            ->patchJson("/api/tasks/{$viaStatusTask->id}/status", ['version' => 2, 'status' => TaskStatus::InProgress->value])
             ->assertOk();
         $this->actingAs($this->seoEmp)
-            ->patchJson("/api/tasks/{$viaStatusTask->id}/status", ['version' => 3, 'status' => TaskStatus::InProgress->value])
-            ->assertOk();
-        $this->actingAs($this->seoEmp)
-            ->patchJson("/api/tasks/{$viaStatusTask->id}/status", ['version' => 4, 'status' => TaskStatus::ReadyReview->value])
+            ->patchJson("/api/tasks/{$viaStatusTask->id}/status", ['version' => 3, 'status' => TaskStatus::ReadyReview->value])
             ->assertOk();
 
         $statusNotif = $this->seoSpv->notifications()->sole();
@@ -272,7 +271,7 @@ class TaskNotificationTest extends TestCase
         $this->assertTrue($statusNotif->data['resubmitted']);
         $this->assertSame('Hasil revisi diajukan ulang', $statusNotif->data['title']);
 
-        $viaUpdateTask = $this->task(['status' => TaskStatus::OnReview, 'requires_review' => true], [$this->seoEmp]);
+        $viaUpdateTask = $this->task(['status' => TaskStatus::OnReview], [$this->seoEmp]);
         $this->actingAs($this->seoSpv)
             ->postJson("/api/tasks/{$viaUpdateTask->id}/reviews", [
                 'version' => 1,
@@ -282,17 +281,14 @@ class TaskNotificationTest extends TestCase
             ->assertOk();
 
         $this->actingAs($this->seoEmp)
-            ->patchJson("/api/tasks/{$viaUpdateTask->id}/status", ['version' => 2, 'status' => TaskStatus::Todo->value])
-            ->assertOk();
-        $this->actingAs($this->seoEmp)
-            ->patchJson("/api/tasks/{$viaUpdateTask->id}/status", ['version' => 3, 'status' => TaskStatus::InProgress->value])
+            ->patchJson("/api/tasks/{$viaUpdateTask->id}/status", ['version' => 2, 'status' => TaskStatus::InProgress->value])
             ->assertOk();
 
         DatabaseNotification::query()->delete();
 
         $this->actingAs($this->seoEmp)
             ->patchJson("/api/tasks/{$viaUpdateTask->id}", [
-                'version' => 4,
+                'version' => 3,
                 'status' => TaskStatus::ReadyReview->value,
             ])
             ->assertOk();
@@ -306,7 +302,7 @@ class TaskNotificationTest extends TestCase
     public function test_manager_pic_submitting_ready_review_notifies_spv_and_no_manager(): void
     {
         $seoManager2 = $this->account(Role::MANAGER, 'notif.seo.mgr2', $this->seo);
-        $task = $this->task(['status' => TaskStatus::InProgress, 'requires_review' => true], [$this->seoManager]);
+        $task = $this->task(['status' => TaskStatus::InProgress], [$this->seoManager]);
 
         $this->actingAs($this->seoManager)
             ->patchJson("/api/tasks/{$task->id}/status", [
@@ -325,7 +321,7 @@ class TaskNotificationTest extends TestCase
 
     public function test_revision_notifies_pics_with_note(): void
     {
-        $task = $this->task(['status' => TaskStatus::OnReview, 'requires_review' => true], [$this->seoEmp, $this->seoFrl]);
+        $task = $this->task(['status' => TaskStatus::OnReview], [$this->seoEmp, $this->seoFrl]);
         $note = 'Revisi: '.str_repeat('R', 192);
 
         $this->actingAs($this->seoSpv)
@@ -351,7 +347,7 @@ class TaskNotificationTest extends TestCase
 
     public function test_approve_notifies_pics(): void
     {
-        $task = $this->task(['status' => TaskStatus::OnReview, 'requires_review' => true], [$this->seoEmp, $this->seoFrl]);
+        $task = $this->task(['status' => TaskStatus::OnReview], [$this->seoEmp, $this->seoFrl]);
 
         $this->actingAs($this->seoSpv)
             ->postJson("/api/tasks/{$task->id}/reviews", [
@@ -375,7 +371,7 @@ class TaskNotificationTest extends TestCase
 
     public function test_released_pic_before_decide_gets_no_review_notification(): void
     {
-        $approveTask = $this->task(['status' => TaskStatus::InProgress, 'requires_review' => true], [$this->seoEmp, $this->seoEmp2]);
+        $approveTask = $this->task(['status' => TaskStatus::InProgress], [$this->seoEmp, $this->seoEmp2]);
 
         $this->actingAs($this->seoSpv)
             ->patchJson("/api/tasks/{$approveTask->id}/assignment", ['version' => 1, 'pic_ids' => [$this->seoEmp->id]])
@@ -397,7 +393,7 @@ class TaskNotificationTest extends TestCase
         $this->assertSame('task.approved', $this->seoEmp->notifications()->sole()->type);
         $this->assertSame(0, $this->seoEmp2->notifications()->count());
 
-        $revisionTask = $this->task(['status' => TaskStatus::InProgress, 'requires_review' => true], [$this->seoEmp, $this->seoEmp2]);
+        $revisionTask = $this->task(['status' => TaskStatus::InProgress], [$this->seoEmp, $this->seoEmp2]);
 
         $this->actingAs($this->seoSpv)
             ->patchJson("/api/tasks/{$revisionTask->id}/assignment", ['version' => 1, 'pic_ids' => [$this->seoEmp->id]])
@@ -556,7 +552,7 @@ class TaskNotificationTest extends TestCase
 
     public function test_version_conflict_no_notif(): void
     {
-        $task = $this->task(['status' => TaskStatus::InProgress, 'requires_review' => true], [$this->seoEmp]);
+        $task = $this->task(['status' => TaskStatus::InProgress], [$this->seoEmp]);
         $task->forceFill(['version' => 2])->save();
 
         $this->actingAs($this->seoSpv)
@@ -571,7 +567,7 @@ class TaskNotificationTest extends TestCase
             ->patchJson("/api/tasks/{$task->id}/assignment", ['version' => 1, 'pic_ids' => [$this->seoEmp->id, $this->seoFrl->id]])
             ->assertStatus(409);
 
-        $reviewTask = $this->task(['status' => TaskStatus::OnReview, 'requires_review' => true], [$this->seoEmp]);
+        $reviewTask = $this->task(['status' => TaskStatus::OnReview], [$this->seoEmp]);
         $reviewTask->forceFill(['version' => 2])->save();
 
         $this->actingAs($this->seoSpv)
@@ -587,7 +583,6 @@ class TaskNotificationTest extends TestCase
             'title' => 'Artikel SEO',
             'priority' => TaskPriority::Medium,
             'status' => TaskStatus::ReadyReview,
-            'requires_review' => true,
         ], [$this->seoEmp]);
 
         $this->actingAs($this->seoSpv)
@@ -606,11 +601,7 @@ class TaskNotificationTest extends TestCase
 
     public function test_validation_failure_no_notif(): void
     {
-        $task = $this->task([
-            'status' => TaskStatus::InProgress,
-            'requires_review' => true,
-            'evidence_required' => true,
-        ], [$this->seoEmp]);
+        $task = $this->task(['status' => TaskStatus::InProgress], [$this->seoEmp], evidence: false);
 
         $this->actingAs($this->seoEmp)
             ->patchJson("/api/tasks/{$task->id}/status", [
@@ -641,9 +632,8 @@ class TaskNotificationTest extends TestCase
     public function test_payload_carries_category_and_platform(): void
     {
         $category = TaskCategory::create([
+            'code' => 'seo-artikel',
             'name' => 'SEO - Artikel',
-            'requires_review' => true,
-            'evidence_required' => false,
         ]);
         $platform = Platform::create(['slug' => 'jadiasn', 'name' => 'JadiASN']);
 
@@ -679,13 +669,13 @@ class TaskNotificationTest extends TestCase
         ], $notification->data['subject']);
     }
 
-    public function test_payload_without_category_and_platform_sets_null_fields(): void
+    public function test_payload_without_platform_sets_null_platform(): void
     {
         $this->actingAs($this->seoSpv)
             ->postJson('/api/tasks', [
-                'title' => 'Tugas Tanpa Kategori',
+                'title' => 'Tugas Tanpa Platform',
                 'division_id' => $this->seo->id,
-                'category_id' => null,
+                'category_id' => $this->categoryId(),
                 'platform_id' => null,
                 'status' => TaskStatus::Todo->value,
                 'pic_ids' => [$this->seoEmp->id],
@@ -694,7 +684,7 @@ class TaskNotificationTest extends TestCase
 
         $subject = $this->seoEmp->notifications()->sole()->data['subject'];
         $this->assertSame('SEO', $subject['division_name']);
-        $this->assertNull($subject['category_name']);
+        $this->assertSame('Desain', $subject['category_name']);
         $this->assertNull($subject['platform_name']);
     }
 
@@ -711,7 +701,7 @@ class TaskNotificationTest extends TestCase
         $this->assertSame(0, $inactivePic->notifications()->count());
         $this->assertDatabaseCount('notifications', 0);
 
-        $reviewTask = $this->task(['status' => TaskStatus::OnReview, 'requires_review' => true], [$this->seoEmp, $this->seoEmp2]);
+        $reviewTask = $this->task(['status' => TaskStatus::OnReview], [$this->seoEmp, $this->seoEmp2]);
         Account::whereKey($this->seoEmp2->id)->update(['is_active' => false]);
 
         $this->actingAs($this->seoSpv)
@@ -732,9 +722,7 @@ class TaskNotificationTest extends TestCase
             ->postJson('/api/tasks', [
                 'title' => 'Kolaborasi Lintas Divisi',
                 'division_id' => $this->seo->id,
-                'status' => TaskStatus::Todo->value,
-                'requires_review' => true,
-                'evidence_required' => false,
+                'category_id' => $this->categoryId(),
                 'pic_ids' => [$this->mktEmp->id, $this->crtFrl->id],
             ])
             ->assertCreated();
@@ -750,11 +738,16 @@ class TaskNotificationTest extends TestCase
 
         DatabaseNotification::query()->delete();
 
+        // New tasks start in Back Log and need evidence before Ready Review.
         $this->actingAs($this->mktEmp)
-            ->patchJson("/api/tasks/{$task->id}/status", ['version' => 1, 'status' => TaskStatus::InProgress->value])
+            ->patchJson("/api/tasks/{$task->id}/status", ['version' => 1, 'status' => TaskStatus::Todo->value])
             ->assertOk();
         $this->actingAs($this->mktEmp)
-            ->patchJson("/api/tasks/{$task->id}/status", ['version' => 2, 'status' => TaskStatus::ReadyReview->value])
+            ->patchJson("/api/tasks/{$task->id}/status", ['version' => 2, 'status' => TaskStatus::InProgress->value])
+            ->assertOk();
+        $task->evidences()->create(['submitter_id' => $this->mktEmp->id, 'type' => TaskEvidence::LINK, 'url' => 'https://example.com/hasil']);
+        $this->actingAs($this->mktEmp)
+            ->patchJson("/api/tasks/{$task->id}/status", ['version' => 3, 'status' => TaskStatus::ReadyReview->value])
             ->assertOk();
 
         $this->assertDatabaseCount('notifications', 1);
@@ -781,10 +774,10 @@ class TaskNotificationTest extends TestCase
         DatabaseNotification::query()->delete();
 
         $this->actingAs($this->seoSpv)
-            ->patchJson("/api/tasks/{$task->id}/status", ['version' => 3, 'status' => TaskStatus::OnReview->value])
+            ->patchJson("/api/tasks/{$task->id}/status", ['version' => 4, 'status' => TaskStatus::OnReview->value])
             ->assertOk();
         $this->actingAs($this->seoSpv)
-            ->postJson("/api/tasks/{$task->id}/reviews", ['version' => 4, 'decision' => 'revision', 'note' => 'Perbaiki CTA'])
+            ->postJson("/api/tasks/{$task->id}/reviews", ['version' => 5, 'decision' => 'revision', 'note' => 'Perbaiki CTA'])
             ->assertOk();
 
         $this->assertDatabaseCount('notifications', 2);
@@ -793,9 +786,6 @@ class TaskNotificationTest extends TestCase
 
         DatabaseNotification::query()->delete();
 
-        $this->actingAs($this->mktEmp)
-            ->patchJson("/api/tasks/{$task->id}/status", ['version' => 5, 'status' => TaskStatus::Todo->value])
-            ->assertOk();
         $this->actingAs($this->mktEmp)
             ->patchJson("/api/tasks/{$task->id}/status", ['version' => 6, 'status' => TaskStatus::InProgress->value])
             ->assertOk();
@@ -837,10 +827,10 @@ class TaskNotificationTest extends TestCase
     public function test_rollback_per_task_event_writes_nothing(): void
     {
         $assignTask = $this->task(['status' => TaskStatus::InProgress], [$this->seoEmp]);
-        $statusTask = $this->task(['status' => TaskStatus::InProgress, 'requires_review' => true], [$this->seoEmp]);
-        $updateTask = $this->task(['status' => TaskStatus::InProgress, 'requires_review' => true], [$this->seoEmp]);
-        $revisionTask = $this->task(['status' => TaskStatus::OnReview, 'requires_review' => true], [$this->seoEmp]);
-        $approveTask = $this->task(['status' => TaskStatus::OnReview, 'requires_review' => true], [$this->seoEmp]);
+        $statusTask = $this->task(['status' => TaskStatus::InProgress], [$this->seoEmp]);
+        $updateTask = $this->task(['status' => TaskStatus::InProgress], [$this->seoEmp]);
+        $revisionTask = $this->task(['status' => TaskStatus::OnReview], [$this->seoEmp]);
+        $approveTask = $this->task(['status' => TaskStatus::OnReview], [$this->seoEmp]);
         $commentTask = $this->task(['status' => TaskStatus::InProgress], [$this->seoEmp]);
 
         $scenarios = [
@@ -901,20 +891,24 @@ class TaskNotificationTest extends TestCase
      * @param  array<string, mixed>  $attributes
      * @param  array<int, Account>  $pics
      */
-    private function task(array $attributes = [], array $pics = []): Task
+    private function task(array $attributes = [], array $pics = [], bool $evidence = true): Task
     {
         return Task::factory()
             ->withPics(...$pics)
+            ->when($evidence, fn ($factory) => $factory->withEvidence())
             ->create([
                 'division_id' => $this->seo->id,
                 'creator_id' => $this->seoSpv->id,
                 'status' => TaskStatus::InProgress,
-                'requires_review' => true,
-                'evidence_required' => false,
                 'start_date' => null,
                 'deadline' => null,
                 ...$attributes,
             ]);
+    }
+
+    private function categoryId(): int
+    {
+        return (int) TaskCategory::where('code', 'desain')->value('id');
     }
 
     private function account(string $role, string $username, ?Division $division, bool $active = true): Account
