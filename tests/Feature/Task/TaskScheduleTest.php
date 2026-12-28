@@ -94,22 +94,23 @@ class TaskScheduleTest extends TestCase
             collect($this->schedule($supervisor)->assertOk()->json('data'))->where('type', 'task')->pluck('id')->values()->all(),
         );
 
-        // Freelance sees only own active PIC task and permitted agendas (even with division filters)
+        // Freelance also gets the summaries of other tasks, placed on their deadline
         $freelanceSchedule = $this->schedule($freelance)->assertOk()->json('data');
-        $this->assertSame(
-            [$freelanceTask->id],
+        // The finance task's deadline falls outside the period, so its summary is not placed.
+        $this->assertEqualsCanonicalizing(
+            [$this->staffTask->id, $freelanceTask->id],
             collect($freelanceSchedule)->where('type', 'task')->pluck('id')->values()->all(),
         );
         $this->assertSame(
-            [true],
-            collect($freelanceSchedule)->where('type', 'task')->pluck('can_view_detail')->values()->all(),
+            [$freelanceTask->id],
+            collect($freelanceSchedule)->where('type', 'task')->where('can_view_detail', true)->pluck('id')->values()->all(),
         );
         $this->assertSame([$sharedEvent->id, $marketingEvent->id], $this->eventIds($freelance));
         $this->assertNotContains($financeEvent->id, $this->eventIds($freelance));
 
         $marketingFiltered = $this->actingAs($freelance)->getJson(self::PERIOD.'&division=MKT')->assertOk()->json('data');
-        $this->assertSame(
-            [$freelanceTask->id],
+        $this->assertEqualsCanonicalizing(
+            [$this->staffTask->id, $freelanceTask->id],
             collect($marketingFiltered)->where('type', 'task')->pluck('id')->values()->all(),
         );
 
@@ -126,7 +127,7 @@ class TaskScheduleTest extends TestCase
             ->update(['unassigned_at' => now(), 'unassigned_by' => $this->admin->id]);
 
         $afterRelease = $this->schedule($freelance)->assertOk()->json('data');
-        $this->assertSame([], collect($afterRelease)->where('type', 'task')->pluck('id')->values()->all());
+        $this->assertSame([], collect($afterRelease)->where('type', 'task')->where('can_view_detail', true)->values()->all());
         $this->assertSame([$sharedEvent->id, $marketingEvent->id], $this->eventIds($freelance));
     }
 

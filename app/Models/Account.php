@@ -150,6 +150,14 @@ class Account extends Authenticatable
         return $this->role?->code_role === Role::FREELANCE;
     }
 
+    /**
+     * Accounts without task.view_all (Freelance) only get the summary of a task they are not an active PIC of.
+     */
+    public function seesAllTaskDetails(): bool
+    {
+        return $this->hasPermission(Permission::TASK_VIEW_ALL);
+    }
+
     public function canManagePromo(): bool
     {
         return $this->is_active && in_array($this->role?->code_role, [

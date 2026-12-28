@@ -40,6 +40,12 @@ class TaskActivity extends Model
 
     public const COMMENT_ADDED = 'comment_added';
 
+    public const REQUEST_SUBMITTED = 'request_submitted';
+
+    public const REQUEST_APPROVED = 'request_approved';
+
+    public const REQUEST_REJECTED = 'request_rejected';
+
     public const APPROVED = 'approved';
 
     public const REVISION_REQUESTED = 'revision_requested';
@@ -60,6 +66,9 @@ class TaskActivity extends Model
         self::EVIDENCE_SUBMITTED => 'Evidence dikirim',
         self::EVIDENCE_DELETED => 'Evidence dihapus',
         self::COMMENT_ADDED => 'Komentar ditambahkan',
+        self::REQUEST_SUBMITTED => 'Pengajuan dibuat',
+        self::REQUEST_APPROVED => 'Pengajuan disetujui',
+        self::REQUEST_REJECTED => 'Pengajuan ditolak',
         self::APPROVED => 'Tugas disetujui',
         self::REVISION_REQUESTED => 'Revisi diminta',
         self::RESUBMITTED => 'Hasil revisi dikirim ulang',
@@ -172,7 +181,7 @@ class TaskActivity extends Model
         $parts = [];
 
         foreach ($changes as $field => $change) {
-            if (in_array($field, ['evidence', 'review', 'comment'], true)) {
+            if (in_array($field, ['evidence', 'review', 'comment', 'reason', 'request'], true)) {
                 continue;
             }
 
@@ -185,6 +194,14 @@ class TaskActivity extends Model
 
         if ($evidence = $changes['evidence']['new'] ?? $changes['evidence']['old'] ?? null) {
             $parts[] = 'Evidence: '.($evidence['name'] ?? '-');
+        }
+
+        if ($request = $changes['request']['new'] ?? null) {
+            $parts[] = $request;
+        }
+
+        if ($reason = $changes['reason']['new'] ?? null) {
+            $parts[] = "Alasan: {$reason}";
         }
 
         if ($changes['comment']['new']['parent_comment_id'] ?? null) {

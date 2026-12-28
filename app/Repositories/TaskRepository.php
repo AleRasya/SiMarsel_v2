@@ -41,7 +41,10 @@ class TaskRepository
      */
     public function visible(Account $account, array $filters): Builder
     {
+        $period = $filters['period'] ?? null;
+
         return $this->filter(Task::query()->visibleTo($account), $filters)
+            ->when($this->probesHiddenFields($account, $filters, $period?->field), fn (Builder $query) => $query->assignedTo($account))
             ->when(($filters['scope'] ?? null) === 'my_tasks', fn (Builder $query) => $query->assignedTo($account));
     }
 
@@ -63,13 +66,28 @@ class TaskRepository
         $query = Task::query()->visibleTo($account);
         $column = $filters['date_basis'] === 'deadline' ? 'deadline' : 'created_at';
 
+        $hiddenDate = $filters['period']?->field ?? ($filters['date_from'] || $filters['date_to'] ? $column : null);
+
         return $this->filter($query, $filters)
+            ->when($this->probesHiddenFields($account, $filters, $hiddenDate), fn (Builder $query) => $query->assignedTo($account))
             ->when(
                 $scope === 'tasklist' && ($filters['task_scope'] ?? null) === 'my_tasks',
                 fn (Builder $query) => $query->assignedTo($account),
             )
             ->when($filters['date_from'], fn (Builder $query, string $date) => $query->whereDate($column, '>=', $date))
             ->when($filters['date_to'], fn (Builder $query, string $date) => $query->whereDate($column, '<=', $date));
+    }
+
+    /**
+     * A filter on anything a task summary does not show (priority, PIC, a date other than the deadline) must not
+     * reveal it, so an account limited to summaries then only gets the tasks it is an active PIC of.
+     *
+     * @param  array{priority: ?string, pic_id?: ?int}  $filters
+     */
+    private function probesHiddenFields(Account $account, array $filters, ?string $dateField): bool
+    {
+        return ! $account->seesAllTaskDetails()
+            && ($filters['priority'] || ($filters['pic_id'] ?? null) || ($dateField !== null && $dateField !== 'deadline'));
     }
 
     /**
@@ -180,16 +198,31 @@ class TaskRepository
      */
     public function scheduled(Account $account, CarbonInterface $from, CarbonInterface $to, ?string $division): Collection
     {
-        return Task::query()
+        $range = [$from->copy()->startOfDay()->toDateTimeString(), $to->copy()->endOfDay()->toDateTimeString()];
+        // A summary has no start date, so it sits on its deadline only.
+        $summaries = ! $account->seesAllTaskDetails();
+
+        $tasks = Task::query()
             ->visibleTo($account)
-            ->with('division')
-            ->whereRaw('coalesce(start_date, deadline) <= ?', [$to->copy()->endOfDay()->toDateTimeString()])
-            ->whereRaw('coalesce(deadline, start_date) >= ?', [$from->copy()->startOfDay()->toDateTimeString()])
+            ->with(['division', 'pics'])
+            ->where(fn (Builder $query) => $query
+                ->where(fn (Builder $query) => $query
+                    ->when($summaries, fn (Builder $query) => $query->assignedTo($account))
+                    ->whereRaw('coalesce(start_date, deadline) <= ?', [$range[1]])
+                    ->whereRaw('coalesce(deadline, start_date) >= ?', [$range[0]]))
+                ->when($summaries, fn (Builder $query) => $query->orWhereBetween('deadline', $range)))
             ->when($division, fn (Builder $query, string $division) => $query
                 ->whereHas('division', fn (Builder $query) => $query->where('code_division', $division)))
             ->orderByRaw('coalesce(start_date, deadline)')
             ->orderBy('id')
             ->get();
+
+        if ($summaries) {
+            $tasks->reject(fn (Task $task) => $task->assignedTo($account))
+                ->each(fn (Task $task) => $task->start_date = $task->deadline);
+        }
+
+        return $tasks;
     }
 
     /**

@@ -3,6 +3,8 @@ import { showToast } from '../../components/toast';
 import { errorMessage, http, validationErrors } from '../../http';
 import {
     assignTask,
+    submitTaskRequest,
+    decideTaskRequest,
     changeTaskStatus,
     createTask,
     deleteEvidence,
@@ -679,6 +681,9 @@ Alpine.data('tasklist', () => ({
     },
 
     picNames(task) {
+        // Ringkasan (bukan PIC aktif) tidak membawa daftar PIC: jangan tampilkan sebagai "Belum ada PIC".
+        if (task.is_summary) return '-';
+
         return (task.pics ?? []).map(({ fullname }) => fullname).join(', ');
     },
 
@@ -753,7 +758,7 @@ Alpine.data('tasklist', () => ({
         const index = this.tasks.findIndex((item) => item.id === task.id);
         const before = index === -1 ? null : this.tasks[index];
         if (index === -1) this.tasks.push(task);
-        else this.tasks.splice(index, 1, { ...this.tasks[index], ...task });
+        else this.tasks.splice(index, 1, task.is_summary ? task : { ...this.tasks[index], ...task });
         if (affectsSummary(before, task)) this.queueSummary();
     },
 
@@ -1044,6 +1049,11 @@ Alpine.data('taskDetail', () => ({
     evidenceErrors: {},
     sendingEvidence: false,
     confirmingEvidenceId: null,
+    requestForm: { type: '', target: '', note: '' },
+    requestOptions: [],
+    requestError: '',
+    requesting: false,
+    evidenceReason: '',
     deletingEvidenceId: null,
 
     reviewMode: null,
@@ -1067,7 +1077,7 @@ Alpine.data('taskDetail', () => ({
     },
 
     reset() {
-        Object.assign(this, { task: null, state: 'idle', editing: false, confirmingDelete: false, assigneeState: 'idle', reviewMode: null, reviewNote: '', reviewError: '', evidences: [], evidenceErrors: {}, confirmingEvidenceId: null, activities: [], activityState: 'idle', activityError: '', comments: [], commentState: 'idle', commentError: '', commentForm: { content: '', parentId: null }, commentFormError: '', commentSend: null, sendingComment: false });
+        Object.assign(this, { requestForm: { type: '', target: '', note: '' }, requestError: '', task: null, state: 'idle', editing: false, confirmingDelete: false, assigneeState: 'idle', reviewMode: null, reviewNote: '', reviewError: '', evidences: [], evidenceErrors: {}, confirmingEvidenceId: null, activities: [], activityState: 'idle', activityError: '', comments: [], commentState: 'idle', commentError: '', commentForm: { content: '', parentId: null }, commentFormError: '', commentSend: null, sendingComment: false });
         this.evidenceSession += 1;
         this.evidenceFiles = [];
         this.evidenceForm = { type: 'file', url: '', note: '' };
@@ -1477,6 +1487,60 @@ Alpine.data('taskDetail', () => ({
 
     // --- Penugasan PIC (TASK-04) ----------------------------------------------------------------
 
+    // --- Pengajuan PIC lintas divisi & Forward -------------------------------------------------
+
+    async openRequest(type) {
+        this.requestForm = { type, target: '', note: '' };
+        this.requestOptions = [];
+        this.requestError = '';
+
+        try {
+            const { data } = await fetchAssignmentOptions(this.task.id);
+            this.requestOptions = (type === 'pic' ? data.request_pics : data.request_divisions) ?? [];
+        } catch (error) {
+            this.requestError = taskErrorMessage(error, 'Pilihan pengajuan gagal dimuat.');
+        }
+    },
+
+    async sendRequest() {
+        const { type, target, note } = this.requestForm;
+        if (!target) return;
+
+        await this.runRequest((id) => submitTaskRequest(id, { type, [type === 'pic' ? 'account_id' : 'division_id']: Number(target), note: note.trim() || null }));
+    },
+
+    async decideRequest(item, decision) {
+        if (item.can_decide !== true) return;
+
+        await this.runRequest((id) => decideTaskRequest(id, item.id, { decision }));
+    },
+
+    async runRequest(send) {
+        if (this.requesting) return;
+
+        const id = this.task.id;
+        this.requesting = true;
+        this.requestError = '';
+
+        try {
+            const { data, message } = await send(id);
+            showToast({ title: 'Pengajuan', text: message });
+            this.syncTask(data);
+            this.scheduleChanged();
+            if (this.task?.id !== id) return;
+
+            this.applyTask(data);
+            this.requestForm = { type: '', target: '', note: '' };
+        } catch (error) {
+            if (this.task?.id !== id) return;
+
+            const errors = error?.status === 422 ? validationErrors(error) : {};
+            this.requestError = Object.values(errors)[0] ?? taskErrorMessage(error, 'Pengajuan gagal diproses.');
+        } finally {
+            this.requesting = false;
+        }
+    },
+
     async openAssign() {
         this.assignForm = { pic_ids: [], division_id: '' };
         this.assignmentError = '';
@@ -1532,10 +1596,17 @@ Alpine.data('taskDetail', () => ({
 
     // --- Hapus evidence sendiri (TASK-13) -----------------------------------------------------
 
-    // Tombol hanya tampil bila backend mengirim can_delete pada evidence itu (PIC aktif pengunggahnya, To Do/On Process).
+    // Tombol hanya tampil bila backend mengirim can_delete pada evidence itu (PIC aktif pengunggahnya atau pengelola).
+    // needs_reason: menarik evidence milik orang lain wajib disertai alasan.
     // Setelah dihapus, detail diambil ulang agar histori dan flag evidence lain sama dengan yang tersimpan.
     async removeEvidence(evidence) {
         if (this.deletingEvidenceId !== null || evidence?.can_delete !== true) return;
+
+        const reason = this.evidenceReason.trim();
+        if (evidence.needs_reason && !reason) {
+            this.evidenceErrors = { reason: 'Alasan penarikan evidence wajib diisi.' };
+            return;
+        }
 
         // Panel bisa ditutup atau berpindah tugas selama request berjalan: hasilnya hanya diterapkan pada tugas ini.
         const taskId = this.task.id;
@@ -1543,7 +1614,7 @@ Alpine.data('taskDetail', () => ({
         this.evidenceErrors = {};
 
         try {
-            const { message } = await deleteEvidence(taskId, evidence.id);
+            const { message } = await deleteEvidence(taskId, evidence.id, evidence.needs_reason ? { reason } : undefined);
             showToast({ title: 'Evidence dihapus', text: message ?? 'Evidence berhasil dihapus.' });
 
             if (this.task?.id !== taskId) {
@@ -1561,7 +1632,7 @@ Alpine.data('taskDetail', () => ({
             if (this.task?.id !== taskId) return;
 
             if (error?.status === 422) {
-                this.evidenceErrors = { evidence: validationErrors(error).evidence ?? errorMessage(error, 'Evidence gagal dihapus.') };
+                this.evidenceErrors = { evidence: validationErrors(error).reason ?? validationErrors(error).evidence ?? errorMessage(error, 'Evidence gagal dihapus.') };
             } else if (error?.status === 404) {
                 showToast({ type: 'info', title: 'Gagal', text: 'Evidence tidak ditemukan atau sudah dihapus.', duration: 5000 });
             } else {

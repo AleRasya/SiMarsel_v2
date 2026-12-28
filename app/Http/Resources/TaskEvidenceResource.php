@@ -26,6 +26,7 @@ class TaskEvidenceResource extends JsonResource
                 'fullname' => $this->submitter->fullname,
             ] : null,
             'can_delete' => $this->resource->deletableBy($request->user()),
+            'needs_reason' => ! $this->resource->ownedByActivePic($request->user(), $this->resource->task),
             'created_at' => $this->created_at?->toIso8601ZuluString(),
         ];
     }

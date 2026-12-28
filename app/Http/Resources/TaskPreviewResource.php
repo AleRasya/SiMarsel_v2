@@ -18,6 +18,10 @@ class TaskPreviewResource extends TaskResource
      */
     public function toArray(Request $request): array
     {
+        if ($this->isSummaryFor($request)) {
+            return parent::toArray($request);
+        }
+
         return [
             ...parent::toArray($request),
             'description' => $this->description,

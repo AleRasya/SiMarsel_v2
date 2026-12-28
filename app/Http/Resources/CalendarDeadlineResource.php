@@ -18,6 +18,10 @@ class CalendarDeadlineResource extends TaskResource
      */
     public function toArray(Request $request): array
     {
+        if ($this->isSummaryFor($request)) {
+            return [...parent::toArray($request), 'task_id' => $this->id];
+        }
+
         return [
             ...parent::toArray($request),
             'task_id' => $this->id,

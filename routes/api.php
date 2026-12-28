@@ -357,11 +357,11 @@ Route::middleware('auth')->group(function () {
             ->name('change-status');
         Route::get('/{task}/activities', [TaskController::class, 'activities'])
             ->whereNumber('task')
-            ->can('view', 'task')
+            ->can('viewDetail', 'task')
             ->name('activities');
         Route::get('/{task}/evidences', [TaskController::class, 'evidences'])
             ->whereNumber('task')
-            ->can('view', 'task')
+            ->can('viewDetail', 'task')
             ->name('evidences.index');
         Route::post('/{task}/evidences', [TaskController::class, 'storeEvidence'])
             ->whereNumber('task')
@@ -374,15 +374,15 @@ Route::middleware('auth')->group(function () {
             ->name('evidences.destroy');
         Route::get('/{task}/evidences/{evidence}/download', [TaskController::class, 'downloadEvidence'])
             ->whereNumber(['task', 'evidence'])
-            ->can('view', 'task')
+            ->can('viewDetail', 'task')
             ->name('evidences.download');
         Route::get('/{task}/evidences/{evidence}/preview', [TaskController::class, 'previewEvidence'])
             ->whereNumber(['task', 'evidence'])
-            ->can('view', 'task')
+            ->can('viewDetail', 'task')
             ->name('evidences.preview');
         Route::get('/{task}/comments', [TaskController::class, 'comments'])
             ->whereNumber('task')
-            ->can('view', 'task')
+            ->can('viewDetail', 'task')
             ->name('comments.index');
         Route::post('/{task}/comments', [TaskController::class, 'storeComment'])
             ->whereNumber('task')
@@ -390,12 +390,18 @@ Route::middleware('auth')->group(function () {
             ->name('comments.store');
         Route::get('/{task}/reviews', [TaskController::class, 'reviews'])
             ->whereNumber('task')
-            ->can('view', 'task')
+            ->can('viewDetail', 'task')
             ->name('reviews.index');
         Route::post('/{task}/reviews', [TaskController::class, 'review'])
             ->whereNumber('task')
             ->can('review', 'task')
             ->name('reviews.store');
+        Route::post('/{task}/requests', [TaskController::class, 'storeRequest'])
+            ->can('requestDivision', 'task')
+            ->name('requests.store');
+        Route::patch('/{task}/requests/{taskRequest}', [TaskController::class, 'decideRequest'])
+            ->scopeBindings()
+            ->name('requests.decide');
         Route::get('/{task}/assignment-options', [TaskController::class, 'assignmentOptions'])
             ->whereNumber('task')
             ->can('assign', 'task')

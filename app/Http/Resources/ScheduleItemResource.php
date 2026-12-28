@@ -39,9 +39,9 @@ class ScheduleItemResource extends JsonResource
             'start_date' => ($isTask ? $this->start_date : $this->start_at)?->toDateString(),
             'end_date' => ($isTask ? $this->deadline : $this->end_at)?->toDateString(),
             'status' => $isTask ? $this->status->value : null,
-            'priority' => $isTask ? $this->priority->value : null,
+            'priority' => $task?->detailVisibleTo($request->user()) ? $this->priority->value : null,
             'task_id' => $task?->id,
-            'can_view_detail' => $task !== null && $request->user()->can('view', $task),
+            'can_view_detail' => $task !== null && $request->user()->can('viewDetail', $task),
         ];
     }
 

@@ -47,6 +47,11 @@ class TaskService
         $query = $this->tasks->visible($account, $filters);
         $statusCounts = $this->tasks->countByStatus($query);
 
+        // Sorting by a field a task summary does not show would reveal its order.
+        if (! $account->seesAllTaskDetails() && in_array($sort, ['priority', 'pic', 'start_date'], true)) {
+            $sort = 'created_at';
+        }
+
         $query = $this->tasks->sort($query, $sort, $direction)->with(['division', 'pics'])->withCount('evidences');
 
         return [
@@ -415,6 +420,19 @@ class TaskService
                 ->map(fn (Division $division) => $division->only(['id', 'code_division', 'name']))
                 ->all(),
             'pics' => $this->picOptions($actor),
+            // Targets a Supervisor may only propose: PICs of other divisions and divisions to forward to.
+            ...($actor->can('requestDivision', $task) ? [
+                'request_pics' => Account::query()->assignableAsPic()
+                    ->where(fn (Builder $query) => $query->whereNull('division_id')->orWhere('division_id', '!=', $task->division_id))
+                    ->whereNotIn('id', $task->pics->modelKeys())
+                    ->orderBy('fullname')
+                    ->get(['id', 'fullname'])
+                    ->map(fn (Account $pic) => $pic->only(['id', 'fullname']))
+                    ->all(),
+                'request_divisions' => Division::query()->whereKeyNot($task->division_id)->orderBy('name')->get(['id', 'name'])
+                    ->map(fn (Division $division) => $division->only(['id', 'name']))
+                    ->all(),
+            ] : []),
         ];
     }
 
@@ -701,7 +719,10 @@ class TaskService
         return Account::query()
             ->whereHas('taskAssignments', fn (Builder $query) => $query
                 ->whereNull('unassigned_at')
-                ->whereHas('task', fn (Builder $query) => $query->visibleTo($account)))
+                ->whereHas('task', fn (Builder $query) => $query
+                    ->visibleTo($account)
+                    // PICs are not part of a task summary.
+                    ->unless($account->seesAllTaskDetails(), fn (Builder $query) => $query->assignedTo($account))))
             ->orderBy('fullname')
             ->orderBy('id')
             ->get(['id', 'fullname'])

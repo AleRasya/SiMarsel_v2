@@ -3,6 +3,7 @@
 namespace App\Http\Resources;
 
 use App\Enums\TaskStatus;
+use App\Models\TaskRequest;
 use App\Services\TaskEvidenceService;
 use Illuminate\Http\Request;
 
@@ -15,6 +16,10 @@ class TaskDetailResource extends TaskResource
      */
     public function toArray(Request $request): array
     {
+        if ($this->isSummaryFor($request)) {
+            return parent::toArray($request);
+        }
+
         $editableFields = $this->resource->editableFieldsFor($request->user());
 
         return [
@@ -49,6 +54,21 @@ class TaskDetailResource extends TaskResource
             'last_review' => $this->whenLoaded('reviews', fn () => $this->reviews->isEmpty() ? null : TaskReviewResource::make($this->reviews->first()), null),
             'can_submit_evidence' => $request->user()->can('submitEvidence', $this->resource)
                 && TaskEvidenceService::acceptsUploads($this->resource),
+            'can_request' => $request->user()->can('requestDivision', $this->resource)
+                && $this->resource->assignmentLockFor($request->user()) === null,
+            'requests' => $this->resource->taskRequests()->with(['account', 'division', 'requester'])->latest('id')->limit(20)->get()
+                ->map(fn (TaskRequest $item) => [
+                    'id' => $item->id,
+                    'type' => $item->type,
+                    'summary' => $item->summary(),
+                    'status' => $item->status,
+                    'status_label' => TaskRequest::STATUS_LABELS[$item->status],
+                    'requested_by' => $item->requester?->fullname,
+                    'note' => $item->note,
+                    'decision_note' => $item->decision_note,
+                    'can_decide' => $item->status === TaskRequest::PENDING && $item->decidableBy($request->user()),
+                ])
+                ->all(),
             'can_comment' => $this->resource->acceptsCommentFrom($request->user()),
             'editable_fields' => $editableFields,
             'next_statuses' => in_array('status', $editableFields, true)

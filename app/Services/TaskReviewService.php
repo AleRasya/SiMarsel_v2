@@ -59,6 +59,10 @@ class TaskReviewService
                 throw ValidationException::withMessages(['decision' => 'Tugas ini wajib memiliki evidence sebelum disetujui.']);
             }
 
+            if ($decision === TaskReviewDecision::Approve && $locked->hasBeenPic($reviewer)) {
+                throw ValidationException::withMessages(['decision' => 'Anda pernah menjadi PIC tugas ini. Persetujuan harus diberikan reviewer lain.']);
+            }
+
             $note = $data['note'] ?? null;
             $cycle = $locked->reviews()->count() + 1;
             $review = $locked->reviews()->create([

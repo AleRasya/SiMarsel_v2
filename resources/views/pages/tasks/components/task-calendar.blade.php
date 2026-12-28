@@ -139,7 +139,7 @@
 
                 <dl class="mt-3 flex flex-col gap-1.5">
                     <div class="{{ $summaryRow }}"><dt class="{{ $summaryLabel }}">Divisi</dt><dd class="text-ink" x-text="picked.item.division?.name ?? 'Lintas divisi'"></dd></div>
-                    <div class="{{ $summaryRow }}"><dt class="{{ $summaryLabel }}">Tanggal Mulai</dt><dd class="text-ink" x-text="formatDate(picked.item.start_date ?? picked.item.date)"></dd></div>
+                    <div class="{{ $summaryRow }}" x-show="!taskPreview.task.is_summary"><dt class="{{ $summaryLabel }}">Tanggal Mulai</dt><dd class="text-ink" x-text="formatDate(picked.item.start_date ?? picked.item.date)"></dd></div>
                     <div class="{{ $summaryRow }}"><dt class="{{ $summaryLabel }}">Tanggal Akhir</dt><dd class="text-ink" x-text="formatDate(picked.item.end_date ?? picked.item.start_date ?? picked.item.date)"></dd></div>
                     <div class="{{ $summaryRow }}" x-show="picked.item.description">
                         <dt class="{{ $summaryLabel }}">Keterangan</dt><dd class="line-clamp-3 text-ink" x-text="picked.item.description"></dd>
@@ -203,7 +203,7 @@
                                 <span x-show="taskPreview.task.is_overdue" class="ml-1 rounded bg-red-50 px-1.5 py-0.5 text-[10px] font-bold text-red-700 uppercase">Terlambat</span>
                             </dd>
                         </div>
-                        <div class="{{ $summaryRow }}">
+                        <div class="{{ $summaryRow }}" x-show="!taskPreview.task.is_summary">
                             <dt class="{{ $summaryLabel }}">PIC</dt>
                             <dd class="min-w-0">
                                 <ul x-show="taskPreview.task.pics?.length" class="flex flex-col gap-0.5 text-ink" data-preview-pics>
@@ -213,7 +213,7 @@
                             </dd>
                         </div>
                         <div class="{{ $summaryRow }}"><dt class="{{ $summaryLabel }}">Divisi</dt><dd class="text-ink" x-text="taskPreview.task.division?.name ?? '-'"></dd></div>
-                        <div class="{{ $summaryRow }}">
+                        <div class="{{ $summaryRow }}" x-show="!taskPreview.task.is_summary">
                             <dt class="{{ $summaryLabel }}">Prioritas</dt>
                             <dd><span class="{{ $badge }}" :class="priorityOf(taskPreview.task.priority).badge" x-text="priorityOf(taskPreview.task.priority).label"></span></dd>
                         </div>

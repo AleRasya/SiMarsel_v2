@@ -148,8 +148,8 @@ class TasklistFoundationTest extends TestCase
 
         $this->assertSame(8, Permission::count());
 
-        foreach ([Role::ADMIN, Role::MANAGER, Role::SUPERVISOR] as $code) {
-            $this->assertSame(8, Role::where('code_role', $code)->first()->permissions()->count(), $code);
+        foreach ([Role::ADMIN => 8, Role::MANAGER => 8, Role::SUPERVISOR => 7] as $code => $count) {
+            $this->assertSame($count, Role::where('code_role', $code)->first()->permissions()->count(), $code);
         }
 
         foreach ([Role::EMPLOYEE, Role::FREELANCE] as $code) {
