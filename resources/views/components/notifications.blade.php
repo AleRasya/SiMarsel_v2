@@ -129,7 +129,12 @@
                         ? 'bg-sidebar-accent font-semibold text-sidebar-accent-text'
                         : 'border border-sidebar-line bg-canvas font-medium text-muted hover:bg-sidebar-soft hover:text-ink'"
                 >
-                    {{ $filter['label'] }}
+                    @if ($filter['key'] === 'all')
+                        {{-- "Semua" alone on phones so it fits one line; screen readers still hear "Semua modul". --}}
+                        Semua<span class="max-lg:sr-only">&nbsp;modul</span>
+                    @else
+                        {{ $filter['label'] }}
+                    @endif
                 </button>
             @endforeach
         </div>

@@ -51,7 +51,7 @@ class NotificationBellPageTest extends TestCase
                     ->assertSee('Tandai semua dibaca')
                     ->assertSee('Semua')
                     ->assertSee('Belum dibaca')
-                    ->assertSee('Semua modul')
+                    ->assertSee('Semua<span class="max-lg:sr-only">&nbsp;modul</span>', false)
                     ->assertSee('Tasklist')
                     ->assertSee('CreativeDesk')
                     ->assertSee('Sistem')
