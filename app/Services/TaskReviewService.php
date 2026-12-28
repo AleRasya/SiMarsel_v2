@@ -79,6 +79,9 @@ class TaskReviewService
             $locked->version = $baseVersion + 1;
             $locked->save();
 
+            $notifications = app(NotificationService::class);
+            $notifications->send($locked->activeAssignments()->pluck('account_id')->all(), $decision === TaskReviewDecision::Approve ? 'task.approved' : 'task.revision_requested', $notifications->taskPayload($locked, $decision === TaskReviewDecision::Approve ? 'Tugas disetujui' : 'Tugas perlu direvisi', $note), $reviewer);
+
             $locked->activities()->create([
                 'account_id' => $reviewer->id,
                 'action' => $decision->activityAction(),

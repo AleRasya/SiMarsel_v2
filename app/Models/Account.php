@@ -9,12 +9,15 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Notifications\HasDatabaseNotifications;
 use Illuminate\Support\Facades\DB;
 
 #[Fillable(['role_id', 'division_id', 'fullname', 'username', 'password', 'is_active'])]
 #[Hidden(['password'])]
 class Account extends Authenticatable
 {
+    use HasDatabaseNotifications;
+
     public const USERNAME_FORMAT = '/^[a-zA-Z0-9._]{4,25}$/';
 
     /**

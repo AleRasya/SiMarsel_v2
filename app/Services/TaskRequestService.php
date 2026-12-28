@@ -112,6 +112,11 @@ class TaskRequestService
                 $task->save();
             }
 
+            if ($approve && $request->type === TaskRequest::PIC) {
+                $notifications = app(NotificationService::class);
+                $notifications->send([$request->account_id], 'task.assigned', $notifications->taskPayload($task, 'Tugas baru ditugaskan'), $actor);
+            }
+
             $this->record($task, $actor, $approve ? TaskActivity::REQUEST_APPROVED : TaskActivity::REQUEST_REJECTED, $request, $note, $changes);
         });
     }

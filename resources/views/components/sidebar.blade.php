@@ -36,6 +36,32 @@
 
     {{-- 2. Navigasi --}}
     <div class="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 [scrollbar-color:var(--color-sidebar-line)_transparent] [scrollbar-width:thin]">
+        @if (config('notifications.enabled', true))
+            <div class="mb-4 hidden lg:block">
+                <button
+                    type="button"
+                    data-notification-trigger="sidebar"
+                    aria-controls="notification-drawer"
+                    :aria-expanded="$store.notifications.open ? 'true' : 'false'"
+                    @click="$store.notifications.open ? ($store.notifications.open = false) : $store.notifications.openDrawer()"
+                    class="{{ $base }} cursor-pointer justify-between"
+                    :class="$store.notifications.open ? '{{ $active }}' : '{{ $idle }}'"
+                >
+                    <span class="flex min-w-0 items-center gap-2.5">
+                        <x-icon name="bell" />
+                        <span>Notifikasi</span>
+                    </span>
+                    <span
+                        x-show="$store.notifications.unreadCount > 0"
+                        x-cloak
+                        x-text="$store.notifications.badgeLabel"
+                        data-notification-badge="sidebar"
+                        class="inline-flex h-5 min-w-5 items-center justify-center rounded bg-[#dc2626] px-1.5 text-[11px] leading-none font-semibold text-white"
+                    ></span>
+                </button>
+            </div>
+        @endif
+
         @foreach ($sections as $title => $items)
             <p @class(['mb-2 px-2 text-[11px] font-semibold', $title === 'CreativeDesk' ? 'text-sidebar-accent' : 'text-sidebar-muted'])>{{ $title }}</p>
 

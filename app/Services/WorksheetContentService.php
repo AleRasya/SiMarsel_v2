@@ -428,8 +428,13 @@ class WorksheetContentService
         $this->workflowService->recordChange($content, 'marketing_user_id', null, $content->marketing_user_id, $actor);
 
         if (isset($data['upload_date'])) {
-            $this->workflowService->updateDeadline($content, (string) $data['upload_date'], null, $actor);
+            $this->workflowService->updateDeadline($content, (string) $data['upload_date'], null, $actor, false);
         }
+
+        app(NotificationService::class)->send([$content->pic_account_id, $content->marketing_user_id], 'content.assigned', [
+            'title' => 'Konten ditugaskan', 'action_url' => '/creative-desk/create-konten?content='.$content->id,
+            'subject' => ['type' => 'content', 'id' => $content->id, 'label' => $content->title, 'platform_name' => $content->platform?->name],
+        ], $actor);
 
         return $this->show($content->fresh());
     }

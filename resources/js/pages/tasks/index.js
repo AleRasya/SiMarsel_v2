@@ -1094,6 +1094,13 @@ Alpine.data('taskDetail', () => ({
 
         try {
             const { data } = await fetchTask(id);
+            // Ringkasan (bukan PIC aktif) tidak punya isi detail, termasuk saat dibuka lewat tautan langsung.
+            if (data.is_summary) {
+                this.state = 'forbidden';
+                this.message = 'Detail tugas ini hanya dapat dibuka oleh pengguna yang berwenang.';
+
+                return;
+            }
             this.task = data;
             this.state = 'ready';
             this.syncTask(data);

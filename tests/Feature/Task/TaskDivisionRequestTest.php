@@ -7,6 +7,8 @@ use App\Models\Account;
 use App\Models\Division;
 use App\Models\Role;
 use App\Models\Task;
+use App\Models\TaskCategory;
+use App\Services\NotificationService;
 use Database\Seeders\DivisionSeeder;
 use Database\Seeders\PermissionSeeder;
 use Database\Seeders\RoleSeeder;
@@ -155,6 +157,34 @@ class TaskDivisionRequestTest extends TestCase
         Task::factory()->count(5)->withPics($this->staff)->create(['division_id' => $this->own->id, 'status' => TaskStatus::OnReview]);
 
         $this->assertSame($one, $count());
+    }
+
+    public function test_an_approved_pic_is_notified_of_the_assignment(): void
+    {
+        config(['notifications.enabled' => true]);
+        $id = $this->submit($this->supervisor, ['type' => 'pic', 'account_id' => $this->outsider->id])->json('data.requests.0.id');
+        $this->decide($this->otherSupervisor, $id, 'approve')->assertOk();
+
+        $this->assertDatabaseHas('notifications', ['notifiable_id' => $this->outsider->id, 'type' => 'task.assigned']);
+    }
+
+    public function test_a_notification_to_an_account_that_only_sees_the_summary_carries_no_detail(): void
+    {
+        config(['notifications.enabled' => true]);
+        $freelance = $this->account(Role::FREELANCE, $this->own);
+        $category = TaskCategory::where('code', 'desain')->firstOrFail();
+        $this->task->forceFill(['category_id' => $category->id])->save();
+
+        app(NotificationService::class)->send(
+            [$freelance->id, $this->staff->id],
+            'task.commented',
+            app(NotificationService::class)->taskPayload($this->task, 'Komentar baru', 'Isi rahasia'),
+        );
+
+        $data = fn (Account $account) => json_decode(DB::table('notifications')->where('notifiable_id', $account->id)->value('data'), true);
+        $this->assertNull($data($freelance)['body']);
+        $this->assertArrayNotHasKey('category_name', $data($freelance)['subject']);
+        $this->assertSame('Isi rahasia', $data($this->staff)['body']);
     }
 
     /**

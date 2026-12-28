@@ -123,6 +123,8 @@ class TaskService
                     $task->assignments()->create(['account_id' => $picId, 'assigned_by' => $creator->id, 'assigned_at' => $now]);
                 }
 
+                app(NotificationService::class)->send($picIds->all(), 'task.assigned', app(NotificationService::class)->taskPayload($task, 'Tugas baru ditugaskan'), $creator);
+
                 $task->activities()->create(['account_id' => $creator->id, 'action' => TaskActivity::CREATED]);
 
                 return $task;
@@ -194,6 +196,12 @@ class TaskService
             $locked->version = $baseVersion + 1;
             $locked->save();
 
+            if ($locked->status === TaskStatus::ReadyReview && $locked->wasChanged('status')) {
+                $notifications = app(NotificationService::class);
+                $title = $resubmitted ? 'Hasil revisi diajukan ulang' : 'Tugas siap direview';
+                $notifications->send($notifications->taskSupervisors($locked), 'task.ready_review', [...$notifications->taskPayload($locked, $title), 'resubmitted' => $resubmitted], $editor);
+            }
+
             if ($divisionMoved) {
                 $this->dropOwnerFromCollaborators($locked);
             }
@@ -236,6 +244,7 @@ class TaskService
             $locked->deleted_by = $actor->id;
             $locked->version = $baseVersion + 1;
             $locked->save();
+
             $locked->delete();
 
             $locked->activities()->create([
@@ -292,6 +301,12 @@ class TaskService
 
             $locked->version = $baseVersion + 1;
             $locked->save();
+
+            if ($status === TaskStatus::ReadyReview) {
+                $notifications = app(NotificationService::class);
+                $title = $resubmitted ? 'Hasil revisi diajukan ulang' : 'Tugas siap direview';
+                $notifications->send($notifications->taskSupervisors($locked), 'task.ready_review', [...$notifications->taskPayload($locked, $title), 'resubmitted' => $resubmitted], $actor);
+            }
 
             $locked->activities()->create([
                 'account_id' => $actor->id,
@@ -377,6 +392,14 @@ class TaskService
 
             $locked->version = $baseVersion + 1;
             $locked->save();
+
+            $notifications = app(NotificationService::class);
+            if ($added->isNotEmpty()) {
+                $notifications->send($added->all(), 'task.assigned', $notifications->taskPayload($locked, 'Tugas baru ditugaskan'), $actor);
+            }
+            if ($released->isNotEmpty()) {
+                $notifications->send($released->all(), 'task.unassigned', $notifications->taskPayload($locked, 'Penugasan tugas dilepas', null, ''), $actor);
+            }
 
             if ($forwarded) {
                 $this->dropOwnerFromCollaborators($locked);
