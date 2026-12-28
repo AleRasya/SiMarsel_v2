@@ -52,7 +52,7 @@ class TaskService
             $sort = 'created_at';
         }
 
-        $query = $this->tasks->sort($query, $sort, $direction)->with(['division', 'pics'])->withCount('evidences');
+        $query = $this->tasks->sort($query, $sort, $direction)->with(['division', 'pics', 'assignments'])->withCount('evidences');
 
         return [
             'tasks' => $perPage ? $query->paginate($perPage)->withQueryString() : $query->get(),

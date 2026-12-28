@@ -40,6 +40,17 @@ class Task extends Model
         'version' => 1,
     ];
 
+    protected static function booted(): void
+    {
+        // A pending request was filed for the owner the task had then, whichever way the task moved since.
+        static::updated(function (Task $task) {
+            if ($task->wasChanged('division_id')) {
+                $task->taskRequests()->where('status', TaskRequest::PENDING)
+                    ->update(['status' => TaskRequest::CANCELLED, 'decided_at' => now()]);
+            }
+        });
+    }
+
     /**
      * Get the attributes that should be cast.
      *
@@ -183,7 +194,10 @@ class Task extends Model
      */
     public function hasBeenPic(Account $account): bool
     {
-        return $this->assignments()->where('account_id', $account->id)->exists();
+        // Lists eager load assignments so this does not query once per task.
+        return $this->relationLoaded('assignments')
+            ? $this->assignments->contains('account_id', $account->id)
+            : $this->assignments()->where('account_id', $account->id)->exists();
     }
 
     public function taskRequests(): HasMany

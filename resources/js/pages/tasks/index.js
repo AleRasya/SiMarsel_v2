@@ -548,7 +548,7 @@ Alpine.data('tasklist', () => ({
 
         return (!keyword || (item.title ?? '').toLowerCase().includes(keyword))
             && (!division || !this.filters.division || item.division?.code_division === this.filters.division)
-            && (!this.filters.priority || !item.priority || item.priority === this.filters.priority)
+            && (!this.filters.priority || item.priority === this.filters.priority)
             && (!this.filters.status || !item.status || item.status === this.filters.status);
     },
 
@@ -1051,6 +1051,7 @@ Alpine.data('taskDetail', () => ({
     confirmingEvidenceId: null,
     requestForm: { type: '', target: '', note: '' },
     requestOptions: [],
+    requestSequence: 0,
     requestError: '',
     requesting: false,
     evidenceReason: '',
@@ -1494,10 +1495,17 @@ Alpine.data('taskDetail', () => ({
         this.requestOptions = [];
         this.requestError = '';
 
+        // Jawaban form yang sudah ditinggalkan tidak boleh mengisi pilihan form berikutnya.
+        const sequence = ++this.requestSequence;
+
         try {
             const { data } = await fetchAssignmentOptions(this.task.id);
+            if (sequence !== this.requestSequence) return;
+
             this.requestOptions = (type === 'pic' ? data.request_pics : data.request_divisions) ?? [];
         } catch (error) {
+            if (sequence !== this.requestSequence) return;
+
             this.requestError = taskErrorMessage(error, 'Pilihan pengajuan gagal dimuat.');
         }
     },

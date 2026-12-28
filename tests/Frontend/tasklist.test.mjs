@@ -3006,3 +3006,34 @@ test('A cross-division request sends the chosen target and a decision goes to th
     assert.deepEqual(requests.find(({ url }) => url === '/api/tasks/7/requests/5').body, { decision: 'approve' });
     assert.equal(panel.task.requests[0].status, 'approved');
 });
+
+test('A late answer of a cancelled request form never fills the next one, and the priority filter hides summaries', async () => {
+    let answer = 0;
+    let release;
+    const slow = new Promise((resolve) => { release = resolve; });
+    const { board, detail: createDetail } = await tasklistPage({
+        'GET /api/tasks': () => ({ json: { data: [task()], meta: { status_counts: {} } } }),
+        'GET /api/tasks/7': () => ({ json: { data: task({ can_request: true, requests: [], history: [] }) } }),
+        'GET /api/tasks/7/activities': () => ({ json: { data: [] } }),
+        'GET /api/tasks/7/assignment-options': async () => {
+            if (++answer === 1) {
+                await slow;
+                return { json: { data: { request_pics: [{ id: 9, fullname: 'Orang' }] } } };
+            }
+            return { json: { data: { request_divisions: [{ id: 4, name: 'Creative' }] } } };
+        },
+    }, MANAGER);
+    await board.load();
+    board.detailId = 7;
+    const panel = createDetail();
+    await panel.open(7);
+
+    const first = panel.openRequest('pic');
+    await panel.openRequest('forward');
+    release();
+    await first;
+    assert.deepEqual([...panel.requestOptions].map(({ id }) => id), [4]);
+
+    board.filters.priority = 'urgent';
+    assert.equal(board.matchesFilters({ title: 'Ringkasan', is_summary: true }), false);
+});

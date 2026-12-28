@@ -23,10 +23,16 @@ class TaskRequest extends Model
 
     public const REJECTED = 'rejected';
 
+    /**
+     * Void because the task moved to another division while the request was still pending.
+     */
+    public const CANCELLED = 'cancelled';
+
     public const STATUS_LABELS = [
         self::PENDING => 'Menunggu persetujuan',
         self::APPROVED => 'Disetujui',
         self::REJECTED => 'Ditolak',
+        self::CANCELLED => 'Dibatalkan',
     ];
 
     /**

@@ -12,6 +12,7 @@ use Database\Seeders\PermissionSeeder;
 use Database\Seeders\RoleSeeder;
 use Database\Seeders\TaskCategorySeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
@@ -111,6 +112,49 @@ class TaskDivisionRequestTest extends TestCase
 
         $this->decide($this->otherSupervisor, $id, 'approve')->assertJsonValidationErrors('decision');
         $this->assertFalse($this->task->fresh()->assignedTo($this->outsider));
+    }
+
+    public function test_moving_the_task_cancels_its_pending_requests(): void
+    {
+        $old = $this->submit($this->supervisor, ['type' => 'forward', 'division_id' => $this->other->id])->json('data.requests.0.id');
+
+        foreach ([$this->other, $this->own] as $destination) {
+            $this->actingAs($this->admin)->patchJson("/api/tasks/{$this->task->id}/assignment", [
+                'version' => $this->task->fresh()->version, 'pic_ids' => [$this->staff->id], 'division_id' => $destination->id,
+            ])->assertOk();
+        }
+
+        // Back in its first division, the old request stays void and does not block a new one.
+        $this->decide($this->otherSupervisor, $old, 'approve')->assertJsonValidationErrors('decision');
+        $this->submit($this->supervisor, ['type' => 'forward', 'division_id' => $this->other->id])
+            ->assertCreated()
+            ->assertJsonPath('data.requests.1.status_label', 'Dibatalkan');
+    }
+
+    public function test_a_request_of_a_requester_who_lost_the_right_cannot_be_approved(): void
+    {
+        $id = $this->submit($this->supervisor, ['type' => 'forward', 'division_id' => $this->other->id])->json('data.requests.0.id');
+        $this->supervisor->forceFill(['is_active' => false])->save();
+
+        $this->decide($this->otherSupervisor, $id, 'approve')->assertJsonValidationErrors('decision');
+        $this->assertSame($this->own->id, $this->task->fresh()->division_id);
+        $this->decide($this->otherSupervisor, $id, 'reject')->assertOk();
+    }
+
+    public function test_the_list_does_not_query_each_task_under_review(): void
+    {
+        $count = function (): int {
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+            $this->actingAs($this->manager->fresh())->getJson('/api/tasks')->assertOk();
+
+            return count(DB::getQueryLog());
+        };
+        $this->task->forceFill(['status' => TaskStatus::OnReview])->save();
+        $one = $count();
+        Task::factory()->count(5)->withPics($this->staff)->create(['division_id' => $this->own->id, 'status' => TaskStatus::OnReview]);
+
+        $this->assertSame($one, $count());
     }
 
     /**

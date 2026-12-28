@@ -68,11 +68,22 @@ class TaskRequestService
                 throw ValidationException::withMessages(['decision' => 'Pengajuan ini sudah diputuskan.']);
             }
 
+            $request->update([
+                'status' => $approve ? TaskRequest::APPROVED : TaskRequest::REJECTED,
+                'decided_by' => $actor->id,
+                'decision_note' => $note,
+                'decided_at' => now(),
+            ]);
+
             $changes = [];
 
             if ($approve) {
                 if ($task->division_id !== $request->from_division_id) {
                     throw ValidationException::withMessages(['decision' => 'Tugas sudah berpindah divisi. Tolak pengajuan ini.']);
+                }
+
+                if ($request->requester === null || ! $task->assignableBy($request->requester)) {
+                    throw ValidationException::withMessages(['decision' => 'Pemohon sudah tidak berwenang atas tugas ini. Tolak pengajuan ini.']);
                 }
 
                 if ($task->status->value === 'done' || $task->status->inReview()) {
@@ -100,13 +111,6 @@ class TaskRequestService
                 $task->version++;
                 $task->save();
             }
-
-            $request->update([
-                'status' => $approve ? TaskRequest::APPROVED : TaskRequest::REJECTED,
-                'decided_by' => $actor->id,
-                'decision_note' => $note,
-                'decided_at' => now(),
-            ]);
 
             $this->record($task, $actor, $approve ? TaskActivity::REQUEST_APPROVED : TaskActivity::REQUEST_REJECTED, $request, $note, $changes);
         });
