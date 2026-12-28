@@ -95,7 +95,7 @@ The dark values are already mapped in `app.css`, so the class alone is enough.
 
 ### 3.3 Measured contrast
 
-Measured with `contrast-check.py` (WCAG 2.x formula). Normal text needs 4.5:1. Large text (18px and up) and component boundaries need 3:1.
+Measured with the WCAG 2.x relative luminance formula (any WCAG checker gives the same ratios, for example the WebAIM Contrast Checker). Normal text needs 4.5:1. Large text (18px and up) and component boundaries need 3:1.
 
 | Pair | Ratio | Result |
 |---|---|---|
@@ -305,7 +305,7 @@ The pattern used by `/dashboard`:
 - `<header class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">`.
 - Left: the `h1`, then one `text-sm text-muted` line describing the page, with extra facts appended after ` · ` (for example "Dimuat 14.05").
 - Right: the page's actions, with the primary one last.
-- A page-level load error appears right under the header as the error banner from 3.2, with a "Muat ulang" button.
+- A page-level load error appears right under the header as the error banner from 3.2, with a "Coba Lagi" button.
 
 ## 7. Layout and responsive behavior
 
@@ -340,7 +340,7 @@ The pattern used by `/dashboard`:
 ## 10. Interface copy
 
 - Interface text is Indonesian. This document is in English, but every string shown to users is Indonesian. Business terms the team already uses stay as they are (Revenue, AOV, QC, PIC, Worksheet, Board).
-- Sentence case for headings, labels, and buttons. Established feature names keep their capitals (Manajemen Konten, Creative Desk, Tasklist).
+- Sentence case for headings, labels, and buttons. Established feature names keep their capitals (Manajemen Konten, Creative Desk, Tasklist). One exception: the retry button is always "Coba Lagi" (capital L), the form #243 uses across the app. Running text keeps "coba lagi" in lowercase ("Gagal menyimpan. Coba lagi.").
 - Say what happened: "Konten tersimpan.", "Token Markaz berlaku sampai 30 Des 2026". No "Yuk", "Wah", stacked exclamation marks, or marketing promises.
 - Numbers use `id-ID` (`Intl.NumberFormat('id-ID')`): `Rp1.250.000`, `12,5%`. Dates `28 Des 2026`, times `14.05 WIB`. The time zone is always WIB.
 - Empty, loading, and error states each have their own text:
@@ -348,12 +348,31 @@ The pattern used by `/dashboard`:
 | State | Must contain | Example from the app |
 |---|---|---|
 | Empty | Why it is empty and, when there is one, the action that fills it | "Belum ada divisi", "Belum ada platform" |
-| Loading | A skeleton or spinner with text naming what loads | "Memuat tugas", "Memuat status token" |
-| Error | What failed and a button to retry | "Gagal memuat daftar divisi" + "Muat ulang" button |
+| Loading | A skeleton or spinner with text naming what loads | "Mengambil data…", "Mengambil periode…" |
+| Error | What failed and a button to retry | "Daftar divisi belum bisa ditampilkan." + "Coba Lagi" button |
 | Forbidden | An explanation without technical detail | "Anda tidak memiliki akses untuk tindakan ini." |
 | Deleted | A short explanation | "Tugas tidak ditemukan atau sudah dihapus." |
 
 - Technical messages (SQLSTATE, table names, stack traces, internal URLs) are never shown to users.
+
+Word choices, aligned with the UX Writing pass in #243:
+
+| Do not use | Use |
+|---|---|
+| Ekspor, Mengekspor… | Export, Menyiapkan file… |
+| Unduh, diunduh | Download, di-download |
+| Unggah, diunggah | Upload, di-upload |
+| Tautan | Link |
+| Memuat… / Dimuat | Mengambil data… / Diperbarui |
+| Gagal memuat X. | X belum bisa ditampilkan. |
+| Muat ulang (button) / Muat ulang halaman | Coba Lagi / Refresh halaman |
+| Silakan coba lagi | Coba lagi |
+| dapat (tidak/belum/hanya) | bisa |
+| Ubah (button and action title) | Edit |
+| pengguna (meaning an account) | akun |
+| Silakan login kembali. | Silakan login kembali. (unchanged) |
+
+Intentional exceptions #243 leaves as they are: the "Anda" form of address, "Login"/"Logout", the metric name "Pengguna Baru", the word "penggunaan", and "Ubah filter" on Promo.
 
 ## 11. Reference screens
 
@@ -397,7 +416,6 @@ The code below breaks this document. Do not copy it. A PR that touches one of th
 | Every file with `text-[10px]` or `text-[9px]` | Text below 11px | At least `text-[11px]` |
 | Input borders in every form | 1.69 to 2.82:1 | `--color-control-line` (3.4) |
 | Solid danger buttons `bg-red-600 text-white` | 2.77:1 in the dark theme | `--color-danger-solid` (6.1) |
-| "Muat Ulang" buttons (7 places) | Capital letter mid-label | "Muat ulang" (section 10) |
 | `resources/css/pages/auth.css` | `Segoe UI` instead of Instrument Sans | Confirm with the team, then align |
 | Elements using `shadow-xl` or `shadow-2xl` | Shadow larger than the scale | `shadow-lg` for floating layers, `shadow-sm` at most for cards |
 | Menus in `creativedesk/components/filter-bar.blade.php` (`z-20`) and `performance/components/performance-filter.blade.php` (`z-30`) | Dropdown below the `z-40` layer | `z-40` (5.4) |
