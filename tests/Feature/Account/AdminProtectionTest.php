@@ -218,7 +218,7 @@ class AdminProtectionTest extends TestCase
             $service->update($this->admin, ['role_id' => $this->managerRoleId], $this->manager);
             $this->fail('Expected LastActiveAdminException on demote.');
         } catch (LastActiveAdminException $e) {
-            $this->assertSame('Admin aktif terakhir tidak dapat dihapus, diturunkan, atau dinonaktifkan.', $e->getMessage());
+            $this->assertSame('Admin aktif terakhir tidak bisa dihapus, diturunkan, atau dinonaktifkan.', $e->getMessage());
         }
 
         // Cannot deactivate last active Admin
@@ -226,7 +226,7 @@ class AdminProtectionTest extends TestCase
             $service->update($this->admin, ['is_active' => false], $this->admin);
             $this->fail('Expected LastActiveAdminException on deactivate.');
         } catch (LastActiveAdminException $e) {
-            $this->assertSame('Admin aktif terakhir tidak dapat dihapus, diturunkan, atau dinonaktifkan.', $e->getMessage());
+            $this->assertSame('Admin aktif terakhir tidak bisa dihapus, diturunkan, atau dinonaktifkan.', $e->getMessage());
         }
 
         // Cannot delete last active Admin
@@ -234,7 +234,7 @@ class AdminProtectionTest extends TestCase
             $service->delete($this->admin, $this->manager);
             $this->fail('Expected LastActiveAdminException on delete.');
         } catch (LastActiveAdminException $e) {
-            $this->assertSame('Admin aktif terakhir tidak dapat dihapus, diturunkan, atau dinonaktifkan.', $e->getMessage());
+            $this->assertSame('Admin aktif terakhir tidak bisa dihapus, diturunkan, atau dinonaktifkan.', $e->getMessage());
         }
 
         $this->admin->refresh();

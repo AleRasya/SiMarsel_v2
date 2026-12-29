@@ -39,9 +39,9 @@ class AssignTaskRequest extends StoreTaskRequest
         return [
             ...parent::messages(),
             'pic_ids.present' => 'Daftar PIC wajib dikirim.',
-            'version.required' => 'Versi tugas wajib dikirim. Muat ulang detail tugas.',
-            'version.integer' => 'Versi tugas tidak valid. Muat ulang detail tugas.',
-            'version.min' => 'Versi tugas tidak valid. Muat ulang detail tugas.',
+            'version.required' => 'Versi tugas wajib dikirim. Refresh detail tugas.',
+            'version.integer' => 'Versi tugas tidak valid. Refresh detail tugas.',
+            'version.min' => 'Versi tugas tidak valid. Refresh detail tugas.',
         ];
     }
 

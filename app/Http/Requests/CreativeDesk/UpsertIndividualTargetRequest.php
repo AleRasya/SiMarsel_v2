@@ -15,7 +15,7 @@ class UpsertIndividualTargetRequest extends FormRequest
     {
         return Gate::allows('manage', Content::class)
             ? Response::allow()
-            : Response::deny('Hanya Admin, Manager, atau Supervisor divisi Creative atau Marketing yang dapat mengatur target individu.');
+            : Response::deny('Hanya Admin, Manager, atau Supervisor divisi Creative atau Marketing yang bisa mengatur target individu.');
     }
 
     /**

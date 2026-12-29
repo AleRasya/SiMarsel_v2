@@ -340,7 +340,7 @@ class PromoAnalysisExportTest extends TestCase
 
         $this->actingAs($this->manager)->getJson(self::URL.self::SEPTEMBER)
             ->assertUnprocessable()
-            ->assertExactJson(['message' => 'Data terlalu besar untuk diekspor: sheet Detail Penggunaan berisi 5 baris, maksimal 3 baris. Persempit periode atau filter, lalu coba lagi.']);
+            ->assertExactJson(['message' => 'Data terlalu besar untuk di-export: sheet Detail Penggunaan berisi 5 baris, maksimal 3 baris. Persempit periode atau filter, lalu coba lagi.']);
     }
 
     public function test_export_writes_billed_and_net_nominal_columns_with_null_fallback(): void

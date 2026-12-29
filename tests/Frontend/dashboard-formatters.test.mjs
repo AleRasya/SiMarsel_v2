@@ -13,29 +13,29 @@ test('AC-01: 0 and an unavailable value render differently side by side on a car
     const missing = fixtures.incompleteSummary;
 
     assert.equal(format.formatCount(metricOf(zero.created, 'total_checkouts')), '0');
-    assert.equal(format.formatCount(metricOf(missing.created, 'total_checkouts')), 'Belum tersedia');
+    assert.equal(format.formatCount(metricOf(missing.created, 'total_checkouts')), '—');
     assert.equal(format.formatRupiah(metricOf(zero.paid, 'revenue')), 'Rp 0');
-    assert.equal(format.formatRupiah(metricOf(missing.paid, 'revenue')), 'Belum tersedia');
+    assert.equal(format.formatRupiah(metricOf(missing.paid, 'revenue')), '—');
 
     for (const status of ['pending', 'success', 'expired', 'failed', 'canceled']) {
         assert.equal(format.formatRupiah(metricOf(zero.created, `status_breakdown.${status}.nominal`)), 'Rp 0');
-        assert.equal(format.formatRupiah(metricOf(missing.created, `status_breakdown.${status}.nominal`)), 'Belum tersedia');
+        assert.equal(format.formatRupiah(metricOf(missing.created, `status_breakdown.${status}.nominal`)), '—');
     }
 });
 
 test('a ratio with a zero divisor is empty, unlike 0% and an unavailable value', () => {
     const zero = fixtures.emptyCompleteSummary;
 
-    assert.equal(format.formatPercent(metricOf(zero.created, 'conversion_percentage')), 'Belum dapat dihitung');
-    assert.equal(format.formatRupiah(metricOf(zero.paid, 'average_order_value')), 'Belum dapat dihitung');
+    assert.equal(format.formatPercent(metricOf(zero.created, 'conversion_percentage')), 'Belum bisa dihitung');
+    assert.equal(format.formatRupiah(metricOf(zero.paid, 'average_order_value')), 'Belum bisa dihitung');
     assert.equal(format.formatPercent({ value: 0, available: true }), '0%');
-    assert.equal(format.formatPercent(metricOf(fixtures.incompleteSummary.created, 'conversion_percentage')), 'Belum tersedia');
+    assert.equal(format.formatPercent(metricOf(fixtures.incompleteSummary.created, 'conversion_percentage')), '—');
 });
 
 test('a value the comparison snapshot does not carry is unavailable, not a zero divisor', () => {
     const { created } = fixtures.todaySummary.comparison;
 
-    assert.equal(format.formatCount(metricOf(created, 'claim_checkouts')), 'Belum tersedia');
+    assert.equal(format.formatCount(metricOf(created, 'claim_checkouts')), '—');
 });
 
 test('AC-02: a payment across midnight shows its created and paid date and time in WIB', () => {
@@ -80,11 +80,11 @@ test('a provisional conversion is labelled Sementara with the count', () => {
 test('an empty payment date stays readable', () => {
     const pending = byId('MKZ-A-1004');
 
-    assert.equal(format.formatPaidAt(pending.paid_date, pending.paid_time), 'Tanggal bayar belum tersedia');
+    assert.equal(format.formatPaidAt(pending.paid_date, pending.paid_time), '—');
 });
 
 test('a missing comparison is marked, and an available one shows its snapshot time', () => {
     assert.equal(fixtures.missingComparisonSummary.comparison.created.availability, 'unavailable');
-    assert.equal(format.COMPARISON_UNAVAILABLE, 'Pembanding belum tersedia');
+    assert.equal(format.COMPARISON_UNAVAILABLE, '');
     assert.equal(format.formatWibDateTime(fixtures.todaySummary.comparison.created.as_of), '10 Nov 2026, 13.00 WIB');
 });

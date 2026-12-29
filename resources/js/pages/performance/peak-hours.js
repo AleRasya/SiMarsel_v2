@@ -11,7 +11,8 @@ import { formatAxis } from '../../format';
 import { formatCount, formatRupiah, formatWibDateTime } from './formatters';
 import { bucketIndexAt } from './combined-trend';
 
-export const NOT_AVAILABLE = 'Belum Tersedia';
+export const NOT_AVAILABLE = '—';
+export const NO_DATA_LABEL = 'Tanpa data';
 export const ALL_DAYS = 'Semua Hari';
 export const NO_COMPARISON = 'Periode ini tidak memiliki pembanding.';
 
@@ -156,7 +157,7 @@ export function chartLabel(hourly, series) {
     const names = series.map(({ label }) => label).join(' dan ');
     const missing = unavailableRanges(hourly?.slots ?? []);
 
-    return `Grafik batang jumlah pembayaran berhasil per jam WIB, ${day}, ${names}.${missing ? ` ${NOT_AVAILABLE}: ${missing}.` : ''}`;
+    return `Grafik batang jumlah pembayaran berhasil per jam WIB, ${day}, ${names}.${missing ? ` ${NO_DATA_LABEL}: ${missing}.` : ''}`;
 }
 
 /** Chart.js datasets: one bar per slot and series; a slot that is not covered stays null, so it is a gap. */

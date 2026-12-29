@@ -109,7 +109,7 @@ class TransactionListRequest extends PerformanceFilterRequest
             'in' => ':attribute tidak valid.',
             'max' => ':attribute maksimal :max.',
             'min' => ':attribute minimal :min.',
-            'promo_codes.prohibited_if' => 'Kode promo tidak dapat digabung dengan pilihan Tanpa Promo.',
+            'promo_codes.prohibited_if' => 'Kode promo tidak bisa digabung dengan pilihan Tanpa Promo.',
         ];
     }
 

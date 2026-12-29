@@ -51,7 +51,7 @@ class TaskReviewService
 
             if ($locked->status !== TaskStatus::OnReview) {
                 throw ValidationException::withMessages([
-                    'decision' => "Keputusan review hanya dapat diberikan pada tugas berstatus On Review, bukan {$locked->status->label()}.",
+                    'decision' => "Keputusan review hanya bisa diberikan pada tugas berstatus On Review, bukan {$locked->status->label()}.",
                 ]);
             }
 

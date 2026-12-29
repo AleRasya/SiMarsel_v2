@@ -331,7 +331,7 @@ export function computeCompletion(form) {
             { label: 'Caption TikTok dan Instagram', status: captionsOk ? 'ok' : 'pending' },
             {
                 label: failedFootage > 0
-                    ? `Footage: ${failedFootage} file gagal diunggah`
+                    ? `Footage: ${failedFootage} file gagal di-upload`
                     : `Lampiran footage, ${withFootage} dari ${stages.length} tahapan`,
                 status: failedFootage > 0 ? 'error' : (stages.length > 0 && withFootage === stages.length ? 'ok' : 'pending'),
             },
@@ -595,7 +595,7 @@ export function applyDeadlineUpdate(
     content,
     nextDate,
     reason = '',
-    actor = { name: 'Pengguna Contoh', active: true },
+    actor = { name: 'Akun Contoh', active: true },
     timestamp = 'Baru saja',
     referenceDate = getTodayWibDate(),
 ) {
@@ -623,7 +623,7 @@ export function applyDeadlineUpdate(
         from_value: content.upload_date ?? null,
         to_value: validation.nextDate,
         reason: validation.reason,
-        actor_name: actor?.name || 'Pengguna Contoh',
+        actor_name: actor?.name || 'Akun Contoh',
         actor_active: actor?.active !== false,
         at: timestamp,
     };
@@ -653,7 +653,7 @@ export function applyContentEdit(
     form,
     options = { productionStatuses: [] },
     editorCandidates = [],
-    actor = { name: 'Pengguna Contoh', active: true },
+    actor = { name: 'Akun Contoh', active: true },
     timestamp = 'Baru saja',
     referenceDate = getTodayWibDate(),
 ) {
@@ -661,7 +661,7 @@ export function applyContentEdit(
         return {
             saved: false,
             blocked: true,
-            error: 'Konten sudah diarsipkan dan tidak dapat diubah.',
+            error: 'Konten sudah diarsipkan dan tidak bisa diubah.',
             errors: {},
             content: existing,
         };

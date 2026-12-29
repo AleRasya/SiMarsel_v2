@@ -363,17 +363,17 @@ class Task extends Model
         $from = $this->status;
 
         if (! $from->canMoveTo($status)) {
-            $reason = "Status tidak dapat diubah dari {$from->label()} ke {$status->label()}.";
+            $reason = "Status tidak bisa diubah dari {$from->label()} ke {$status->label()}.";
 
             return $status === TaskStatus::Done
-                ? $reason.' Tugas wajib melalui Ready Review dan On Review sebelum Done.'
+                ? $reason.' Tugas ini wajib melalui Ready Review dan On Review sebelum Done.'
                 : $reason;
         }
 
         if (! $this->movesStatusFor($account, $status)) {
             return $status->reachedByReviewer()
-                ? "Hanya Admin, Manajer, atau Supervisor divisi yang dapat mengubah status dari {$from->label()} ke {$status->label()}."
-                : "Hanya PIC aktif, Admin, Manajer, atau Supervisor divisi yang dapat mengubah status dari {$from->label()} ke {$status->label()}.";
+                ? "Hanya Admin, Manajer, atau Supervisor divisi yang bisa mengubah status dari {$from->label()} ke {$status->label()}."
+                : "Hanya PIC aktif, Admin, Manajer, atau Supervisor divisi yang bisa mengubah status dari {$from->label()} ke {$status->label()}.";
         }
 
         if ($from->decidedByReview()) {
@@ -381,7 +381,7 @@ class Task extends Model
         }
 
         if ($from === TaskStatus::InProgress && ! $this->evidences()->exists()) {
-            return "Unggah evidence terlebih dahulu sebelum mengubah status ke {$status->label()}.";
+            return "Upload evidence dulu sebelum mengubah status ke {$status->label()}.";
         }
 
         return null;
@@ -432,20 +432,20 @@ class Task extends Model
         if (! $this->managedBy($account, Permission::TASK_UPDATE)) {
             return collect(self::EDITABLE_FIELDS)
                 ->reject(fn (string $field) => $field === 'status')
-                ->mapWithKeys(fn (string $field) => [$field => 'PIC hanya dapat mengubah status tugas.'])
+                ->mapWithKeys(fn (string $field) => [$field => 'PIC hanya bisa mengubah status tugas.'])
                 ->all();
         }
 
         if ($this->status === TaskStatus::Done) {
             return collect(self::EDITABLE_FIELDS)
-                ->mapWithKeys(fn (string $field) => [$field => 'Tugas yang sudah selesai tidak dapat diubah.'])
+                ->mapWithKeys(fn (string $field) => [$field => 'Tugas yang sudah selesai tidak bisa diubah.'])
                 ->all();
         }
 
         $locked = [];
 
         if (! $this->forwardableBy($account)) {
-            $locked['division_id'] = 'Hanya Admin dan Manajer yang dapat memindahkan tugas ke divisi lain.';
+            $locked['division_id'] = 'Hanya Admin dan Manajer yang bisa memindahkan tugas ke divisi lain.';
         }
 
         return $locked;
@@ -515,8 +515,8 @@ class Task extends Model
     {
         return match (true) {
             ! $this->assignableBy($account) => 'Anda tidak berwenang mengatur PIC tugas ini.',
-            $this->status === TaskStatus::Done => 'Tugas yang sudah selesai tidak dapat diubah.',
-            $this->status->inReview() => 'PIC tidak dapat diganti selama tugas dalam tahap review.',
+            $this->status === TaskStatus::Done => 'Tugas yang sudah selesai tidak bisa diubah.',
+            $this->status->inReview() => 'PIC tidak bisa diganti selama tugas dalam tahap review.',
             default => null,
         };
     }

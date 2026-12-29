@@ -603,7 +603,7 @@ class TaskService
             $forwarded = $divisionId !== $locked->division_id;
 
             if ($forwarded && ! $locked->forwardableBy($actor)) {
-                throw ValidationException::withMessages(['division_id' => 'Hanya Admin dan Manajer yang dapat memindahkan tugas ke divisi lain.']);
+                throw ValidationException::withMessages(['division_id' => 'Hanya Admin dan Manajer yang bisa memindahkan tugas ke divisi lain.']);
             }
 
             if (! $forwarded && $added->isEmpty() && $released->isEmpty()) {

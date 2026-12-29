@@ -8,7 +8,7 @@ async function fixture(overrides = {}, contextExtras = {}) {
     const mocks = {
         '../../components/toast': { showToast() {} },
         '../../master-data-sync': { notifyMasterDataChanged() {}, syncMasterData: () => () => {} },
-        '../../http': { errorMessage: (error, fallback) => error.data?.message ?? fallback, validationErrors: ({ data }) => data.errors },
+        '../../http': { LOAD_FAILED: 'Data belum bisa ditampilkan.', loadErrorMessage: (error) => ((error, fallback) => error.data?.message ?? fallback)(error, 'Data belum bisa ditampilkan.'), errorMessage: (error, fallback) => error.data?.message ?? fallback, validationErrors: ({ data }) => data.errors },
         './api': {
             fetchMasters: async () => ({ data: [{ id: 1, name: 'Webinar', promo_codes_count: 3 }, { id: 2, name: 'Aplikasi', promo_codes_count: 0 }] }),
             fetchPlatforms: async () => ({ data: [] }),
@@ -75,7 +75,7 @@ test('Platform: empty and failed global lists have no mutation methods', async (
     assert.equal(table.loading, false);
     fail = true;
     await table.fetchPlatforms();
-    assert.equal(table.loadError, 'Gagal memuat daftar platform.');
+    assert.equal(table.loadError, 'Data belum bisa ditampilkan.');
     assert.equal(table.openCreate, undefined);
     assert.equal(table.openEdit, undefined);
     assert.equal(table.openDelete, undefined);

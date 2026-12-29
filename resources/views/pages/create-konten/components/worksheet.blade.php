@@ -1,22 +1,20 @@
-<div class="space-y-4">
+<div class="space-y-4" data-early-session-notice>
     {{-- Page Header --}}
     <header class="flex flex-wrap items-end justify-between gap-3">
         <div class="min-w-0">
-            <p class="text-xs font-semibold" :class="darkMode ? 'text-[#8FB0D6]' : 'text-[#3D5A80]'">
-                CreativeDesk / Manajemen Konten
-            </p>
-            <div class="mt-1 flex flex-wrap items-center gap-2.5">
+            <div class="flex flex-wrap items-center gap-2.5">
                 <h1 class="text-2xl font-bold tracking-tight" :class="darkMode ? 'text-[#E8EDF2]' : 'text-[#17212B]'">
                     Manajemen Konten
                 </h1>
             </div>
+            <p class="mt-1 text-sm" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">Kelola jadwal, status, dan PIC produksi konten.</p>
         </div>
 
         @can('manage', \App\Models\Content::class)
             <div class="flex items-center gap-2">
                 <button
                     type="button"
-                    x-show="canManage"
+                    x-show="canManage && !$store.failures.sessionMerged($el)"
                     @click="openCreate('Video')"
                     class="inline-flex h-9 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold transition-all duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2"
                     :class="darkMode
@@ -30,6 +28,10 @@
         @endcan
     </header>
 
+    <x-failure-banner kind="session" />
+
+    <div x-show="!$store.failures.sessionMerged($el)" class="space-y-4">
+
         <div x-show="uiState === 'loading'" x-cloak aria-hidden="true" class="animate-pulse motion-reduce:animate-none grid grid-cols-2 gap-3 rounded-xl border border-tile-line p-3.5 sm:grid-cols-5">
             <template x-for="stat in 4" :key="stat">
                 <div class="space-y-2">
@@ -39,6 +41,8 @@
             </template>
         </div>
 
+    <x-failure-notice id="summary" error="summaryError" retry="loadSummary()" message="$store.failures.isSession(summaryError) ? summaryError : 'Data belum bisa ditampilkan.'" />
+
     {{-- Resume Summary Strip --}}
     <section
         aria-label="Ringkasan konten"
@@ -47,9 +51,8 @@
         :class="darkMode ? 'border-tile-line bg-[#151B22]' : 'border-tile-line bg-white'"
     >
         <div>
-            <p class="text-[11px]" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'" x-text="`Resume konten · ${dateBasisLabel} (${activePeriod.badge.replace(' WIB', '')})`">Resume konten</p>
+            <p class="text-[11px]" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'" x-text="`Ringkasan konten · ${dateBasisLabel} (${activePeriod.badge.replace(' WIB', '')})`">Ringkasan konten</p>
             <p class="mt-0.5 text-sm font-bold tabular-nums" x-text="`${summary.total} konten`"></p>
-            <p x-show="summaryError" x-cloak role="alert" class="text-[10px]" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">Rincian ringkasan gagal dimuat</p>
         </div>
         <div x-show="summary.ready">
             <p class="text-[11px]" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">Komposisi tipe</p>
@@ -68,14 +71,11 @@
             ></p>
         </div>
         <div x-show="summary.ready" class="col-span-2 flex items-center sm:col-span-1 sm:justify-end">
-            <p class="text-xs tabular-nums" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'" x-text="`${summary.noDeadline} konten belum ditetapkan deadline`"></p>
+            <p class="text-xs tabular-nums" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'" x-text="`Tanpa deadline: ${summary.noDeadline} konten`"></p>
         </div>
     </section>
 
-    <p x-show="optionsError" x-cloak role="alert" class="text-xs text-[#DC2626]">
-        Daftar pilihan filter (Apps, Divisi, PIC) gagal dimuat.
-        <button type="button" class="font-semibold underline" @click="loadFilterOptions()">Coba lagi</button>
-    </p>
+    <x-failure-notice id="options" error="optionsErrorMessage" retry="loadFilterOptions({ retry: true })" message="optionsErrorMessage" />
 
     {{-- Filter Bar --}}
     <section
@@ -91,7 +91,7 @@
                 role="tablist"
                 aria-label="Filter tipe konten"
             >
-                <template x-for="tab in [{ id: 'all', label: 'Semua' }, { id: 'Video', label: 'Video' }, { id: 'Carousel', label: 'Carousel' }, { id: 'Singlepost', label: 'Singlepost' }]" :key="tab.id">
+                <template x-for="tab in [{ id: 'all', label: 'Semua tipe' }, { id: 'Video', label: 'Video' }, { id: 'Carousel', label: 'Carousel' }, { id: 'Singlepost', label: 'Singlepost' }]" :key="tab.id">
                     <button
                         type="button"
                         role="tab"
@@ -112,7 +112,7 @@
                 role="group"
                 aria-label="Cakupan daftar konten"
             >
-                <template x-for="opt in [{ id: 'all', label: 'Semua' }, { id: 'mine', label: 'Tugas Saya' }]" :key="opt.id">
+                <template x-for="opt in [{ id: 'all', label: 'Semua konten' }, { id: 'mine', label: 'Tugas Saya' }]" :key="opt.id">
                     <button
                         type="button"
                         :aria-pressed="scope === opt.id"
@@ -526,8 +526,11 @@
         </div>
     </section>
 
+    {{-- Kegagalan beberapa bagian sekaligus: tepat di bawah filter. --}}
+    <x-failure-banner kind="failure" ::class="darkMode ? 'bg-[#151B22]! border-[#5F6B78]! text-[#FF8FA9]!' : ''" />
+
     {{-- UI State: Loading --}}
-    <div x-show="uiState === 'loading'" x-cloak data-state="loading" class="animate-pulse motion-reduce:animate-none" aria-busy="true" aria-label="Memuat daftar konten">
+    <div x-show="uiState === 'loading'" x-cloak data-state="loading" class="animate-pulse motion-reduce:animate-none" aria-busy="true" aria-label="Mengambil daftar konten">
         <div class="hidden overflow-hidden rounded-xl border border-tile-line lg:block">
             <template x-for="row in 6" :key="row">
                 <div class="grid grid-cols-[3fr_1fr_1fr_1fr_1.5fr_1fr] gap-6 border-b border-tile-line px-4 py-4 last:border-b-0">
@@ -548,28 +551,8 @@
         </div>
     </div>
 
-    {{-- UI State: Error --}}
-    <div
-        x-show="uiState === 'error'"
-        x-cloak
-        data-state="error"
-        class="rounded-xl border px-6 py-10 text-center"
-        :class="darkMode ? 'border-tile-line bg-[#151B22]' : 'border-tile-line bg-white'"
-    >
-        <x-icon name="alert" class="mx-auto size-6" ::class="darkMode ? 'text-[#FF6B8E]' : 'text-[#CF0F47]'" />
-        <p class="mt-2 text-sm font-semibold">Daftar konten gagal dimuat</p>
-        <p class="mt-1 text-xs" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">
-            Terjadi gangguan saat mengambil data Worksheet. Coba muat ulang.
-        </p>
-        <button
-            type="button"
-            @click="retryLoad()"
-            class="mt-4 inline-flex h-9 items-center rounded-lg border px-4 text-xs font-semibold"
-            :class="darkMode ? 'border-[#5F6B78] text-[#E8EDF2] hover:bg-[#1B232C]' : 'border-[#7D8995] text-[#17212B] hover:bg-[#F8FAFB]'"
-        >
-            Muat Ulang
-        </button>
-    </div>
+    {{-- UI State: Error (bentuk sama dengan modul lain; tepat di bawah filter) --}}
+    <x-failure-notice id="list" error="uiState === 'error' ? listError : ''" retry="retryLoad()" show="uiState === 'error'" data-state="error" ::class="darkMode ? 'bg-[#151B22]! border-[#5F6B78]! text-[#FF8FA9]!' : ''" />
 
     {{-- UI State: Not Found --}}
     <div
@@ -735,7 +718,7 @@
                                                 @click.stop="toggleTableStatusMenu(item.id, $el)"
                                                 :aria-expanded="tableStatusMenu.open && tableStatusMenu.contentId === item.id"
                                                 aria-haspopup="listbox"
-                                                aria-label="Ubah Status Produksi"
+                                                aria-label="Edit Status Produksi"
                                                 class="group inline-flex flex-col items-start rounded-md px-1.5 py-1 -mx-1.5 -my-1 text-left transition-colors"
                                                 :class="darkMode ? 'hover:bg-white/5' : 'hover:bg-black/5'"
                                             >
@@ -968,7 +951,7 @@
                                         @click.stop="toggleMenu('ws-m-status-' + item.id)"
                                         :aria-expanded="openMenu === 'ws-m-status-' + item.id"
                                         aria-haspopup="listbox"
-                                        aria-label="Ubah Status Produksi"
+                                        aria-label="Edit Status Produksi"
                                         class="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-bold transition-colors"
                                         :class="[
                                             productionStatusObj(item.production_status).semantic === 'danger' || item.deadline_state === 'overdue'
@@ -1082,5 +1065,6 @@
                 </article>
             </template>
         </div>
+    </div>
     </div>
 </div>

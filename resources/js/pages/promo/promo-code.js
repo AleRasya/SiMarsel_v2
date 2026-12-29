@@ -1,5 +1,5 @@
 import { showToast } from '../../components/toast';
-import { errorMessage, validationErrors } from '../../http';
+import { errorMessage, loadErrorMessage, validationErrors } from '../../http';
 import { notifyMasterDataChanged, syncMasterData } from '../../master-data-sync';
 import { createPromoCode, deletePromoCode, fetchMasters, fetchPlatforms, fetchPromoCodes, updatePromoCode } from './api';
 import { defaultFilter, takePrefillFromUrl, toQueryString } from './filter';
@@ -92,7 +92,7 @@ export default function promoCodeManagement() {
                 this.meta = meta ?? null;
             } catch (error) {
                 if (requestId !== this.requestId) return;
-                this.loadError = errorMessage(error, 'Gagal memuat daftar kode promo.');
+                this.loadError = loadErrorMessage(error);
             } finally {
                 if (requestId === this.requestId) this.loading = false;
             }
@@ -131,7 +131,7 @@ export default function promoCodeManagement() {
 
                 this.options = { platforms: platforms.data, funnels: funnels.data, sources: sources.data };
             } catch (error) {
-                this.optionsError = errorMessage(error, 'Gagal memuat pilihan platform, funnel, dan source.');
+                this.optionsError = loadErrorMessage(error);
             } finally {
                 this.optionsLoading = false;
             }

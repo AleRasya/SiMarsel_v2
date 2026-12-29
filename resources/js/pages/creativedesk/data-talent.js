@@ -1,5 +1,5 @@
 import { showToast } from '../../components/toast';
-import { errorMessage, http, validationErrors } from '../../http';
+import { errorMessage, http, loadErrorMessage, validationErrors } from '../../http';
 
 const ENDPOINT = '/api/creative-desk/talents';
 
@@ -43,7 +43,7 @@ export function dataTalent() {
                 this.items = response.data;
                 this.canManage = response.meta?.can_manage === true;
             } catch (error) {
-                this.loadError = errorMessage(error, 'Gagal memuat Data Talent.');
+                this.loadError = loadErrorMessage(error);
             } finally {
                 this.loading = false;
             }
@@ -96,7 +96,7 @@ export function dataTalent() {
                 if (error.status === 422 && error.data?.errors) {
                     this.errors = validationErrors(error);
                 } else {
-                    this.formError = errorMessage(error, 'Data Talent gagal disimpan. Silakan coba lagi.');
+                    this.formError = errorMessage(error, 'Data Talent gagal disimpan. Coba lagi.');
                 }
 
                 return null;

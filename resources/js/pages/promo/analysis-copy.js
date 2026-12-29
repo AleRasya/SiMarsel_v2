@@ -57,9 +57,9 @@ export function copyProblem(snapshot, label) {
         case 'ready':
             return null;
         case 'loading':
-            return `Data ${label} masih dimuat. Tunggu sampai selesai, lalu salin lagi.`;
+            return `Data ${label} masih diambil. Tunggu sampai selesai, lalu salin lagi.`;
         case 'error':
-            return `Data ${label} gagal dimuat, sehingga tidak ada yang disalin. Coba muat ulang komponen tersebut.`;
+            return `Data ${label} belum bisa ditampilkan, jadi tidak ada yang disalin. Coba refresh halaman.`;
         case 'empty':
             return `Tidak ada data ${label} untuk filter yang dipilih, sehingga tidak ada yang disalin.`;
         default:
@@ -87,7 +87,7 @@ export async function runCopy(snapshot, label) {
     } catch {
         return {
             error: loadError
-                ? errorMessage(loadError, `Gagal mengambil data ${label}. Silakan coba lagi.`)
+                ? errorMessage(loadError, `Gagal mengambil data ${label}. Coba lagi.`)
                 : 'Gagal menyalin ke clipboard. Izinkan akses clipboard di browser, lalu coba lagi.',
         };
     }

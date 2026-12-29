@@ -18,7 +18,7 @@
                     :class="calendar.target === null
                         ? (darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]')
                         : (darkMode ? 'text-[#E8EDF2]' : 'text-[#17212B]')"
-                    x-text="formatCount(calendar.target) ?? 'Belum diatur'"
+                    x-text="formatCount(calendar.target) ?? '—'"
                 ></dd>
             </div>
 
@@ -29,7 +29,7 @@
                     :class="calendar.realization === null
                         ? (darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]')
                         : (darkMode ? 'text-[#E8EDF2]' : 'text-[#17212B]')"
-                    x-text="formatCount(calendar.realization) ?? 'Belum tersedia'"
+                    x-text="formatCount(calendar.realization) ?? '—'"
                 ></dd>
             </div>
 
@@ -52,7 +52,7 @@
                 <dd class="mt-1 text-base font-bold tabular-nums" :class="darkMode ? 'text-[#E8EDF2]' : 'text-[#17212B]'">
                     {{-- Same wording as the Target & capaian panel when neither value exists. --}}
                     <template x-if="calendar.difference === null && calendar.remaining === null">
-                        <span :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">Belum tersedia</span>
+                        <span :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">—</span>
                     </template>
                     <template x-if="calendar.difference !== null || calendar.remaining !== null">
                         <span>

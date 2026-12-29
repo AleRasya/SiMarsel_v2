@@ -16,7 +16,7 @@
         x-transition
         class="relative max-h-[calc(100vh-2rem)] w-full max-w-md overflow-y-auto rounded-panel border border-line bg-surface p-5 shadow-lg"
     >
-        <h2 id="{{ $type }}-form-title" class="text-base font-semibold text-ink" x-text="editing ? @js('Ubah '.$label) : @js('Tambah '.$label)">Tambah {{ $label }}</h2>
+        <h2 id="{{ $type }}-form-title" class="text-base font-semibold text-ink" x-text="editing ? @js('Edit '.$label) : @js('Tambah '.$label)">Tambah {{ $label }}</h2>
         <p x-show="!editing" class="mt-1 text-sm text-muted">Tambahkan {{ $noun }} baru untuk klasifikasi kode promo.</p>
         <p x-show="editing" class="mt-1 text-sm text-muted">Mengganti nama funnel atau source tidak mengubah riwayat penggunaan kode promo yang sudah tercatat.</p>
 

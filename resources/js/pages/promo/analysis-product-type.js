@@ -1,4 +1,4 @@
-import { errorMessage, validationErrors } from '../../http';
+import { loadErrorMessage, validationErrors } from '../../http';
 import { formatValue } from '../../format';
 import { fetchAnalysisProductTypes } from './api';
 
@@ -62,7 +62,7 @@ export default function promoAnalysisProductType() {
                 if (error.status === 422 && error.data?.errors) {
                     this.$dispatch('promo-analysis-errors', validationErrors(error));
                 } else {
-                    this.loadError = errorMessage(error, 'Gagal memuat rekap tipe produk.');
+                    this.loadError = loadErrorMessage(error);
                 }
             } finally {
                 if (requestId === this.requestId) this.loading = false;

@@ -44,8 +44,8 @@ export const MORE_FILTERS = Object.freeze([
 ]);
 
 export const NO_VALUE = '—';
-export const CONTACT_UNAVAILABLE = 'Tidak tersedia';
-export const EMPTY_MESSAGE = 'Tidak ada transaksi yang cocok dengan filter daftar.';
+export const CONTACT_UNAVAILABLE = '—';
+export const EMPTY_MESSAGE = 'Belum ada transaksi di periode ini.';
 
 /** Default local filters, also the result of Reset Filter Daftar. */
 export function defaultLocalFilter() {

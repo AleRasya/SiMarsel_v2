@@ -1,7 +1,7 @@
 {{--
     Daftar Transaksi (FIX-13-FE-01): the paginated list with its local filters, Filter Lainnya, and the detail panel.
     Rows, options and the detail come from performanceTransactions (resources/js/pages/performance/transactions.js).
-    Ekspor Daftar Transaksi comes from transactionExport (resources/js/pages/performance/transaction-export.js).
+    Export Daftar Transaksi comes from transactionExport (resources/js/pages/performance/transaction-export.js).
 --}}
 @php
     $control = 'h-9 rounded-lg border border-line bg-white px-3 text-sm font-semibold text-ink hover:bg-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50';
@@ -28,10 +28,10 @@
             </p>
         </div>
 
-        {{-- Ekspor Daftar Transaksi (FIX-14): every row of the list filter, not only the page shown. --}}
+        {{-- Export Daftar Transaksi (FIX-14): every row of the list filter, not only the page shown. --}}
         <div x-data="transactionExport" x-init="$watch('exportQuery', () => clearExportStatus())" data-dashboard-slot="transactions-export" class="flex flex-col items-start gap-1 sm:items-end">
             <div class="flex flex-wrap items-center gap-2">
-                <button type="button" class="{{ $control }}" :disabled="exporting || mainQuery === null" :aria-busy="exporting.toString()" @click="exportList()">Ekspor Daftar Transaksi</button>
+                <button type="button" class="{{ $control }}" :disabled="exporting || mainQuery === null" :aria-busy="exporting.toString()" @click="exportList()">Export Daftar Transaksi</button>
             </div>
             <p x-show="exportMessage" x-cloak class="text-xs" :class="exportFailed ? 'font-semibold text-red-600' : 'text-muted'" :role="exportFailed ? 'alert' : 'status'" x-text="exportMessage"></p>
         </div>
@@ -124,7 +124,10 @@
     <p x-show="Object.keys(listErrors).length" x-cloak class="mt-2 text-sm text-red-600" role="alert" x-text="Object.values(listErrors).join(' ')"></p>
 
     {{-- Table: the ID column stays visible while the table scrolls sideways. --}}
-    <div class="relative mt-4 min-h-40 overflow-hidden rounded-lg border border-line" :aria-busy="listLoading.toString()">
+    {{-- Gagal tanpa baris: hanya pesan kondisi yang tampil, tanpa kotak tabel kosong. --}}
+    <x-failure-notice id="transactions" error="listError" retry="retry()" show="!listLoading && !hasRows" class="mt-4" />
+
+    <div x-show="!(listError && !hasRows && !listLoading)" class="relative mt-4 min-h-40 overflow-hidden rounded-lg border border-line" :aria-busy="listLoading.toString()">
         @include('pages.performance.components.loading-spinner', ['show' => 'listLoading'])
 
         <div x-show="hasRows" x-cloak class="overflow-x-auto">
@@ -182,13 +185,6 @@
                 <button type="button" x-show="hasLocalFilters" class="{{ $control }}" @click="resetLocal()">Reset Filter Daftar</button>
             </div>
         </div>
-
-        <div x-show="!listLoading && listError" x-cloak class="grid min-h-40 place-items-center px-4 py-8 text-center" role="alert">
-            <div class="flex flex-col items-center gap-3">
-                <p class="text-sm font-semibold text-red-600" x-text="listError"></p>
-                <button type="button" class="{{ $control }}" @click="retry()">Muat Ulang</button>
-            </div>
-        </div>
     </div>
 
     {{-- Pagination --}}
@@ -224,8 +220,8 @@
                 </button>
             </div>
 
-            <p x-show="optionsLoading" class="mt-3 text-sm text-label" role="status">Memuat pilihan…</p>
-            <p x-show="optionsError" x-cloak class="mt-3 text-sm text-red-600" role="alert" x-text="optionsError"></p>
+            <p x-show="optionsLoading" class="mt-3 text-sm text-label" role="status">Mengambil pilihan…</p>
+            <x-failure-notice id="transaction-options" error="optionsError" retry="loadOptions()" show="true" class="mt-3" />
 
             <template x-for="filter in moreFilters" :key="filter.key">
                 <fieldset class="mt-5">
@@ -258,7 +254,7 @@
                         </label>
                     </template>
                 </div>
-                <p class="mt-2 text-xs text-label">Tanpa Promo tidak dapat digabung dengan kode promo.</p>
+                <p class="mt-2 text-xs text-label">Tanpa Promo tidak bisa digabung dengan kode promo.</p>
             </fieldset>
 
             <div class="mt-6 flex flex-wrap justify-end gap-2">

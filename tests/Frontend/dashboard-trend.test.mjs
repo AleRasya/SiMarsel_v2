@@ -212,13 +212,13 @@ test('FIX-06 AC-04: buckets after the 14.00 boundary are gaps, a missing compari
 
     const missing = trend.pointDetail(bucketAt(10), series(), visibility());
     assert.equal(missing.comparison, '10 Nov 2026, 10.00–11.00 WIB');
-    assert.equal(missing.rows.find(({ key }) => key === 'comparison_revenue').value, 'Belum tersedia');
+    assert.equal(missing.rows.find(({ key }) => key === 'comparison_revenue').value, '—');
 
     const outside = trend.pointDetail(bucketAt(15), series(), visibility());
     assert.equal(outside.active, '11 Nov 2026, 15.00–16.00 WIB');
     assert.equal(outside.comparison, '10 Nov 2026, 15.00–16.00 WIB');
-    assert.deepEqual(plain(outside.rows.map(({ value }) => value)), ['Belum tersedia', 'Belum tersedia', 'Belum tersedia']);
-    assert.equal(trend.formatBucketTime(null), 'Belum tersedia');
+    assert.deepEqual(plain(outside.rows.map(({ value }) => value)), ['—', '—', '—']);
+    assert.equal(trend.formatBucketTime(null), '—');
 });
 
 test('FIX-06 AC-03: the grouping comes from the response, a change regroups and is sent to the export', async () => {

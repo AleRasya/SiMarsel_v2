@@ -5,17 +5,15 @@
     $today = now('Asia/Jakarta')->toDateString();
 @endphp
 <div x-data="markazIntegration(true, @js($today))" class="mt-6 space-y-5 min-w-0">
-    <section class="{{ $card }}" aria-labelledby="markaz-title" :aria-busy="loading">
-        <div class="flex flex-wrap items-start justify-between gap-4">
-            <div>
-                <h2 id="markaz-title" class="text-lg font-semibold text-ink">Integrasi Markaz</h2>
-                <p class="mt-1 text-sm text-muted">Kelola koneksi dan pantau penarikan data transaksi serta downloader.</p>
-            </div>
-            <button type="button" class="{{ $button }}" @click="load()" :disabled="loading" x-text="loading ? 'Memuat…' : 'Refresh status'">Refresh status</button>
+    <x-failure-banner />
+    <section class="{{ $card }}" aria-label="Status integrasi Markaz" :aria-busy="loading">
+        <div class="flex flex-wrap items-start justify-end gap-4">
+            <button type="button" class="{{ $button }}" x-show="!loadError" @click="load()" :disabled="loading" x-text="loading ? 'Mengambil data…' : 'Refresh status'">Refresh status</button>
         </div>
-        <p role="alert" class="mt-3 text-sm text-red-700" x-show="loadError" x-text="loadError"></p>
+        <x-failure-notice id="monitoring" error="loadError" retry="load()" class="mt-3" />
         <div role="alert" class="mt-4 space-y-2" x-show="processWarnings.length">
             <template x-for="warning in processWarnings" :key="warning"><p class="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800" x-text="warning"></p></template>
+            <p class="text-sm text-muted">Hubungi tim teknis bila berlangsung lama.</p>
         </div>
         <template x-if="integration">
             <div class="mt-5 grid gap-5 rounded-lg border border-line bg-soft p-4 sm:grid-cols-3">
@@ -44,7 +42,7 @@
         </section>
         <section class="{{ $card }}" aria-labelledby="markaz-resync-title">
             <h2 id="markaz-resync-title" class="text-lg font-semibold text-ink">Tarik ulang data</h2>
-            <p class="mt-1 text-sm text-muted">Maksimal 7 hari kalender dan satu permintaan aktif per platform, berlaku untuk semua pengguna. Sync rutin tetap prioritas. Backfill besar melalui command developer pada 01.00–04.00 WIB.</p>
+            <p class="mt-1 text-sm text-muted">Maksimal 7 hari kalender dan satu permintaan aktif per platform.</p>
             <div x-show="activeRequest" class="mt-4 rounded-lg bg-soft p-3 text-sm text-ink" role="status">
                 <p x-text="activeRequest ? 'Permintaan #' + activeRequest.id + ' masih aktif, diajukan oleh ' + activeRequest.requested_by + ' untuk ' + activeRequest.date_from + ' — ' + activeRequest.date_to + '.' : ''"></p>
                 <button type="button" class="mt-2 min-h-11 font-semibold text-primary-hover underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-primary" @click="openRequest(activeRequest.id)">Lihat Permintaan</button>
@@ -70,13 +68,13 @@
 
     <section class="{{ $card }} min-w-0" aria-labelledby="markaz-history-title">
         <h2 id="markaz-history-title" class="text-lg font-semibold text-ink">Riwayat teknis sinkronisasi</h2>
-        <p class="mt-1 text-sm text-muted">Refresh otomatis setiap 30 detik saat tab ini aktif. Riwayat muncul setelah worker memulai pekerjaan. Waktu ditampilkan dalam WIB.</p>
+        <p class="mt-1 text-sm text-muted">Diperbarui otomatis tiap 30 detik. Waktu dalam WIB.</p>
         <div class="mt-4 grid gap-3 rounded-lg border border-line bg-soft p-4 sm:grid-cols-3">
             <div><label for="markaz-filter-platform" class="text-sm text-muted">Platform</label><select id="markaz-filter-platform" x-model="filters.platform_id" @change="filter()" class="{{ $input }}"><option value="">Semua platform</option><template x-for="platform in platforms" :key="platform.id"><option :value="platform.id" x-text="platform.name"></option></template></select></div>
             <div><label for="markaz-filter-dataset" class="text-sm text-muted">Data</label><select id="markaz-filter-dataset" x-model="filters.dataset" @change="filter()" class="{{ $input }}"><option value="">Semua data</option><option value="transaction">Transaksi</option><option value="downloader">Downloader</option></select></div>
             <div><label for="markaz-filter-status" class="text-sm text-muted">Status</label><select id="markaz-filter-status" x-model="filters.status" @change="filter()" class="{{ $input }}"><option value="">Semua status</option><option value="running">Berjalan</option><option value="success">Selesai</option><option value="partial">Sebagian</option><option value="failed">Gagal</option></select></div>
         </div>
-        <p class="mt-5 text-sm text-muted" role="status" x-show="loading">Memuat riwayat…</p>
+        <p class="mt-5 text-sm text-muted" role="status" x-show="loading">Mengambil riwayat…</p>
         <p class="mt-5 text-sm text-muted" x-show="loaded && !loading && !records.length && !loadError">Belum ada riwayat yang sesuai filter.</p>
         <div class="mt-5 overflow-x-auto focus-visible:outline-2 focus-visible:outline-primary" tabindex="0" role="region" aria-label="Tabel riwayat sinkronisasi" x-show="records.length">
             <table class="w-full min-w-[760px] text-left text-sm">

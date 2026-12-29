@@ -65,7 +65,7 @@
                             </template>
 
                             <tr x-show="loading && !transactions.length" x-cloak>
-                                <td colspan="4" class="px-4 py-10 text-center text-sm text-muted">Memuat detail penggunaan…</td>
+                                <td colspan="4" class="px-4 py-10 text-center text-sm text-muted">Mengambil detail penggunaan…</td>
                             </tr>
 
                             <tr x-show="!loading && loadError" x-cloak>

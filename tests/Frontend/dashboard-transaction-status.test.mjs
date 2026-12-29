@@ -151,7 +151,7 @@ test('a status of 0 stays a readable bar when complete; no divisor leaves the sh
 
     const unavailable = plain((await mountStatus({ resolve: respondWith(fixtures.unavailableStatus) })).component.statusBars);
     assert.equal(unavailable.length, 5);
-    assert.ok(unavailable.every(({ value }) => value === 'Belum tersedia'));
+    assert.ok(unavailable.every(({ value }) => value === '—'));
 });
 
 test('parent AC-04: only the Status comparison is on; Perdana vs Perpanjangan stays on the active period', async () => {
@@ -177,7 +177,7 @@ test('a missing comparison is shown only in its own chart', async () => {
     productType.toggleProductTypeComparison();
 
     assert.equal(status.statusComparisonVisible, false);
-    assert.equal(status.statusComparisonMessage, 'Pembanding belum tersedia');
+    assert.equal(status.statusComparisonMessage, 'Periode ini tidak punya pembanding.');
     assert.equal(barsOf(status).Success.value, '70', 'the active bars stay');
     assert.equal(productType.productTypeComparisonVisible, true);
     assert.equal(productType.productTypeComparisonMessage, '');

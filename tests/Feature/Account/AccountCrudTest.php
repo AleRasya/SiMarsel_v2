@@ -68,16 +68,16 @@ class AccountCrudTest extends TestCase
             ->assertSee('aria-describedby="edit-username-help edit-username-error"', false)
             ->assertSee(":type=\"showDraftPassword ? 'text' : 'password'\"", false)
             ->assertSee(":type=\"showPassword ? 'text' : 'password'\"", false)
-            ->assertSee('Akun yang memiliki riwayat tugas tidak dapat dihapus.')
+            ->assertSee('Akun yang memiliki riwayat tugas tidak bisa dihapus.')
             ->assertSee('aria-describedby="delete-user-identity delete-user-desc delete-user-history"', false)
             ->assertSee('id="delete-user-identity"', false)
-            ->assertSee('Penghapusan tidak dapat dibatalkan.')
+            ->assertSee('Penghapusan tidak bisa dibatalkan.')
             ->assertSee('Identitas akun')
             ->assertSee('Role dan divisi')
             ->assertSee('Keamanan akun')
             ->assertSee('Buang perubahan?')
             ->assertSee('Rincian berdasarkan role')
-            ->assertSee('Anda tidak dapat menghapus akun sendiri.');
+            ->assertSee('Anda tidak bisa menghapus akun sendiri.');
 
         $this->actingAs($this->employee)->get('/settings?tab=accounts')
             ->assertOk()
@@ -475,7 +475,7 @@ class AccountCrudTest extends TestCase
         $this->actingAs($this->manager)
             ->putJson("/api/accounts/{$this->manager->id}", ['role_id' => $this->employeeRole->id])
             ->assertUnprocessable()
-            ->assertExactJson(['message' => 'Anda tidak dapat mengubah role akun Anda sendiri.']);
+            ->assertExactJson(['message' => 'Anda tidak bisa mengubah role akun Anda sendiri.']);
 
         $this->assertTrue($this->manager->fresh()->isManager());
     }
@@ -508,7 +508,7 @@ class AccountCrudTest extends TestCase
         $this->actingAs($this->manager)
             ->deleteJson("/api/accounts/{$this->manager->id}")
             ->assertUnprocessable()
-            ->assertJson(['message' => 'Anda tidak dapat menghapus akun Anda sendiri.']);
+            ->assertJson(['message' => 'Anda tidak bisa menghapus akun Anda sendiri.']);
 
         $this->assertDatabaseHas('accounts', ['id' => $this->manager->id]);
     }
@@ -538,7 +538,7 @@ class AccountCrudTest extends TestCase
             ->deleteJson("/api/accounts/{$this->employee->id}")
             ->assertUnprocessable()
             ->assertExactJson([
-                'message' => 'Akun ini masih direferensikan oleh data Create Konten dan tidak dapat dihapus. Nonaktifkan akun ini sebagai gantinya.',
+                'message' => 'Akun ini masih direferensikan oleh data Create Konten dan tidak bisa dihapus. Nonaktifkan akun ini sebagai gantinya.',
             ]);
 
         $this->assertDatabaseHas('accounts', ['id' => $this->employee->id]);
@@ -579,7 +579,7 @@ class AccountCrudTest extends TestCase
             ->deleteJson("/api/accounts/{$this->employee->id}")
             ->assertUnprocessable()
             ->assertExactJson([
-                'message' => 'Akun ini memiliki riwayat tugas dan tidak dapat dihapus. Nonaktifkan akun ini sebagai gantinya.',
+                'message' => 'Akun ini memiliki riwayat tugas dan tidak bisa dihapus. Nonaktifkan akun ini sebagai gantinya.',
             ]);
 
         $this->assertDatabaseHas('accounts', ['id' => $this->employee->id]);

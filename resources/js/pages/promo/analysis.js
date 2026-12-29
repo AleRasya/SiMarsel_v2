@@ -1,4 +1,4 @@
-import { errorMessage } from '../../http';
+import { loadErrorMessage } from '../../http';
 import { syncMasterData } from '../../master-data-sync';
 import { fetchAnalysisFilters } from './api';
 import {
@@ -113,7 +113,7 @@ export default function promoAnalysis() {
                 const { data } = await fetchAnalysisFilters();
                 this.options = { platforms: data.platforms ?? [], payment_methods: data.payment_methods ?? [] };
             } catch (error) {
-                this.optionsError = errorMessage(error, 'Gagal memuat pilihan filter.');
+                this.optionsError = loadErrorMessage(error);
             } finally {
                 this.optionsLoading = false;
             }

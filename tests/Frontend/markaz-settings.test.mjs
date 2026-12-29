@@ -6,7 +6,7 @@ import vm from 'node:vm';
 async function fixture(http, requestsHttp = async (url) => url.includes('?') ? ({ data: [], active_requests: [], meta: { current_page: 1, last_page: 1, total: 0 } }) : ({ data: { id: 42, units: [] } }), globals = {}) {
     const context = vm.createContext({ URLSearchParams, Intl, Date, setInterval: () => 0, clearInterval() {}, ...globals });
     const module = new vm.SourceTextModule(await readFile(new URL('../../resources/js/pages/settings/markaz.js', import.meta.url), 'utf8'), { context });
-    const mocks = { http: (url, options) => url.startsWith('/api/markaz/requests') ? requestsHttp(url, options) : http(url, options), errorMessage: (error, fallback) => error.data?.message ?? fallback,
+    const mocks = { http: (url, options) => url.startsWith('/api/markaz/requests') ? requestsHttp(url, options) : http(url, options), LOAD_FAILED: 'Data belum bisa ditampilkan.', loadErrorMessage: (error) => ((error, fallback) => error.data?.message ?? fallback)(error, 'Data belum bisa ditampilkan.'), errorMessage: (error, fallback) => error.data?.message ?? fallback,
         validationErrors: (error) => Object.fromEntries(Object.entries(error.data.errors).map(([key, values]) => [key, values[0]])) };
     await module.link(() => new vm.SyntheticModule(Object.keys(mocks), function () {
         for (const [key, value] of Object.entries(mocks)) this.setExport(key, value);
@@ -181,8 +181,8 @@ test('a failed refresh on return reports the load error and never shows a finish
     tab.show();
     await new Promise((resolve) => setImmediate(resolve));
 
-    assert.equal(page.loadError, 'Monitoring belum dapat dimuat. Coba refresh.');
-    assert.equal(page.requestsError, 'Daftar permintaan belum dapat dimuat. Coba lagi.');
+    assert.equal(page.loadError, 'Data belum bisa ditampilkan.');
+    assert.equal(page.requestsError, 'Data belum bisa ditampilkan.');
     assert.equal(page.requests[0].status, 'running', 'the last known status is not replaced by a success');
 });
 
@@ -190,10 +190,10 @@ test('each stopped process gets its own warning and the warning clears when the 
     const page = await fixture(async () => monitoring);
     const process = (alive) => ({ alive, seen_at: null });
     page.queue = { pending: 0, processing: 0, scheduler: process(false), worker: process(true) };
-    assert.deepEqual(JSON.parse(JSON.stringify(page.processWarnings)), ['Penjadwalan sinkronisasi sedang tidak berjalan. Permintaan baru mungkin tertunda.']);
+    assert.deepEqual(JSON.parse(JSON.stringify(page.processWarnings)), ['Sinkronisasi otomatis berhenti. Data tidak diperbarui.']);
 
     page.queue = { pending: 0, processing: 0, scheduler: process(true), worker: process(false) };
-    assert.deepEqual(JSON.parse(JSON.stringify(page.processWarnings)), ['Pemrosesan sinkronisasi sedang tidak berjalan. Permintaan yang sudah masuk mungkin tertunda.']);
+    assert.deepEqual(JSON.parse(JSON.stringify(page.processWarnings)), ['Pemrosesan permintaan berhenti. Permintaan yang masuk akan menunggu.']);
 
     page.queue = { pending: 0, processing: 0, scheduler: process(false), worker: process(false) };
     assert.equal(page.processWarnings.length, 2);

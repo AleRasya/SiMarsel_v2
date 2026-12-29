@@ -1,4 +1,4 @@
-import { errorMessage, validationErrors } from '../../http';
+import { validationErrors } from '../../http';
 import {
     COMPARISONS,
     CUSTOM_COMPARISON,
@@ -20,8 +20,9 @@ export const PERIOD_EVENT = 'performance-period';
 
 export const STATUS = Object.freeze({
     invalid: 'Filter belum diterapkan. Perbaiki isian yang ditandai.',
-    failed: 'Filter gagal diterapkan.',
-    periodError: 'Gagal memuat periode filter.',
+    // Kegagalan ringkasan sudah ditampilkan satu kali di kartu Ringkasan Sales; panel filter dibiarkan kosong.
+    failed: '',
+    periodError: '—',
 });
 
 export const PERIOD_PENDING = 'Memperbarui periode…';
@@ -37,6 +38,7 @@ function periodNotice(text) {
         provisionalLabel: '',
         comparison: text,
         completeUntil: text,
+        coverage: text,
         snapshot: text,
         change: null,
         durations: null,
@@ -198,7 +200,7 @@ export default function dashboardFilter(platforms = [], {
                 );
                 this.filterStatus = STATUS.invalid;
             } else {
-                this.filterStatus = `${STATUS.failed} ${errorMessage(error, STATUS.periodError)}`;
+                this.filterStatus = STATUS.failed;
             }
         },
     };

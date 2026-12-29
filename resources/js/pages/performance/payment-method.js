@@ -1,4 +1,4 @@
-import { errorMessage } from '../../http';
+import { loadErrorMessage } from '../../http';
 import { createRequestTracker } from './filter';
 import { comparisonCutoffNote } from './period';
 import { resolvePaymentMethod } from './payment-method-source';
@@ -81,7 +81,7 @@ export default function performancePaymentMethod({ resolve = resolvePaymentMetho
 
                 // Drop the previous filter's rows so they are not read as this filter's result.
                 this.payment = null;
-                this.paymentError = errorMessage(error, 'Gagal memuat metode pembayaran.');
+                this.paymentError = loadErrorMessage(error);
             } finally {
                 if (isCurrent()) this.paymentLoading = false;
             }

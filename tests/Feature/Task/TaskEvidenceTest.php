@@ -282,8 +282,8 @@ class TaskEvidenceTest extends TestCase
             ->postJson($this->url($task), ['note' => 'Tanpa bukti'])
             ->assertUnprocessable()
             ->assertJsonValidationErrors([
-                'file' => 'Lampirkan file atau tautan bukti.',
-                'url' => 'Lampirkan file atau tautan bukti.',
+                'file' => 'Lampirkan file atau link bukti.',
+                'url' => 'Lampirkan file atau link bukti.',
             ]);
     }
 
@@ -297,7 +297,7 @@ class TaskEvidenceTest extends TestCase
                 'url' => 'https://example.com/hasil',
             ])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['file' => 'Kirim file atau tautan saja, tidak keduanya.']);
+            ->assertJsonValidationErrors(['file' => 'Kirim file atau link saja, tidak keduanya.']);
 
         $this->assertDatabaseCount('task_evidences', 0);
     }
@@ -396,7 +396,7 @@ class TaskEvidenceTest extends TestCase
 
         $this->actingAs($this->staff)
             ->postJson($this->url($task), ['file' => $this->realFile('foto.png', self::PDF, 'image/png')])
-            ->assertJsonValidationErrors(['file' => 'Isi file tidak sesuai dengan ekstensinya. Unggah file asli tanpa mengganti ekstensinya.']);
+            ->assertJsonValidationErrors(['file' => 'Isi file tidak sesuai dengan ekstensinya. Upload file aslinya, jangan ganti ekstensinya.']);
 
         $this->assertDatabaseCount('task_evidences', 0);
         $this->assertSame([], Storage::disk('local')->allFiles());
@@ -435,11 +435,11 @@ class TaskEvidenceTest extends TestCase
     {
         $task = $this->task(TaskStatus::InProgress);
 
-        foreach (['bukan tautan', 'ftp://example.com/file', 'javascript:alert(1)'] as $url) {
+        foreach (['bukan link', 'ftp://example.com/file', 'javascript:alert(1)'] as $url) {
             $this->actingAs($this->staff)
                 ->postJson($this->url($task), ['url' => $url])
                 ->assertUnprocessable()
-                ->assertJsonValidationErrors(['url' => 'Tautan harus berupa URL yang valid dan diawali http:// atau https://.']);
+                ->assertJsonValidationErrors(['url' => 'Link harus berupa URL yang valid dan diawali http:// atau https://.']);
         }
 
         $this->assertDatabaseCount('task_evidences', 0);
@@ -464,7 +464,7 @@ class TaskEvidenceTest extends TestCase
                 ->postJson($this->url($task), ['file' => UploadedFile::fake()->create('laporan.pdf', 10, 'application/pdf')])
                 ->assertUnprocessable()
                 ->assertJsonValidationErrors([
-                    'evidence' => "Evidence hanya dapat dikirim saat tugas berstatus Back Log, To Do, atau On Process, bukan {$status->label()}.",
+                    'evidence' => "Evidence hanya bisa dikirim saat tugas berstatus Back Log, To Do, atau On Process, bukan {$status->label()}.",
                 ]);
         }
 

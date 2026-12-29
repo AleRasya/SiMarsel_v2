@@ -42,17 +42,17 @@
     {{-- Chart: hover or tap to open a point; tapping elsewhere closes it. --}}
     <div
         class="relative mt-3 h-72 rounded-lg sm:h-80"
+        :class="!downloaderLoading && !hasDownloaderPoints && 'h-auto! sm:h-auto!'"
         role="group"
         :aria-label="downloaderChartLabel"
         @click.outside="closeDownloaderPoint()"
     >
-        <canvas x-ref="downloaderCanvas" aria-hidden="true" :class="downloaderLoading && hasDownloaderPoints && 'opacity-50'"></canvas>
+        <canvas x-ref="downloaderCanvas" x-show="downloaderLoading || hasDownloaderPoints" aria-hidden="true" :class="downloaderLoading && hasDownloaderPoints && 'opacity-50'"></canvas>
 
         <div x-show="downloaderLoading && !hasDownloaderPoints" class="absolute inset-0 animate-pulse rounded-lg bg-soft" aria-hidden="true"></div>
 
-        <div x-show="!downloaderLoading && !hasDownloaderPoints" x-cloak class="absolute inset-0 grid place-items-center text-center">
-            <p class="text-sm text-label" :role="downloaderError ? 'alert' : null" x-text="downloaderPlaceholder">Grafik akan tampil setelah data tersedia.</p>
-        </div>
+        <x-failure-notice id="downloader" error="downloaderError" retry="loadDownloader()" show="!downloaderLoading && !hasDownloaderPoints" />
+            <x-state-notice tone="empty" show="!downloaderLoading && !hasDownloaderPoints && !downloaderError" message="downloaderPlaceholder" />
 
         {{-- Point detail: same labels, order and values as the table row. --}}
         <div

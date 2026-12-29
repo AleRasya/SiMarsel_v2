@@ -11,7 +11,7 @@ use App\Support\TransactionList\TransactionListFilter;
 use Generator;
 
 /**
- * Ekspor Daftar Transaksi (FIX-14-BE-02): every row of the list filter, without pagination, in the 14 columns of the
+ * Export Daftar Transaksi (FIX-14-BE-02): every row of the list filter, without pagination, in the 14 columns of the
  * ticket, as Excel. It reads the same base query as the list (TransactionListRepository::query()) and the same financial rules
  * (TransactionListService::revenueContribution()), so the file and the list pick the same rows in the same order.
  */

@@ -14,7 +14,7 @@ class ExportTooLargeException extends Exception
     public static function rows(string $sheet, int $rows, int $maxRows): self
     {
         return new self(
-            "Data terlalu besar untuk diekspor: sheet {$sheet} berisi {$rows} baris, maksimal {$maxRows} baris. "
+            "Data terlalu besar untuk di-export: sheet {$sheet} berisi {$rows} baris, maksimal {$maxRows} baris. "
             .'Persempit periode atau filter, lalu coba lagi.'
         );
     }

@@ -17,7 +17,7 @@ class MasterDataInUseException extends Exception
     public function __construct(string $label, int $promoCodeCount)
     {
         parent::__construct(
-            "{$label} tidak dapat dihapus karena masih digunakan oleh {$promoCodeCount} kode promo. "
+            "{$label} tidak bisa dihapus karena masih digunakan oleh {$promoCodeCount} kode promo. "
             .'Ganti '.mb_strtolower($label).' pada kode promo tersebut terlebih dahulu.'
         );
     }

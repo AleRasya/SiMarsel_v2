@@ -6,9 +6,9 @@ Tahap ini melanjutkan penarikan dan eksekusi pada branch yang sama. Acuan: ranca
 
 Job rutin/finalisasi dari MarkazSyncDispatcher mengaktifkan publishSnapshots. Job manual/backfill default tidak menerbitkan snapshot; ini mencegah penarikan histori membentuk catatan jam masa lalu secara tidak sengaja. Pengaktifan publishing harus diberikan secara eksplisit oleh alur yang memahami cycle.
 
-TransactionSyncService dan DownloaderSyncService memiliki callback opsional onCompleted. Callback baru dipanggil setelah seluruh response/halaman valid dan hasil penyimpanan unit commit. Callback berjalan sebelum lock unit dilepas, sehingga unit berikutnya tidak dapat memperbarui dataset yang sama di tengah pembentukan agregat.
+TransactionSyncService dan DownloaderSyncService memiliki callback opsional onCompleted. Callback baru dipanggil setelah seluruh response/halaman valid dan hasil penyimpanan unit commit. Callback berjalan sebelum lock unit dilepas, sehingga unit berikutnya tidak bisa memperbarui dataset yang sama di tengah pembentukan agregat.
 
-Finalisasi status success, callback publisher, dan waktu selesai akhir berada dalam satu transaksi database. Publisher memakai transaksi tersarang dan parent platform row lock untuk mengamankan pembuatan key baru. Jika agregasi/penerbitan gagal, seluruh snapshot yang dibuat callback dibatalkan; source page yang sudah commit tetap ada dan unit menjadi partial. Error tetap diteruskan ke job. Unit yang failed/partial tidak dapat dipakai langsung oleh publisher sebagai bukti lengkap.
+Finalisasi status success, callback publisher, dan waktu selesai akhir berada dalam satu transaksi database. Publisher memakai transaksi tersarang dan parent platform row lock untuk mengamankan pembuatan key baru. Jika agregasi/penerbitan gagal, seluruh snapshot yang dibuat callback dibatalkan; source page yang sudah commit tetap ada dan unit menjadi partial. Error tetap diteruskan ke job. Unit yang failed/partial tidak bisa dipakai langsung oleh publisher sebagai bukti lengkap.
 
 ## Bentuk catatan dan cakupan sumber
 

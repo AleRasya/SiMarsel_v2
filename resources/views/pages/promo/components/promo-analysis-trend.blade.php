@@ -35,25 +35,21 @@
                         for="promo-trend-period-{{ $option['value'] }}"
                         class="{{ $pill }}"
                         :class="activePeriod === @js($option['value']) ? 'bg-white text-ink shadow-sm' : 'text-muted hover:text-ink'"
-                        :title="isPeriodDisabled(@js($option['value'])) ? 'Rentang tanggal lebih dari 366 hari hanya dapat ditampilkan bulanan.' : null"
+                        :title="isPeriodDisabled(@js($option['value'])) ? 'Rentang tanggal lebih dari 366 hari hanya bisa ditampilkan bulanan.' : null"
                     >{{ $option['label'] }}</label>
                 </div>
             @endforeach
         </fieldset>
     </div>
-    <p class="mt-2 text-xs leading-relaxed text-muted">Batang menunjukkan transaksi promo (sumbu kanan). Kedua garis menunjukkan revenue dalam rupiah (sumbu kiri); garis putus-putus adalah total penjualan.</p>
+    <p class="mt-2 text-xs leading-relaxed text-muted">Batang: transaksi promo (sumbu kanan). Garis: revenue Rp (sumbu kiri), putus-putus total penjualan.</p>
 
-    <div class="relative mt-4 h-80" :aria-busy="loading.toString()">
-        <canvas x-ref="canvas" role="img" :aria-label="chartLabel" :class="loading && hasPoints && 'opacity-50'"></canvas>
+    <div class="relative mt-4 h-80" :class="!loading && !hasPoints && 'h-auto!'" :aria-busy="loading.toString()">
+        <canvas x-ref="canvas" x-show="loading || hasPoints" role="img" :aria-label="chartLabel" :class="loading && hasPoints && 'opacity-50'"></canvas>
 
         <div x-show="loading && !hasPoints" class="absolute inset-0 animate-pulse rounded-lg bg-soft motion-reduce:animate-none" aria-hidden="true"></div>
 
-        <div x-show="!loading && !hasPoints" x-cloak class="absolute inset-0 grid place-items-center rounded-lg border border-dashed border-line px-4 text-center">
-            <div :role="loadError ? 'alert' : 'status'">
-                <p class="text-sm font-medium" :class="loadError ? 'text-red-600' : 'text-ink'" x-text="placeholder"></p>
-                <button x-show="loadError" type="button" class="mt-2 text-xs font-semibold text-primary hover:text-primary-hover" @click="retry()">Coba Lagi</button>
-            </div>
-        </div>
+        <x-failure-notice id="trend" error="loadError" retry="retry()" show="!loading && !hasPoints" />
+        <x-state-notice tone="empty" x-empty="{ id: 'trend', empty: !loading && !loadError && isEmpty }" show="!loading && !hasPoints && !loadError && !(isEmpty && $store.empties.merged($el))" message="placeholder" />
     </div>
     <details x-show="hasPoints && !loading && !loadError" x-cloak class="mt-4 border-t border-line pt-3">
         <summary class="cursor-pointer rounded text-sm font-semibold text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">Lihat data tren</summary>

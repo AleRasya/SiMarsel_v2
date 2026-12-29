@@ -77,7 +77,7 @@
                             :class="darkMode ? 'text-[#8FB0D6]' : 'text-[#3D5A80]'"
                             @click="loadOptions()"
                         >
-                            Muat ulang opsi
+                            Coba lagi
                         </button>
                     </div>
                     <button

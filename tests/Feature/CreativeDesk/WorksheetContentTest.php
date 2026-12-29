@@ -599,7 +599,7 @@ class WorksheetContentTest extends TestCase
             'title' => 'Coba Ubah Arsip',
         ])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['content' => 'Konten sudah diarsipkan dan tidak dapat diubah.']);
+            ->assertJsonValidationErrors(['content' => 'Konten sudah diarsipkan dan tidak bisa diubah.']);
 
         $this->assertSame('Arsip Tetap', $archived->fresh()->title);
     }
@@ -621,7 +621,7 @@ class WorksheetContentTest extends TestCase
                 'pic_division_id' => $this->marketingDivision->id,
             ])
             ->assertUnprocessable()
-            ->assertJsonPath('errors.pic_account_id.0', 'Field pic_account_id tidak dapat diubah lewat endpoint ini; gunakan PATCH /api/creative-desk/contents/{content}/pic.');
+            ->assertJsonPath('errors.pic_account_id.0', 'Field pic_account_id tidak bisa diubah lewat endpoint ini; gunakan PATCH /api/creative-desk/contents/{content}/pic.');
 
         $this->actingAs($this->user)
             ->patchJson("/api/creative-desk/contents/{$content->id}/pic", [

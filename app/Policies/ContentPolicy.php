@@ -25,7 +25,7 @@ class ContentPolicy
     {
         return $this->managesEverything($actor)
             ? Response::allow()
-            : Response::deny('Hanya Admin, Manager, atau Supervisor Marketing/Creative yang dapat melakukan tindakan ini.');
+            : Response::deny('Hanya Admin, Manager, atau Supervisor Marketing/Creative yang bisa melakukan tindakan ini.');
     }
 
     /**
@@ -47,7 +47,7 @@ class ContentPolicy
     {
         return $this->worksOn($actor, $content)
             ? Response::allow()
-            : Response::deny('Hanya PIC yang ditugaskan, Admin, Manager, atau Supervisor yang dapat mengubah Status Produksi.');
+            : Response::deny('Hanya PIC yang ditugaskan, Admin, Manager, atau Supervisor yang bisa mengubah Status Produksi.');
     }
 
     /**

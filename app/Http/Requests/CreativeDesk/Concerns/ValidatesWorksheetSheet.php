@@ -121,7 +121,7 @@ trait ValidatesWorksheetSheet
                 $endpoint = self::DEDICATED_FIELD_ENDPOINTS[$field];
                 $validator->errors()->add(
                     $field,
-                    "Field {$field} tidak dapat diubah lewat endpoint ini; gunakan {$endpoint}.",
+                    "Field {$field} tidak bisa diubah lewat endpoint ini; gunakan {$endpoint}.",
                 );
             }
         }

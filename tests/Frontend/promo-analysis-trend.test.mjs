@@ -51,7 +51,7 @@ async function trendModule(fetchAnalysisTrend, charts = []) {
     const mocks = {
         alpinejs: { default: { raw: (value) => value } },
         '../../http': {
-            errorMessage: (error, fallback) => (error.status >= 500 ? fallback : error.data?.message ?? fallback),
+            LOAD_FAILED: 'Data belum bisa ditampilkan.', loadErrorMessage: (error) => ((error, fallback) => (error.status >= 500 ? fallback : error.data?.message ?? fallback))(error, 'Data belum bisa ditampilkan.'), errorMessage: (error, fallback) => (error.status >= 500 ? fallback : error.data?.message ?? fallback),
             validationErrors: ({ data }) => Object.fromEntries(Object.entries(data.errors).map(([key, messages]) => [key, messages[0]])),
         },
         './api': { fetchAnalysisTrend },
@@ -223,8 +223,8 @@ test('trend hides server details, retries, and hands 422 errors back to the filt
     const component = trendComponent(trend.default);
 
     await component.load('q=1');
-    assert.equal(component.loadError, 'Gagal memuat grafik tren promo.');
-    assert.equal(component.placeholder, 'Gagal memuat grafik tren promo.');
+    assert.equal(component.loadError, 'Data belum bisa ditampilkan.');
+    assert.equal(component.placeholder, 'Data belum bisa ditampilkan.');
 
     await component.retry();
     assert.equal(component.loadError, '');

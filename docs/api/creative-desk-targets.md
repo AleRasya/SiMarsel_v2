@@ -20,7 +20,7 @@ Menyimpan target bersama per slot `(platform_id, type, date)` ke `calendar_plans
 ### Hak Akses
 
 - **Diizinkan (`Gate 'manage'` pada `App\Policies\ContentPolicy`):** Admin (`ADM`) dan Manager (`MGR`) divisi apa pun, serta Supervisor (`SPV`) divisi Marketing atau Creative (dikenali hanya lewat `code_division` `'MKT'`/`'CRT'` pada `CreativeDeskDashboardFilter::isMarketingDivision()` / `isCreativeDivision()`, tanpa fallback nama tampilan).
-- **Ditolak (`403 Forbidden`):** staff biasa, Supervisor divisi lain, atau akun tanpa divisi -> `"Hanya Admin, Manager, atau Supervisor divisi Creative atau Marketing yang dapat mengatur target bersama."`.
+- **Ditolak (`403 Forbidden`):** staff biasa, Supervisor divisi lain, atau akun tanpa divisi -> `"Hanya Admin, Manager, atau Supervisor divisi Creative atau Marketing yang bisa mengatur target bersama."`.
 - **Guest (`401 Unauthorized`):** `"Silakan login terlebih dahulu."`.
 
 ### Request Body & Validasi (`422`)
@@ -96,8 +96,8 @@ Menyimpan atau memperbarui target KPI individu staff pada tabel `kpis` menggunak
 
 - Hanya **Admin, Manager, atau Supervisor (`SPV`) divisi Marketing atau Creative** yang diizinkan (`403` jika peran atau divisi aktor tidak sesuai).
 - **Admin dan Manager** boleh mengatur target staff Marketing (`kpi_type = 'marketing'`) maupun staff Creative (`kpi_type = 'creative'`); `kpi_type` yang tidak sesuai divisi akun target ditolak `403` (`"Target individu hanya untuk staff Marketing dengan kpi_type marketing atau staff Creative dengan kpi_type creative."`).
-- **Supervisor Marketing** hanya boleh mengatur target untuk staff divisi Marketing dengan `kpi_type = 'marketing'` (`403`: `"Supervisor Marketing hanya dapat mengatur target individu untuk staff divisi Marketing dengan kpi_type marketing."`).
-- **Supervisor Creative** hanya boleh mengatur target untuk staff divisi Creative dengan `kpi_type = 'creative'` (`403`: `"Supervisor Creative hanya dapat mengatur target individu untuk staff divisi Creative dengan kpi_type creative."`).
+- **Supervisor Marketing** hanya boleh mengatur target untuk staff divisi Marketing dengan `kpi_type = 'marketing'` (`403`: `"Supervisor Marketing hanya bisa mengatur target individu untuk staff divisi Marketing dengan kpi_type marketing."`).
+- **Supervisor Creative** hanya boleh mengatur target untuk staff divisi Creative dengan `kpi_type = 'creative'` (`403`: `"Supervisor Creative hanya bisa mengatur target individu untuk staff divisi Creative dengan kpi_type creative."`).
 
 ### Request Body & Validasi (`422`)
 
@@ -144,7 +144,7 @@ Menyimpan atau memperbarui target KPI individu staff pada tabel `kpis` menggunak
 Setelah penyimpanan (nilai lama yang diperbarui tidak ikut dihitung), total `kpis.amount` untuk `kpi_type`, `platform_id`, `type`, dan `work_date` yang sama dibandingkan dengan `calendar_plan_divisions.amount` divisi terkait (`creative` -> `CRT`, `marketing` -> `MKT`) pada slot yang sama:
 
 - Total berbeda: `"Total target individu <Divisi> (<total>) tidak sama dengan alokasi divisi <Divisi> (<alokasi>)."`
-- Alokasi divisi belum diatur: `"Alokasi divisi <Divisi> untuk slot target ini belum diatur, sehingga total target individu (<total>) belum dapat dibandingkan."`
+- Alokasi divisi belum diatur: `"Alokasi divisi <Divisi> untuk slot target ini belum diatur, sehingga total target individu (<total>) belum bisa dibandingkan."`
 
 Data tetap disimpan (`200 OK`). Target tidak diubah otomatis, dan realisasi di atas target tetap diperbolehkan.
 ```

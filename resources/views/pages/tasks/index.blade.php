@@ -37,7 +37,9 @@
             <button type="button" role="tab" class="{{ $button }}" :class="section === 'categories' && 'bg-primary-soft! text-primary!'" :aria-selected="section === 'categories'" @click="section = 'categories'">Master Kategori</button>
         </div>
 
-        <div x-show="section === 'tasks'">
+        <div x-show="section === 'tasks'" data-failure-group="tasks">
+
+        <x-failure-banner class="mt-3" />
 
         <div x-show="!showArchived">@include('pages.tasks.components.task-summary')</div>
 
@@ -54,7 +56,8 @@
 
         </div>
 
-        <div x-show="section === 'categories'" x-cloak class="mt-3">
+        <div x-show="section === 'categories'" x-cloak class="mt-3" data-failure-group="categories">
+            <x-failure-banner class="mb-3" />
             @include('pages.tasks.components.task-categories')
         </div>
 

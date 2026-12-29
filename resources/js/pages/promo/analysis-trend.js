@@ -1,6 +1,6 @@
 import Alpine from 'alpinejs';
 import { formatValue } from '../../format';
-import { errorMessage, validationErrors } from '../../http';
+import { loadErrorMessage, validationErrors } from '../../http';
 import { fetchAnalysisTrend } from './api';
 import { renderChart, trendChartConfig, trendSeries } from './chart';
 
@@ -71,7 +71,7 @@ export default function promoAnalysisTrend() {
             if (this.loadError) return this.loadError;
             if (this.isEmpty) return this.result.message || 'Data tidak tersedia untuk filter yang dipilih.';
 
-            return 'Grafik akan tampil setelah data tersedia.';
+            return 'Data tidak tersedia untuk filter yang dipilih.';
         },
 
         get chartLabel() {
@@ -129,7 +129,7 @@ export default function promoAnalysisTrend() {
                 if (error.status === 422 && error.data?.errors) {
                     this.$dispatch('promo-analysis-errors', validationErrors(error));
                 } else {
-                    this.loadError = errorMessage(error, 'Gagal memuat grafik tren promo.');
+                    this.loadError = loadErrorMessage(error);
                 }
             } finally {
                 if (requestId === this.requestId) {

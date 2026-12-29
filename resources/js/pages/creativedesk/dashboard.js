@@ -205,7 +205,7 @@ export function createCreativeDeskDashboard(today) {
             if (found) return found.label;
             if (this.appError) return 'App tidak tersedia';
 
-            return this.optionsLoaded ? String(this.app) : 'Memuat Apps…';
+            return this.optionsLoaded ? String(this.app) : 'Mengambil Apps…';
         },
 
         selectApp(value) {

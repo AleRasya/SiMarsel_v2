@@ -2,18 +2,20 @@
  * Display formatters shared by the Dashboard components.
  *
  * A metric from the backend is either a plain number or `{ value, available }`:
- * - `available: false`            → coverage or snapshot is missing ("Belum tersedia")
+ * - `available: false`            → coverage or snapshot is missing ("—")
  * - `available: true, value: null` → ratio with a zero divisor ("Belum dapat dihitung")
  * - `available: true, value: 0`    → complete period without data ("0")
  *
  * Every text is readable on its own, so no meaning depends on color.
  */
 
-export const UNAVAILABLE = 'Belum tersedia';
-export const NOT_COMPUTABLE = 'Belum dapat dihitung';
-export const COMPARISON_UNAVAILABLE = 'Pembanding belum tersedia';
+export const UNAVAILABLE = '—';
+export const NOT_COMPUTABLE = 'Belum bisa dihitung';
+// A missing comparison is left out of the screen; only an explicit comparison switch gets a short notice.
+export const COMPARISON_UNAVAILABLE = '';
+export const COMPARISON_TOGGLE_NOTICE = 'Periode ini tidak punya pembanding.';
 export const STATUS_UNAVAILABLE = 'Status belum tersedia';
-export const PAID_AT_UNAVAILABLE = 'Tanggal bayar belum tersedia';
+export const PAID_AT_UNAVAILABLE = '—';
 export const PROVISIONAL = 'Sementara';
 
 const STATUS_LABELS = Object.freeze({ 0: 'Pending', 1: 'Success', 2: 'Expired', 3: 'Failed', 4: 'Canceled' });

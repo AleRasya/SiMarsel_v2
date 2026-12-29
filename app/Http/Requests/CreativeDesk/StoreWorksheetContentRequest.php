@@ -149,7 +149,7 @@ class StoreWorksheetContentRequest extends FormRequest
         if ($account === null) {
             $errors->add('pic_account_id', 'Akun PIC Produksi tidak ditemukan.');
         } elseif (! $account->is_active) {
-            $errors->add('pic_account_id', 'Akun PIC Produksi tidak aktif dan tidak dapat ditugaskan.');
+            $errors->add('pic_account_id', 'Akun PIC Produksi tidak aktif dan tidak bisa ditugaskan.');
         } elseif (! $workflowService->isEligiblePicAccount($account)) {
             $errors->add('pic_account_id', 'Akun PIC Produksi harus berasal dari divisi Marketing atau Creative.');
         } elseif ($division !== null && ! $errors->has('pic_division_id') && $account->division_id !== $division->id) {

@@ -10,7 +10,7 @@ class CannotDeleteOwnAccountException extends Exception
 {
     public function __construct()
     {
-        parent::__construct('Anda tidak dapat menghapus akun Anda sendiri.');
+        parent::__construct('Anda tidak bisa menghapus akun Anda sendiri.');
     }
 
     public function render(Request $request): JsonResponse|false

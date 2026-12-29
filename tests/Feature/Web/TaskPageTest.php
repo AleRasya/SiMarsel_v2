@@ -45,8 +45,8 @@ class TaskPageTest extends TestCase
                 ->assertOk()
                 ->assertSee('Tasklist')
                 ->assertSee('x-data="tasklist"', false)
-                ->assertSeeInOrder(['Total Tugas', 'Sedang Berjalan', 'Terlambat', 'Jatuh Tempo Hari Ini'])
-                ->assertSeeInOrder(['Completed', 'Belum Selesai', 'Urgent', 'Tingkat penyelesaian'])
+                ->assertSeeInOrder(['Total Tugas', 'Sedang Berjalan', 'Terlambat', 'Deadline hari ini'])
+                ->assertSeeInOrder(['Selesai', 'Belum Selesai', 'Urgent', 'Selesai (%)'])
                 ->assertSee('data-metric="on_process"', false)
                 ->assertSee('x-for="item in statusSummary"', false)
                 ->assertSee('Lihat Detail')
@@ -92,7 +92,7 @@ class TaskPageTest extends TestCase
                 ->assertSee('Belum ada tugas yang tersedia.')
                 ->assertSee('Tidak ada tugas yang sesuai dengan filter.')
                 ->assertSee('Tidak ada deadline tugas pada tanggal ini.')
-                ->assertSee('Menunggu pengerjaan Back End');
+                ->assertSee('Tasklist belum aktif');
         }
     }
 

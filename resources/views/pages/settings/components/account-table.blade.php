@@ -1,9 +1,6 @@
 <div class="mt-4">
-    <p x-show="loading" role="status" class="py-8 text-center text-sm text-muted">Memuat daftar akun…</p>
-    <div x-show="!loading && loadError" role="alert" class="rounded-lg border border-line px-4 py-8 text-center">
-        <p class="text-sm font-medium text-red-600" x-text="loadError"></p>
-        <button type="button" class="mt-2 inline-flex min-h-11 items-center rounded-md px-3 text-sm font-semibold text-primary-hover hover:text-navy focus-visible:outline-2 focus-visible:outline-primary-hover" @click="fetchUsers()">Coba Lagi</button>
-    </div>
+    <p x-show="loading" role="status" class="py-8 text-center text-sm text-muted">Mengambil daftar akun…</p>
+    <x-failure-notice id="accounts" error="loadError" retry="fetchUsers()" show="!loading" />
     <div x-show="!loading && !loadError && filteredUsers.length === 0" class="rounded-lg border border-line px-4 py-8 text-center">
         <p class="text-sm font-medium text-ink" x-text="!users.length ? 'Belum ada akun terdaftar.' : filterStatus ? `Tidak ada akun ${filterStatus === 'active' ? 'aktif' : 'nonaktif'} yang cocok.` : 'Tidak ada akun yang cocok.'"></p>
         <p class="mt-1 text-sm text-muted" x-text="users.length ? 'Coba kata kunci lain atau ubah filter.' : 'Akun anggota tim akan ditampilkan di sini.'"></p>

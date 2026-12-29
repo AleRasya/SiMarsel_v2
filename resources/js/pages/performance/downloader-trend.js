@@ -85,8 +85,8 @@ export function downloaderRow(bucket, granularity) {
         activePeriod: formatDownloaderPeriod(active, granularity),
         provisional: active?.availability === 'partial' ? PROVISIONAL : '',
         downloader: isMissing(active?.value) ? UNAVAILABLE : formatCount(active.value),
-        comparisonPeriod: comparison ? formatDownloaderPeriod(comparison, granularity) : COMPARISON_UNAVAILABLE,
-        comparisonDownloader: isMissing(comparison?.value) ? COMPARISON_UNAVAILABLE : formatCount(comparison.value),
+        comparisonPeriod: comparison ? formatDownloaderPeriod(comparison, granularity) : UNAVAILABLE,
+        comparisonDownloader: isMissing(comparison?.value) ? UNAVAILABLE : formatCount(comparison.value),
         change: formatDownloaderChange(bucket.change),
     };
 }

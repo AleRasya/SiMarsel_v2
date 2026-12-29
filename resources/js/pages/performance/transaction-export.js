@@ -3,14 +3,14 @@ import { errorMessage, httpBlob, validationErrors } from '../../http';
 
 export const LIST_EXPORT_STATUS = Object.freeze({
     loading: 'Menyiapkan file Daftar Transaksi…',
-    done: 'Daftar Transaksi berhasil diunduh.',
-    failed: 'Gagal mengekspor Daftar Transaksi. Coba lagi.',
+    done: 'Daftar Transaksi berhasil di-download.',
+    failed: 'Daftar Transaksi gagal di-export. Coba lagi.',
 });
 
 const downloadTransactions = (query) => httpBlob(`/api/performance/transactions/export?${query}`);
 
 /**
- * Ekspor Daftar Transaksi (FIX-14): every row of the list filter shown (`exportQuery` of the enclosing
+ * Export Daftar Transaksi (FIX-14): every row of the list filter shown (`exportQuery` of the enclosing
  * performanceTransactions, which has no page), as Excel.
  */
 export default function transactionExport({ fetchFile = downloadTransactions, save = download } = {}) {

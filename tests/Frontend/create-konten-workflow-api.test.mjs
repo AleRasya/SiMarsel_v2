@@ -268,7 +268,7 @@ test('mergeWorkflowState maps pic, talent status, published info, and backend hi
 });
 
 test('describeCreateKontenError maps 403 and SAV-55 validation fields', () => {
-    const forbidden = describeCreateKontenError({ status: 403, data: { message: 'Konten berstatus Ready atau Posted hanya dapat diubah oleh Marketing.' } });
+    const forbidden = describeCreateKontenError({ status: 403, data: { message: 'Konten berstatus Ready atau Posted hanya bisa diubah oleh Marketing.' } });
     assert.equal(forbidden.kind, 'forbidden');
 
     const invalid = describeCreateKontenError({
@@ -310,12 +310,12 @@ test('createKonten: fixture guards, candidate states, and backend PIC/talent/lin
     // Fixture content never reaches the backend for PIC/Talent/Link.
     vmState.openDetail(1);
     await vmState.assignEditor(201);
-    assert.match(vmState.workflowError, /Data contoh/);
+    assert.match(vmState.workflowError, /Ini data contoh/);
     await vmState.updateTalent('talentName:2', 'talent:4');
-    assert.match(vmState.workflowError, /Data contoh/);
+    assert.match(vmState.workflowError, /Ini data contoh/);
     vmState.linkDraft = 'https://drive.google.com/file/d/test/view';
     await vmState.saveResultLink();
-    assert.match(vmState.linkError, /Data contoh/);
+    assert.match(vmState.linkError, /Ini data contoh/);
     assert.equal(state.reqs.length, 0);
 
     await vmState.loadEditorCandidates();
@@ -359,7 +359,7 @@ test('createKonten: fixture guards, candidate states, and backend PIC/talent/lin
     await vmState.saveResultLink();
     assert.equal(vmState.selectedContent.link, 'https://drive.google.com/file/d/final/view');
 
-    state.failWith = { status: 422, body: { message: 'Konten sudah diarsipkan dan tidak dapat diubah.', errors: { content: ['Konten sudah diarsipkan dan tidak dapat diubah.'] } } };
+    state.failWith = { status: 422, body: { message: 'Konten sudah diarsipkan dan tidak bisa diubah.', errors: { content: ['Konten sudah diarsipkan dan tidak bisa diubah.'] } } };
     await vmState.assignEditor(201);
     assert.equal(vmState.workflowState, 'error');
     assert.match(vmState.workflowError, /diarsipkan/);
@@ -401,10 +401,10 @@ test('createKonten: Status Produksi uses the API, stamps today on Posted from Wo
     assert.equal(state.reqs.length, before);
     assert.equal(vmState.postedInfo.open, false);
 
-    state.failWith = { status: 403, body: { message: 'Konten berstatus Ready atau Posted hanya dapat diubah oleh Marketing.' } };
+    state.failWith = { status: 403, body: { message: 'Konten berstatus Ready atau Posted hanya bisa diubah oleh Marketing.' } };
     await vmState.updateContentProductionStatus(1, 'creative:3');
     assert.equal(vmState.workflowState, 'error');
-    assert.match(vmState.workflowError, /hanya dapat diubah oleh Marketing/);
+    assert.match(vmState.workflowError, /hanya bisa diubah oleh Marketing/);
     assert.equal(vmState.contents[0].production_status, 'creative:7', 'rejected change leaves state as server had it');
 });
 

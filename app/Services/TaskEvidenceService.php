@@ -125,7 +125,7 @@ class TaskEvidenceService
 
             if (! in_array($locked->status, self::SUBMITTABLE_STATUSES, true)) {
                 throw ValidationException::withMessages([
-                    'evidence' => "Evidence hanya dapat dihapus saat tugas berstatus Back Log, To Do, atau On Process, bukan {$locked->status->label()}.",
+                    'evidence' => "Evidence hanya bisa dihapus saat tugas berstatus Back Log, To Do, atau On Process, bukan {$locked->status->label()}.",
                 ]);
             }
 
@@ -202,7 +202,7 @@ class TaskEvidenceService
 
         if (! self::acceptsUploads($task)) {
             throw ValidationException::withMessages([
-                'evidence' => "Evidence hanya dapat dikirim saat tugas berstatus Back Log, To Do, atau On Process, bukan {$task->status->label()}.",
+                'evidence' => "Evidence hanya bisa dikirim saat tugas berstatus Back Log, To Do, atau On Process, bukan {$task->status->label()}.",
             ]);
         }
     }

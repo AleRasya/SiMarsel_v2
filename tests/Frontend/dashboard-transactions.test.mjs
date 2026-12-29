@@ -149,7 +149,7 @@ test('FIX-13 AC-04 / AC-09: Tidak Berhasil selects Expired, Canceled and Failed;
     assert.deepEqual(plain(component.local.statuses), [], 'a second press clears the three');
 
     const expired = component.rows.find(({ id }) => id === 830);
-    assert.deepEqual(plain([expired.status, expired.statusTone, expired.paidAt]), ['Expired', 'unsuccessful', 'Belum tersedia']);
+    assert.deepEqual(plain([expired.status, expired.statusTone, expired.paidAt]), ['Expired', 'unsuccessful', '—']);
     assert.equal(list.transactionRow({ status: { code: null, label: 'Status belum tersedia' } }).status, 'Status belum tersedia');
     assert.equal(list.STATUS_OPTIONS.find(({ value }) => value === 'expired').label, expired.status, 'filter and row use the same label');
 });
@@ -169,11 +169,11 @@ test('FIX-13 AC-05: an ID opens the detail with product type, promo code and the
 
     component.openDetail(820);
     await flush();
-    assert.equal(component.detail.customer.find(({ label }) => label === 'Telepon').value, 'Tidak tersedia');
+    assert.equal(component.detail.customer.find(({ label }) => label === 'Telepon').value, '—');
 
     component.openRelated(813);
     await flush();
-    assert.deepEqual(plain(component.detail.customer.map(({ value }) => value)), ['Dewi', 'Tidak tersedia', 'Tidak tersedia'], 'without contact access');
+    assert.deepEqual(plain(component.detail.customer.map(({ value }) => value)), ['Dewi', '—', '—'], 'without contact access');
 });
 
 test('FIX-13 AC-06: an empty search keeps the input, a failed detail keeps the list and its filters', async () => {
@@ -195,7 +195,7 @@ test('FIX-13 AC-06: an empty search keeps the input, a failed detail keeps the l
 
     component.openDetail(812);
     await flush();
-    assert.equal(component.detailError, 'Gagal memuat detail transaksi.');
+    assert.equal(component.detailError, 'Data belum bisa ditampilkan.');
     assert.equal(component.detailOpen, true);
     assert.deepEqual(plain(component.rows), rowsBefore);
     assert.deepEqual(plain(component.local.statuses), ['success']);
@@ -225,7 +225,7 @@ test('FIX-13 AC-08: one row per group buyer; the detail shows members, the claim
     assert.equal(component.detail.group.label, 'Pembeli paket grup');
     assert.deepEqual(plain(component.detail.group.members.map(({ trxId, phone }) => [trxId, phone])), [
         ['jadiasn-476771', '081200000002'],
-        ['jadiasn-476772', 'Tidak tersedia'],
+        ['jadiasn-476772', '—'],
     ]);
 
     component.openDetail(840);

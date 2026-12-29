@@ -22,9 +22,7 @@
     </div>
 
     {{-- Error --}}
-    <div x-show="paymentState === 'error'" x-cloak class="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3" role="alert">
-        <p class="text-sm text-red-700" x-text="paymentError"></p>
-    </div>
+    <x-failure-notice id="payment" error="paymentState === 'error' ? paymentError : ''" retry="loadPayment()" show="paymentState === 'error'" class="mt-4" />
 
     {{-- Table (also holds the empty state). The Metode Pembayaran column stays pinned while the others scroll on phones. --}}
     <div x-show="paymentState === 'ready' || paymentState === 'empty'" x-cloak class="relative mt-4 rounded-lg border border-line">

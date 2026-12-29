@@ -22,12 +22,12 @@
             Apakah Anda yakin ingin menghapus kode promo
             <strong class="font-mono font-semibold break-all text-ink" x-text="deleting?.code"></strong>
             di platform <strong class="font-semibold text-ink" x-text="deleting?.platform.name"></strong>?
-            Riwayat versinya ikut terhapus dan tindakan ini tidak dapat dibatalkan.
+            Riwayat versinya ikut terhapus dan tindakan ini tidak bisa dibatalkan.
         </p>
 
         <p x-show="deleting?.usages_count && !formError" class="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
             Kode ini sudah digunakan oleh <span class="font-semibold" x-text="deleting?.usages_count + ' transaksi'"></span>
-            sehingga tidak dapat dihapus.
+            sehingga tidak bisa dihapus.
         </p>
 
         <p x-show="formError" x-text="formError" class="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700" role="alert"></p>

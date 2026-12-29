@@ -284,7 +284,7 @@ test('a failed request for the new filter shows the failure instead of the previ
         [STATUS.periodError, STATUS.periodError, STATUS.periodError],
     );
     for (const text of Object.values(SEVEN_DAYS)) assert.equal(shows(failed, text), false, text);
-    assert.deepEqual([filter.filterStatus, filter.filterFailed], [`${STATUS.failed} ${STATUS.periodError}`, true]);
+    assert.deepEqual([filter.filterStatus, filter.filterFailed], [STATUS.failed, true]);
 });
 
 test('AC-05 (FE AC-03): a 7-day response arriving after the 30-day one is ignored', () => {
@@ -356,7 +356,7 @@ test('FE AC-04 / AC-07: the comparison note shows the record date and hour, or B
     assert.equal(filter.periodInfo.snapshot, '10 Nov 2026, 00.00 WIB (keadaan terbaru)');
 
     filter.receivePeriod({ query: filter.filterQuery, period: plain(resolved.resolvedMissingComparisonRecord) });
-    assert.equal(filter.periodInfo.snapshot, 'Belum tersedia');
+    assert.equal(filter.periodInfo.snapshot, '—');
     assert.equal(filter.periodInfo.comparison, '10 Nov 2026, 00.00–14.00 WIB');
 });
 
@@ -390,7 +390,7 @@ test('BUG-02: the active coverage label names Lengkap, Data sebagian, or Belum t
         ...base,
         active: { ...base.active, availability: 'unavailable', cutoff_at: null },
     }));
-    assert.equal(unavailable.coverage, 'Belum tersedia');
+    assert.equal(unavailable.coverage, '—');
     assert.equal(unavailable.coverageNote, '');
 });
 
@@ -426,7 +426,7 @@ test('review: the change note names the hour the comparison was recorded until, 
 test('a failed or rejected request is told in text', () => {
     const failed = mount();
     failed.filter.receivePeriod({ query: failed.filter.filterQuery, error: { status: 500, data: {} } });
-    assert.deepEqual([failed.filter.filterStatus, failed.filter.filterFailed, failed.filter.period], [`${STATUS.failed} ${STATUS.periodError}`, true, null]);
+    assert.deepEqual([failed.filter.filterStatus, failed.filter.filterFailed, failed.filter.period], [STATUS.failed, true, null]);
 
     const rejected = mount({ search: 'preset=date_range&date_from=2026-11-05&date_to=2026-11-11' });
     rejected.filter.receivePeriod({

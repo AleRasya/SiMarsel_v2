@@ -1,11 +1,11 @@
-import { errorMessage } from '../../http';
+import { loadErrorMessage } from '../../http';
 import { fetchUnregisteredCodes } from './api';
 import { defaultFilter, toQueryString } from './filter';
 
 const usedOn = new Intl.DateTimeFormat('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
 
 function formatUsedOn(date) {
-    return date ? usedOn.format(new Date(`${date}T00:00:00`)) : 'Belum tersedia';
+    return date ? usedOn.format(new Date(`${date}T00:00:00`)) : '—';
 }
 
 /**
@@ -90,7 +90,7 @@ export default function promoUnregisteredCodes() {
                 }
             } catch (error) {
                 if (requestId !== this.requestId) return;
-                this.loadError = errorMessage(error, 'Gagal memuat kode promo yang belum terdaftar.');
+                this.loadError = loadErrorMessage(error);
                 if (!searched) this.totalError = this.loadError;
             } finally {
                 if (requestId === this.requestId) this.loading = false;
@@ -116,7 +116,7 @@ export default function promoUnregisteredCodes() {
                 this.totalError = '';
             } catch (error) {
                 if (requestId !== this.totalRequestId) return;
-                this.totalError = errorMessage(error, 'Gagal memeriksa kode promo yang belum terdaftar.');
+                this.totalError = loadErrorMessage(error);
             }
         },
 
