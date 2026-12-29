@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import test from 'node:test';
+import vm from 'node:vm';
 import { INITIAL_CONTENTS, INITIAL_OPTIONS } from '../../resources/js/pages/create-konten/fixtures.js';
 import {
     applyContentEdit,
@@ -415,4 +417,135 @@ test('POSTED_STATUS_ID is the id of the option labelled Posted, regardless of it
     assert.ok(posted);
     assert.equal(POSTED_STATUS_ID, posted.id);
     assert.equal(INITIAL_OPTIONS.productionStatuses.filter((st) => st.id === POSTED_STATUS_ID).length, 1);
+});
+
+async function mountCreateKontenForQuery(search, fetchImpl) {
+    const state = { search, pathname: '/creative-desk/create-konten', replaced: [] };
+    const root = new URL('../../resources/js/pages/create-konten/', import.meta.url);
+    const context = vm.createContext({
+        URL,
+        URLSearchParams,
+        Intl,
+        Date,
+        structuredClone,
+        setTimeout,
+        clearTimeout,
+        document: {
+            querySelector: (selector) => (selector === 'meta[name="csrf-token"]' ? { content: 'csrf-test-token' } : null),
+        },
+        window: {
+            localStorage: { getItem: () => null },
+            addEventListener: () => {},
+            location: { get search() { return state.search; }, pathname: state.pathname },
+            history: {
+                state: null,
+                replaceState: (_s, _t, url) => {
+                    state.replaced.push(url);
+                    state.search = url.includes('?') ? `?${url.split('?')[1]}` : '';
+                },
+            },
+        },
+        fetch: fetchImpl,
+    });
+    const cache = new Map();
+    const load = async (url) => {
+        if (cache.has(url.href)) return cache.get(url.href);
+        const mod = new vm.SourceTextModule(await readFile(url, 'utf8'), { context, identifier: url.href });
+        cache.set(url.href, mod);
+        return mod;
+    };
+    const entry = await load(new URL('index.js', root));
+    await entry.link((specifier, referencing) => {
+        if (specifier.endsWith('/toast') || specifier.endsWith('/toast.js')) {
+            if (!cache.has('stub:toast')) {
+                cache.set('stub:toast', new vm.SourceTextModule('export function showToast() {}', { context, identifier: 'stub:toast' }));
+            }
+            return cache.get('stub:toast');
+        }
+        const resolved = specifier.endsWith('.js') ? specifier : `${specifier}.js`;
+        return load(new URL(resolved, referencing.identifier));
+    });
+    await entry.evaluate();
+    return { createKonten: entry.namespace.createKonten, state };
+}
+
+test('opens_content_from_query opens active page item, falls back to GET /contents/{id}, and clears ?content= on filter change', async () => {
+    const mkItem = (id) => ({
+        id,
+        type: 'Video',
+        type_no: id,
+        platform_id: 1,
+        platform: { id: 1, slug: 'jadiasn', name: 'JadiASN' },
+        title: `Konten ${id}`,
+        priority: 'priority:2',
+        created_date: '2026-12-01',
+        upload_date: '2026-12-20',
+        production_status: 'creative:2',
+        talent_status: 'Menunggu',
+        talent_name: null,
+        pic_account_id: 201,
+        pic_division_id: 1,
+        link: null,
+        link_at: null,
+        notes: null,
+        archived: false,
+        sheet: { concept: 'x' },
+        marketing_user_id: 202,
+        marketing_label: 'Nadia Marketing',
+        abilities: { manage: true, update: true, update_talent: true, update_result_link: true, change_production_status: true, production_status_targets: null },
+        assignment_history: [],
+        production_status_history: [],
+    });
+    const okJson = (data, status = 200) => ({ ok: status < 400, status, json: async () => data });
+    const reqs = [];
+    const fetchImpl = async (url) => {
+        reqs.push(url);
+        if (url === '/api/platforms') return okJson({ data: [{ id: 1, slug: 'jadiasn', name: 'JadiASN' }] });
+        if (url === '/api/creative-desk/dashboard/filters') return okJson({ data: { statuses: [{ id: 'creative:2', label: 'Editing', semantic: 'Editing', sort: 1 }], divisions: [{ id: 1, name: 'Creative' }], pics: [], talents: [], talent_statuses: [] } });
+        if (url.startsWith('/api/creative-desk/contents/summary?')) return okJson({ data: { total: 1 } });
+        if (url.startsWith('/api/creative-desk/contents?')) return okJson({ data: [mkItem(1)], meta: { current_page: 1, per_page: 10, total: 1, last_page: 1, can_manage: true } });
+        if (url === '/api/creative-desk/contents/1') return okJson({ data: mkItem(1) });
+        if (url === '/api/creative-desk/contents/42') return okJson({ data: mkItem(42) });
+        return okJson({ message: 'Not found' }, 404);
+    };
+
+    // Case 1: content already on active page
+    const inPage = await mountCreateKontenForQuery('?content=1', fetchImpl);
+    const vm1 = inPage.createKonten();
+    await vm1.start();
+    assert.equal(vm1.view, 'detail');
+    assert.equal(vm1.selectedId, 1);
+
+    // Case 2: content outside active page -> falls back to fetchWorksheetContent(42)
+    reqs.length = 0;
+    const outPage = await mountCreateKontenForQuery('?content=42', fetchImpl);
+    const vm2 = outPage.createKonten();
+    await vm2.start();
+    assert.equal(vm2.view, 'detail');
+    assert.equal(vm2.selectedId, 42);
+    assert.ok(reqs.includes('/api/creative-desk/contents/42'));
+
+    // Changing filter strips ?content=42 and syncs filter URL normally
+    vm2.selectFilter('type', 'Video');
+    await new Promise((r) => setTimeout(r, 10));
+    assert.doesNotMatch(outPage.state.search, /content=/);
+    assert.match(decodeURIComponent(outPage.state.search), /types\[\]=Video/);
+});
+
+test('content_query_not_found shows friendly not-found state on 404', async () => {
+    const okJson = (data, status = 200) => ({ ok: status < 400, status, json: async () => data });
+    const mounted = await mountCreateKontenForQuery('?content=999', async (url) => {
+        if (url === '/api/platforms') return okJson({ data: [] });
+        if (url === '/api/creative-desk/dashboard/filters') return okJson({ data: { statuses: [], divisions: [], pics: [], talents: [], talent_statuses: [] } });
+        if (url.startsWith('/api/creative-desk/contents/summary?')) return okJson({ data: { total: 0 } });
+        if (url.startsWith('/api/creative-desk/contents?')) return okJson({ data: [], meta: { current_page: 1, per_page: 10, total: 0, last_page: 1, can_manage: false } });
+        if (url === '/api/creative-desk/contents/999') return okJson({ message: 'Not found' }, 404);
+        return okJson({}, 404);
+    });
+    const vm1 = mounted.createKonten();
+    await vm1.start();
+
+    assert.equal(vm1.view, 'worksheet');
+    assert.equal(vm1.uiState, 'not-found');
+    assert.equal(vm1.selectedId, null);
 });

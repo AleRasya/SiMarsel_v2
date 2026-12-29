@@ -15,7 +15,8 @@ export async function http(url, { method = 'GET', body } = {}) {
     const data = await response.json().catch(() => ({}));
 
     if (!response.ok) {
-        throw { status: response.status, data };
+        const retryAfter = response.headers?.get?.('Retry-After') ?? null;
+        throw retryAfter !== null ? { status: response.status, data, retryAfter } : { status: response.status, data };
     }
 
     return data;
