@@ -187,6 +187,56 @@ class TaskDivisionRequestTest extends TestCase
         $this->assertSame('Isi rahasia', $data($this->staff)['body']);
     }
 
+    public function test_an_old_notification_hides_its_detail_once_the_account_only_sees_the_summary(): void
+    {
+        config(['notifications.enabled' => true]);
+        $freelance = $this->account(Role::FREELANCE, $this->own);
+        $this->task->forceFill(['category_id' => TaskCategory::where('code', 'desain')->value('id')])->save();
+        $assignment = $this->task->assignments()->create(['account_id' => $freelance->id, 'assigned_by' => $this->admin->id, 'assigned_at' => now()]);
+        app(NotificationService::class)->send(
+            [$freelance->id],
+            'task.commented',
+            app(NotificationService::class)->taskPayload($this->task, 'Komentar baru', 'Isi rahasia'),
+        );
+        $list = fn () => $this->actingAs($freelance->fresh())->getJson('/api/notifications')->assertOk();
+        $list()->assertJsonPath('data.0.data.body', 'Isi rahasia');
+
+        $assignment->update(['unassigned_by' => $this->admin->id, 'unassigned_at' => now()]);
+
+        $list()->assertJsonPath('data.0.data.body', null)
+            ->assertJsonPath('data.0.data.subject.label', $this->task->title)
+            ->assertJsonMissingPath('data.0.data.subject.category_name')
+            ->assertJsonMissingPath('data.0.data.subject.platform_name');
+    }
+
+    public function test_a_pic_request_is_void_once_the_candidate_changes_division(): void
+    {
+        $body = ['type' => 'pic', 'account_id' => $this->outsider->id];
+        $old = $this->submit($this->supervisor, $body)->json('data.requests.0.id');
+        $third = Division::create(['code_division' => 'UJI', 'name' => 'Divisi Uji']);
+        $this->outsider->forceFill(['division_id' => $third->id])->save();
+
+        $this->decide($this->otherSupervisor, $old, 'approve')->assertJsonValidationErrors('decision');
+        $this->assertFalse($this->task->fresh()->assignedTo($this->outsider));
+
+        // Filing again for the new division replaces the stale request.
+        $this->submit($this->supervisor, $body)->assertCreated()->assertJsonPath('data.requests.1.status', 'cancelled');
+    }
+
+    public function test_an_old_pending_request_stays_listed_behind_a_long_history(): void
+    {
+        $pending = $this->submit($this->supervisor, ['type' => 'pic', 'account_id' => $this->outsider->id])->json('data.requests.0.id');
+
+        foreach (range(1, 21) as $ignored) {
+            $id = $this->submit($this->supervisor, ['type' => 'forward', 'division_id' => $this->other->id])->json('data.requests.0.id');
+            $this->decide($this->admin, $id, 'reject')->assertOk();
+        }
+
+        $this->actingAs($this->supervisor)->getJson("/api/tasks/{$this->task->id}")
+            ->assertJsonCount(21, 'data.requests')
+            ->assertJsonPath('data.requests.0.id', $pending);
+    }
+
     /**
      * @param  array<string, mixed>  $body
      */

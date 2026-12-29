@@ -20,7 +20,7 @@ class NotificationController
         ]])->header('Cache-Control', 'no-store');
     }
 
-    public function index(ListNotificationsRequest $request): JsonResponse
+    public function index(ListNotificationsRequest $request, NotificationService $notifications): JsonResponse
     {
         abort_unless(config('notifications.enabled'), 404);
         $query = $request->user()->notifications()->reorder()->orderByDesc('seq');
@@ -40,9 +40,11 @@ class NotificationController
         }
         $page = $query->cursorPaginate((int) $request->input('per_page', 20));
 
+        $data = $notifications->visibleData($page->getCollection(), $request->user());
+
         return response()->json([
-            'data' => $page->getCollection()->map(fn (DatabaseNotification $item) => [
-                'id' => $item->id, 'seq' => (int) $item->seq, 'type' => $item->type, 'data' => $item->data,
+            'data' => $page->getCollection()->map(fn (DatabaseNotification $item, int $index) => [
+                'id' => $item->id, 'seq' => (int) $item->seq, 'type' => $item->type, 'data' => $data[$index],
                 'read_at' => $item->read_at, 'created_at' => $item->created_at,
             ]),
             'meta' => ['next_cursor' => $page->nextCursor()?->encode(), 'prev_cursor' => $page->previousCursor()?->encode(), 'per_page' => $page->perPage()],

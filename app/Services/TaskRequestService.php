@@ -28,6 +28,11 @@ class TaskRequestService
             if ($isPic) {
                 $pic = $this->eligiblePic($locked, (int) $data['account_id']);
                 $target = ['account_id' => $pic->id, 'division_id' => $pic->division_id];
+                // A request for the candidate's former division can never be approved, so it must not block a new one.
+                $locked->taskRequests()
+                    ->where(['type' => TaskRequest::PIC, 'account_id' => $pic->id, 'status' => TaskRequest::PENDING])
+                    ->where(fn ($query) => $query->whereNull('division_id')->orWhere('division_id', '!=', $pic->division_id))
+                    ->update(['status' => TaskRequest::CANCELLED]);
             } else {
                 if ((int) $data['division_id'] === $locked->division_id) {
                     throw ValidationException::withMessages(['division_id' => 'Tugas sudah berada di divisi tersebut.']);
@@ -92,6 +97,11 @@ class TaskRequestService
 
                 if ($request->type === TaskRequest::PIC) {
                     $pic = $this->eligiblePic($task, $request->account_id);
+
+                    if ($pic->division_id !== $request->division_id) {
+                        throw ValidationException::withMessages(['decision' => 'Calon PIC sudah pindah divisi. Ajukan ulang ke divisi yang baru.']);
+                    }
+
                     $task->assignments()->create(['account_id' => $pic->id, 'assigned_by' => $actor->id, 'assigned_at' => now()]);
                     $changes['pics'] = ['old' => null, 'new' => [['id' => $pic->id, 'name' => $pic->fullname]]];
                 } else {

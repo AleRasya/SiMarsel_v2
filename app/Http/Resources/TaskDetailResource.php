@@ -56,7 +56,9 @@ class TaskDetailResource extends TaskResource
                 && TaskEvidenceService::acceptsUploads($this->resource),
             'can_request' => $request->user()->can('requestDivision', $this->resource)
                 && $this->resource->assignmentLockFor($request->user()) === null,
-            'requests' => $this->resource->taskRequests()->with(['account', 'division', 'requester'])->latest('id')->limit(20)->get()
+            // Pending ones are never cut off; the limit applies to the decided history only.
+            'requests' => $this->resource->taskRequests()->with(['account', 'division', 'requester'])->where('status', TaskRequest::PENDING)->latest('id')->get()
+                ->concat($this->resource->taskRequests()->with(['account', 'division', 'requester'])->where('status', '!=', TaskRequest::PENDING)->latest('id')->limit(20)->get())
                 ->map(fn (TaskRequest $item) => [
                     'id' => $item->id,
                     'type' => $item->type,
