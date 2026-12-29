@@ -10,6 +10,7 @@ use App\Models\Task;
 use App\Models\TaskActivity;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /**
@@ -179,6 +180,100 @@ class TaskPostCompletionTest extends TestCase
         $this->actingAs($this->accounts['admin'])
             ->postJson("/api/tasks/{$task->id}/reviews", ['version' => 4, 'decision' => 'approve'])
             ->assertOk()->assertJsonPath('data.status', 'done');
+    }
+
+    /**
+     * @return array<string, array{0: string}>
+     */
+    public static function submissionRoutes(): array
+    {
+        return ['through the status endpoint' => ['status'], 'through the edit form' => ['update']];
+    }
+
+    private function submitToReview(Task $task, string $route, int $version): void
+    {
+        $staff = $this->actingAs($this->accounts['staff']);
+
+        $route === 'status'
+            ? $staff->patchJson("/api/tasks/{$task->id}/status", ['version' => $version, 'status' => 'ready_review'])->assertOk()
+            : $staff->patchJson("/api/tasks/{$task->id}", ['version' => $version, 'status' => 'ready_review'])->assertOk();
+    }
+
+    #[DataProvider('submissionRoutes')]
+    public function test_the_first_submission_after_a_reopen_is_a_normal_one_not_a_resubmission(string $route): void
+    {
+        $task = $this->doneTask(['staff'], ['requires_review' => true]);
+        $task->evidences()->create(['submitter_id' => $this->accounts['staff']->id, 'type' => 'link', 'url' => 'https://example.com/hasil']);
+        $task->reviews()->create(['reviewer_id' => $this->accounts['admin']->id, 'decision' => 'approve']);
+
+        $this->actingAs($this->accounts['admin'])
+            ->postJson("/api/tasks/{$task->id}/reopen", ['version' => 1, 'reason' => 'Perlu tambahan'])
+            ->assertOk();
+
+        $this->submitToReview($task, $route, 2);
+
+        $this->assertSame(
+            $route === 'status' ? TaskActivity::STATUS_CHANGED : TaskActivity::UPDATED,
+            $task->activities()->latest('id')->value('action'),
+        );
+        $this->assertSame(0, $task->activities()->where('action', TaskActivity::RESUBMITTED)->count());
+
+        $notification = $this->accounts['supervisor']->notifications()->where('type', 'task.ready_review')->sole();
+        $this->assertFalse($notification->data['resubmitted']);
+        $this->assertSame('Tugas siap direview', $notification->data['title']);
+    }
+
+    #[DataProvider('submissionRoutes')]
+    public function test_a_submission_after_a_revision_request_in_the_reopened_cycle_is_a_resubmission(string $route): void
+    {
+        $task = $this->doneTask(['staff'], ['requires_review' => true]);
+        $task->evidences()->create(['submitter_id' => $this->accounts['staff']->id, 'type' => 'link', 'url' => 'https://example.com/hasil']);
+
+        $admin = $this->accounts['admin'];
+        $staff = $this->accounts['staff'];
+
+        $this->actingAs($admin)->postJson("/api/tasks/{$task->id}/reopen", ['version' => 1, 'reason' => 'Perlu tambahan'])->assertOk();
+        $this->submitToReview($task, 'status', 2);
+        $this->actingAs($admin)->patchJson("/api/tasks/{$task->id}/status", ['version' => 3, 'status' => 'on_review'])->assertOk();
+        $this->actingAs($admin)->postJson("/api/tasks/{$task->id}/reviews", ['version' => 4, 'decision' => 'revision', 'note' => 'Ulangi'])->assertOk();
+        $this->actingAs($staff)->patchJson("/api/tasks/{$task->id}/status", ['version' => 5, 'status' => 'in_progress'])->assertOk();
+        $this->accounts['supervisor']->notifications()->delete();
+
+        $this->submitToReview($task, $route, 6);
+
+        $this->assertSame(TaskActivity::RESUBMITTED, $task->activities()->latest('id')->value('action'));
+
+        $notification = $this->accounts['supervisor']->notifications()->where('type', 'task.ready_review')->sole();
+        $this->assertTrue($notification->data['resubmitted']);
+        $this->assertSame('Hasil revisi diajukan ulang', $notification->data['title']);
+    }
+
+    #[DataProvider('submissionRoutes')]
+    public function test_a_reopened_task_without_an_active_pic_asks_for_a_pic_with_a_message_that_fits_its_status(string $route): void
+    {
+        $task = $this->doneTask([], ['requires_review' => true]);
+        $task->evidences()->create(['submitter_id' => $this->accounts['admin']->id, 'type' => 'link', 'url' => 'https://example.com/hasil']);
+        $admin = $this->actingAs($this->accounts['admin']);
+
+        $admin->postJson("/api/tasks/{$task->id}/reopen", ['version' => 1, 'reason' => 'Perlu tambahan'])
+            ->assertOk()->assertJsonPath('data.status', 'in_progress')->assertJsonPath('data.pics', []);
+
+        $request = fn () => $route === 'status'
+            ? $this->actingAs($this->accounts['admin'])->patchJson("/api/tasks/{$task->id}/status", ['version' => 2, 'status' => 'ready_review'])
+            : $this->actingAs($this->accounts['admin'])->patchJson("/api/tasks/{$task->id}", ['version' => 2, 'status' => 'ready_review']);
+
+        $request()->assertUnprocessable()->assertJsonValidationErrors([
+            'pic_ids' => 'Tugas ini belum memiliki PIC aktif. Tetapkan PIC sebelum memindahkan tugas dari On Process.',
+        ]);
+        $this->assertSame(TaskStatus::InProgress, $task->refresh()->status, 'a rejected move changes nothing');
+
+        // Adding a PIC is the way out: the task is not stuck.
+        $this->actingAs($this->accounts['admin'])
+            ->patchJson("/api/tasks/{$task->id}/assignment", ['version' => 2, 'pic_ids' => [$this->accounts['staff']->id]])
+            ->assertOk();
+        $this->actingAs($this->accounts['admin'])
+            ->patchJson("/api/tasks/{$task->id}/status", ['version' => 3, 'status' => 'ready_review'])
+            ->assertOk()->assertJsonPath('data.status', 'ready_review');
     }
 
     public function test_reopening_an_archived_task_takes_it_out_of_the_archive(): void

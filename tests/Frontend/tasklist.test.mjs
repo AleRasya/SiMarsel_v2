@@ -2807,6 +2807,26 @@ test('Reopen needs a reason, sends { version, reason }, and shows the task as On
     assert.equal(board.tasksRevision, 1);
 });
 
+test('a reopened task without an active PIC says why no status button exists', async () => {
+    const { panel } = await doneTaskPage({
+        'POST /api/tasks/7/reopen': (body) => ({ json: { data: task({ status: 'in_progress', version: body.version + 1, can_reopen: false, pics: [] }) } }),
+    });
+    const generic = 'Tidak ada perubahan status yang dapat Anda lakukan pada tahap ini.';
+
+    panel.startReopen();
+    panel.reopenReason = 'Perlu tambahan.';
+    await panel.submitReopen();
+    assert.equal(panel.task.status, 'in_progress');
+    assert.match(panel.noTransitionHint, /belum memiliki PIC aktif/);
+    assert.match(panel.noTransitionHint, /Tetapkan PIC/);
+
+    panel.task = { ...panel.task, pics: [{ id: 4, fullname: 'Bagas Wijaya' }] };
+    assert.equal(panel.noTransitionHint, generic, 'with a PIC the generic text stays');
+
+    panel.task = { ...panel.task, status: 'backlog', pics: [] };
+    assert.equal(panel.noTransitionHint, generic, 'Back Log has its own PIC hint, so the generic text stays');
+});
+
 test('Reopen keeps the form open on a reason error and reloads on a version conflict', async () => {
     let reply = () => ({ status: 422, json: { message: 'invalid', errors: { reason: ['Alasan wajib diisi.'] } } });
     const { panel, requests, toasts } = await doneTaskPage({ 'POST /api/tasks/7/reopen': () => reply() });

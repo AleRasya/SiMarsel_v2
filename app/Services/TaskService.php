@@ -527,7 +527,7 @@ class TaskService
             }
 
             if (! $locked->hasActivePic()) {
-                throw ValidationException::withMessages(['pic_ids' => 'Tetapkan PIC sebelum memindahkan tugas dari Back Log.']);
+                throw ValidationException::withMessages(['pic_ids' => Task::missingPicMessage($locked->status)]);
             }
 
             $resubmitted = $locked->resubmitsTo($status);
@@ -858,7 +858,7 @@ class TaskService
         }
 
         if ($task->isDirty('status') && $task->status !== TaskStatus::Backlog && ! $task->hasActivePic()) {
-            throw ValidationException::withMessages(['pic_ids' => 'Tetapkan PIC sebelum memindahkan tugas dari Back Log.']);
+            throw ValidationException::withMessages(['pic_ids' => Task::missingPicMessage($task->getOriginal('status'))]);
         }
     }
 

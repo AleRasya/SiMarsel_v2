@@ -63,6 +63,10 @@ Backend **wajib** menerapkan aturan ini di setiap endpoint. Aturan di frontend h
   "can_review": false,
   "can_assign": true,
   "can_delete": true,
+  "can_reopen": false,
+  "can_archive": false,
+  "can_unarchive": false,
+  "archived_at": null,
   "version": 1,
   "updated_at": "2026-10-21T03:00:00Z"
 }
@@ -74,7 +78,11 @@ Backend **wajib** menerapkan aturan ini di setiap endpoint. Aturan di frontend h
 - `can_change_status`: `true` bila user boleh memindahkan status tugas ini sekarang lewat endpoint status (permission `task.change_status` serta PIC aktif atau pengelola sampai Ready Review; hanya reviewer ke On Review dan Done). Board hanya mengizinkan drag bila `true`; keputusan review dari `on_review` mengikuti `can_review`.
 - `can_review`: `true` bila user boleh memberi keputusan review (approve/revisi) sekarang: tugas `on_review`, akun aktif dengan permission `task.review`, dan Admin/Manajer untuk semua divisi atau Supervisor untuk divisinya. Board hanya mengizinkan drag On Review → Done/To Do bila `true`.
 - `can_assign`: `true` bila user boleh mengatur PIC tugas ini sekarang.
-- `can_delete`: `true` bila user boleh menghapus tugas ini sekarang (Admin dan Manajer semua divisi, Supervisor divisinya; bukan untuk tugas Done).
+- `can_delete`: `true` bila user boleh menghapus tugas ini sekarang (Admin dan Manajer semua divisi, Supervisor divisinya). Tugas Done, diarsipkan atau tidak, juga boleh dihapus, tetapi dengan alasan (lihat "Pasca-penyelesaian" di Aturan bisnis).
+- `can_reopen`: `true` bila tugas `done` dan user boleh membukanya kembali (Admin dan Manajer semua divisi, Supervisor divisinya; Staff dan Freelance tidak, juga bukan sebagai PIC).
+- `can_archive`: `true` bila tugas `done`, belum diarsipkan, dan user termasuk yang boleh mengelolanya (sama seperti `can_reopen`).
+- `can_unarchive`: `true` bila tugas sedang diarsipkan dan user termasuk yang boleh mengelolanya.
+- `archived_at`: waktu tugas diarsipkan (ISO 8601 UTC), atau `null` bila tidak diarsipkan. Hanya tugas `done` yang dapat diarsipkan.
 - `start_date` dan `deadline` boleh `null`.
 - `version` dipakai untuk mencegah perubahan berbasis data lama (lihat 409).
 
@@ -94,7 +102,7 @@ Backend **wajib** menerapkan aturan ini di setiap endpoint. Aturan di frontend h
 }
 ```
 
-- `action`: `created` | `updated` | `assigned` | `reassigned` | `unassigned` | `status_changed` | `evidence_submitted` | `approved` | `revision_requested` | `resubmitted`. Perubahan PIC: `assigned` = hanya menambah PIC, `unassigned` = hanya melepas, `reassigned` = menambah dan melepas sekaligus. Penerusan divisi tanpa perubahan PIC dicatat `updated`. `comment_added` (Komentar ditambahkan) dicatat satu kali untuk setiap komentar atau balasan baru, dengan `changes.comment.new = { id, parent_comment_id }` tanpa isi komentar; `description` balasan berisi "Membalas komentar". Tipe `deleted` (Tugas dihapus) dan `evidence_deleted` (Evidence dihapus) dipakai fitur hapus tugas dan hapus evidence.
+- `action`: `created` | `updated` | `assigned` | `reassigned` | `unassigned` | `status_changed` | `evidence_submitted` | `approved` | `revision_requested` | `resubmitted` | `reopened` | `archived` | `unarchived` | `auto_archived`. `resubmitted` hanya dicatat bila di siklus berjalan ada permintaan revisi; pengajuan pertama ke Ready Review setelah Buka Kembali dicatat sebagai `status_changed` (atau `updated` lewat form edit). Perubahan PIC: `assigned` = hanya menambah PIC, `unassigned` = hanya melepas, `reassigned` = menambah dan melepas sekaligus. Penerusan divisi tanpa perubahan PIC dicatat `updated`. `comment_added` (Komentar ditambahkan) dicatat satu kali untuk setiap komentar atau balasan baru, dengan `changes.comment.new = { id, parent_comment_id }` tanpa isi komentar; `description` balasan berisi "Membalas komentar". Tipe `deleted` (Tugas dihapus) dan `evidence_deleted` (Evidence dihapus) dipakai fitur hapus tugas dan hapus evidence.
 - `changes`: nilai sebelum dan sesudah untuk tiap field yang berubah (`{}` untuk `created`). Perubahan PIC memakai `changes.pics` berisi daftar PIC aktif sebelum dan sesudah.
 - `actor.id` bernilai `null` bila akun pelaku sudah dihapus; `actor.fullname` tetap berisi nama pelaku saat aktivitas terjadi.
 
@@ -103,12 +111,16 @@ Backend **wajib** menerapkan aturan ini di setiap endpoint. Aturan di frontend h
 | Method & path | Body / query | Respons |
 |---|---|---|
 | `GET /api/tasks/meta` | – | `{ data: { role, role_code, permissions, can_create, division, default_division, divisions, pics, statuses, priorities, evidence } }`. `pics` = PIC aktif dari tugas yang boleh dilihat akun itu (`{ id, fullname }`, urut nama, masing-masing sekali), untuk filter PIC Tasklist. `role` tetap `admin` \| `manager` \| `staff`; `role_code` = kode role akun (`ADM`, `MGR`, `SPV`, `EMP`, `FRL`); `permissions` = kode permission role itu (misalnya `task.view_all`, `task.assign`), urut abjad; `evidence` = `{ extensions, max_kilobytes, max_size_label }`. Permission hanya menyatakan kewenangan umum; akses per tugas tetap diputuskan backend. |
-| `GET /api/tasks` | `scope` (`all_tasks` default \| `my_tasks`), `search`, `division`, `pic_id`, `priority`, `status`, `filter_mode`, `date_field`, `date`, `month`, `year`, `start_date`, `end_date`, `sort`, `direction`, `per_page`, `page` (semua opsional; lihat [Filter periode](#filter-periode-task-14)) | `{ data: [Task], meta: { status_counts } }`, tugas dalam cakupan user. `my_tasks` = hanya tugas yang user menjadi PIC aktifnya. Tugas dengan banyak PIC tetap muncul sekali di daftar, halaman, dan `status_counts`. `sort=pic` memakai nama PIC aktif pertama (abjad). Tanpa `per_page` semua tugas dikembalikan sekaligus; Board/Table mengirim filter ke server dan mengurutkan serta mempaginasi di frontend. |
+| `GET /api/tasks` | `scope` (`all_tasks` default \| `my_tasks`), `search`, `division`, `pic_id`, `priority`, `status`, `filter_mode`, `date_field`, `date`, `month`, `year`, `start_date`, `end_date`, `sort`, `direction`, `per_page`, `page`, `archived` (boolean; semua opsional; lihat [Filter periode](#filter-periode-task-14)) | `{ data: [Task], meta: { status_counts } }`, tugas dalam cakupan user. Tanpa `archived` (atau `archived=0`) daftar hanya berisi tugas aktif; `archived=1` hanya berisi tugas yang diarsipkan. Board, Timeline, Calendar, dan ringkasan KPI Tasklist tidak menghitung tugas yang diarsipkan. `my_tasks` = hanya tugas yang user menjadi PIC aktifnya. Tugas dengan banyak PIC tetap muncul sekali di daftar, halaman, dan `status_counts`. `sort=pic` memakai nama PIC aktif pertama (abjad). Tanpa `per_page` semua tugas dikembalikan sekaligus; Board/Table mengirim filter ke server dan mengurutkan serta mempaginasi di frontend. |
 | `GET /api/tasks/create-options` | – | `divisions` (divisi yang boleh dibuatkan tugas), `pics` (akun yang boleh ditugaskan sebagai PIC: semua divisi untuk Admin/Manajer, divisinya sendiri untuk Supervisor; `{ id, fullname, role, division: { id, code_division, name } \| null }`), kategori aktif (`{ id, code, name, description }`, `lainnya` selalu terakhir), platform, prioritas, dan default form. Admin, Manajer, dan Supervisor (`403` untuk Staff dan Freelance). |
 | `POST /api/tasks` | `title`*, `description`, `category_id`* (kategori aktif), `category_other_description` (wajib untuk kategori `lainnya`, maks. 1000), `division_id`*, `pic_ids` (array ID akun, maks. 20), `platform_id`, `priority`, `start_date`, `deadline` | `201 { data: TaskDetail, message }`; Admin dan Manajer untuk semua divisi, Supervisor hanya untuk divisinya (`403` untuk Staff dan Freelance). Field pembuat ditentukan dari akun yang login. Setiap PIC mendapat assignment aktif dengan `assigned_by` = pembuat. |
 | `GET /api/tasks/{id}` | – | `{ data: TaskDetail }` |
 | `GET /api/tasks/{id}/preview` | – | `{ data: TaskPreview }` untuk pop-up Calendar: field Task (termasuk `can_review`) ditambah `description` dan `is_overdue`. Dibaca ulang dari database setiap kali dipanggil dan tidak mengubah data. `pics` berisi seluruh PIC aktif tanpa duplikasi (`[]` bila belum ada); `start_date` dan `deadline` `null` bila kosong. Semua akun aktif yang dapat melihat tugas (`403` untuk Freelance yang bukan PIC aktif); `404` bila tugas tidak ada atau sudah dihapus |
-| `DELETE /api/tasks/{id}` | `version`* | `{ message: "Tugas berhasil dihapus." }`. Soft delete; hanya Admin/Manajer (semua divisi) dan Supervisor (divisinya), selain itu `403`. `422` di `errors.status` bila tugas sudah Done; `409` bila `version` usang |
+| `DELETE /api/tasks/{id}` | `version`*, `reason` (wajib bila tugas `done`, maks. 500) | `{ message: "Tugas berhasil dihapus." }`. Soft delete; hanya Admin/Manajer (semua divisi) dan Supervisor (divisinya), selain itu `403`. Tugas `done`, diarsipkan atau tidak, boleh dihapus dengan `reason`; tanpa `reason` `422` di `errors.reason`. `409` bila `version` usang |
+| `POST /api/tasks/{id}/reopen` | `version`*, `reason`* (maks. 500) | `{ data: TaskDetail, message: "Tugas berhasil dibuka kembali." }`. Tugas `done` kembali ke `in_progress` (On Process); lihat "Pasca-penyelesaian" di Aturan bisnis. `403` bila bukan pengelola tugas; `422` di `errors.status` bila tugas belum Done, di `errors.reason` bila alasan kosong; `409` bila `version` usang |
+| `POST /api/tasks/{id}/archive` | `version`* | `{ data: TaskDetail, message: "Tugas berhasil diarsipkan." }`. `403` bila bukan pengelola tugas; `422` di `errors.status` bila tugas belum Done atau sudah diarsipkan; `409` bila `version` usang |
+| `POST /api/tasks/{id}/unarchive` | `version`* | `{ data: TaskDetail, message: "Tugas berhasil dikeluarkan dari arsip." }`. `403` bila bukan pengelola tugas; `422` di `errors.archived_at` bila tugas tidak diarsipkan; `409` bila `version` usang |
+| `POST /api/tasks/bulk-archive` | `tasks`* (array `{ id, version }`, 1 sampai 100, `id` tidak boleh ganda; daftar kosong atau lebih dari 100 `422` di `errors.tasks`, id ganda `422` di `tasks.{index}.id`) | `{ message: "N tugas berhasil diarsipkan.", archived: N }`. Semua atau tidak sama sekali: bila satu tugas tidak dapat diarsipkan, tidak ada yang diarsipkan dan `422` memakai kunci `tasks.{index}.id` dengan nama tugasnya (tidak ditemukan, bukan wewenang user, belum Done, atau sudah diarsipkan); `409` bila `version` salah satu tugas usang |
 | `PATCH /api/tasks/{id}` | `title`, `description`, `category_id`, `category_other_description`, `division_id`, `platform_id`, `priority`, `status`, `start_date`, `deadline`, `version`* | `{ data: TaskDetail, message }` |
 | `PATCH /api/tasks/{id}/status` | `status`*, `version`* | `{ data: TaskDetail, message }`; semua transisi kecuali keluar dari `on_review` (approve/revisi memakai `POST /api/tasks/{id}/reviews`). `422` dengan alasan di `errors.status` bila transisi ditolak atau di `errors.pic_ids` bila tugas belum punya PIC aktif; `409 { message, current_version }` bila `version` sudah usang |
 | `GET /api/tasks/{id}/assignment-options` | – | `{ data: { current_pics, current_division, can_change_division, locked_reason, divisions, pics } }`. `divisions` = tujuan penerusan (semua divisi bila `can_change_division`, yaitu Admin/Manajer; selain itu divisi tugas saat ini). `pics` = akun yang boleh ditambahkan user sebagai PIC: semua divisi untuk Admin/Manajer, divisinya sendiri untuk Supervisor (bentuk sama dengan `create-options`). |
@@ -214,7 +226,7 @@ Semua PIC aktif menjalankan workflow bersama; satu PIC dapat memindahkan status 
 - Keluar dari `on_review` hanya lewat `POST /api/tasks/{id}/reviews`. `PATCH /status` dan `PATCH /api/tasks/{id}` ke `done`/`todo` dari `on_review` ditolak `422`, dan `next_statuses` untuk `on_review` selalu `[]` (pakai `can_review`).
 
 - Tanpa evidence, tugas tidak dapat masuk `ready_review` dan tidak dapat disetujui.
-- `done` menyimpan `completed_at`.
+- `done` menyimpan `completed_at`. Tugas `done` tidak punya perpindahan status berikutnya; satu-satunya jalan keluarnya adalah Buka Kembali ke `in_progress` (lihat Pasca-penyelesaian).
 
 **PIC (TASK-04, multi-PIC TASK-19)**
 - Satu tugas dapat memiliki banyak PIC aktif, dan satu akun dapat menjadi PIC di banyak tugas. Seluruh penugasan aktif dan riwayatnya disimpan di `task_assignments`.
@@ -247,12 +259,27 @@ Semua PIC aktif menjalankan workflow bersama; satu PIC dapat memindahkan status 
 - Semua tugas direview. Mulai pemeriksaan = `PATCH /status` dari `ready_review` ke `on_review` oleh Admin/Manajer atau Supervisor divisinya.
 - Keputusan hanya untuk tugas `on_review`. Admin dan Manajer untuk semua divisi, Supervisor untuk divisinya; Manajer/Supervisor yang juga PIC aktif boleh menyetujui pekerjaannya sendiri (self-approval). Staff dan Freelance (termasuk PIC) selalu `403`.
 - `approve` → `done` dan menyimpan `completed_at`. `revision` → `todo`, `note` wajib (spasi saja dianggap kosong).
-- Setelah revisi, PIC menjalankan lagi To Do → On Process lalu mengirim ulang ke `ready_review`; histori mencatatnya sebagai `resubmitted`. Siklus dapat berulang sampai disetujui; semua review sebelumnya tetap tersimpan.
+- Setelah revisi, PIC menjalankan lagi To Do → On Process lalu mengirim ulang ke `ready_review`; histori mencatatnya sebagai `resubmitted` (hanya bila ada permintaan revisi di siklus berjalan; siklus baru dimulai saat tugas dibuat atau dibuka kembali). Siklus dapat berulang sampai disetujui; semua review sebelumnya tetap tersimpan.
 - Keputusan dicatat di histori sebagai `approved` atau `revision_requested` dengan `changes.status` dan `changes.review` (`{ id, cycle, note }`).
+
+**Pasca-penyelesaian: Buka Kembali, Arsip, dan Hapus**
+- Tugas `done` hanya-baca: data, PIC, dan evidence tidak berubah, dan komentar baru ditolak. Yang dapat dilakukan hanya lewat aksi di bawah ini. Hak aksesnya: Admin dan Manajer untuk semua divisi, Supervisor untuk divisinya. Staff dan Freelance selalu `403`, termasuk bila mereka PIC. Flag `can_reopen`, `can_archive`, dan `can_unarchive` pada Task menunjukkan aksi yang tersedia.
+- **Buka Kembali** (`POST /api/tasks/{id}/reopen`): hanya untuk tugas `done`; `reason` wajib untuk semua role (spasi saja dianggap kosong, maks. 500 karakter). Hasilnya:
+  - status `in_progress` (On Process), `completed_at` direset;
+  - bila tugas diarsipkan, otomatis keluar dari arsip (`archived_at`, `archived_by`, dan penanda `unarchived_at` dikosongkan);
+  - PIC, evidence, komentar, review, dan histori tetap. PIC tidak diubah otomatis, sehingga bila semua PIC sudah nonaktif atau dilepas sebelum Buka Kembali, tugas kembali tanpa PIC aktif dan pengelola menambah PIC secara terpisah;
+  - tugas tetap harus melewati `ready_review`, `on_review`, lalu `done` lagi: Done tidak dapat dicapai langsung. Evidence lama dihitung sebagai evidence aktif saat masuk `ready_review`;
+  - histori mencatat `reopened` dengan `changes.status` (`{ old: "done", new: "in_progress" }`), `changes.reason` (`{ old: null, new: alasan }`), dan `changes.archived_at` (`{ old: waktu_arsip, new: null }`) bila sebelumnya diarsipkan;
+  - pengajuan pertama ke `ready_review` setelah Buka Kembali bukan pengajuan ulang: histori memakai `status_changed` (atau `updated` lewat form edit) dan notifikasi supervisor berjudul "Tugas siap direview" dengan `resubmitted: false`. Label pengajuan ulang (`resubmitted`, "Hasil revisi diajukan ulang") baru dipakai bila di siklus itu ada permintaan revisi (`revision_requested`) setelah Buka Kembali terakhir.
+- **Arsip** (`POST /api/tasks/{id}/archive`, dan `POST /api/tasks/bulk-archive` untuk banyak tugas): hanya tugas `done` yang belum diarsipkan. Tugas diarsipkan (`archived_at` terisi) keluar dari Board, daftar aktif, Timeline, Calendar, dan KPI, dan hanya tampil di daftar `GET /api/tasks?archived=1` dalam keadaan hanya-baca. Histori mencatat `archived` dengan `changes.archived_at`.
+- **Keluarkan dari Arsip** (`POST /api/tasks/{id}/unarchive`): tugas kembali ke daftar aktif dengan status tetap `done`, dan histori mencatat `unarchived`. Tugas yang dikeluarkan manual tidak diarsipkan ulang oleh arsip otomatis selama masih `done`; Buka Kembali menghapus penanda itu, sehingga aturan arsip otomatis berlaku lagi dari penyelesaian berikutnya.
+- **Arsip otomatis**: perintah terjadwal `tasks:auto-archive` berjalan harian pukul 01.30 WIB dan mengarsipkan tugas `done` yang `completed_at`-nya lebih dari `TASKLIST_AUTO_ARCHIVE_DAYS` hari lalu (default 30; nilai kosong atau di bawah 1 menonaktifkan). Opsi `--days=` menimpa nilai itu. Histori mencatat `auto_archived` tanpa pelaku (`actor` bernilai `null`).
+- **Hapus tugas `done`**: boleh, diarsipkan atau tidak, tetapi `reason` wajib (`422` di `errors.reason` bila kosong, maks. 500 karakter). Alasan disimpan di histori `deleted` sebagai `changes.reason`.
+- Semua aksi membawa `version` (`409` bila usang). Aksi yang ditolak tidak meninggalkan catatan histori. Arsip massal bersifat semua atau tidak sama sekali.
 
 **Hapus Task Card (TASK-12)**
 - Hanya Admin dan Manajer (semua divisi) serta Supervisor (divisinya). Staff dan Freelance selalu `403`, termasuk bila mereka PIC.
-- Semua status boleh dihapus kecuali `done` (`422`).
+- Semua status boleh dihapus. Tugas `done` wajib disertai alasan (lihat Pasca-penyelesaian).
 - Soft delete: tugas hilang dari daftar, Board, Table, Calendar, Timeline, ringkasan, dan monitoring; detail, preview, dan endpoint lain mengembalikan `404`. Histori, evidence, review, dan assignment tetap tersimpan; `deleted_by` dan aktivitas `deleted` mencatat siapa yang menghapus. Belum ada fitur memulihkan tugas.
 - Agenda tidak terhubung ke tugas (ERD), jadi menghapus tugas tidak mengubah agenda.
 - Konfirmasi sebelum menghapus ditampilkan FE; backend mewajibkan `version` sehingga tugas yang baru diubah orang lain tidak terhapus tanpa dilihat (`409`).

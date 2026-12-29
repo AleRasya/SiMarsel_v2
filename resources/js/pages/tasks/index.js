@@ -1817,6 +1817,16 @@ Alpine.data('taskDetail', () => ({
 
     // --- Workflow status (TASK-05) ------------------------------------------------------------
 
+    // Penjelasan saat tidak ada tombol status. Tugas hasil Buka Kembali bisa berada di On Process tanpa PIC aktif,
+    // dan backend menolak perpindahan status sampai PIC ditetapkan, jadi sebutkan penyebabnya.
+    get noTransitionHint() {
+        if (this.task && this.task.status !== 'backlog' && !this.task.pics?.length) {
+            return 'Tugas ini belum memiliki PIC aktif, jadi belum ada perubahan status yang dapat dilakukan. Tetapkan PIC lebih dulu.';
+        }
+
+        return 'Tidak ada perubahan status yang dapat Anda lakukan pada tahap ini.';
+    },
+
     // Status tujuan mengikuti next_statuses dari backend. Approve/Revisi tidak pernah lewat endpoint status:
     // tombolnya membuka form review (TASK-07) dan hanya tampil bila backend mengirim can_review.
     get transitions() {

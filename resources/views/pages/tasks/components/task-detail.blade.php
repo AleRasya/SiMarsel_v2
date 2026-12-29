@@ -88,9 +88,7 @@
                             <button x-show="task.can_archive === true" type="button" class="{{ $button }}" :disabled="postActing !== null" @click="archiveThis()" data-action="archive" x-text="postActing === 'archive' ? 'Mengarsipkan…' : 'Arsipkan'"></button>
                             <button x-show="task.can_unarchive === true" type="button" class="{{ $button }}" :disabled="postActing !== null" @click="unarchiveThis()" data-action="unarchive" x-text="postActing === 'unarchive' ? 'Memproses…' : 'Keluarkan dari Arsip'"></button>
                             <button x-show="task.can_delete === true && !confirmingDelete" type="button" class="{{ $button }} border-red-200! text-red-700!" @click="confirmingDelete = true; deleteReason = ''; deleteError = ''">Hapus Tugas</button>
-                            <p x-show="!transitions.length && task.status !== 'done' && !isReadOnlyThis" class="self-center text-xs text-muted">
-                                Tidak ada perubahan status yang dapat Anda lakukan pada tahap ini.
-                            </p>
+                            <p x-show="!transitions.length && task.status !== 'done' && !isReadOnlyThis" class="self-center text-xs text-muted" x-text="noTransitionHint"></p>
                         </div>
 
                         <p x-show="isReadOnlyThis" class="rounded-lg border border-line bg-soft px-3 py-2 text-xs text-muted" role="status" data-read-only-notice>

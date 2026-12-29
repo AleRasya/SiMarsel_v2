@@ -248,6 +248,17 @@ class Task extends Model
     }
 
     /**
+     * Why a task without an active PIC cannot change status, worded for the status it leaves. A reopened task can sit
+     * in On Process with no PIC, so the Back Log wording would be wrong there.
+     */
+    public static function missingPicMessage(TaskStatus $from): string
+    {
+        return $from === TaskStatus::Backlog
+            ? 'Tetapkan PIC sebelum memindahkan tugas dari Back Log.'
+            : "Tugas ini belum memiliki PIC aktif. Tetapkan PIC sebelum memindahkan tugas dari {$from->label()}.";
+    }
+
+    /**
      * Seeing a task is not editing it: Admin, Managers, and the division's Supervisor may edit it until it is Done,
      * its PIC only while there is a status step for them to take. Otherwise the task is read-only.
      */
@@ -344,11 +355,22 @@ class Task extends Model
     }
 
     /**
-     * A task that already has a review got there through a revision, so handing it to review again is a resubmission.
+     * Whether handing the task to review now is a resubmission: a revision was requested in the current cycle. The
+     * cycle starts when the task is created or reopened, so the first submission after a Reopen is a normal one even
+     * though the task has older reviews. Both events are read from the history, in id order.
      */
     public function resubmitsTo(TaskStatus $status): bool
     {
-        return $status === TaskStatus::ReadyReview && $this->reviews()->exists();
+        if ($status !== TaskStatus::ReadyReview) {
+            return false;
+        }
+
+        $latest = $this->activities()
+            ->whereIn('action', [TaskActivity::REOPENED, TaskActivity::REVISION_REQUESTED])
+            ->latest('id')
+            ->value('action');
+
+        return $latest === TaskActivity::REVISION_REQUESTED;
     }
 
     /**
