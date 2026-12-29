@@ -42,7 +42,13 @@ class TaskRepository
     public function visible(Account $account, array $filters): Builder
     {
         return $this->filter(Task::query()->visibleTo($account), $filters)
-            ->when(($filters['scope'] ?? null) === 'my_tasks', fn (Builder $query) => $query->assignedTo($account));
+            ->when(($filters['scope'] ?? null) === 'my_tasks', fn (Builder $query) => $query->assignedTo($account))
+            // The Board and the active lists leave archived tasks out; the Archive list (archived) shows only those.
+            ->when(
+                $filters['archived'] ?? false,
+                fn (Builder $query) => $query->archived(),
+                fn (Builder $query) => $query->active(),
+            );
     }
 
     /**
@@ -64,6 +70,9 @@ class TaskRepository
         $column = $filters['date_basis'] === 'deadline' ? 'deadline' : 'created_at';
 
         return $this->filter($query, $filters)
+            // The Tasklist KPIs count exactly the tasks on the Board, so archived tasks are left out there; the
+            // report keeps counting them, as they are finished work.
+            ->when($scope === 'tasklist', fn (Builder $query) => $query->active())
             ->when(
                 $scope === 'tasklist' && ($filters['task_scope'] ?? null) === 'my_tasks',
                 fn (Builder $query) => $query->assignedTo($account),
@@ -182,6 +191,7 @@ class TaskRepository
     {
         return Task::query()
             ->visibleTo($account)
+            ->active()
             ->with('division')
             ->whereRaw('coalesce(start_date, deadline) <= ?', [$to->copy()->endOfDay()->toDateTimeString()])
             ->whereRaw('coalesce(deadline, start_date) >= ?', [$from->copy()->startOfDay()->toDateTimeString()])

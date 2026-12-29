@@ -354,6 +354,22 @@ Route::middleware('auth')->group(function () {
             ->whereNumber('task')
             ->can('delete', 'task')
             ->name('destroy');
+        Route::post('/bulk-archive', [TaskController::class, 'bulkArchive'])
+            ->can('viewAny', Task::class)
+            ->name('bulk-archive');
+        Route::post('/{task}/reopen', [TaskController::class, 'reopen'])
+            ->whereNumber('task')
+            ->can('reopen', 'task')
+            ->name('reopen');
+        Route::post('/{task}/archive', [TaskController::class, 'archive'])
+            ->whereNumber('task')
+            ->can('archive', 'task')
+            ->name('archive');
+        Route::post('/{task}/unarchive', [TaskController::class, 'unarchive'])
+            ->whereNumber('task')
+            ->can('archive', 'task')
+            ->name('unarchive');
+
         Route::get('/{task}/preview', [TaskController::class, 'preview'])
             ->whereNumber('task')
             ->can('view', 'task')

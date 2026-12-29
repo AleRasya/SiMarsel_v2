@@ -222,6 +222,10 @@ class TaskListingTest extends TestCase
                 'can_review' => false,
                 'can_assign' => false,
                 'can_delete' => false,
+                'can_reopen' => false,
+                'can_archive' => false,
+                'can_unarchive' => false,
+                'archived_at' => null,
                 'version' => 1,
                 'updated_at' => $this->staffTask->updated_at->toIso8601ZuluString(),
             ]);

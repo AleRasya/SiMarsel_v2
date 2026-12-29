@@ -14,6 +14,9 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
+Schedule::command('tasks:auto-archive')
+    ->name('tasks-auto-archive')->dailyAt('01:30')->timezone('Asia/Jakarta')->onOneServer()->withoutOverlapping();
+
 Schedule::call(fn () => app(MarkazHeartbeat::class)->beat('scheduler'))
     ->name('markaz-heartbeat')->everyMinute();
 
