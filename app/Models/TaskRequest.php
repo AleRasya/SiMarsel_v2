@@ -24,7 +24,8 @@ class TaskRequest extends Model
     public const REJECTED = 'rejected';
 
     /**
-     * Void because the task moved to another division while the request was still pending.
+     * Void because the task moved to another division or was reopened while the request was still pending, or the
+     * candidate PIC changed division and was proposed again.
      */
     public const CANCELLED = 'cancelled';
 

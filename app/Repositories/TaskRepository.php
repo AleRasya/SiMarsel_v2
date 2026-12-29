@@ -45,7 +45,13 @@ class TaskRepository
 
         return $this->filter(Task::query()->visibleTo($account), $filters)
             ->when($this->probesHiddenFields($account, $filters, $period?->field), fn (Builder $query) => $query->assignedTo($account))
-            ->when(($filters['scope'] ?? null) === 'my_tasks', fn (Builder $query) => $query->assignedTo($account));
+            ->when(($filters['scope'] ?? null) === 'my_tasks', fn (Builder $query) => $query->assignedTo($account))
+            // The Board and the active lists leave archived tasks out; the Archive list (archived) shows only those.
+            ->when(
+                $filters['archived'] ?? false,
+                fn (Builder $query) => $query->archived(),
+                fn (Builder $query) => $query->active(),
+            );
     }
 
     /**
@@ -70,6 +76,9 @@ class TaskRepository
 
         return $this->filter($query, $filters)
             ->when($this->probesHiddenFields($account, $filters, $hiddenDate), fn (Builder $query) => $query->assignedTo($account))
+            // The Tasklist KPIs count exactly the tasks on the Board, so archived tasks are left out there; the
+            // report keeps counting them, as they are finished work.
+            ->when($scope === 'tasklist', fn (Builder $query) => $query->active())
             ->when(
                 $scope === 'tasklist' && ($filters['task_scope'] ?? null) === 'my_tasks',
                 fn (Builder $query) => $query->assignedTo($account),
@@ -204,6 +213,7 @@ class TaskRepository
 
         $tasks = Task::query()
             ->visibleTo($account)
+            ->active()
             ->with(['division', 'pics'])
             ->where(fn (Builder $query) => $query
                 ->where(fn (Builder $query) => $query

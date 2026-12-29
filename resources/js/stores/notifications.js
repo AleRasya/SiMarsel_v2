@@ -263,8 +263,30 @@ function formatTitleText(notification, fallback = '') {
     return title.endsWith(':') ? `${title} ${label}` : `${title}: ${label}`;
 }
 
+const UNIT_DAY = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+
+function formatUnitDay(date) {
+    const parsed = /^\d{4}-\d{2}-\d{2}$/.test(String(date ?? '')) ? new Date(`${date}T00:00:00Z`) : null;
+    return parsed ? UNIT_DAY.format(parsed) : '';
+}
+
+// One line per failed Markaz unit: platform, dataset, and date range from data.units.
+export function formatMarkazUnits(notification) {
+    if (notification?.type !== 'markaz.sync_failed' || !Array.isArray(notification?.data?.units)) return [];
+    return notification.data.units.map((unit) => {
+        const name = String(unit?.platform_name ?? '').trim() || `Platform ${unit?.platform_id ?? ''}`.trim();
+        const from = formatUnitDay(unit?.date_from);
+        const to = formatUnitDay(unit?.date_to);
+        const range = from && to && from !== to ? `${from} s.d. ${to}` : (from || to);
+        return [`${name} (${unit?.dataset ?? ''})`, range].filter(Boolean).join(' ');
+    });
+}
+
 function formatBodyText(notification) {
     const type = String(notification?.type ?? '');
+    const units = formatMarkazUnits(notification);
+    // The full list lives in the panel; popup and summary lines stay one short sentence.
+    if (units.length > 1) return `${units[0]} dan ${units.length - 1} unit lainnya`;
     const actor = String(notification?.data?.actor?.name ?? '').trim();
     const rawBody = String(notification?.data?.body ?? '').trim()
         || (type === 'task.unassigned' ? 'Kamu tidak lagi menjadi PIC tugas ini' : '');
@@ -291,8 +313,9 @@ export function buildPopupPayload(newItems, origin = globalThis.location?.origin
         const item = actionItems[0];
         const visual = notificationVisual(item);
         const actionUrl = safeUrl(item?.data?.action_url, origin);
+        const hasDetail = formatMarkazUnits(item).length > 1;
         return {
-            mode: 'single',
+        mode: hasDetail ? 'detail' : 'single',
             item,
             icon: visual.icon,
             tone: visual.tone,
@@ -301,7 +324,7 @@ export function buildPopupPayload(newItems, origin = globalThis.location?.origin
             metaEmphasized: false,
             title: formatTitleText(item, 'Notifikasi baru'),
             text: formatBodyText(item),
-            ctaLabel: actionUrl ? visual.ctaLabel : 'Buka notifikasi',
+            ctaLabel: hasDetail ? 'Lihat rincian' : (actionUrl ? visual.ctaLabel : 'Buka notifikasi'),
             actionUrl,
         };
     }
@@ -361,6 +384,7 @@ export function createNotificationsStore(deps = {}) {
         popupSeq: 0,
         tab: 'all',
         module: 'all',
+        focusId: null,
         items: [],
         nextCursor: null,
         listState: 'idle',
@@ -398,6 +422,7 @@ export function createNotificationsStore(deps = {}) {
                     _metaTone: visual.metaTone,
                     _title: formatTitleText(item),
                     _body: formatBodyText(item),
+                    _units: formatMarkazUnits(item),
                     _timeLabel: validDate ? formatNotificationTime(item.created_at, dayRef.refNow, dayRef, { date: validDate, parts }) : '',
                     _icon: visual.icon,
                     _tone: visual.tone,
@@ -671,14 +696,31 @@ export function createNotificationsStore(deps = {}) {
                     text: payload.text,
                     action: {
                         label: payload.ctaLabel,
-                        onClick: () => (payload.mode === 'single' && payload.actionUrl
-                            ? this.openNotification(payload.item)
-                            : this.openDrawer()),
+                        onClick: () => {
+                            if (payload.mode === 'detail') return this.openDetail(payload.item);
+                            return payload.mode === 'single' && payload.actionUrl
+                                ? this.openNotification(payload.item)
+                                : this.openDrawer();
+                        },
                     },
                 });
             } catch (error) {
                 if (this.handleIfAuthError(error)) return;
                 this.applyBackoff(error);
+            }
+        },
+
+        // Pages through Sistem until the chosen alert is loaded, so "Lihat rincian" lands on it even past page one.
+        async openDetail(item) {
+            this.tab = 'all';
+            this.module = 'system';
+            this.focusId = item?.id ?? null;
+            await this.openDrawer();
+            const loaded = () => this.items.some((entry) => entry.id === this.focusId);
+            while (this.focusId && this.open && !loaded() && this.nextCursor && !this.loadMoreError) {
+                const cursor = this.nextCursor;
+                await this.loadList({ append: true });
+                if (this.nextCursor === cursor) break; // no progress (request skipped or superseded)
             }
         },
 

@@ -12,7 +12,11 @@ import { http } from '../http';
  * GET    /api/tasks/{id}                       → { data: TaskDetail }
  * GET    /api/tasks/{id}/preview               → { data: TaskPreview }                 (pop-up Calendar, selalu data terbaru)
  * PATCH  /api/tasks/{id}                       → { data: TaskDetail, message }         (kirim version)
- * DELETE /api/tasks/{id}                       → { message }                           (kirim version)
+ * DELETE /api/tasks/{id}                       → { message }                           (kirim version; tugas Done juga reason)
+ * POST   /api/tasks/{id}/reopen                → { data: TaskDetail, message }         (kirim version, reason)
+ * POST   /api/tasks/{id}/archive|unarchive     → { data: TaskDetail, message }         (kirim version)
+ * POST   /api/tasks/bulk-archive               → { message, archived }                 (tasks: [{ id, version }], semua atau tidak sama sekali)
+ * GET    /api/tasks?archived=1                 → daftar arsip (tanpa parameter = tugas aktif)
  * PATCH  /api/tasks/{id}/status                → { data: TaskDetail, message }         (kirim status, version)
  * GET    /api/tasks/{id}/assignment-options    → { data: { current_pics, current_division, can_change_division, locked_reason, divisions, pics } }
  * PATCH  /api/tasks/{id}/assignment            → { data: TaskDetail, message }         (kirim pic_ids, version, division_id opsional)
@@ -56,7 +60,17 @@ export const fetchTaskPreview = (id) => http(`/api/tasks/${id}/preview`);
 
 export const updateTask = (id, body) => http(`/api/tasks/${id}`, { method: 'PATCH', body });
 
+// Tugas Done wajib membawa reason (alasan hapus); tugas lain cukup version.
 export const deleteTask = (id, body) => http(`/api/tasks/${id}`, { method: 'DELETE', body });
+
+// Pasca-selesai (Post-Completion Management): reopen wajib reason; archive/unarchive hanya version; bulk maksimal 100 tugas.
+export const reopenTask = (id, body) => http(`/api/tasks/${id}/reopen`, { method: 'POST', body });
+
+export const archiveTask = (id, body) => http(`/api/tasks/${id}/archive`, { method: 'POST', body });
+
+export const unarchiveTask = (id, body) => http(`/api/tasks/${id}/unarchive`, { method: 'POST', body });
+
+export const bulkArchiveTasks = (body) => http('/api/tasks/bulk-archive', { method: 'POST', body });
 
 export const changeTaskStatus = (id, body) => http(`/api/tasks/${id}/status`, { method: 'PATCH', body });
 

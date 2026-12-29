@@ -12,6 +12,7 @@ use App\Services\Markaz\DownloaderSyncResult;
 use App\Services\Markaz\DownloaderSyncService;
 use App\Services\Markaz\MarkazExecutionGuard;
 use App\Services\Markaz\MarkazManualRequestService;
+use App\Services\Markaz\MarkazNotificationService;
 use App\Services\Markaz\TransactionSyncService;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Cache\Repository;
@@ -19,6 +20,7 @@ use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Throwable;
@@ -42,6 +44,9 @@ class SyncMarkazUnit implements ShouldBeUnique, ShouldQueue
     public int $deadline;
 
     public ?int $requestUnitId = null;
+
+    /** Sync process this unit belongs to; set by MarkazNotificationService::trackProcess(). */
+    public ?string $processKey = null;
 
     public function __construct(
         public int $platformId,
@@ -127,6 +132,7 @@ class SyncMarkazUnit implements ShouldBeUnique, ShouldQueue
             }
             $cache->forget($prefix.':log');
             $cache->forget($prefix.':failures');
+            $this->notifyProcess(fn (MarkazNotificationService $notifications) => $notifications->unitFinished($this->processKey, $this->runId));
         } catch (MarkazApiException $exception) {
             if (! $exception->isRetryable()) {
                 $this->fail($exception);
@@ -179,6 +185,16 @@ class SyncMarkazUnit implements ShouldBeUnique, ShouldQueue
         }
         $cache->forget($prefix.':log');
         $cache->forget($prefix.':failures');
+        $this->notifyProcess(fn (MarkazNotificationService $notifications) => $notifications->unitFailed($this, $exception));
+    }
+
+    private function notifyProcess(\Closure $callback): void
+    {
+        try {
+            $callback(app(MarkazNotificationService::class));
+        } catch (Throwable $notificationException) {
+            Log::warning('Markaz failure notification could not be sent.', ['exception' => $notificationException::class]);
+        }
     }
 
     protected function executionCacheTtl(): ?int

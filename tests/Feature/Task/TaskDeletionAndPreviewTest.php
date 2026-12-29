@@ -89,15 +89,15 @@ class TaskDeletionAndPreviewTest extends TestCase
         $this->assertNotSoftDeleted($task);
     }
 
-    public function test_a_done_task_cannot_be_deleted(): void
+    public function test_a_done_task_is_deleted_only_with_a_reason(): void
     {
         $task = $this->task(['status' => TaskStatus::Done, 'completed_at' => now()], ['staff']);
 
-        $this->actingAs($this->accounts['admin'])->getJson("/api/tasks/{$task->id}")->assertJsonPath('data.can_delete', false);
+        $this->actingAs($this->accounts['admin'])->getJson("/api/tasks/{$task->id}")->assertJsonPath('data.can_delete', true);
         $this->actingAs($this->accounts['admin'])
             ->deleteJson("/api/tasks/{$task->id}", ['version' => 1])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['status' => 'Tugas yang sudah selesai tidak dapat dihapus.']);
+            ->assertJsonValidationErrors(['reason' => 'Alasan penghapusan wajib diisi untuk tugas yang sudah selesai.']);
 
         $this->assertNotSoftDeleted($task);
     }

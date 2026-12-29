@@ -13,6 +13,7 @@ use App\Models\SyncLog;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 
 class MarkazManualRequestService
@@ -87,6 +88,7 @@ class MarkazManualRequestService
                     }
                     $job = new SyncMarkazUnit($request->platform_id, $unit->dataset, $unit->date_from->toDateString(), $unit->date_to->toDateString(), $request->cycle_at->toIso8601String(), 'manual', requestUnitId: $unit->id);
                     $job->deadline = $request->created_at->addHours(6)->timestamp;
+                    $job->processKey = 'manual:'.$request->id;
                     $job->onQueue('markaz-manual')->beforeCommit();
                     // The unit row lock + dispatched_at and database queue push commit atomically.
                     // This avoids a cache reservation blocking a never-dispatched persisted unit.
@@ -149,8 +151,9 @@ class MarkazManualRequestService
         if ($parentId === null) {
             return;
         }
-        DB::transaction(function () use ($unitId, $parentId, $callback) {
+        $closed = DB::transaction(function () use ($unitId, $parentId, $callback) {
             $request = MarkazSyncRequest::whereKey($parentId)->lockForUpdate()->firstOrFail();
+            $wasOpen = in_array($request->status, MarkazSyncRequest::ACTIVE_STATUSES, true);
             $unit = MarkazSyncRequestUnit::whereKey($unitId)->lockForUpdate()->firstOrFail();
             $callback($request, $unit);
             $statuses = $request->units()->pluck('status');
@@ -159,7 +162,17 @@ class MarkazManualRequestService
             $started = $request->started_at ?? $request->units()->whereNotNull('started_at')->min('started_at');
             $request->update(['status' => $open ? ($started ? 'running' : 'queued') : ($success === $statuses->count() ? 'success' : ($success ? 'partial' : 'failed')),
                 'started_at' => $started, 'finished_at' => $open ? null : ($request->finished_at ?? now())]);
+
+            return $wasOpen && ! $open;
         });
+        if ($closed) {
+            // The whole request is one sync process: one alert after its last unit, with the final failed count.
+            try {
+                app(MarkazNotificationService::class)->manualRequestFinished($parentId);
+            } catch (\Throwable $exception) {
+                Log::warning('Markaz failure notification could not be sent.', ['exception' => $exception::class]);
+            }
+        }
     }
 
     public function expire(): void

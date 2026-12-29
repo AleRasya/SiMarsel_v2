@@ -12,12 +12,14 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 /** PIC assignments live exclusively in task_assignments. */
 #[Fillable([
     'title', 'description', 'category_id', 'category_other_description', 'division_id', 'platform_id', 'creator_id', 'priority', 'status',
-    'start_date', 'deadline', 'requires_review', 'evidence_required', 'completed_at', 'deleted_by',
+    'start_date', 'deadline', 'requires_review', 'evidence_required', 'completed_at', 'archived_at', 'archived_by', 'unarchived_at',
+    'deleted_by',
 ])]
 class Task extends Model
 {
@@ -66,6 +68,8 @@ class Task extends Model
             'requires_review' => 'boolean',
             'evidence_required' => 'boolean',
             'completed_at' => 'datetime',
+            'archived_at' => 'datetime',
+            'unarchived_at' => 'datetime',
             'version' => 'integer',
         ];
     }
@@ -189,15 +193,27 @@ class Task extends Model
     }
 
     /**
-     * Whether the account was ever one of the task's PICs, released or not. Such a reviewer may not approve it.
-     * A task has a single working cycle until it can be reopened.
+     * Whether the account was one of the task's PICs in the current cycle, released or not. Such a reviewer may not
+     * approve it. A cycle starts when the task is created or reopened, like in resubmitsTo().
      */
     public function hasBeenPic(Account $account): bool
     {
-        // Lists eager load assignments so this does not query once per task.
-        return $this->relationLoaded('assignments')
-            ? $this->assignments->contains('account_id', $account->id)
-            : $this->assignments()->where('account_id', $account->id)->exists();
+        // Lists eager load both relations so this does not query once per task.
+        $reopenedAt = $this->latestReopening?->created_at;
+
+        return $this->assignments->where('account_id', $account->id)->contains(
+            fn (TaskAssignment $assignment) => $reopenedAt === null
+                || $assignment->unassigned_at === null
+                || $assignment->unassigned_at >= $reopenedAt,
+        );
+    }
+
+    public function latestReopening(): HasOne
+    {
+        return $this->hasOne(TaskActivity::class)->ofMany(
+            ['id' => 'max'],
+            fn (Builder $query) => $query->where('action', TaskActivity::REOPENED),
+        );
     }
 
     public function taskRequests(): HasMany
@@ -263,6 +279,17 @@ class Task extends Model
     public function hasActivePic(): bool
     {
         return $this->relationLoaded('pics') ? $this->pics->isNotEmpty() : $this->activeAssignments()->exists();
+    }
+
+    /**
+     * Why a task without an active PIC cannot change status, worded for the status it leaves. A reopened task can sit
+     * in On Process with no PIC, so the Back Log wording would be wrong there.
+     */
+    public static function missingPicMessage(TaskStatus $from): string
+    {
+        return $from === TaskStatus::Backlog
+            ? 'Tetapkan PIC sebelum memindahkan tugas dari Back Log.'
+            : "Tugas ini belum memiliki PIC aktif. Tetapkan PIC sebelum memindahkan tugas dari {$from->label()}.";
     }
 
     /**
@@ -361,11 +388,22 @@ class Task extends Model
     }
 
     /**
-     * A task that already has a review got there through a revision, so handing it to review again is a resubmission.
+     * Whether handing the task to review now is a resubmission: a revision was requested in the current cycle. The
+     * cycle starts when the task is created or reopened, so the first submission after a Reopen is a normal one even
+     * though the task has older reviews. Both events are read from the history, in id order.
      */
     public function resubmitsTo(TaskStatus $status): bool
     {
-        return $status === TaskStatus::ReadyReview && $this->reviews()->exists();
+        if ($status !== TaskStatus::ReadyReview) {
+            return false;
+        }
+
+        $latest = $this->activities()
+            ->whereIn('action', [TaskActivity::REOPENED, TaskActivity::REVISION_REQUESTED])
+            ->latest('id')
+            ->value('action');
+
+        return $latest === TaskActivity::REVISION_REQUESTED;
     }
 
     /**
@@ -414,12 +452,60 @@ class Task extends Model
     }
 
     /**
-     * Whether the account may delete the task right now: it manages the task with task.delete, and the task is not
-     * Done (a finished task stays as the record of the work).
+     * Tasks that are not archived: what the Board and the active lists show.
+     */
+    public function scopeActive(Builder $query): void
+    {
+        $query->whereNull('tasks.archived_at');
+    }
+
+    /**
+     * Archived tasks, which only the Archive list shows.
+     */
+    public function scopeArchived(Builder $query): void
+    {
+        $query->whereNotNull('tasks.archived_at');
+    }
+
+    public function isArchived(): bool
+    {
+        return $this->archived_at !== null;
+    }
+
+    /**
+     * Whether the account may delete the task right now: it manages the task with task.delete. A Done task, archived
+     * or not, may be deleted too, but only with a reason (checked by DeleteTaskRequest).
      */
     public function deletableBy(Account $account): bool
     {
-        return $this->status !== TaskStatus::Done && $this->managedBy($account, Permission::TASK_DELETE);
+        return $this->managedBy($account, Permission::TASK_DELETE);
+    }
+
+    /**
+     * Whether the account may reopen the task: it is Done and the account manages it. Admin, Managers, and the
+     * division's Supervisor only; Staff and Freelance never, not even as its PIC.
+     */
+    public function reopenableBy(Account $account): bool
+    {
+        return $this->status === TaskStatus::Done && $this->managedBy($account, Permission::TASK_UPDATE);
+    }
+
+    /**
+     * Whether the account may archive the task: it is Done, not archived yet, and the account manages it.
+     */
+    public function archivableBy(Account $account): bool
+    {
+        return $this->status === TaskStatus::Done
+            && ! $this->isArchived()
+            && $this->managedBy($account, Permission::TASK_UPDATE);
+    }
+
+    /**
+     * Whether the account may bring the task back from the archive.
+     */
+    public function unarchivableBy(Account $account): bool
+    {
+        return $this->isArchived() && $this->managedBy($account, Permission::TASK_UPDATE);
     }
 
     /**

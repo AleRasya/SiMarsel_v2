@@ -237,6 +237,45 @@ class TaskDivisionRequestTest extends TestCase
             ->assertJsonPath('data.requests.0.id', $pending);
     }
 
+    public function test_reopening_starts_a_new_cycle_for_the_self_approval_ban(): void
+    {
+        $this->task->evidences()->create(['submitter_id' => $this->staff->id, 'type' => 'link', 'url' => 'https://example.com/hasil']);
+        $pics = fn (array $ids) => $this->actingAs($this->admin)->patchJson("/api/tasks/{$this->task->id}/assignment", ['version' => $this->task->fresh()->version, 'pic_ids' => $ids])->assertOk();
+        $review = fn (Account $actor) => $this->actingAs($actor)->postJson("/api/tasks/{$this->task->id}/reviews", ['decision' => 'approve', 'version' => $this->task->fresh()->version]);
+        $onReview = fn () => $this->task->fresh()->forceFill(['status' => TaskStatus::OnReview])->save();
+
+        // The second supervisor is a PIC in the first cycle only; the first one stays into the second.
+        $second = $this->account(Role::SUPERVISOR, $this->own);
+        $pics([$this->staff->id, $second->id, $this->supervisor->id]);
+        $this->travel(1)->minutes();
+        $pics([$this->staff->id, $this->supervisor->id]);
+        $onReview();
+        $review($second)->assertJsonValidationErrors('decision');
+        $review($this->admin)->assertOk();
+        $this->travel(1)->minutes();
+        $this->actingAs($this->admin)->postJson("/api/tasks/{$this->task->id}/reopen", ['version' => $this->task->fresh()->version, 'reason' => 'Perlu diperbaiki'])->assertOk();
+        $this->travel(1)->minutes();
+        // Released after the reopening, so still a PIC of this cycle.
+        $pics([$this->staff->id]);
+        $onReview();
+
+        $review($this->supervisor)->assertJsonValidationErrors('decision');
+        $this->actingAs($second)->getJson('/api/tasks')->assertJsonPath('data.0.can_approve', true);
+        $review($second)->assertOk();
+    }
+
+    public function test_reopening_cancels_the_requests_of_the_previous_cycle(): void
+    {
+        $id = $this->submit($this->supervisor, ['type' => 'pic', 'account_id' => $this->outsider->id])->json('data.requests.0.id');
+        $this->task->forceFill(['status' => TaskStatus::Done, 'completed_at' => now()])->save();
+
+        $this->actingAs($this->admin)->postJson("/api/tasks/{$this->task->id}/reopen", ['version' => $this->task->fresh()->version, 'reason' => 'Perlu diperbaiki'])
+            ->assertOk()
+            ->assertJsonPath('data.requests.0.status', 'cancelled');
+        $this->decide($this->otherSupervisor, $id, 'approve')->assertJsonValidationErrors('decision');
+        $this->assertFalse($this->task->fresh()->assignedTo($this->outsider));
+    }
+
     /**
      * @param  array<string, mixed>  $body
      */
