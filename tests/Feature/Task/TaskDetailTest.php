@@ -272,6 +272,7 @@ class TaskDetailTest extends TestCase
                 'note' => null,
                 'submitter' => ['id' => $this->staff->id, 'fullname' => 'mkt.staff'],
                 'can_delete' => true,
+                'needs_reason' => false,
                 'created_at' => $link->created_at->toIso8601ZuluString(),
             ])
             ->assertJsonPath('data.evidence.1.id', $file->id)

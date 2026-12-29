@@ -236,10 +236,9 @@ class TaskPostCompletionTest extends TestCase
         $this->submitToReview($task, 'status', 2);
         $this->actingAs($admin)->patchJson("/api/tasks/{$task->id}/status", ['version' => 3, 'status' => 'on_review'])->assertOk();
         $this->actingAs($admin)->postJson("/api/tasks/{$task->id}/reviews", ['version' => 4, 'decision' => 'revision', 'note' => 'Ulangi'])->assertOk();
-        $this->actingAs($staff)->patchJson("/api/tasks/{$task->id}/status", ['version' => 5, 'status' => 'in_progress'])->assertOk();
         $this->accounts['supervisor']->notifications()->delete();
 
-        $this->submitToReview($task, $route, 6);
+        $this->submitToReview($task, $route, 5);
 
         $this->assertSame(TaskActivity::RESUBMITTED, $task->activities()->latest('id')->value('action'));
 
@@ -358,7 +357,10 @@ class TaskPostCompletionTest extends TestCase
         $this->assertEqualsCanonicalizing([$mine->id, $other->id], $ids('admin'));
         $this->assertEqualsCanonicalizing([$mine->id, $other->id], $ids('supervisor'));
         $this->assertEqualsCanonicalizing([$mine->id, $other->id], $ids('staff'));
-        $this->assertSame([$mine->id], $ids('freelance'));
+        $this->assertEqualsCanonicalizing([$mine->id, $other->id], $ids('freelance'));
+        $summaries = collect($this->actingAs($this->accounts['freelance'])->getJson('/api/tasks?archived=1')->json('data'))->keyBy('id');
+        $this->assertTrue($summaries[$other->id]['is_summary']);
+        $this->assertArrayNotHasKey('is_summary', $summaries[$mine->id]);
         $this->assertNotContains($notArchived->id, $ids('admin'));
         $this->actingAs($this->accounts['staff'])->getJson('/api/tasks?archived=1')->assertJsonPath('meta.status_counts.done', 2);
     }

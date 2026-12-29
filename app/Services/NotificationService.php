@@ -6,6 +6,7 @@ use App\Models\Account;
 use App\Models\Role;
 use App\Models\Task;
 use Illuminate\Notifications\DatabaseNotification;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -72,14 +73,16 @@ class NotificationService
         DB::afterCommit(function () use ($ids, $type, $payload, $dedupeKey): void {
             try {
                 $now = now();
-                $activeIds = Account::query()->whereKey($ids)->where('is_active', true)->pluck('id');
-                $rows = $activeIds->map(fn ($id) => [
+                $accounts = Account::query()->with('role.permissions')->whereKey($ids)->where('is_active', true)->get();
+                $task = ($payload['subject']['type'] ?? null) === 'task' ? Task::withTrashed()->find($payload['subject']['id']) : null;
+                $summary = $task === null ? $payload : $this->summaryOnly($payload);
+                $rows = $accounts->map(fn (Account $account) => [
                     'id' => (string) Str::uuid(),
                     'type' => $type,
                     'notifiable_type' => Account::class,
-                    'notifiable_id' => $id,
+                    'notifiable_id' => $account->id,
                     'dedupe_key' => $dedupeKey,
-                    'data' => json_encode($payload, JSON_THROW_ON_ERROR),
+                    'data' => json_encode($task === null || $task->detailVisibleTo($account) ? $payload : $summary, JSON_THROW_ON_ERROR),
                     'created_at' => $now,
                     'updated_at' => $now,
                 ])->all();
@@ -91,6 +94,39 @@ class NotificationService
                 ]);
             }
         });
+    }
+
+    /**
+     * The data of stored notifications as the account may see it now: access to a task can end after delivery.
+     *
+     * @param  Collection<int, DatabaseNotification>  $items
+     * @return Collection<int, array<string, mixed>>
+     */
+    public function visibleData(Collection $items, Account $account): Collection
+    {
+        $taskId = fn (DatabaseNotification $item) => ($item->data['subject']['type'] ?? null) === 'task' ? $item->data['subject']['id'] : null;
+        $tasks = $account->seesAllTaskDetails()
+            ? null
+            : Task::withTrashed()->with('pics')->findMany($items->map($taskId)->filter()->unique())->keyBy('id');
+
+        return $items->map(fn (DatabaseNotification $item) => $tasks === null || $taskId($item) === null || $tasks->get($taskId($item))?->detailVisibleTo($account)
+            ? $item->data
+            : $this->summaryOnly($item->data));
+    }
+
+    /**
+     * An account that only sees the task summary gets no comment, note, or classification.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function summaryOnly(array $data): array
+    {
+        return [
+            ...$data,
+            'body' => null,
+            'subject' => array_diff_key($data['subject'], ['category_name' => null, 'platform_name' => null]),
+        ];
     }
 
     private function payload(string $type, array $data, ?Account $actor = null): array

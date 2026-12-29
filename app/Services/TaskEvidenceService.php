@@ -109,15 +109,17 @@ class TaskEvidenceService
      * @throws AuthorizationException When the account is not the PIC who uploaded it.
      * @throws ValidationException When the task is no longer in a status in which evidence may change.
      */
-    public function delete(Task $task, TaskEvidence $evidence, Account $actor): void
+    public function delete(Task $task, TaskEvidence $evidence, Account $actor, ?string $reason = null): void
     {
         abort_unless($evidence->task_id === $task->id, 404);
 
-        DB::transaction(function () use ($task, $evidence, $actor) {
+        DB::transaction(function () use ($task, $evidence, $actor, $reason) {
             $locked = Task::query()->whereKey($task->id)->lockForUpdate()->firstOrFail();
             $current = $locked->evidences()->whereKey($evidence->id)->lockForUpdate()->firstOrFail();
 
-            if ($current->submitter_id !== $actor->id || ! $locked->assignedTo($actor)) {
+            $own = $current->ownedByActivePic($actor, $locked);
+
+            if (! $own && ! $locked->managedBy($actor)) {
                 throw new AuthorizationException;
             }
 
@@ -125,6 +127,12 @@ class TaskEvidenceService
                 throw ValidationException::withMessages([
                     'evidence' => "Evidence hanya bisa dihapus saat tugas berstatus Back Log, To Do, atau On Process, bukan {$locked->status->label()}.",
                 ]);
+            }
+
+            $reason = trim((string) $reason);
+
+            if (! $own && $reason === '') {
+                throw ValidationException::withMessages(['reason' => 'Alasan penarikan evidence wajib diisi.']);
             }
 
             $current->deleted_by = $actor->id;
@@ -137,7 +145,7 @@ class TaskEvidenceService
                 'changes' => ['evidence' => [
                     'old' => ['id' => $current->id, 'type' => $current->type, 'name' => $current->file_name ?? $current->url],
                     'new' => null,
-                ]],
+                ], ...($reason === '' ? [] : ['reason' => ['old' => null, 'new' => $reason]])],
             ]);
         });
     }

@@ -13,7 +13,7 @@ enum TaskStatus: string
 
     /**
      * Statuses this one may move to. Every task reaches Done only through Ready Review and On Review. On Review
-     * goes back to To Do for revision, and a Done task stays done.
+     * goes back to On Process for revision, and a Done task stays done.
      *
      * @return array<int, self>
      */
@@ -24,7 +24,7 @@ enum TaskStatus: string
             self::Todo => [self::InProgress],
             self::InProgress => [self::ReadyReview],
             self::ReadyReview => [self::OnReview],
-            self::OnReview => [self::Todo, self::Done],
+            self::OnReview => [self::InProgress, self::Done],
             self::Done => [],
         };
     }

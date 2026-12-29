@@ -121,7 +121,8 @@ class TaskRoleBasedManagementTest extends TestCase
         $evidence = $this->link($task, 'staff');
         $legacy = TaskEvidence::create(['task_id' => $task->id, 'submitter_id' => null, 'type' => 'link', 'url' => 'https://example.com/lama']);
 
-        foreach (['other', 'admin', 'manager', 'supervisor', 'freelance', 'finstaff'] as $role) {
+        // Managers of the task may, but only with a reason: see TaskCrossDivisionAccessTest.
+        foreach (['other', 'freelance', 'finstaff'] as $role) {
             $this->deleteEvidence($task, $evidence, $role)->assertForbidden();
         }
 

@@ -457,7 +457,7 @@ class TaskUpdateTest extends TestCase
         $task = $this->task(['status' => TaskStatus::OnReview]);
 
         $this->actingAs($this->manager)
-            ->patchJson("/api/tasks/{$task->id}", ['version' => 1, 'status' => 'todo'])
+            ->patchJson("/api/tasks/{$task->id}", ['version' => 1, 'status' => 'in_progress'])
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['status' => 'Keputusan review diberikan melalui Approve atau Request Revision.']);
 

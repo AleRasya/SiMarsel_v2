@@ -114,6 +114,13 @@
                         <div x-show="confirmingEvidenceId === evidence.id && evidence.can_delete === true" x-cloak class="mt-2 rounded-lg border border-red-200 bg-red-50 p-2.5" role="alertdialog" :aria-label="`Konfirmasi hapus evidence ${evidenceTitle(evidence)}`">
                             <p class="text-xs font-semibold text-red-800">Hapus evidence ini?</p>
                             <p class="mt-0.5 text-xs text-red-700">Evidence hilang dari tugas dan tercatat di histori. Tugas dan evidence lain tidak berubah.</p>
+                            <template x-if="evidence.needs_reason">
+                                <div class="mt-2">
+                                    <label :for="`evidence-reason-${evidence.id}`" class="text-xs font-semibold text-red-800">Alasan penarikan (wajib)</label>
+                                    <textarea :id="`evidence-reason-${evidence.id}`" x-model="evidenceReason" rows="2" maxlength="1000" class="{{ $inputClass }}" :aria-invalid="Boolean(evidenceErrors.reason)" :disabled="deletingEvidenceId !== null" @input="evidenceErrors.reason = null"></textarea>
+                                    <p x-show="evidenceErrors.reason" x-text="evidenceErrors.reason" class="{{ $errorClass }}" role="alert"></p>
+                                </div>
+                            </template>
                             <div class="mt-2 flex justify-end gap-2">
                                 <button type="button" class="{{ $button }}" :disabled="deletingEvidenceId !== null" @click="confirmingEvidenceId = null">Batal</button>
                                 <button type="button" class="{{ $button }} border-red-600! bg-red-600! text-white! hover:bg-red-700!" :disabled="deletingEvidenceId !== null" @click="removeEvidence(evidence)" x-text="deletingEvidenceId === evidence.id ? 'Menghapus…' : 'Ya, Hapus'"></button>
@@ -126,7 +133,7 @@
                             <x-icon name="download" class="size-3.5" />Download
                         </a>
                         <button x-show="evidence.can_delete === true && confirmingEvidenceId !== evidence.id" type="button" class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold text-red-700 hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-primary"
-                            :aria-label="`Hapus evidence ${evidenceTitle(evidence)}`" @click="confirmingEvidenceId = evidence.id" data-delete-evidence>
+                            :aria-label="`Hapus evidence ${evidenceTitle(evidence)}`" @click="confirmingEvidenceId = evidence.id; evidenceReason = ''; evidenceErrors = {}" data-delete-evidence>
                             <x-icon name="trash" class="size-3.5" />Hapus
                         </button>
                     </div>

@@ -53,7 +53,7 @@
                                     </p>
 
                                     <div class="mt-2.5 flex items-center justify-between gap-2 text-xs">
-                                        <span class="{{ $badge }}" :class="priorityOf(task.priority).badge" x-text="priorityOf(task.priority).label"></span>
+                                        <span x-show="!task.is_summary" class="{{ $badge }}" :class="priorityOf(task.priority).badge" x-text="priorityOf(task.priority).label"></span>
                                         <span x-show="task.deadline" class="inline-flex shrink-0 items-center gap-1" :class="isOverdue(task) ? 'font-semibold text-red-700' : 'text-muted'">
                                             <x-icon name="clock" class="size-3.5" />
                                             <span x-text="formatDate(task.deadline)"></span>

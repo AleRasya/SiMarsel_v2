@@ -283,7 +283,7 @@ test('Dragging On QA back to On Process opens the revision note form instead of 
     await board.load();
 
     board.draggingId = 7;
-    await board.drop('todo');
+    await board.drop('in_progress');
 
     assert.equal(board.detailId, 7);
     assert.equal(board.detailFocus, 'revision');
@@ -314,7 +314,7 @@ test('QA decisions send { decision, note, version } to the review endpoint, from
         'GET /api/tasks/7': () => ({ json: { data: reviewed } }),
         'GET /api/tasks/7/evidences': () => ({ json: { data: [] } }),
         'GET /api/tasks/7/activities': () => ({ json: { data: [] } }),
-        'POST /api/tasks/7/reviews': (body) => ({ json: { data: task({ ...reviewed, status: body.decision === 'approve' ? 'done' : 'todo', version: body.version + 1 }), message: 'ok' } }),
+        'POST /api/tasks/7/reviews': (body) => ({ json: { data: task({ ...reviewed, status: body.decision === 'approve' ? 'done' : 'in_progress', version: body.version + 1 }), message: 'ok' } }),
     }, ADMIN, 'true');
     await board.load();
 
@@ -566,7 +566,7 @@ test('With the default config, Approve and Request Revision go to the review end
         const approved = body.decision === 'approve';
         const review = { id: 1, task_id: 7, cycle: 1, decision: body.decision, decision_label: approved ? 'Approve' : 'Request Revision', note: body.note, reviewer: { id: ADMIN.id, fullname: 'Admin' }, created_at: '2026-11-11T03:00:00Z' };
         const history = [{ id: 9, action: approved ? 'approved' : 'revision_requested', action_label: review.decision_label, description: body.note ?? '', changes: {}, actor: null, created_at: review.created_at }];
-        current = { ...current, status: approved ? 'done' : 'todo', version: body.version + 1, can_review: false, last_review: review, history };
+        current = { ...current, status: approved ? 'done' : 'in_progress', version: body.version + 1, can_review: false, last_review: review, history };
         return current;
     };
     const { board, detail: createDetail, requests, toasts } = await tasklistPage({
@@ -579,7 +579,7 @@ test('With the default config, Approve and Request Revision go to the review end
 
     // Board: On QA → On Process opens the revision form in the detail; the card stays until the note is sent.
     board.draggingId = 7;
-    await board.drop('todo');
+    await board.drop('in_progress');
     assert.equal(board.detailId, 7);
     assert.deepEqual(board.tasksIn('on_review').map(({ id }) => id), [7]);
     const detail = createDetail();
@@ -589,13 +589,13 @@ test('With the default config, Approve and Request Revision go to the review end
     await detail.submitReview();
     assert.deepEqual(reviews()[0].body, { decision: 'revision', note: 'Perbaiki ukuran banner.', version: 8 });
     assert.equal(reviews()[0].headers['X-CSRF-TOKEN'], 'csrf-test');
-    assert.equal(detail.task.status, 'todo');
+    assert.equal(detail.task.status, 'in_progress');
     assert.equal(detail.task.last_review.note, 'Perbaiki ukuran banner.');
     assert.deepEqual(detail.activities.map(({ action }) => action), ['revision_requested']);
     assert.equal(detail.reviewMode, null);
     assert.equal(toasts.at(-1).title, 'Revisi diminta');
     assert.equal(toasts.at(-1).text, 'Permintaan revisi berhasil dikirim.');
-    assert.deepEqual(board.tasksIn('todo').map(({ id }) => id), [7]);
+    assert.deepEqual(board.tasksIn('in_progress').map(({ id }) => id), [7]);
     assert.equal(board.tasks[0].version, 9);
 
     // Board: On QA → Done approves through the review endpoint and moves the card with the new version.
@@ -716,7 +716,7 @@ test('A revision dragged on a list that still allowed it is refused when the fre
     await board.load();
 
     board.draggingId = 7;
-    await board.drop('todo');
+    await board.drop('in_progress');
     const detail = createDetail();
     await detail.open(7);
 
@@ -2016,14 +2016,14 @@ test('A Manager or Supervisor who sees an On QA task without the review permissi
         assert.equal(board.canDrag({ ...reviewed, can_review: true }), true, `${user.role.code_role}: the review permission allows the drag`);
 
         board.draggingId = 7;
-        for (const status of ['done', 'todo']) {
+        for (const status of ['done', 'in_progress']) {
             assert.equal(board.dropState(status), 'denied');
             assert.equal(board.dropReason(status), 'Anda tidak memiliki izin untuk memberi keputusan QA pada tugas ini.');
         }
 
         await board.drop('done');
         board.draggingId = 7;
-        await board.drop('todo');
+        await board.drop('in_progress');
 
         assert.equal(requests.some(({ url }) => url.includes('/reviews')), false, `${user.role.code_role}: no review request`);
         assert.equal(requests.some(({ method }) => method !== 'GET'), false);
@@ -3132,6 +3132,97 @@ test('showToast renders error type with toast-error class, alert role, and error
     assert.notEqual(errorToast.children[0].innerHTML, successToast.children[0].innerHTML);
 });
 
+test('A reviewer who was a PIC can request revision but not approve, and a summary row shows no PIC state', async () => {
+    const reviewed = task({ status: 'on_review', can_review: true, can_approve: false });
+    const { board } = await tasklistPage({
+        'GET /api/tasks': () => ({ json: { data: [reviewed], meta: { status_counts: {} } } }),
+    }, MANAGER);
+    await board.load();
+
+    board.draggingId = 7;
+    assert.equal(board.dropState('done'), 'denied');
+    assert.equal(board.dropState('in_progress'), 'allowed');
+    assert.equal(board.picNames({ is_summary: true }), '-');
+});
+
+test('Withdrawing another account\'s evidence sends nothing without a reason, then sends the reason', async () => {
+    const evidence = [ownEvidence(2, 'banner.png', { needs_reason: true })];
+    const { board, detail: createDetail, requests } = await tasklistPage({
+        'GET /api/tasks': () => ({ json: { data: [task({ status: 'in_progress', evidence_count: 1 })], meta: { status_counts: {} } } }),
+        'GET /api/tasks/7': () => ({ json: { data: task({ status: 'in_progress', evidence, evidence_count: 1, history: [] }) } }),
+        'GET /api/tasks/7/activities': () => ({ json: { data: [] } }),
+        'DELETE /api/tasks/7/evidences/2': () => ({ json: { message: 'Evidence berhasil dihapus.' } }),
+    }, MANAGER);
+    await board.load();
+    board.detailId = 7;
+    const panel = createDetail();
+    await panel.open(7);
+
+    await panel.removeEvidence(panel.evidences[0]);
+    assert.equal(panel.evidenceErrors.reason, 'Alasan penarikan evidence wajib diisi.');
+    assert.equal(requests.some(({ method }) => method === 'DELETE'), false);
+
+    panel.evidenceReason = ' Salah file ';
+    await panel.removeEvidence(panel.evidences[0]);
+    assert.deepEqual(requests.find(({ method }) => method === 'DELETE').body, { reason: 'Salah file' });
+});
+
+test('A cross-division request sends the chosen target and a decision goes to that request', async () => {
+    const pending = { id: 5, summary: 'Forward kepemilikan ke Creative', status: 'pending', status_label: 'Menunggu persetujuan', can_decide: true };
+    const { board, detail: createDetail, requests } = await tasklistPage({
+        'GET /api/tasks': () => ({ json: { data: [task()], meta: { status_counts: {} } } }),
+        'GET /api/tasks/7': () => ({ json: { data: task({ can_request: true, requests: [], history: [] }) } }),
+        'GET /api/tasks/7/activities': () => ({ json: { data: [] } }),
+        'GET /api/tasks/7/assignment-options': () => ({ json: { data: { request_divisions: [{ id: 4, name: 'Creative' }] } } }),
+        'POST /api/tasks/7/requests': () => ({ json: { data: task({ can_request: true, requests: [pending] }), message: 'Pengajuan dikirim.' } }),
+        'PATCH /api/tasks/7/requests/5': () => ({ json: { data: task({ requests: [{ ...pending, status: 'approved', can_decide: false }] }), message: 'Pengajuan disetujui.' } }),
+    }, MANAGER);
+    await board.load();
+    board.detailId = 7;
+    const panel = createDetail();
+    await panel.open(7);
+
+    await panel.openRequest('forward');
+    panel.requestForm.target = '4';
+    await panel.sendRequest();
+    assert.deepEqual(requests.find(({ method }) => method === 'POST').body, { type: 'forward', division_id: 4, note: null });
+
+    await panel.decideRequest(panel.task.requests[0], 'approve');
+    assert.deepEqual(requests.find(({ url }) => url === '/api/tasks/7/requests/5').body, { decision: 'approve' });
+    assert.equal(panel.task.requests[0].status, 'approved');
+});
+
+test('A late answer of a cancelled request form never fills the next one, and the priority filter hides summaries', async () => {
+    let answer = 0;
+    let release;
+    const slow = new Promise((resolve) => { release = resolve; });
+    const { board, detail: createDetail } = await tasklistPage({
+        'GET /api/tasks': () => ({ json: { data: [task()], meta: { status_counts: {} } } }),
+        'GET /api/tasks/7': () => ({ json: { data: task({ can_request: true, requests: [], history: [] }) } }),
+        'GET /api/tasks/7/activities': () => ({ json: { data: [] } }),
+        'GET /api/tasks/7/assignment-options': async () => {
+            if (++answer === 1) {
+                await slow;
+                return { json: { data: { request_pics: [{ id: 9, fullname: 'Orang' }] } } };
+            }
+            return { json: { data: { request_divisions: [{ id: 4, name: 'Creative' }] } } };
+        },
+    }, MANAGER);
+    await board.load();
+    board.detailId = 7;
+    const panel = createDetail();
+    await panel.open(7);
+
+    const first = panel.openRequest('pic');
+    await panel.openRequest('forward');
+    release();
+    await first;
+    assert.deepEqual([...panel.requestOptions].map(({ id }) => id), [4]);
+
+    board.filters.priority = 'urgent';
+    assert.equal(board.matchesFilters({ title: 'Ringkasan', is_summary: true }), false);
+});
+
 test('deeplink_forbidden_403_and_deleted_404_friendly_message handles 403 for unassigned Freelance and 404 for deleted task', async () => {
     const FRL = { id: 88, role: { code_role: 'FRL' }, division: { code_division: 'SEO' } };
     const { board, detail: createDetail } = await tasklistPage({
@@ -3151,4 +3242,18 @@ test('deeplink_forbidden_403_and_deleted_404_friendly_message handles 403 for un
     await panel404.open(99);
     assert.equal(panel404.state, 'not_found');
     assert.equal(panel404.message, 'Tugas tidak ditemukan atau sudah dihapus.');
+});
+
+test('A direct link to a task the account only sees as a summary shows no detail panel content', async () => {
+    const { board, detail: createDetail, requests } = await tasklistPage({
+        'GET /api/tasks': () => ({ json: { data: [], meta: { status_counts: {} } } }),
+        'GET /api/tasks/55': () => ({ json: { data: { id: 55, title: 'Ringkasan', is_summary: true, can_view_detail: false } } }),
+    });
+    board.focusTask({ id: 55 });
+    const panel = createDetail();
+    await panel.open(55);
+
+    assert.equal(panel.state, 'forbidden');
+    assert.equal(panel.task, null);
+    assert.equal(requests.some(({ url }) => url.includes('/55/')), false);
 });

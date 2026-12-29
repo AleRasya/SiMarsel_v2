@@ -502,10 +502,9 @@ class TaskEvidenceTest extends TestCase
             ->postJson("/api/tasks/{$task->id}/reviews", ['version' => $task->fresh()->version, 'decision' => 'revision', 'note' => 'Perbaiki data.'])
             ->assertOk();
 
-        // After a revision the task is in To Do; the PIC sends the fix without moving it first.
+        // After a revision the task is back in On Process; the PIC sends the fix from there.
         $this->actingAs($this->staff)->postJson($this->url($task), ['url' => 'https://example.com/v2'])->assertCreated();
-        $this->assertSame(TaskStatus::Todo, $task->fresh()->status);
-        $this->moveTo($task, $this->staff, 'in_progress');
+        $this->assertSame(TaskStatus::InProgress, $task->fresh()->status);
         $this->moveTo($task, $this->staff, 'ready_review');
 
         $this->actingAs($this->manager)

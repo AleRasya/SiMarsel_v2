@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 /** PIC assignments live exclusively in task_assignments. */
@@ -40,6 +41,17 @@ class Task extends Model
     protected $attributes = [
         'version' => 1,
     ];
+
+    protected static function booted(): void
+    {
+        // A pending request was filed for the owner the task had then, whichever way the task moved since.
+        static::updated(function (Task $task) {
+            if ($task->wasChanged('division_id')) {
+                $task->taskRequests()->where('status', TaskRequest::PENDING)
+                    ->update(['status' => TaskRequest::CANCELLED, 'decided_at' => now()]);
+            }
+        });
+    }
 
     /**
      * Get the attributes that should be cast.
@@ -162,29 +174,51 @@ class Task extends Model
     }
 
     /**
-     * Limit tasks to what the account may see. Active accounts whose role grants task.view_all see the tasks
-     * of every division; accounts without task.view_all (such as Freelance) only see tasks where they are an
-     * active PIC. Seeing a task never grants changing it. An inactive account sees nothing.
+     * Every active account sees every task, at least as a summary; detailVisibleTo() decides how much of it.
+     * Seeing a task never grants changing it. An inactive account sees nothing.
      */
     public function scopeVisibleTo(Builder $query, Account $account): void
     {
         if (! $account->is_active) {
             $query->whereRaw('1 = 0');
-
-            return;
-        }
-
-        if (! $account->hasPermission(Permission::TASK_VIEW_ALL)) {
-            $query->assignedTo($account);
         }
     }
 
     /**
-     * Same rule as scopeVisibleTo(), checked against a loaded task.
+     * Whether the account may open the task's detail, discussion, history, reviews, and evidence.
      */
-    public function isVisibleTo(Account $account): bool
+    public function detailVisibleTo(Account $account): bool
     {
-        return $account->is_active && ($account->hasPermission(Permission::TASK_VIEW_ALL) || $this->assignedTo($account));
+        return $account->is_active && ($account->seesAllTaskDetails() || $this->assignedTo($account));
+    }
+
+    /**
+     * Whether the account was one of the task's PICs in the current cycle, released or not. Such a reviewer may not
+     * approve it. A cycle starts when the task is created or reopened, like in resubmitsTo().
+     */
+    public function hasBeenPic(Account $account): bool
+    {
+        // Lists eager load both relations so this does not query once per task.
+        $reopenedAt = $this->latestReopening?->created_at;
+
+        return $this->assignments->where('account_id', $account->id)->contains(
+            fn (TaskAssignment $assignment) => $reopenedAt === null
+                || $assignment->unassigned_at === null
+                || $assignment->unassigned_at >= $reopenedAt,
+        );
+    }
+
+    public function latestReopening(): HasOne
+    {
+        return $this->hasOne(TaskActivity::class)->ofMany(
+            ['id' => 'max'],
+            fn (Builder $query) => $query->where('action', TaskActivity::REOPENED),
+        );
+    }
+
+    public function taskRequests(): HasMany
+    {
+        return $this->hasMany(TaskRequest::class);
     }
 
     /**
@@ -289,8 +323,7 @@ class Task extends Model
 
     /**
      * Whether the account may review this task: Admin and Managers for every division, a Supervisor for their own.
-     * Being one of its active PICs does not take that away, so a Manager
-     * or Supervisor may approve their own work (self-approval). Staff and Freelance never review.
+     * A reviewer who was ever its PIC may request a revision but not approve. Staff and Freelance never review.
      */
     public function reviewableBy(Account $account): bool
     {

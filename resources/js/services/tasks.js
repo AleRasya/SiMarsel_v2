@@ -78,11 +78,15 @@ export const fetchAssignmentOptions = (id) => http(`/api/tasks/${id}/assignment-
 
 export const assignTask = (id, body) => http(`/api/tasks/${id}/assignment`, { method: 'PATCH', body });
 
+export const submitTaskRequest = (id, body) => http(`/api/tasks/${id}/requests`, { method: 'POST', body });
+
+export const decideTaskRequest = (id, requestId, body) => http(`/api/tasks/${id}/requests/${requestId}`, { method: 'PATCH', body });
+
 // Evidence tidak bergantung pada VITE_TASK_API_READY: API-nya sudah tersedia.
 export const fetchEvidences = (id) => http(`/api/tasks/${id}/evidences`);
 
-// Hanya PIC aktif yang mengunggahnya yang boleh menghapus (flag can_delete per evidence); soft delete di backend.
-export const deleteEvidence = (taskId, evidenceId) => http(`/api/tasks/${taskId}/evidences/${evidenceId}`, { method: 'DELETE' });
+// Flag can_delete per evidence; reason wajib bila needs_reason (penarikan milik orang lain). Soft delete di backend.
+export const deleteEvidence = (taskId, evidenceId, body) => http(`/api/tasks/${taskId}/evidences/${evidenceId}`, { method: 'DELETE', body });
 
 // Keputusan QA (approve/revisi) tidak bergantung pada VITE_TASK_API_READY: API-nya sudah tersedia.
 export const reviewTask = (id, body) => http(`/api/tasks/${id}/reviews`, { method: 'POST', body });

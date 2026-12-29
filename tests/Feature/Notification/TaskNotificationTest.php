@@ -157,7 +157,8 @@ class TaskNotificationTest extends TestCase
         $this->assertNull($unassigned->data['action_url']);
         $this->assertSame('info', $unassigned->data['severity']);
 
-        $this->actingAs($this->seoFrl)->getJson("/api/tasks/{$task->id}")->assertForbidden();
+        // A released Freelance keeps only the task summary.
+        $this->actingAs($this->seoFrl)->getJson("/api/tasks/{$task->id}")->assertOk()->assertJsonPath('data.is_summary', true);
 
         $this->actingAs($this->seoSpv)
             ->deleteJson("/api/tasks/{$task->id}", ['version' => 2])
@@ -260,10 +261,7 @@ class TaskNotificationTest extends TestCase
         DatabaseNotification::query()->delete();
 
         $this->actingAs($this->seoEmp)
-            ->patchJson("/api/tasks/{$viaStatusTask->id}/status", ['version' => 2, 'status' => TaskStatus::InProgress->value])
-            ->assertOk();
-        $this->actingAs($this->seoEmp)
-            ->patchJson("/api/tasks/{$viaStatusTask->id}/status", ['version' => 3, 'status' => TaskStatus::ReadyReview->value])
+            ->patchJson("/api/tasks/{$viaStatusTask->id}/status", ['version' => 2, 'status' => TaskStatus::ReadyReview->value])
             ->assertOk();
 
         $statusNotif = $this->seoSpv->notifications()->sole();
@@ -280,15 +278,11 @@ class TaskNotificationTest extends TestCase
             ])
             ->assertOk();
 
-        $this->actingAs($this->seoEmp)
-            ->patchJson("/api/tasks/{$viaUpdateTask->id}/status", ['version' => 2, 'status' => TaskStatus::InProgress->value])
-            ->assertOk();
-
         DatabaseNotification::query()->delete();
 
         $this->actingAs($this->seoEmp)
             ->patchJson("/api/tasks/{$viaUpdateTask->id}", [
-                'version' => 3,
+                'version' => 2,
                 'status' => TaskStatus::ReadyReview->value,
             ])
             ->assertOk();
@@ -787,19 +781,16 @@ class TaskNotificationTest extends TestCase
         DatabaseNotification::query()->delete();
 
         $this->actingAs($this->mktEmp)
-            ->patchJson("/api/tasks/{$task->id}/status", ['version' => 6, 'status' => TaskStatus::InProgress->value])
-            ->assertOk();
-        $this->actingAs($this->mktEmp)
-            ->patchJson("/api/tasks/{$task->id}/status", ['version' => 7, 'status' => TaskStatus::ReadyReview->value])
+            ->patchJson("/api/tasks/{$task->id}/status", ['version' => 6, 'status' => TaskStatus::ReadyReview->value])
             ->assertOk();
 
         DatabaseNotification::query()->delete();
 
         $this->actingAs($this->seoSpv)
-            ->patchJson("/api/tasks/{$task->id}/status", ['version' => 8, 'status' => TaskStatus::OnReview->value])
+            ->patchJson("/api/tasks/{$task->id}/status", ['version' => 7, 'status' => TaskStatus::OnReview->value])
             ->assertOk();
         $this->actingAs($this->seoSpv)
-            ->postJson("/api/tasks/{$task->id}/reviews", ['version' => 9, 'decision' => 'approve'])
+            ->postJson("/api/tasks/{$task->id}/reviews", ['version' => 8, 'decision' => 'approve'])
             ->assertOk();
 
         $this->assertDatabaseCount('notifications', 2);

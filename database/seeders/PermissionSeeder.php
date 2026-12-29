@@ -20,13 +20,16 @@ class PermissionSeeder extends Seeder
     ];
 
     /**
-     * Admin, Manager, and Supervisor manage tasks of every division. Staff and Freelance work on the tasks they are
+     * Admin, Manager, and Supervisor manage tasks; the category master is Admin and Manager only. Staff and Freelance work on the tasks they are
      * PIC of; which tasks and fields that covers is decided by the Backend, not by the permission alone.
      */
     private const ROLE_PERMISSIONS = [
         Role::ADMIN => '*',
         Role::MANAGER => '*',
-        Role::SUPERVISOR => '*',
+        Role::SUPERVISOR => [
+            Permission::TASK_VIEW_ALL, Permission::TASK_CREATE, Permission::TASK_UPDATE, Permission::TASK_DELETE,
+            Permission::TASK_ASSIGN, Permission::TASK_REVIEW, Permission::TASK_CHANGE_STATUS,
+        ],
         Role::EMPLOYEE => [Permission::TASK_VIEW_ALL, Permission::TASK_UPDATE, Permission::TASK_CHANGE_STATUS],
         Role::FREELANCE => [Permission::TASK_UPDATE, Permission::TASK_CHANGE_STATUS],
     ];
