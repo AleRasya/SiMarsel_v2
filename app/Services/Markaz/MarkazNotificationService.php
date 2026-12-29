@@ -37,6 +37,7 @@ class MarkazNotificationService
      * Groups the units one dispatcher queues into a sync process. The alert goes out once, when the
      * last unit of the process finishes (success or failure), with the final failed-unit count.
      * Pending starts at 1 as a dispatcher hold so a fast unit cannot finish the process mid-dispatch.
+     * A second call for a process that is still running is skipped, so it cannot reset the first one's state.
      *
      * @param  Closure(Closure(SyncMarkazUnit): void): mixed  $dispatch  receives a queue callback
      */
@@ -44,7 +45,9 @@ class MarkazNotificationService
     {
         $cache = $this->cache();
         $prefix = 'markaz:process:'.$key;
-        $cache->put($prefix.':pending', 1, self::PROCESS_TTL);
+        if (! $cache->add($prefix.':pending', 1, self::PROCESS_TTL)) {
+            return null;
+        }
         $cache->put($prefix.':units', [], self::PROCESS_TTL);
 
         try {

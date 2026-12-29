@@ -247,7 +247,7 @@ class MarkazExecutionTest extends TestCase
         $this->assertLessThan(config('queue.connections.markaz.retry_after'), $job->timeout);
     }
 
-    public function test_database_worker_alerts_once_after_the_whole_scheduled_process_even_when_the_last_unit_succeeds(): void
+    public function test_database_worker_alerts_once_after_the_whole_scheduled_process_even_when_rerun_and_the_last_unit_succeeds(): void
     {
         config(['markaz.enabled' => true, 'markaz.platforms' => ['jadiasn'], 'notifications.enabled' => true]);
         Platform::factory()->create(['slug' => 'jadiasn', 'name' => 'JadiASN']);
@@ -257,6 +257,8 @@ class MarkazExecutionTest extends TestCase
             ? Http::response([], 401)
             : Http::response($this->downloader()));
 
+        app(MarkazSyncDispatcher::class)->hourly();
+        // The same cycle dispatched again while the first run is still queued adds no work and keeps the first run's state.
         app(MarkazSyncDispatcher::class)->hourly();
         $this->assertDatabaseCount('jobs', 2);
         $work = fn () => $this->artisan('queue:work', ['connection' => 'markaz', '--queue' => 'markaz-sync', '--once' => true, '--timeout' => 900])->assertSuccessful();
