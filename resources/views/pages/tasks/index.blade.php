@@ -41,7 +41,7 @@
 
         <div x-show="section === 'tasks'">
 
-        @include('pages.tasks.components.task-summary')
+        <div x-show="!showArchived">@include('pages.tasks.components.task-summary')</div>
 
         <section class="{{ $card }} mt-3 p-2.5 sm:p-3" aria-label="Tampilan dan filter tugas">
             @include('pages.tasks.components.task-filter')

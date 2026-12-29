@@ -4,9 +4,10 @@ namespace App\Services\Markaz;
 
 use App\Jobs\Markaz\SyncMarkazHistoryUnit;
 use Carbon\CarbonImmutable;
+use Closure;
 use Illuminate\Bus\UniqueLock;
-use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Throwable;
 
@@ -43,33 +44,37 @@ class MarkazHistoryDispatcher
         $end = CarbonImmutable::parse($to, 'Asia/Jakarta');
         $cycle = CarbonImmutable::now('Asia/Jakarta')->startOfHour()->toIso8601String();
         $queued = $skipped = 0;
-        foreach ($platforms as $platform) {
-            foreach ($dataset === 'both' ? ['transaction', 'downloader'] : [$dataset] as $type) {
-                for ($start = CarbonImmutable::parse($from, 'Asia/Jakarta'); $start <= $end; $start = $unitEnd->addDay()) {
-                    // Thirty-one-day downloader units are deliberately smaller than the API maximum.
-                    $unitEnd = $type === 'transaction' ? $start : $start->addDays(30)->min($end);
-                    if ($dryRun) {
+        $run = function (Closure $queue) use ($platforms, $dataset, $from, $end, $dryRun, $cycle, $trigger, &$queued, &$skipped) {
+            foreach ($platforms as $platform) {
+                foreach ($dataset === 'both' ? ['transaction', 'downloader'] : [$dataset] as $type) {
+                    for ($start = CarbonImmutable::parse($from, 'Asia/Jakarta'); $start <= $end; $start = $unitEnd->addDay()) {
+                        // Thirty-one-day downloader units are deliberately smaller than the API maximum.
+                        $unitEnd = $type === 'transaction' ? $start : $start->addDays(30)->min($end);
+                        if ($dryRun) {
+                            $queued++;
+
+                            continue;
+                        }
+                        $job = new SyncMarkazHistoryUnit($platform->id, $type, $start->toDateString(), $unitEnd->toDateString(), $cycle, $trigger);
+                        $unique = app(UniqueLock::class);
+                        if (! $unique->acquire($job)) {
+                            $skipped++;
+
+                            continue;
+                        }
+                        try {
+                            $queue($job);
+                        } catch (Throwable $exception) {
+                            $unique->release($job);
+                            throw $exception;
+                        }
                         $queued++;
-
-                        continue;
                     }
-                    $job = new SyncMarkazHistoryUnit($platform->id, $type, $start->toDateString(), $unitEnd->toDateString(), $cycle, $trigger);
-                    $unique = app(UniqueLock::class);
-                    if (! $unique->acquire($job)) {
-                        $skipped++;
-
-                        continue;
-                    }
-                    try {
-                        Bus::dispatch($job);
-                    } catch (Throwable $exception) {
-                        $unique->release($job);
-                        throw $exception;
-                    }
-                    $queued++;
                 }
             }
-        }
+        };
+        // Each real dispatch is one sync process: its failed units are reported once, after the last unit finishes.
+        $dryRun ? $run(fn () => null) : app(MarkazNotificationService::class)->trackProcess('history:'.$trigger.':'.Str::uuid(), $run);
 
         return ['queued' => $queued, 'already_queued' => $skipped, 'platforms' => $platforms->pluck('slug')->values()->all(), 'from' => $from, 'to' => $to];
     }

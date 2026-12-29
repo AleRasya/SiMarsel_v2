@@ -4,9 +4,12 @@ namespace App\Http\Controllers\Task;
 
 use App\Enums\TaskReviewDecision;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Task\ArchiveTaskRequest;
 use App\Http\Requests\Task\AssignTaskRequest;
+use App\Http\Requests\Task\BulkArchiveTasksRequest;
 use App\Http\Requests\Task\ChangeTaskStatusRequest;
 use App\Http\Requests\Task\DeleteTaskRequest;
+use App\Http\Requests\Task\ReopenTaskRequest;
 use App\Http\Requests\Task\ReviewTaskRequest;
 use App\Http\Requests\Task\StoreTaskCommentRequest;
 use App\Http\Requests\Task\StoreTaskEvidenceRequest;
@@ -113,6 +116,34 @@ class TaskController extends Controller
         $this->taskService->delete($request->user(), $task, $request->validated());
 
         return response()->json(['message' => 'Tugas berhasil dihapus.']);
+    }
+
+    public function reopen(ReopenTaskRequest $request, Task $task): TaskDetailResource
+    {
+        $task = $this->taskService->reopen($request->user(), $task, $request->validated());
+
+        return TaskDetailResource::make($task)->additional(['message' => 'Tugas berhasil dibuka kembali.']);
+    }
+
+    public function archive(ArchiveTaskRequest $request, Task $task): TaskDetailResource
+    {
+        $task = $this->taskService->archive($request->user(), $task, $request->validated());
+
+        return TaskDetailResource::make($task)->additional(['message' => 'Tugas berhasil diarsipkan.']);
+    }
+
+    public function unarchive(ArchiveTaskRequest $request, Task $task): TaskDetailResource
+    {
+        $task = $this->taskService->unarchive($request->user(), $task, $request->validated());
+
+        return TaskDetailResource::make($task)->additional(['message' => 'Tugas berhasil dikeluarkan dari arsip.']);
+    }
+
+    public function bulkArchive(BulkArchiveTasksRequest $request): JsonResponse
+    {
+        $count = $this->taskService->bulkArchive($request->user(), $request->validated());
+
+        return response()->json(['message' => "{$count} tugas berhasil diarsipkan.", 'archived' => $count]);
     }
 
     public function destroyEvidence(Request $request, Task $task, TaskEvidence $evidence, TaskEvidenceService $service): JsonResponse

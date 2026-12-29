@@ -47,12 +47,30 @@ class TaskPolicy
 
     /**
      * Admin and Managers may delete tasks of every division, a Supervisor tasks of their own division; Staff and
-     * Freelance never, not even as its PIC. Whether the task's status still allows it is checked by TaskService so the
-     * rejection carries its reason.
+     * Freelance never, not even as its PIC. A Done task may be deleted too, with a reason (DeleteTaskRequest).
      */
     public function delete(Account $user, Task $task): bool
     {
         return $task->managedBy($user, Permission::TASK_DELETE);
+    }
+
+    /**
+     * Admin and Managers may reopen a Done task of every division, a Supervisor one of their own division; Staff and
+     * Freelance never, not even as its PIC. Whether the task is Done is checked by TaskService so the rejection
+     * carries its reason.
+     */
+    public function reopen(Account $user, Task $task): bool
+    {
+        return $task->managedBy($user, Permission::TASK_UPDATE);
+    }
+
+    /**
+     * Same people as reopen(): archive and unarchive are post-completion management. Whether the task is Done, and
+     * whether it is archived already, is checked by TaskService so the rejection carries its reason.
+     */
+    public function archive(Account $user, Task $task): bool
+    {
+        return $task->managedBy($user, Permission::TASK_UPDATE);
     }
 
     /**

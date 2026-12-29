@@ -17,7 +17,8 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 /** PIC assignments live exclusively in task_assignments. */
 #[Fillable([
     'title', 'description', 'category_id', 'category_other_description', 'division_id', 'platform_id', 'creator_id', 'priority', 'status',
-    'start_date', 'deadline', 'requires_review', 'evidence_required', 'completed_at', 'deleted_by',
+    'start_date', 'deadline', 'requires_review', 'evidence_required', 'completed_at', 'archived_at', 'archived_by', 'unarchived_at',
+    'deleted_by',
 ])]
 class Task extends Model
 {
@@ -55,6 +56,8 @@ class Task extends Model
             'requires_review' => 'boolean',
             'evidence_required' => 'boolean',
             'completed_at' => 'datetime',
+            'archived_at' => 'datetime',
+            'unarchived_at' => 'datetime',
             'version' => 'integer',
         ];
     }
@@ -245,6 +248,17 @@ class Task extends Model
     }
 
     /**
+     * Why a task without an active PIC cannot change status, worded for the status it leaves. A reopened task can sit
+     * in On Process with no PIC, so the Back Log wording would be wrong there.
+     */
+    public static function missingPicMessage(TaskStatus $from): string
+    {
+        return $from === TaskStatus::Backlog
+            ? 'Tetapkan PIC sebelum memindahkan tugas dari Back Log.'
+            : "Tugas ini belum memiliki PIC aktif. Tetapkan PIC sebelum memindahkan tugas dari {$from->label()}.";
+    }
+
+    /**
      * Seeing a task is not editing it: Admin, Managers, and the division's Supervisor may edit it until it is Done,
      * its PIC only while there is a status step for them to take. Otherwise the task is read-only.
      */
@@ -341,11 +355,22 @@ class Task extends Model
     }
 
     /**
-     * A task that already has a review got there through a revision, so handing it to review again is a resubmission.
+     * Whether handing the task to review now is a resubmission: a revision was requested in the current cycle. The
+     * cycle starts when the task is created or reopened, so the first submission after a Reopen is a normal one even
+     * though the task has older reviews. Both events are read from the history, in id order.
      */
     public function resubmitsTo(TaskStatus $status): bool
     {
-        return $status === TaskStatus::ReadyReview && $this->reviews()->exists();
+        if ($status !== TaskStatus::ReadyReview) {
+            return false;
+        }
+
+        $latest = $this->activities()
+            ->whereIn('action', [TaskActivity::REOPENED, TaskActivity::REVISION_REQUESTED])
+            ->latest('id')
+            ->value('action');
+
+        return $latest === TaskActivity::REVISION_REQUESTED;
     }
 
     /**
@@ -394,12 +419,60 @@ class Task extends Model
     }
 
     /**
-     * Whether the account may delete the task right now: it manages the task with task.delete, and the task is not
-     * Done (a finished task stays as the record of the work).
+     * Tasks that are not archived: what the Board and the active lists show.
+     */
+    public function scopeActive(Builder $query): void
+    {
+        $query->whereNull('tasks.archived_at');
+    }
+
+    /**
+     * Archived tasks, which only the Archive list shows.
+     */
+    public function scopeArchived(Builder $query): void
+    {
+        $query->whereNotNull('tasks.archived_at');
+    }
+
+    public function isArchived(): bool
+    {
+        return $this->archived_at !== null;
+    }
+
+    /**
+     * Whether the account may delete the task right now: it manages the task with task.delete. A Done task, archived
+     * or not, may be deleted too, but only with a reason (checked by DeleteTaskRequest).
      */
     public function deletableBy(Account $account): bool
     {
-        return $this->status !== TaskStatus::Done && $this->managedBy($account, Permission::TASK_DELETE);
+        return $this->managedBy($account, Permission::TASK_DELETE);
+    }
+
+    /**
+     * Whether the account may reopen the task: it is Done and the account manages it. Admin, Managers, and the
+     * division's Supervisor only; Staff and Freelance never, not even as its PIC.
+     */
+    public function reopenableBy(Account $account): bool
+    {
+        return $this->status === TaskStatus::Done && $this->managedBy($account, Permission::TASK_UPDATE);
+    }
+
+    /**
+     * Whether the account may archive the task: it is Done, not archived yet, and the account manages it.
+     */
+    public function archivableBy(Account $account): bool
+    {
+        return $this->status === TaskStatus::Done
+            && ! $this->isArchived()
+            && $this->managedBy($account, Permission::TASK_UPDATE);
+    }
+
+    /**
+     * Whether the account may bring the task back from the archive.
+     */
+    public function unarchivableBy(Account $account): bool
+    {
+        return $this->isArchived() && $this->managedBy($account, Permission::TASK_UPDATE);
     }
 
     /**

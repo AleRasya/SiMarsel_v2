@@ -2767,6 +2767,191 @@ test('A multi-file drop submits each file and only retries a file rejected by th
     assert.equal(panel.evidenceFiles.length, 0);
 });
 
+// --- Post-Completion Management: Reopen, Archive, Unarchive, bulk archive, Delete with a reason ---
+
+const doneTask = (overrides = {}) => task({ status: 'done', can_reopen: true, can_archive: true, can_unarchive: false, can_delete: true, archived_at: null, ...overrides });
+
+async function doneTaskPage(extraRoutes = {}) {
+    const page = await tasklistPage({
+        'GET /api/tasks': () => ({ json: { data: [doneTask()], meta: { status_counts: {} } } }),
+        'GET /api/tasks/7': () => ({ json: { data: doneTask() } }),
+        'GET /api/tasks/7/activities': () => ({ json: { data: [] } }),
+        'GET /api/tasks/monitoring': () => ({ json: { data: monitoringOf({}) } }),
+        ...extraRoutes,
+    }, ADMIN);
+    await page.board.load();
+    page.board.detailId = 7;
+    page.panel = page.detail();
+    await page.panel.open(7);
+
+    return page;
+}
+
+test('Reopen needs a reason, sends { version, reason }, and shows the task as On Process again', async () => {
+    const { board, panel, requests, toasts } = await doneTaskPage({
+        'POST /api/tasks/7/reopen': (body) => ({ json: { data: task({ status: 'in_progress', version: body.version + 1, can_reopen: false, archived_at: null }), message: 'Tugas berhasil dibuka kembali.' } }),
+    });
+    const reopens = () => requests.filter(({ url }) => url === '/api/tasks/7/reopen');
+
+    panel.startReopen();
+    await panel.submitReopen();
+    assert.equal(reopens().length, 0, 'an empty reason is not sent');
+    assert.match(panel.reopenError, /wajib diisi/);
+
+    panel.reopenReason = '  Hasil perlu direvisi.  ';
+    await panel.submitReopen();
+    assert.deepEqual(reopens()[0].body, { version: 4, reason: 'Hasil perlu direvisi.' });
+    assert.equal(panel.task.status, 'in_progress');
+    assert.equal(panel.reopening, false);
+    assert.equal(toasts.at(-1).title, 'Tugas dibuka kembali');
+    assert.equal(board.tasksRevision, 1);
+});
+
+test('a reopened task without an active PIC says why no status button exists', async () => {
+    const { panel } = await doneTaskPage({
+        'POST /api/tasks/7/reopen': (body) => ({ json: { data: task({ status: 'in_progress', version: body.version + 1, can_reopen: false, pics: [] }) } }),
+    });
+    const generic = 'Tidak ada perubahan status yang dapat Anda lakukan pada tahap ini.';
+
+    panel.startReopen();
+    panel.reopenReason = 'Perlu tambahan.';
+    await panel.submitReopen();
+    assert.equal(panel.task.status, 'in_progress');
+    assert.match(panel.noTransitionHint, /belum memiliki PIC aktif/);
+    assert.match(panel.noTransitionHint, /Tetapkan PIC/);
+
+    panel.task = { ...panel.task, pics: [{ id: 4, fullname: 'Bagas Wijaya' }] };
+    assert.equal(panel.noTransitionHint, generic, 'with a PIC the generic text stays');
+
+    panel.task = { ...panel.task, status: 'backlog', pics: [] };
+    assert.equal(panel.noTransitionHint, generic, 'Back Log has its own PIC hint, so the generic text stays');
+});
+
+test('Reopen keeps the form open on a reason error and reloads on a version conflict', async () => {
+    let reply = () => ({ status: 422, json: { message: 'invalid', errors: { reason: ['Alasan wajib diisi.'] } } });
+    const { panel, requests, toasts } = await doneTaskPage({ 'POST /api/tasks/7/reopen': () => reply() });
+
+    panel.startReopen();
+    panel.reopenReason = 'x';
+    await panel.submitReopen();
+    assert.equal(panel.reopenError, 'Alasan wajib diisi.');
+    assert.equal(panel.reopening, true);
+
+    reply = () => ({ status: 409, json: { message: 'old', current_version: 6 } });
+    await panel.submitReopen();
+    assert.match(toasts.at(-1).text, /sudah diperbarui oleh akun lain/);
+    assert.ok(requests.filter(({ url }) => url === '/api/tasks/7').length >= 2, 'the detail is reloaded after the conflict');
+});
+
+test('Archive and Unarchive send only the version and update the open task', async () => {
+    const { panel, requests } = await doneTaskPage({
+        'POST /api/tasks/7/archive': (body) => ({ json: { data: doneTask({ version: body.version + 1, archived_at: '2026-12-01T00:00:00Z', can_archive: false, can_unarchive: true }), message: 'ok' } }),
+        'POST /api/tasks/7/unarchive': (body) => ({ json: { data: doneTask({ version: body.version + 1, archived_at: null }), message: 'ok' } }),
+    });
+
+    await panel.archiveThis();
+    assert.deepEqual(requests.find(({ url }) => url === '/api/tasks/7/archive').body, { version: 4 });
+    assert.equal(panel.task.can_unarchive, true);
+
+    await panel.unarchiveThis();
+    assert.deepEqual(requests.find(({ url }) => url === '/api/tasks/7/unarchive').body, { version: 5 });
+    assert.equal(panel.task.archived_at, null);
+});
+
+test('Deleting a Done task needs a reason and sends { version, reason }', async () => {
+    const { board, panel, requests } = await doneTaskPage({ 'DELETE /api/tasks/7': () => ({ json: { message: 'Tugas berhasil dihapus.' } }) });
+    const deletes = () => requests.filter(({ method }) => method === 'DELETE');
+
+    panel.confirmingDelete = true;
+    await panel.removeTask();
+    assert.equal(deletes().length, 0);
+    assert.match(panel.deleteError, /wajib diisi/);
+
+    panel.deleteReason = ' Tugas ganda ';
+    await panel.removeTask();
+    assert.deepEqual(deletes()[0].body, { version: 4, reason: 'Tugas ganda' });
+    assert.equal(board.tasks.length, 0);
+});
+
+test('The Arsip list asks for archived=1 and only selectable Done tasks can be bulk archived, all or nothing', async () => {
+    let reply = () => ({ status: 422, json: { message: 'invalid', errors: { 'tasks.1.id': ['Tugas Finance tidak dapat Anda arsipkan.'] } } });
+    const { board, requests, toasts } = await tasklistPage({
+        'GET /api/tasks': () => ({ json: { data: [doneTask(), doneTask({ id: 8, version: 2 }), doneTask({ id: 9, can_archive: false })], meta: { status_counts: {} } } }),
+        'GET /api/tasks/monitoring': () => ({ json: { data: monitoringOf({}) } }),
+        'POST /api/tasks/bulk-archive': () => reply(),
+    }, ADMIN);
+    await board.load();
+
+    assert.equal(board.selectable(board.tasks[2]), false, 'a task without can_archive cannot be picked');
+    board.togglePageSelection();
+    assert.deepEqual([...board.selectedIds], [7, 8]);
+
+    await board.archiveSelected();
+    assert.deepEqual(requests.find(({ url }) => url === '/api/tasks/bulk-archive').body, { tasks: [{ id: 7, version: 4 }, { id: 8, version: 2 }] });
+    assert.match(board.bulkError, /Tugas Finance tidak dapat Anda arsipkan\. Tidak ada tugas yang diarsipkan\./);
+    assert.deepEqual([...board.selectedIds], [7, 8], 'the choice stays so the user can fix it');
+
+    reply = () => ({ json: { message: '2 tugas berhasil diarsipkan.', archived: 2 } });
+    await board.archiveSelected();
+    assert.equal(toasts.at(-1).title, 'Tugas diarsipkan');
+    assert.equal(board.bulkError, '');
+
+    board.showArchived = true;
+    await board.load();
+    assert.match(requests.filter(({ url }) => url.startsWith('/api/tasks?')).at(-1).url, /archived=1/);
+    assert.equal(board.selectable(board.tasks[0]), false, 'the archive list has no bulk selection');
+});
+
+test('Switching between the Aktif and Arsip tabs clears every filter and returns to page 1, in both directions', async () => {
+    const { board, requests } = await tasklistPage({
+        'GET /api/tasks': () => ({ json: { data: [], meta: { status_counts: {} } } }),
+        'GET /api/tasks/monitoring': () => ({ json: { data: monitoringOf({}) } }),
+    }, ADMIN);
+    await board.load();
+    const lastListUrl = () => requests.filter(({ url }) => url.startsWith('/api/tasks?')).at(-1).url;
+    const dirty = () => {
+        Object.assign(board.filters, { search: 'poster', priority: 'high', status: 'backlog', pic: '5' });
+        board.sort = { key: 'title', dir: 'desc' };
+        board.page = 3;
+    };
+
+    for (const archived of [true, false]) {
+        dirty();
+        board.showArchived = archived;
+        await board.switchArchiveTab(archived);
+
+        assert.deepEqual({ ...board.filters, division: '' }, { search: '', division: '', priority: '', status: '', pic: '' });
+        assert.deepEqual({ ...board.sort }, { key: 'deadline', dir: 'asc' });
+        assert.equal(board.page, 1);
+        assert.doesNotMatch(lastListUrl(), /status=|priority=|search=|pic_id=/, `no old filter is sent when archived=${archived}`);
+        assert.equal(/archived=1/.test(lastListUrl()), archived);
+    }
+});
+
+test('One tab switch sends exactly one list request, and a later filter change still reloads', async () => {
+    const { board, requests } = await tasklistPage({
+        'GET /api/tasks': () => ({ json: { data: [], meta: { status_counts: {} } } }),
+        'GET /api/tasks/monitoring': () => ({ json: { data: monitoringOf({}) } }),
+    }, ADMIN);
+    await board.load();
+    const listRequests = () => requests.filter(({ url }) => url.startsWith('/api/tasks?')).length;
+
+    for (const archived of [true, false]) {
+        const before = listRequests();
+        board.showArchived = archived;
+        // Alpine runs the showArchived watcher, then the filters watcher that the reset triggers.
+        const loading = board.switchArchiveTab(archived);
+        await board.onFiltersChanged();
+        await loading;
+        assert.equal(listRequests() - before, 1, `Aktif/Arsip switch (archived=${archived}) sends one list request`);
+    }
+
+    const before = listRequests();
+    board.filters.status = 'backlog';
+    await board.onFiltersChanged();
+    assert.equal(listRequests() - before, 1, 'a normal filter change after a tab switch is not swallowed');
+});
+
 test('Create Task needs a category, and a description for Lainnya, before anything is sent', async () => {
     const { form, requests } = await createFormPage(() => ({ status: 201, json: { data: task() } }));
     Object.assign(form.form, { title: 'A', division_id: '3' });

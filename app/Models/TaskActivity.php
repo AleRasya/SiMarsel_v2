@@ -49,6 +49,20 @@ class TaskActivity extends Model
      */
     public const RESUBMITTED = 'resubmitted';
 
+    /**
+     * A Done task was reopened, back to On Process, with the reason.
+     */
+    public const REOPENED = 'reopened';
+
+    public const ARCHIVED = 'archived';
+
+    public const UNARCHIVED = 'unarchived';
+
+    /**
+     * The daily scheduler archived the task; there is no actor.
+     */
+    public const AUTO_ARCHIVED = 'auto_archived';
+
     public const ACTION_LABELS = [
         self::CREATED => 'Tugas dibuat',
         self::UPDATED => 'Informasi tugas diubah',
@@ -63,6 +77,10 @@ class TaskActivity extends Model
         self::APPROVED => 'Tugas disetujui',
         self::REVISION_REQUESTED => 'Revisi diminta',
         self::RESUBMITTED => 'Hasil revisi dikirim ulang',
+        self::REOPENED => 'Tugas dibuka kembali',
+        self::ARCHIVED => 'Tugas diarsipkan',
+        self::UNARCHIVED => 'Tugas dikeluarkan dari arsip',
+        self::AUTO_ARCHIVED => 'Tugas diarsipkan otomatis oleh sistem',
     ];
 
     private const FIELD_LABELS = [
@@ -80,6 +98,8 @@ class TaskActivity extends Model
         'deadline' => 'Deadline',
         'requires_review' => 'Wajib review',
         'evidence_required' => 'Wajib evidence',
+        'archived_at' => 'Arsip',
+        'reason' => 'Alasan',
     ];
 
     public const UPDATED_AT = null;
@@ -172,7 +192,7 @@ class TaskActivity extends Model
         $parts = [];
 
         foreach ($changes as $field => $change) {
-            if (in_array($field, ['evidence', 'review', 'comment'], true)) {
+            if (in_array($field, ['evidence', 'review', 'comment', 'reason', 'archived_at'], true)) {
                 continue;
             }
 
@@ -193,6 +213,10 @@ class TaskActivity extends Model
 
         if ($note = $changes['review']['new']['note'] ?? null) {
             $parts[] = "Catatan: {$note}";
+        }
+
+        if ($reason = $changes['reason']['new'] ?? null) {
+            $parts[] = "Alasan: {$reason}";
         }
 
         if ($parts === []) {

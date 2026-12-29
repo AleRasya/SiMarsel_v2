@@ -36,6 +36,10 @@ class TaskResource extends JsonResource
             'can_review' => $this->resource->awaitsDecisionFrom($request->user()),
             'can_assign' => $this->resource->assignmentLockFor($request->user()) === null,
             'can_delete' => $this->resource->deletableBy($request->user()),
+            'can_reopen' => $this->resource->reopenableBy($request->user()),
+            'can_archive' => $this->resource->archivableBy($request->user()),
+            'can_unarchive' => $this->resource->unarchivableBy($request->user()),
+            'archived_at' => $this->archived_at?->toIso8601ZuluString(),
             'version' => $this->version,
             'updated_at' => $this->updated_at?->toIso8601ZuluString(),
         ];
