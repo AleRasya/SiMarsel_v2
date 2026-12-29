@@ -132,7 +132,8 @@ class PerformancePageTest extends TestCase
             ->assertSee('x-text="!filterPanelOpen ? filterStatus : \'\'"', false)
             ->assertSeeInOrder(['Rentang aktif', 'periodInfo?.provisionalLabel', 'Rentang pembanding', 'Batas lengkap', 'Catatan pembanding', 'Rentang yang dipakai untuk perubahan', 'Durasi'], false)
             ->assertSee('x-show="emptyMessage"', false)
-            ->assertSeeInOrder(['data-dashboard-section="filter"', 'Rentang aktif', 'x-text="emptyMessage"', 'data-dashboard-section="sales-summary"'], false);
+            ->assertSeeInOrder(['data-dashboard-section="filter"', 'Rentang aktif', 'data-dashboard-section="sales-summary"', 'x-text="emptyMessage"'], false)
+            ->assertSee('Pantau penjualan dan transaksi per platform.');
     }
 
     public function test_cards_shimmer_and_tables_show_a_spinner_while_loading(): void

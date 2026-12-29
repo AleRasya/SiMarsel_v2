@@ -71,7 +71,7 @@ export default function promoAnalysisTrend() {
             if (this.loadError) return this.loadError;
             if (this.isEmpty) return this.result.message || 'Data tidak tersedia untuk filter yang dipilih.';
 
-            return 'Grafik akan tampil setelah data tersedia.';
+            return 'Data tidak tersedia untuk filter yang dipilih.';
         },
 
         get chartLabel() {

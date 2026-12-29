@@ -16,8 +16,9 @@
     ];
 @endphp
 
-<div x-data="promoAnalysis" @promo-analysis-errors="showServerErrors($event.detail)" @promo-codes-changed.window="markStale()" @promo-tab-changed.window="onTabChange($event.detail)" class="mt-6 grid min-w-0 gap-4">
+<div x-data="promoAnalysis" @promo-analysis-errors="showServerErrors($event.detail)" @promo-codes-changed.window="markStale()" @promo-tab-changed.window="onTabChange($event.detail)" class="mt-6 grid min-w-0 gap-4" data-empty-group="analysis">
     <x-failure-banner />
+    <x-empty-notice />
     @include('pages.promo.components.promo-analysis-filter')
     @include('pages.promo.components.promo-analysis-summary')
     @include('pages.promo.components.promo-analysis-trend')

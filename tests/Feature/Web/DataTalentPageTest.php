@@ -38,7 +38,8 @@ class DataTalentPageTest extends TestCase
             $response = $this->actingAs($account)
                 ->get(route('creative-desk.data-talent.index'))
                 ->assertOk()
-                ->assertSeeInOrder(['CreativeDesk / Data Talent', 'Data Talent', 'Daftar Talent'])
+                ->assertDontSee('CreativeDesk / Data Talent')
+                ->assertSeeInOrder(['Data Talent', 'Nama talent internal', 'Daftar Talent'])
                 ->assertSee('x-data="dataTalent"', false)
                 // Tambah, Edit, and Hapus show only when GET /talents says meta.can_manage.
                 ->assertSee('x-show="canManage"', false)

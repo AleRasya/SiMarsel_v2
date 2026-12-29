@@ -14,8 +14,9 @@ async function load(file, mocks = {}, globals = {}) {
     return module.namespace;
 }
 
-const { LOAD_FAILED, loadErrorMessage } = await load('http.js', {}, { document: { querySelector: () => null } });
-const { createFailures } = await load('failures.js', { './http': { LOAD_FAILED } });
+const { LOAD_FAILED, SESSION_EXPIRED, loadErrorMessage } = await load('http.js', {}, { document: { querySelector: () => null } });
+const { createFailures } = await load('failures.js', { './http': { LOAD_FAILED, SESSION_EXPIRED } });
+const { createEmpties } = await load('empties.js');
 
 // An element stands in for a section: its group comes from the nearest [data-failure-group] ancestor.
 const el = (group) => ({ closest: () => (group ? { dataset: { failureGroup: group } } : null) });
@@ -88,6 +89,73 @@ test('a server error uses the one load message; access and missing data keep the
     assert.equal(loadErrorMessage(new TypeError('Failed to fetch')), LOAD_FAILED);
     assert.equal(loadErrorMessage({ status: 403 }), 'Anda tidak memiliki akses untuk tindakan ini.');
     assert.equal(loadErrorMessage({ status: 404 }), 'Data tidak ditemukan atau sudah dihapus.');
+    assert.equal(loadErrorMessage({ status: 401, data: { message: 'Unauthenticated.' } }), SESSION_EXPIRED);
+});
+
+test('several sections with 401 show one session notice; one keeps its own message', () => {
+    const failures = createFailures();
+    failures.sync('page', 'kpi', SESSION_EXPIRED, () => {});
+
+    assert.equal(failures.sessionMerged(el()), false);
+    assert.equal(failures.visible(SESSION_EXPIRED, el()), true);
+
+    failures.sync('page', 'queue', SESSION_EXPIRED, () => {});
+
+    assert.equal(failures.sessionMerged(el()), true);
+    assert.equal(failures.visible(SESSION_EXPIRED, el()), false);
+    // A session expiry is never retried, so it does not count towards the Coba Lagi banner.
+    assert.equal(failures.merged(el()), false);
+});
+
+test('only the generic failure is retryable; no access and expired session are not', () => {
+    const failures = createFailures();
+
+    assert.equal(failures.retryable(LOAD_FAILED), true);
+    assert.equal(failures.retryable(true), true);
+    assert.equal(failures.retryable('Anda tidak memiliki akses untuk tindakan ini.'), false);
+    assert.equal(failures.retryable(SESSION_EXPIRED), false);
+});
+
+test('a section recovering from 401 leaves the session group', () => {
+    const failures = createFailures();
+    failures.sync('page', 'kpi', SESSION_EXPIRED, () => {});
+    failures.sync('page', 'queue', SESSION_EXPIRED, () => {});
+    failures.sync('page', 'queue', '', null);
+
+    assert.equal(failures.sessionMerged(el()), false);
+});
+
+const emptyEl = (group) => ({ closest: () => (group ? { dataset: { emptyGroup: group } } : null) });
+
+test('one empty section keeps its own message; several share one explanation', () => {
+    const empties = createEmpties();
+    empties.sync('analysis', 'summary', true);
+
+    assert.equal(empties.merged(emptyEl('analysis')), false);
+
+    empties.sync('analysis', 'trend', true);
+
+    assert.equal(empties.merged(emptyEl('analysis')), true);
+
+    empties.sync('analysis', 'trend', false);
+
+    assert.equal(empties.merged(emptyEl('analysis')), false);
+});
+
+test('empty sections are counted per group', () => {
+    const empties = createEmpties();
+    empties.sync('analysis', 'summary', true);
+    empties.sync('analysis', 'trend', true);
+    empties.sync('codes', 'table', true);
+
+    assert.equal(empties.merged(emptyEl('codes')), false);
+});
+
+test('app.js mendaftarkan empties sebelum Alpine.start()', () => {
+    const app = readFileSync(new URL('../../resources/js/app.js', import.meta.url), 'utf8');
+
+    assert.ok(app.indexOf('registerEmpties(Alpine)') > -1);
+    assert.ok(app.indexOf('registerEmpties(Alpine)') < app.indexOf('Alpine.start()'));
 });
 
 test('app.js mendaftarkan store dan directive failures sebelum Alpine.start()', () => {

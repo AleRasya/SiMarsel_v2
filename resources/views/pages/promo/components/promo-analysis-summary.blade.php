@@ -28,7 +28,7 @@
         <button type="button" class="{{ $stateButton }}" @click="retry()">Coba Lagi</button>
     </div>
 
-    <p x-show="!loading && isEmpty" x-cloak x-text="emptyMessage" class="mb-4 rounded-lg border border-dashed border-line bg-soft px-4 py-6 text-center text-sm font-semibold text-ink" role="status"></p>
+    <p x-empty="{ id: 'summary', empty: !loading && isEmpty }" x-show="!loading && isEmpty && !$store.empties.merged($el)" x-cloak x-text="emptyMessage" class="mb-4 rounded-lg border border-dashed border-line bg-soft px-4 py-6 text-center text-sm font-semibold text-ink" role="status"></p>
 
     <div x-show="!loadError" class="mt-5 grid gap-5 sm:grid-cols-2" :aria-busy="loading.toString()">
         @foreach (array_slice($metrics, 0, 2) as $metric)

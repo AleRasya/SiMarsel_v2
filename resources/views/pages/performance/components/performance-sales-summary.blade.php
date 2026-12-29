@@ -37,6 +37,9 @@
     <h2 id="dashboard-sales-summary-title" class="text-base font-semibold text-ink">Ringkasan Sales</h2>
     <p x-show="salesComparisonNote" x-cloak class="mt-1 text-xs text-muted" x-text="salesComparisonNote"></p>
 
+    {{-- Data kosong untuk filter ini: pesannya milik Ringkasan Sales, bukan banner di bawah filter. --}}
+    <p x-show="emptyMessage" x-cloak x-text="emptyMessage" class="mt-3 rounded-lg border border-line bg-soft px-4 py-2.5 text-sm text-muted" role="status"></p>
+
     <x-failure-notice class="mt-3" id="summary" error="salesSummaryError" retry="retrySalesSummary()" show="!salesSummaryLoading" />
 
     <div x-show="salesSummaryLoading || !salesSummaryError">

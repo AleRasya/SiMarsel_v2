@@ -1,5 +1,5 @@
 import { showToast } from '../../components/toast';
-import { LOAD_FAILED } from '../../http';
+import { LOAD_FAILED, SESSION_EXPIRED } from '../../http';
 import {
     createWorksheetContent,
     describeCreateKontenError,
@@ -535,14 +535,16 @@ export function createKonten(initial = {}) {
         async loadSummary() {
             const token = ++this.summaryRequestToken;
             let data = null;
+            let expired = false;
             try {
                 data = await fetchWorksheetSummary(this.worksheetQuery);
-            } catch {
+            } catch (error) {
                 // The list stays usable; the strip says the details could not be loaded.
+                expired = error?.status === 401;
             }
             if (token === this.summaryRequestToken) {
                 this.summaryData = data;
-                this.summaryError = !data;
+                this.summaryError = data ? false : expired ? SESSION_EXPIRED : true;
             }
         },
 
@@ -682,8 +684,10 @@ export function createKonten(initial = {}) {
 
             const hasError = failed.filters || failed.platforms;
 
+            const expired = [filterResult, platformsResult].some((result) => result.status === 'rejected' && result.reason?.status === 401);
+
             this.optionsError = hasError;
-            this.optionsErrorMessage = hasError ? LOAD_FAILED : '';
+            this.optionsErrorMessage = hasError ? (expired ? SESSION_EXPIRED : LOAD_FAILED) : '';
             return !hasError;
         },
 

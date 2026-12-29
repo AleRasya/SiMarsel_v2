@@ -88,7 +88,8 @@
 
     <div x-failure="{ id: 'schedule', error: state === 'error' ? message : '', retry: () => loadPeriod() }" x-show="state === 'error' && $store.failures.visible(message, $el)" x-cloak class="mt-3 flex flex-col items-center gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-8 text-center" role="alert">
         <p class="text-sm text-red-700" x-text="message"></p>
-        <button type="button" class="{{ $button }}" @click="loadPeriod()">Coba Lagi</button>
+        <button x-show="$store.failures.retryable(message)" type="button" class="{{ $button }}" @click="loadPeriod()">Coba Lagi</button>
+        <x-login-link x-show="$store.failures.isSession(message)" />
     </div>
 
     <p x-show="state === 'ready' && !rows.length" x-cloak class="mt-3 rounded-lg border border-dashed border-line bg-soft px-4 py-8 text-center text-sm text-muted">

@@ -33,7 +33,7 @@
                     :class="darkMode ? 'text-[#94A3B8] hover:text-[#E8EDF2]' : 'text-[#64748B] hover:text-[#17212B]'"
                 >
                     <x-icon name="chevron-left" class="size-3.5" />
-                    <span>CreativeDesk / Manajemen Konten / Detail <span x-text="selectedContent.code"></span></span>
+                    <span>Kembali ke Manajemen Konten</span>
                 </button>
                 <h1 class="text-xl font-semibold tracking-tight sm:text-2xl" x-text="selectedContent.title"></h1>
                 <div class="mt-2 flex flex-wrap items-center gap-2 text-xs">

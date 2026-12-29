@@ -58,9 +58,13 @@ export async function httpBlob(url) {
 /** One text for every data section that fails to load; failures.js merges these per page. */
 export const LOAD_FAILED = 'Data belum bisa ditampilkan.';
 
+/** 401: one text everywhere; failures.js shows it once per page with a Login button. */
+export const SESSION_EXPIRED = 'Sesi berakhir. Silakan login kembali.';
+
 export const loadErrorMessage = (error) => errorMessage(error, LOAD_FAILED);
 
 export function errorMessage(error, fallback = 'Permintaan gagal diproses. Coba lagi.') {
+    if (error?.status === 401) return SESSION_EXPIRED;
     // Laravel's default 403/404 messages are English and may name model classes.
     if (error?.status === 403) return 'Anda tidak memiliki akses untuk tindakan ini.';
     if (error?.status === 404) return 'Data tidak ditemukan atau sudah dihapus.';

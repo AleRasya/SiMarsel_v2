@@ -1,6 +1,7 @@
-import { LOAD_FAILED } from './http';
+import { LOAD_FAILED, SESSION_EXPIRED } from './http';
 
 const isGeneric = (message) => message === LOAD_FAILED || message === true;
+const isSession = (message) => message === SESSION_EXPIRED;
 const groupOf = (el) => el?.closest?.('[data-failure-group]')?.dataset.failureGroup ?? 'page';
 
 /**
@@ -11,8 +12,14 @@ const groupOf = (el) => el?.closest?.('[data-failure-group]')?.dataset.failureGr
 export function createFailures() {
     return {
         groups: {},
+        sessions: {},
 
         sync(group, id, message, retry) {
+            // Expired sessions are counted apart: they are never retried, the page offers Login once instead.
+            if (!this.sessions[group]) this.sessions[group] = {};
+            if (isSession(message)) this.sessions[group][id] = true;
+            else delete this.sessions[group][id];
+
             if (!isGeneric(message)) return this.clear(group, id);
 
             // Read the group back after creating it: only the reactive proxy notifies the sections watching it.
@@ -27,8 +34,18 @@ export function createFailures() {
         /** True when several sections of the group failed, so one banner replaces the per-section ones. */
         merged(el) { return this.count(groupOf(el)) > 1; },
 
-        /** Whether a section shows its own error: always, except the generic one while its group's banner is up. */
-        visible(message, el) { return Boolean(message) && !(isGeneric(message) && this.merged(el)); },
+        isSession(message) { return isSession(message); },
+
+        /** Only the generic failure is worth retrying; no access (403) and expired session (401) are not. */
+        retryable(message) { return isGeneric(message); },
+
+        /** True when several sections of the group got 401, so one session notice replaces the per-section ones. */
+        sessionMerged(el) { return Object.keys(this.sessions[groupOf(el)] ?? {}).length > 1; },
+
+        /** Whether a section shows its own error: always, except the generic or session one while its group's banner is up. */
+        visible(message, el) {
+            return Boolean(message) && !(isGeneric(message) && this.merged(el)) && !(isSession(message) && this.sessionMerged(el));
+        },
 
         retryAll(el) { Object.values({ ...this.groups[groupOf(el)] }).forEach((retry) => retry()); },
     };

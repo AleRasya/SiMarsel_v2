@@ -48,7 +48,8 @@
         </p>
         <p x-failure="{ id: 'summary', error: summaryState === 'error' ? summaryError : '', retry: () => loadSummary() }" x-show="summaryState === 'error' && $store.failures.visible(summaryError, $el)" x-cloak class="text-red-600" role="alert">
             <span x-text="summaryError"></span>
-            <button type="button" class="ml-1 font-semibold underline" @click="loadSummary()">Coba Lagi</button>
+            <button x-show="$store.failures.retryable(summaryError)" type="button" class="ml-1 font-semibold underline" @click="loadSummary()">Coba Lagi</button>
+            <a x-show="$store.failures.isSession(summaryError)" href="{{ route('login') }}" class="ml-1 font-semibold underline">Login</a>
         </p>
     </div>
 </section>

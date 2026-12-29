@@ -52,7 +52,8 @@
 
 <div x-failure="{ id: 'list', error: status === 'error' ? error : '', retry: () => load() }" x-show="!loading && status === 'error' && $store.failures.visible(error, $el)" x-cloak class="flex flex-col items-center gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-10 text-center" role="alert">
     <p class="text-sm text-red-700" x-text="error"></p>
-    <button type="button" class="{{ $button }}" @click="load()">Coba Lagi</button>
+    <button x-show="$store.failures.retryable(error)" type="button" class="{{ $button }}" @click="load()">Coba Lagi</button>
+    <x-login-link x-show="$store.failures.isSession(error)" />
 </div>
 
 <div x-show="!loading && emptyKind === 'none'" x-cloak class="flex flex-col items-center gap-1 rounded-lg border border-dashed border-line bg-soft px-4 py-12 text-center">

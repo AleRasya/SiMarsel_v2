@@ -13,5 +13,8 @@
     role="alert"
 >
     <p class="text-sm text-red-700" x-text="{{ $message ?? $error }}"></p>
-    <x-retry-button class="self-start sm:self-auto" @click="{{ $retry }}" />
+    <template x-if="$store.failures.isSession({{ $error }})">
+        <a href="{{ route('login') }}" class="inline-flex h-9 shrink-0 items-center justify-center self-start rounded-lg border border-line bg-white px-3 text-sm font-semibold text-ink hover:bg-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:self-auto">Login</a>
+    </template>
+    <x-retry-button x-show="!$store.failures.isSession({{ $error }})" class="self-start sm:self-auto" @click="{{ $retry }}" />
 </div>

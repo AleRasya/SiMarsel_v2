@@ -22,12 +22,10 @@
     >
         <header class="flex items-start justify-between gap-4">
             <div class="min-w-0">
-                <p class="text-xs font-semibold" :class="darkMode ? 'text-[#8FB0D6]' : 'text-[#3D5A80]'">
-                    CreativeDesk / Dashboard
-                </p>
-                <h1 class="mt-1 text-2xl font-bold tracking-tight" :class="darkMode ? 'text-[#E8EDF2]' : 'text-[#17212B]'">
+                <h1 class="text-2xl font-bold tracking-tight" :class="darkMode ? 'text-[#E8EDF2]' : 'text-[#17212B]'">
                     Dashboard
                 </h1>
+                <p class="mt-1 text-sm" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">Pantau target, deadline, dan produksi konten tim.</p>
             </div>
         </header>
 

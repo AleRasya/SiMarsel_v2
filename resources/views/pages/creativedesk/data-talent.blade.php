@@ -17,8 +17,7 @@
 @section('page')
     <div x-data="dataTalent" class="min-w-0 space-y-6">
         <header>
-            <p class="text-xs font-semibold text-primary">CreativeDesk / Data Talent</p>
-            <h1 class="mt-1 text-2xl font-bold tracking-tight text-ink">Data Talent</h1>
+            <h1 class="text-2xl font-bold tracking-tight text-ink">Data Talent</h1>
             <p class="mt-1 text-sm text-muted">Nama talent internal yang bisa dipilih pada Nama Talent di Manajemen Konten.</p>
         </header>
 

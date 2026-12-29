@@ -37,14 +37,16 @@
 @endphp
 
 @php $bar = $bar ?? false; @endphp
-<div @class(['flex flex-col gap-3 lg:flex-row lg:items-end' => $bar])>
+{{-- Di HP (hanya $bar): Periode dan rentang aktif tetap terlihat; Platform dan Pembanding ada di panel lipat "Filter lainnya". --}}
+<div x-data="{ more: false }" @class(['flex flex-col gap-3 lg:flex-row lg:items-end' => $bar])>
 <div @class(['grid gap-4 sm:grid-cols-2 xl:grid-cols-3' => ! $bar, 'grid min-w-0 flex-1 gap-3 sm:grid-cols-3' => $bar])>
     {{-- Platform: one, several, or all. Tab moves through the checkboxes, Space toggles, Escape closes. --}}
     <div
         x-data="{ open: false }"
         @click.outside="open = false"
         @keydown.escape="if (open) { open = false; $event.stopPropagation(); $refs.platformButton.focus(); }"
-        class="relative"
+        @class(['relative', 'max-sm:order-3' => $bar])
+        @if ($bar) :class="more ? '' : 'max-sm:hidden'" @endif
     >
         <span id="{{ $id('platforms-label') }}" class="{{ $label }}">Platform</span>
         <button
@@ -79,7 +81,7 @@
     </div>
 
     {{-- Period preset --}}
-    <div>
+    <div @class(['max-sm:order-1' => $bar])>
         <label for="{{ $id('preset') }}" class="{{ $label }}">Periode</label>
         <div class="relative">
             <select
@@ -100,8 +102,21 @@
         <p id="{{ $id('preset-error') }}" x-show="filterErrors.preset" x-cloak x-text="filterErrors.preset" class="{{ $error }}"></p>
     </div>
 
+    @if ($bar)
+        <button
+            type="button"
+            class="inline-flex h-9 items-center justify-between gap-2 rounded-lg px-1 text-sm font-semibold text-primary hover:text-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary max-sm:order-2 sm:hidden"
+            aria-controls="{{ $id('platforms-label') }} {{ $id('comparison') }}"
+            :aria-expanded="more.toString()"
+            @click="more = !more"
+        >
+            Filter lainnya
+            <x-icon name="chevron-down" class="size-4 transition-transform duration-150" ::class="more && 'rotate-180'" />
+        </button>
+    @endif
+
     {{-- Comparison: changes only the comparison period --}}
-    <div>
+    <div @class(['max-sm:order-4' => $bar]) @if ($bar) :class="more ? '' : 'max-sm:hidden'" @endif>
         <label for="{{ $id('comparison') }}" class="{{ $label }}">Pembanding</label>
         <div class="relative">
             <select
@@ -159,8 +174,8 @@
     role="status"
     aria-live="polite"
     x-text="{{ $statusShown }} ? filterStatus : ''"
-    class="mt-4 text-xs empty:mt-0"
-    :class="filterFailed ? 'text-red-600' : 'text-muted'"
+    class="text-xs"
+    :class="filterFailed ? 'mt-4 text-red-600 empty:mt-0' : 'sr-only'"
 ></p>
 
 {{-- Resolved period: every date, hour and boundary comes from the resolver response. The two ranges stay visible, the rest folds into "Detail periode". --}}

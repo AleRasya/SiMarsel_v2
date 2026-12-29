@@ -45,7 +45,7 @@
         </section>
         <section class="{{ $card }}" aria-labelledby="markaz-resync-title">
             <h2 id="markaz-resync-title" class="text-lg font-semibold text-ink">Tarik ulang data</h2>
-            <p class="mt-1 text-sm text-muted">Maksimal 7 hari kalender dan satu permintaan aktif per platform, berlaku untuk semua akun. Sync rutin tetap prioritas. Backfill besar melalui command developer pada 01.00–04.00 WIB.</p>
+            <p class="mt-1 text-sm text-muted">Maksimal 7 hari kalender dan satu permintaan aktif per platform.</p>
             <div x-show="activeRequest" class="mt-4 rounded-lg bg-soft p-3 text-sm text-ink" role="status">
                 <p x-text="activeRequest ? 'Permintaan #' + activeRequest.id + ' masih aktif, diajukan oleh ' + activeRequest.requested_by + ' untuk ' + activeRequest.date_from + ' — ' + activeRequest.date_to + '.' : ''"></p>
                 <button type="button" class="mt-2 min-h-11 font-semibold text-primary-hover underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-primary" @click="openRequest(activeRequest.id)">Lihat Permintaan</button>
@@ -71,7 +71,7 @@
 
     <section class="{{ $card }} min-w-0" aria-labelledby="markaz-history-title">
         <h2 id="markaz-history-title" class="text-lg font-semibold text-ink">Riwayat teknis sinkronisasi</h2>
-        <p class="mt-1 text-sm text-muted">Refresh otomatis setiap 30 detik saat tab ini aktif. Riwayat muncul setelah worker memulai pekerjaan. Waktu ditampilkan dalam WIB.</p>
+        <p class="mt-1 text-sm text-muted">Diperbarui otomatis tiap 30 detik. Waktu dalam WIB.</p>
         <div class="mt-4 grid gap-3 rounded-lg border border-line bg-soft p-4 sm:grid-cols-3">
             <div><label for="markaz-filter-platform" class="text-sm text-muted">Platform</label><select id="markaz-filter-platform" x-model="filters.platform_id" @change="filter()" class="{{ $input }}"><option value="">Semua platform</option><template x-for="platform in platforms" :key="platform.id"><option :value="platform.id" x-text="platform.name"></option></template></select></div>
             <div><label for="markaz-filter-dataset" class="text-sm text-muted">Data</label><select id="markaz-filter-dataset" x-model="filters.dataset" @change="filter()" class="{{ $input }}"><option value="">Semua data</option><option value="transaction">Transaksi</option><option value="downloader">Downloader</option></select></div>

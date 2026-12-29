@@ -9,7 +9,7 @@
                 :class="darkMode ? 'text-[#94A3B8] hover:text-[#E8EDF2]' : 'text-[#64748B] hover:text-[#17212B]'"
             >
                 <x-icon name="chevron-left" class="size-3.5" />
-                <span>CreativeDesk / Manajemen Konten / <span x-text="form.mode === 'edit' ? 'Edit ' + form.code : 'Buat Konten'"></span></span>
+                <span>Kembali ke Manajemen Konten</span>
             </button>
             <div class="flex flex-wrap items-center gap-2.5">
                 <h1 class="text-xl font-semibold tracking-tight sm:text-2xl" x-text="form.mode === 'edit' ? 'Edit Konten ' + form.code : 'Buat Konten Baru'"></h1>
@@ -777,7 +777,7 @@
                             </div>
                         </div>
                         <p x-show="formErrors.platform_id" class="mt-1 text-xs text-[#DC2626]" x-text="formErrors.platform_id"></p>
-                        <p x-failure="{ id: 'options', error: optionsError, retry: () => loadFilterOptions({ retry: true }) }" x-show="optionsError" x-cloak role="alert" class="mt-1 text-xs text-[#DC2626]">
+                        <p x-failure="{ id: 'options', error: optionsErrorMessage, retry: () => loadFilterOptions({ retry: true }) }" x-show="optionsError" x-cloak role="alert" class="mt-1 text-xs text-[#DC2626]">
                             Data belum bisa ditampilkan.
                             <button type="button" class="font-semibold underline" @click="loadFilterOptions({ retry: true })">Coba Lagi</button>
                         </p>

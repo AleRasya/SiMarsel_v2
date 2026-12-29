@@ -58,7 +58,7 @@ export default function performanceTrend({ resolve = fetchTrendData, render = nu
         },
 
         get trendPlaceholder() {
-            return this.trendError || 'Grafik akan tampil setelah data tersedia.';
+            return this.trendError || 'Data tidak tersedia untuk filter yang dipilih.';
         },
 
         get chartLabel() {

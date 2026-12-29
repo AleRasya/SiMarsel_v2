@@ -78,7 +78,7 @@
                         </td>
                     </tr>
 
-                    <tr x-show="!loading && !loadError && isEmpty" x-cloak>
+                    <tr x-empty="{ id: 'code', empty: !loading && !loadError && isEmpty }" x-show="!loading && !loadError && isEmpty && !$store.empties.merged($el)" x-cloak>
                         <td colspan="7" class="px-4 py-10 text-center text-sm font-medium text-ink" role="status" x-text="emptyMessage"></td>
                     </tr>
                 </tbody>

@@ -1,6 +1,6 @@
 <section class="{{ $card }} min-w-0" aria-labelledby="markaz-requests-title" :aria-busy="requestsLoading">
     <div class="flex flex-wrap items-start justify-between gap-4">
-        <div><h2 id="markaz-requests-title" class="text-lg font-semibold text-ink">Daftar permintaan manual resync</h2><p class="mt-1 text-sm text-muted">Satu baris mewakili satu pengajuan. Progres dihitung dari pekerjaan, bukan jumlah percobaan retry. Refresh otomatis saat tab aktif.</p></div>
+        <div><h2 id="markaz-requests-title" class="text-lg font-semibold text-ink">Daftar permintaan manual resync</h2><p class="mt-1 text-sm text-muted">Progres dihitung dari pekerjaan, bukan percobaan ulang. Diperbarui otomatis.</p></div>
         <button type="button" class="{{ $button }}" @click="loadRequests()" :disabled="requestsLoading">Refresh permintaan</button>
     </div>
     <div class="mt-4 rounded-lg border border-line bg-soft p-4 [&>label]:block [&>select]:max-w-sm"><label for="markaz-request-platform" class="text-sm text-muted">Platform permintaan</label><select id="markaz-request-platform" x-model="requestsPlatform" @change="filterRequests()" class="{{ $input }}"><option value="">Semua platform</option><template x-for="platform in platforms" :key="platform.id"><option :value="platform.id" x-text="platform.name"></option></template></select></div>

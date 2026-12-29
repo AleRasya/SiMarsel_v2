@@ -63,7 +63,7 @@ export default function performanceDownloader({ resolve = fetchDownloaderData, r
         },
 
         get downloaderPlaceholder() {
-            return this.downloaderError || 'Grafik akan tampil setelah data tersedia.';
+            return this.downloaderError || 'Data tidak tersedia untuk filter yang dipilih.';
         },
 
         get downloaderChartLabel() {

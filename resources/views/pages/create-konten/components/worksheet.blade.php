@@ -2,14 +2,12 @@
     {{-- Page Header --}}
     <header class="flex flex-wrap items-end justify-between gap-3">
         <div class="min-w-0">
-            <p class="text-xs font-semibold" :class="darkMode ? 'text-[#8FB0D6]' : 'text-[#3D5A80]'">
-                CreativeDesk / Manajemen Konten
-            </p>
-            <div class="mt-1 flex flex-wrap items-center gap-2.5">
+            <div class="flex flex-wrap items-center gap-2.5">
                 <h1 class="text-2xl font-bold tracking-tight" :class="darkMode ? 'text-[#E8EDF2]' : 'text-[#17212B]'">
                     Manajemen Konten
                 </h1>
             </div>
+            <p class="mt-1 text-sm" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">Kelola jadwal, status, dan PIC produksi konten.</p>
         </div>
 
         @can('manage', \App\Models\Content::class)
@@ -41,7 +39,7 @@
             </template>
         </div>
 
-    <x-failure-notice id="summary" error="summaryError" retry="loadSummary()" message="'Data belum bisa ditampilkan.'" />
+    <x-failure-notice id="summary" error="summaryError" retry="loadSummary()" message="$store.failures.isSession(summaryError) ? summaryError : 'Data belum bisa ditampilkan.'" />
 
     {{-- Resume Summary Strip --}}
     <section
@@ -75,7 +73,7 @@
         </div>
     </section>
 
-    <x-failure-notice id="options" error="optionsError" retry="loadFilterOptions({ retry: true })" message="optionsErrorMessage" />
+    <x-failure-notice id="options" error="optionsErrorMessage" retry="loadFilterOptions({ retry: true })" message="optionsErrorMessage" />
 
     {{-- Filter Bar --}}
     <section

@@ -48,9 +48,9 @@
 
         <div x-show="loading && !hasPoints" class="absolute inset-0 animate-pulse rounded-lg bg-soft motion-reduce:animate-none" aria-hidden="true"></div>
 
-        <div x-failure="{ id: 'trend', error: loadError, retry: () => retry() }" x-show="!loading && !hasPoints" x-cloak class="absolute inset-0 grid place-items-center rounded-lg border border-dashed border-line px-4 text-center">
+        <div x-failure="{ id: 'trend', error: loadError, retry: () => retry() }" x-empty="{ id: 'trend', empty: !loading && !loadError && isEmpty }" x-show="!loading && !hasPoints && (loadError ? $store.failures.visible(loadError, $el) : !(isEmpty && $store.empties.merged($el)))" x-cloak class="absolute inset-0 grid place-items-center rounded-lg border border-dashed border-line px-4 text-center">
             <div :role="loadError ? 'alert' : 'status'">
-                <p class="text-sm font-medium" :class="$store.failures.visible(loadError, $el) ? 'text-red-600' : 'text-ink'" x-text="loadError && !$store.failures.visible(loadError, $el) ? 'Grafik akan tampil setelah data tersedia.' : placeholder"></p>
+                <p class="text-sm font-medium" :class="$store.failures.visible(loadError, $el) ? 'text-red-600' : 'text-ink'" x-text="placeholder"></p>
                 <button x-show="$store.failures.visible(loadError, $el)" type="button" class="mt-2 text-xs font-semibold text-primary hover:text-primary-hover" @click="retry()">Coba Lagi</button>
             </div>
         </div>

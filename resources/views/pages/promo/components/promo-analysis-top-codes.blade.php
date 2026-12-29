@@ -41,7 +41,7 @@
                         </td>
                     </tr>
 
-                    <tr x-show="!loading && isEmpty" x-cloak>
+                    <tr x-empty="{ id: 'top-codes', empty: !loading && isEmpty }" x-show="!loading && isEmpty && !$store.empties.merged($el)" x-cloak>
                         <td colspan="4" class="px-4 py-10 text-center text-sm font-medium text-ink" role="status" x-text="emptyMessage"></td>
                     </tr>
                 </tbody>

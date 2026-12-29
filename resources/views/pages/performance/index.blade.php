@@ -25,7 +25,7 @@
                     <div>
                         <h1 class="text-2xl font-bold tracking-tight text-ink">Dashboard</h1>
                         <p class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
-                            <span>Data keseluruhan performa perusahaan</span>
+                            <span>Pantau penjualan dan transaksi per platform.</span>
                         </p>
                     </div>
                 </header>
@@ -56,7 +56,6 @@
                     <p x-show="exportMessage" x-cloak class="mt-2 text-xs sm:text-right" :class="exportFailed ? 'font-semibold text-red-600' : 'text-muted'" :role="exportFailed ? 'alert' : 'status'" x-text="exportMessage"></p>
                 </section>
 
-                <p x-show="emptyMessage" x-cloak x-text="emptyMessage" class="mt-4 rounded-lg border border-line bg-soft px-4 py-2.5 text-sm text-muted" role="status"></p>
 
                 {{-- 2. Ringkasan Sales: Hasil Penjualan, Aktivitas Transaksi and the supporting row (FIX-05-FE-01). --}}
                 <section data-dashboard-section="sales-summary" class="mt-6 min-w-0" aria-labelledby="dashboard-sales-summary-title">
