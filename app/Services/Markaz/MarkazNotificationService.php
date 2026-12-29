@@ -9,7 +9,6 @@ use App\Models\Account;
 use App\Models\MarkazApiToken;
 use App\Models\MarkazSyncRequest;
 use App\Models\Platform;
-use App\Models\SyncLog;
 use App\Services\NotificationService;
 use Closure;
 use Illuminate\Contracts\Cache\Repository;
@@ -45,7 +44,6 @@ class MarkazNotificationService
         $cache = $this->cache();
         $prefix = 'markaz:process:'.$key;
         $cache->put($prefix.':pending', 1, self::PROCESS_TTL);
-        $cache->put($prefix.':started', now()->toDateTimeString(), self::PROCESS_TTL);
         $cache->put($prefix.':units', [], self::PROCESS_TTL);
 
         try {
@@ -122,25 +120,10 @@ class MarkazNotificationService
         if ($units->isEmpty()) {
             return;
         }
-        // Last log per platform + dataset + date range since the process started decides the unit's result.
-        $logs = SyncLog::query()
-            ->where('started_at', '>=', $cache->get($prefix.':started'))
-            ->whereIn('platform_id', $units->pluck('platform_id')->unique())
-            ->whereNull('request_unit_id')
-            ->orderBy('id')
-            ->get(['platform_id', 'sync_type', 'date_from', 'date_to', 'status'])
-            ->map(fn ($log) => (object) [
-                'platform_id' => $log->platform_id, 'sync_type' => $log->sync_type, 'status' => $log->status,
-                'date_from' => $log->date_from?->toDateString(), 'date_to' => $log->date_to?->toDateString(),
-            ])
-            ->keyBy(fn ($log) => $this->unitKey($log));
+        // Each job reports its own final result (failed() sets the flag; handle() only returns after a success),
+        // so the summary never reads SyncLogs that an overlapping process for the same unit may have written.
         $failed = $units
-            ->filter(function ($unit) use ($cache, $logs, $prefix) {
-                $log = $logs->get($this->unitKey($unit));
-
-                // A unit that failed before writing a log is only known through the failed() flag.
-                return $log ? $log->status !== 'success' : $cache->has($prefix.':failed:'.$this->unitKey($unit));
-            })
+            ->filter(fn ($unit) => $cache->has($prefix.':failed:'.$this->unitKey($unit)))
             ->unique(fn ($unit) => $this->unitKey($unit))
             ->sortBy(fn ($unit) => $this->unitKey($unit))->values();
         $this->sendFailedSummary($key, $failed, $cache->get($prefix.':error'));

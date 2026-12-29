@@ -218,6 +218,41 @@ class MarkazNotificationTest extends TestCase
         $this->assertSame(array_column($notice->data['units'], 'date_from'), array_column($notice->data['units'], 'date_to'));
     }
 
+    public function test_success_of_the_same_unit_in_an_overlapping_process_does_not_hide_this_process_failure(): void
+    {
+        $recipient = $this->account(Role::ADMIN, 'markaz-overlap');
+        $platform = Platform::factory()->create(['name' => 'JadiASN']);
+        Bus::fake();
+        $service = app(MarkazNotificationService::class);
+        $queue = function (string $key, array $datasets) use ($service, $platform) {
+            $jobs = [];
+            $service->trackProcess($key, function ($queue) use ($datasets, $platform, &$jobs) {
+                foreach ($datasets as $dataset) {
+                    $queue($jobs[] = new SyncMarkazUnit($platform->id, $dataset, '2026-12-23', '2026-12-23', now()->toIso8601String()));
+                }
+            });
+
+            return $jobs;
+        };
+        $log = fn (string $status) => SyncLog::create([
+            'platform_id' => $platform->id, 'sync_type' => 'transaction', 'trigger_type' => 'scheduler',
+            'date_from' => '2026-12-23', 'date_to' => '2026-12-23', 'status' => $status, 'started_at' => now(), 'finished_at' => now(),
+        ]);
+        [$aTransaction, $aDownloader] = $queue('scheduler:finalize:overlap', ['transaction', 'downloader']);
+        [$bTransaction] = $queue('history:backfill:overlap', ['transaction']);
+
+        $log('failed');
+        $service->unitFailed($aTransaction, new MarkazApiException('http_error', 500));
+        // The other process re-runs the same unit and succeeds before process A finishes.
+        $log('success');
+        $service->unitFinished($bTransaction->processKey, $bTransaction->runId);
+        $service->unitFinished($aDownloader->processKey, $aDownloader->runId);
+
+        $notice = $recipient->notifications()->sole();
+        $this->assertSame('markaz.fail:scheduler:finalize:overlap', $notice->dedupe_key);
+        $this->assertSame('JadiASN (transaction) 23 Des 2026', $notice->data['body']);
+    }
+
     public function test_hourly_dispatcher_tracks_every_queued_unit_as_one_process(): void
     {
         config(['markaz.enabled' => true, 'markaz.platforms' => [Platform::factory()->create()->slug]]);
