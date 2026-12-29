@@ -34,13 +34,20 @@ export function createFailures() {
         /** True when several sections of the group failed, so one banner replaces the per-section ones. */
         merged(el) { return this.count(groupOf(el)) > 1; },
 
+        failedLabels(el, labels) {
+            return Object.keys(this.groups[groupOf(el)] ?? {}).map((id) => labels[id] ?? id);
+        },
+
         isSession(message) { return isSession(message); },
 
         /** Only the generic failure is worth retrying; no access (403) and expired session (401) are not. */
         retryable(message) { return isGeneric(message); },
 
-        /** True when several sections of the group got 401, so one session notice replaces the per-section ones. */
-        sessionMerged(el) { return Object.keys(this.sessions[groupOf(el)] ?? {}).length > 1; },
+        /** Pages with an early session notice consolidate even a single expired request. */
+        sessionMerged(el) {
+            const count = Object.keys(this.sessions[groupOf(el)] ?? {}).length;
+            return count > (el?.closest?.('[data-early-session-notice]') ? 0 : 1);
+        },
 
         /** Whether a section shows its own error: always, except the generic or session one while its group's banner is up. */
         visible(message, el) {

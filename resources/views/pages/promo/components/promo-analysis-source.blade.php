@@ -34,7 +34,7 @@
                         <td colspan="4" class="px-4 py-10 text-center text-sm text-muted">Mengambil rekap source…</td>
                     </tr>
 
-                    <tr x-show="!loading" x-cloak><td colspan="4" class="p-3"><x-failure-notice id="source" error="loadError" retry="retry()" show="!loading"  /></td></tr>
+                    <tr x-show="!loading && $store.failures.visible(loadError, $el)" x-cloak><td colspan="4" class="p-3"><x-failure-notice id="source" error="loadError" retry="retry()" show="!loading"  /></td></tr>
 
                     <tr x-empty="{ id: 'source', empty: !loading && isEmpty }" x-show="!loading && isEmpty && !$store.empties.merged($el)" x-cloak>
                         <td colspan="4" class="p-3"><x-state-notice tone="empty" show="true" message="emptyMessage" /></td>

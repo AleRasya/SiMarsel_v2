@@ -76,7 +76,7 @@
                         <td colspan="{{ $columns }}" class="px-4 py-10 text-center text-sm text-muted">Mengambil daftar {{ $noun }}…</td>
                     </tr>
 
-                    <tr x-show="!loading" x-cloak><td colspan="{{ $columns }}" class="p-3"><x-failure-notice id="master" error="loadError" retry="fetchItems()" show="!loading"  /></td></tr>
+                    <tr x-show="!loading && $store.failures.visible(loadError, $el)" x-cloak><td colspan="{{ $columns }}" class="p-3"><x-failure-notice id="master" error="loadError" retry="fetchItems()" show="!loading"  /></td></tr>
 
                     <tr x-show="!loading && !loadError && items.length === 0" x-cloak>
                         <td colspan="{{ $columns }}" class="px-4 py-10 text-center">

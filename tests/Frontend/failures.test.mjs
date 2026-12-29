@@ -165,3 +165,27 @@ test('app.js mendaftarkan store dan directive failures sebelum Alpine.start()', 
     assert.ok(app.indexOf('registerFailures(Alpine)') > -1, 'registerFailures(Alpine) dipanggil');
     assert.ok(app.indexOf('registerFailures(Alpine)') < app.indexOf('Alpine.start()'), 'dipanggil sebelum Alpine.start()');
 });
+
+test('the dashboard banner labels only the failed sections that it retries', () => {
+    const failures = createFailures();
+    failures.sync('page', 'summary', LOAD_FAILED, () => {});
+    failures.sync('page', 'payment', '', null);
+    failures.sync('page', 'trend', LOAD_FAILED, () => {});
+    const labels = { summary: 'Ringkasan Sales', payment: 'Metode Pembayaran', trend: 'Analisis Tren & Performa' };
+
+    assert.equal(failures.failedLabels(el(), labels).join(', '), 'Ringkasan Sales, Analisis Tren & Performa');
+});
+
+test('one expired request shows the early session notice only on opted-in pages', () => {
+    const failures = createFailures();
+    const earlyNotice = { closest: (selector) => selector === '[data-early-session-notice]' ? {} : null };
+    failures.sync('page', 'list', SESSION_EXPIRED, null);
+
+    assert.equal(failures.sessionMerged(earlyNotice), true);
+    assert.equal(failures.visible(SESSION_EXPIRED, earlyNotice), false);
+    assert.equal(failures.sessionMerged(el()), false);
+    assert.equal(failures.visible(SESSION_EXPIRED, el()), true);
+
+    failures.sync('page', 'list', '', null);
+    assert.equal(failures.sessionMerged(earlyNotice), false);
+});

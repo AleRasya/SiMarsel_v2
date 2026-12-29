@@ -33,7 +33,7 @@
                         <td colspan="4" class="px-4 py-10 text-center text-sm text-muted">Mengambil rekap funnel…</td>
                     </tr>
 
-                    <tr x-show="!loading" x-cloak><td colspan="4" class="p-3"><x-failure-notice id="funnel" error="loadError" retry="retry()" show="!loading"  /></td></tr>
+                    <tr x-show="!loading && $store.failures.visible(loadError, $el)" x-cloak><td colspan="4" class="p-3"><x-failure-notice id="funnel" error="loadError" retry="retry()" show="!loading"  /></td></tr>
 
                     <tr x-empty="{ id: 'funnel', empty: !loading && isEmpty }" x-show="!loading && isEmpty && !$store.empties.merged($el)" x-cloak>
                         <td colspan="4" class="p-3"><x-state-notice tone="empty" show="true" message="emptyMessage" /></td>

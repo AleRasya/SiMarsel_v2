@@ -16,6 +16,7 @@
 @section('page')
     <div
         x-data="creativeDeskDashboard(@js(now('Asia/Jakarta')->toDateString()))"
+        data-early-session-notice
         :data-ck-theme="darkMode ? 'dark' : 'light'"
         class="min-w-0 space-y-6 transition-colors duration-200"
         :class="darkMode ? 'text-[#E8EDF2]' : 'text-[#17212B]'"
@@ -29,9 +30,12 @@
             </div>
         </header>
 
+        <x-failure-banner kind="session" />
+
+        <div x-show="!$store.failures.sessionMerged($el)" class="space-y-6">
         @include('pages.creativedesk.components.filter-bar')
 
-        <x-failure-banner class="mt-4" />
+        <x-failure-banner kind="failure" class="mt-4" />
 
         @include('pages.creativedesk.components.panel', [
             'key' => 'kpi',
@@ -74,5 +78,6 @@
             'content' => 'pages.creativedesk.components.contribution-content',
             'emptyTitle' => 'Belum ada kontribusi PIC Produksi untuk filter ini.',
         ])
+        </div>
     </div>
 @endsection

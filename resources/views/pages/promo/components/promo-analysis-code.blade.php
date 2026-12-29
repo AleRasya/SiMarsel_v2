@@ -71,7 +71,7 @@
                         <td colspan="7" class="px-4 py-10 text-center text-sm text-muted">Mengambil rekap kode promo…</td>
                     </tr>
 
-                    <tr x-show="!loading" x-cloak><td colspan="7" class="p-3"><x-failure-notice id="recap" error="loadError" retry="retry()" show="!loading"  /></td></tr>
+                    <tr x-show="!loading && $store.failures.visible(loadError, $el)" x-cloak><td colspan="7" class="p-3"><x-failure-notice id="recap" error="loadError" retry="retry()" show="!loading"  /></td></tr>
 
                     <tr x-empty="{ id: 'code', empty: !loading && !loadError && isEmpty }" x-show="!loading && !loadError && isEmpty && !$store.empties.merged($el)" x-cloak>
                         <td colspan="7" class="p-3"><x-state-notice tone="empty" show="true" message="emptyMessage" /></td>

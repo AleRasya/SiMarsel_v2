@@ -9,6 +9,23 @@
     $card = 'rounded-panel border border-line bg-surface shadow-sm';
     $exportButton = 'inline-flex h-9 items-center justify-center rounded-lg border border-line bg-white px-3 text-sm font-semibold text-ink hover:bg-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary';
 
+    $failureLabels = [
+        'summary' => 'Ringkasan Sales',
+        'trend' => 'Analisis Tren & Performa',
+        'contribution' => 'Kontribusi Platform',
+        'downloader' => 'Downloader',
+        'status' => 'Status Transaksi',
+        'product-type' => 'Perdana vs Perpanjangan',
+        'payment' => 'Metode Pembayaran',
+        'products' => 'Performa Produk',
+        'hourly' => 'Jam Ramai Pembelian',
+        'transactions' => 'Daftar Transaksi',
+        'transaction-options' => 'Pilihan filter transaksi',
+    ];
+
+    $failureLabelsJs = \Illuminate\Support\Js::from($failureLabels);
+    $failureMessage = "'Gagal mengambil data: ' + \$store.failures.failedLabels(\$el, {$failureLabelsJs}).join(', ') + '.'";
+
     $platformOptions = $platforms->map(fn ($platform) => ['value' => $platform->slug, 'label' => $platform->name])->values();
 @endphp
 
@@ -55,7 +72,10 @@
                 </section>
 
                 {{-- Kegagalan beberapa bagian sekaligus: tepat di bawah filter, di atas data yang terdampak. --}}
-                <x-failure-banner class="mt-4" />
+                <x-failure-banner
+                    class="mt-4"
+                    :failure-message="$failureMessage"
+                />
 
                 {{-- 2. Ringkasan Sales: Hasil Penjualan, Aktivitas Transaksi and the supporting row (FIX-05-FE-01). --}}
                 <section data-dashboard-section="sales-summary" class="mt-6 min-w-0" aria-labelledby="dashboard-sales-summary-title">

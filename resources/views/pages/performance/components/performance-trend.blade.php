@@ -12,7 +12,7 @@
         <h2 id="performance-trend-title" class="text-base font-semibold text-ink">Analisis Tren &amp; Performa</h2>
 
         {{-- Grouping; only those in the response `granularities` can be picked. The one shown is sent to the Dashboard export (FIX-14). --}}
-        <div class="{{ $group }} self-start" role="radiogroup" aria-label="Pengelompokan">
+        <div x-show="!trendError || hasPoints" class="{{ $group }} self-start" role="radiogroup" aria-label="Pengelompokan">
             <template x-for="option in granularities" :key="option.value">
                 <button
                     type="button"
@@ -29,7 +29,7 @@
     </div>
 
     {{-- Legend: keyboard-operable toggles; the line pattern and label tell the active and comparison lines apart. --}}
-    <div class="mt-4 flex flex-wrap gap-2" role="group" aria-label="Legenda grafik tren">
+    <div x-show="!trendError || hasPoints" class="mt-4 flex flex-wrap gap-2" role="group" aria-label="Legenda grafik tren">
         <template x-for="item in series" :key="item.key">
             <button
                 type="button"

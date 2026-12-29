@@ -1,4 +1,4 @@
-<div class="space-y-4">
+<div class="space-y-4" data-early-session-notice>
     {{-- Page Header --}}
     <header class="flex flex-wrap items-end justify-between gap-3">
         <div class="min-w-0">
@@ -14,7 +14,7 @@
             <div class="flex items-center gap-2">
                 <button
                     type="button"
-                    x-show="canManage"
+                    x-show="canManage && !$store.failures.sessionMerged($el)"
                     @click="openCreate('Video')"
                     class="inline-flex h-9 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold transition-all duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2"
                     :class="darkMode
@@ -27,6 +27,10 @@
             </div>
         @endcan
     </header>
+
+    <x-failure-banner kind="session" />
+
+    <div x-show="!$store.failures.sessionMerged($el)" class="space-y-4">
 
         <div x-show="uiState === 'loading'" x-cloak aria-hidden="true" class="animate-pulse motion-reduce:animate-none grid grid-cols-2 gap-3 rounded-xl border border-tile-line p-3.5 sm:grid-cols-5">
             <template x-for="stat in 4" :key="stat">
@@ -523,7 +527,7 @@
     </section>
 
     {{-- Kegagalan beberapa bagian sekaligus: tepat di bawah filter. --}}
-    <x-failure-banner ::class="darkMode ? 'bg-[#151B22]! border-[#5F6B78]! text-[#FF8FA9]!' : ''" />
+    <x-failure-banner kind="failure" ::class="darkMode ? 'bg-[#151B22]! border-[#5F6B78]! text-[#FF8FA9]!' : ''" />
 
     {{-- UI State: Loading --}}
     <div x-show="uiState === 'loading'" x-cloak data-state="loading" class="animate-pulse motion-reduce:animate-none" aria-busy="true" aria-label="Mengambil daftar konten">
@@ -1061,5 +1065,6 @@
                 </article>
             </template>
         </div>
+    </div>
     </div>
 </div>
