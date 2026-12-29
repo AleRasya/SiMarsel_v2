@@ -30,7 +30,8 @@ class MarkazNotificationService
         'database_error', 'job_terminated', 'unknown_error',
     ];
 
-    private const PROCESS_TTL = 172800;
+    // Outlives the one-year SyncMarkazHistoryUnit horizon; keys are removed as soon as the process is summarized.
+    private const PROCESS_TTL = 31536000 + 604800;
 
     /**
      * Groups the units one dispatcher queues into a sync process. The alert goes out once, when the
@@ -72,6 +73,10 @@ class MarkazNotificationService
             return;
         }
         $prefix = 'markaz:process:'.$key;
+        // Already summarized or expired (e.g. queue:retry of a failed job later): nothing left to count.
+        if (! $this->cache()->has($prefix.':pending')) {
+            return;
+        }
         if ($runId !== null && ! $this->cache()->add($prefix.':done:'.$runId, true, self::PROCESS_TTL)) {
             return;
         }
@@ -92,6 +97,9 @@ class MarkazNotificationService
             return;
         }
         $prefix = 'markaz:process:'.$job->processKey;
+        if (! str_starts_with($job->processKey, 'manual:') && ! $this->cache()->has($prefix.':pending')) {
+            return;
+        }
         $this->cache()->add($prefix.':error', $this->errorCode($exception), self::PROCESS_TTL);
         $this->cache()->put($prefix.':failed:'.$this->unitKey($unit), true, self::PROCESS_TTL);
         $this->unitFinished($job->processKey, $job->runId);
@@ -109,7 +117,10 @@ class MarkazNotificationService
                 'date_from' => $unit->date_from->toDateString(), 'date_to' => $unit->date_to->toDateString(),
             ])
             ->sortBy(fn ($unit) => $this->unitKey($unit))->values();
-        $this->sendFailedSummary('manual:'.$requestId, $failed, $this->cache()->get('markaz:process:manual:'.$requestId.':error'));
+        $prefix = 'markaz:process:manual:'.$requestId;
+        $this->sendFailedSummary('manual:'.$requestId, $failed, $this->cache()->get($prefix.':error'));
+        $this->cache()->forget($prefix.':error');
+        $failed->each(fn ($unit) => $this->cache()->forget($prefix.':failed:'.$this->unitKey($unit)));
     }
 
     private function summarizeProcess(string $key): void
@@ -127,6 +138,13 @@ class MarkazNotificationService
             ->unique(fn ($unit) => $this->unitKey($unit))
             ->sortBy(fn ($unit) => $this->unitKey($unit))->values();
         $this->sendFailedSummary($key, $failed, $cache->get($prefix.':error'));
+        foreach ($units as $unit) {
+            $cache->forget($prefix.':failed:'.$this->unitKey($unit));
+            $cache->forget($prefix.':done:'.$unit->run_id);
+        }
+        foreach (['pending', 'units', 'error'] as $suffix) {
+            $cache->forget($prefix.':'.$suffix);
+        }
     }
 
     private function sendFailedSummary(string $processKey, Collection $units, ?string $errorCode): void
@@ -165,6 +183,7 @@ class MarkazNotificationService
         return [
             'platform_id' => $job->platformId, 'sync_type' => $job->dataset,
             'date_from' => Carbon::parse($job->from)->toDateString(), 'date_to' => Carbon::parse($job->to)->toDateString(),
+            'run_id' => $job->runId,
         ];
     }
 

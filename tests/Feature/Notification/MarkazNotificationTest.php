@@ -156,6 +156,30 @@ class MarkazNotificationTest extends TestCase
         $this->assertSame(1, $recipient->notifications()->sole()->data['failed_units_count']);
     }
 
+    public function test_summarized_process_clears_its_cache_and_a_later_retry_of_a_failed_unit_sends_nothing(): void
+    {
+        $recipient = $this->account(Role::ADMIN, 'markaz-cleanup');
+        $platform = Platform::factory()->create();
+        $key = 'scheduler:hourly:cleanup';
+
+        $this->runProcess($key, [[$platform, 'transaction', '2026-12-23', 'failed'], [$platform, 'downloader', '2026-12-23', 'success']]);
+        $this->assertSame(1, $recipient->notifications()->count());
+        $cache = app(MarkazExecutionGuard::class)->cache();
+        foreach (['pending', 'units', 'error', 'failed:'.$platform->id.':transaction:2026-12-23:2026-12-23'] as $suffix) {
+            $this->assertFalse($cache->has('markaz:process:'.$key.':'.$suffix), $suffix);
+        }
+
+        // queue:retry of the failed job after the process ended: it belongs to no open process any more.
+        $retried = new SyncMarkazUnit($platform->id, 'transaction', '2026-12-23', '2026-12-23', now()->toIso8601String());
+        $retried->processKey = $key;
+        app(MarkazNotificationService::class)->unitFailed($retried, null);
+        app(MarkazNotificationService::class)->unitFinished($key, $retried->runId);
+
+        $this->assertSame(1, $recipient->notifications()->count());
+        $this->assertFalse($cache->has('markaz:process:'.$key.':pending'));
+        $this->assertFalse($cache->has('markaz:process:'.$key.':error'));
+    }
+
     public function test_two_processes_on_the_same_day_send_two_alerts(): void
     {
         $recipient = $this->account(Role::ADMIN, 'markaz-d');
