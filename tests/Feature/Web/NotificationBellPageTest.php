@@ -67,6 +67,14 @@ class NotificationBellPageTest extends TestCase
         }
     }
 
+    public function test_drawer_footer_shows_retention_from_config(): void
+    {
+        config(['notifications.prune_read_days' => 30, 'notifications.prune_unread_days' => 60]);
+
+        $this->actingAs($this->employee)->get('/tasks')->assertOk()
+            ->assertSee('Dihapus otomatis 30 hari setelah dibaca, 60 hari jika belum dibaca');
+    }
+
     public function test_kill_switch_off_hides_bell_and_drawer_and_emits_null_state(): void
     {
         config(['notifications.enabled' => false]);
