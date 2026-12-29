@@ -14,6 +14,7 @@ use App\Models\Platform;
 use App\Models\Task;
 use App\Models\TaskActivity;
 use App\Models\TaskCategory;
+use App\Models\TaskRequest;
 use App\Repositories\TaskRepository;
 use App\Support\TaskPeriod;
 use BackedEnum;
@@ -48,7 +49,12 @@ class TaskService
         $query = $this->tasks->visible($account, $filters);
         $statusCounts = $this->tasks->countByStatus($query);
 
-        $query = $this->tasks->sort($query, $sort, $direction)->with(['division', 'pics'])->withCount('evidences');
+        // Sorting by a field a task summary does not show would reveal its order.
+        if (! $account->seesAllTaskDetails() && in_array($sort, ['priority', 'pic', 'start_date'], true)) {
+            $sort = 'created_at';
+        }
+
+        $query = $this->tasks->sort($query, $sort, $direction)->with(['division', 'pics', 'assignments', 'latestReopening'])->withCount('evidences');
 
         return [
             'tasks' => $perPage ? $query->paginate($perPage)->withQueryString() : $query->get(),
@@ -292,6 +298,10 @@ class TaskService
             $locked->version = $baseVersion + 1;
             $locked->save();
 
+            // Requests filed in the finished cycle must be filed again if they are still wanted.
+            $locked->taskRequests()->where('status', TaskRequest::PENDING)
+                ->update(['status' => TaskRequest::CANCELLED, 'decided_at' => now()]);
+
             $locked->activities()->create([
                 'account_id' => $actor->id,
                 'action' => TaskActivity::REOPENED,
@@ -338,7 +348,7 @@ class TaskService
             foreach ($entries as $index => $entry) {
                 $locked = Task::query()->whereKey((int) $entry['id'])->lockForUpdate()->first();
 
-                if ($locked === null || ! $locked->isVisibleTo($actor)) {
+                if ($locked === null || ! $locked->detailVisibleTo($actor)) {
                     throw ValidationException::withMessages(["tasks.{$index}.id" => 'Tugas tidak ditemukan.']);
                 }
 
@@ -681,6 +691,19 @@ class TaskService
                 ->map(fn (Division $division) => $division->only(['id', 'code_division', 'name']))
                 ->all(),
             'pics' => $this->picOptions($actor),
+            // Targets a Supervisor may only propose: PICs of other divisions and divisions to forward to.
+            ...($actor->can('requestDivision', $task) ? [
+                'request_pics' => Account::query()->assignableAsPic()
+                    ->where(fn (Builder $query) => $query->whereNull('division_id')->orWhere('division_id', '!=', $task->division_id))
+                    ->whereNotIn('id', $task->pics->modelKeys())
+                    ->orderBy('fullname')
+                    ->get(['id', 'fullname'])
+                    ->map(fn (Account $pic) => $pic->only(['id', 'fullname']))
+                    ->all(),
+                'request_divisions' => Division::query()->whereKeyNot($task->division_id)->orderBy('name')->get(['id', 'name'])
+                    ->map(fn (Division $division) => $division->only(['id', 'name']))
+                    ->all(),
+            ] : []),
         ];
     }
 
@@ -967,7 +990,10 @@ class TaskService
         return Account::query()
             ->whereHas('taskAssignments', fn (Builder $query) => $query
                 ->whereNull('unassigned_at')
-                ->whereHas('task', fn (Builder $query) => $query->visibleTo($account)))
+                ->whereHas('task', fn (Builder $query) => $query
+                    ->visibleTo($account)
+                    // PICs are not part of a task summary.
+                    ->unless($account->seesAllTaskDetails(), fn (Builder $query) => $query->assignedTo($account))))
             ->orderBy('fullname')
             ->orderBy('id')
             ->get(['id', 'fullname'])

@@ -66,6 +66,7 @@ class FreelanceTaskVisibilityTest extends TestCase
             'division_id' => $this->marketing->id,
             'creator_id' => $this->admin->id,
             'status' => TaskStatus::InProgress,
+            'start_date' => null,
             'deadline' => '2026-12-20',
         ]);
         $this->taskB = Task::factory()->withPics($this->freelance2)->create([
@@ -73,6 +74,7 @@ class FreelanceTaskVisibilityTest extends TestCase
             'division_id' => $this->finance->id,
             'creator_id' => $this->admin->id,
             'status' => TaskStatus::Todo,
+            'start_date' => null,
             'deadline' => '2026-12-21',
         ]);
         $this->taskC = Task::factory()->create([
@@ -80,6 +82,7 @@ class FreelanceTaskVisibilityTest extends TestCase
             'division_id' => $this->finance->id,
             'creator_id' => $this->admin->id,
             'status' => TaskStatus::Backlog,
+            'start_date' => null,
             'deadline' => '2026-12-22',
         ]);
     }
@@ -88,32 +91,20 @@ class FreelanceTaskVisibilityTest extends TestCase
     {
         $this->actingAs($this->freelance1);
 
-        // List (all_tasks and my_tasks)
-        foreach (['all_tasks', 'my_tasks'] as $scope) {
-            $this->getJson("/api/tasks?scope={$scope}")
-                ->assertOk()
-                ->assertJsonCount(1, 'data')
-                ->assertJsonPath('data.0.id', $this->taskA->id)
-                ->assertJsonPath('meta.status_counts.in_progress', 1)
-                ->assertJsonPath('meta.status_counts.todo', 0)
-                ->assertJsonPath('meta.status_counts.backlog', 0);
-        }
+        // Every task is listed; the ones without an assignment only as a summary
+        $this->getJson('/api/tasks?scope=all_tasks')->assertOk()->assertJsonCount(3, 'data');
+        $this->getJson('/api/tasks?scope=my_tasks')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $this->taskA->id);
 
         // Monitoring (both tasklist and report scopes)
         foreach (['tasklist', 'report'] as $scope) {
             $this->getJson("/api/tasks/monitoring?scope={$scope}")
                 ->assertOk()
-                ->assertJsonPath('data.metrics.total_tasks', 1)
-                ->assertJsonPath('data.metrics.on_process', 1)
-                ->assertJsonPath('data.metrics.todo', 0)
-                ->assertJsonPath('data.metrics.backlog', 0);
+                ->assertJsonPath('data.metrics.total_tasks', 3)
+                ->assertJsonPath('data.metrics.on_process', 1);
         }
 
         // Calendar deadlines
-        $this->getJson('/api/tasks/calendar?month=2026-12')
-            ->assertOk()
-            ->assertJsonCount(1, 'data.deadlines')
-            ->assertJsonPath('data.deadlines.0.id', $this->taskA->id);
+        $this->getJson('/api/tasks/calendar?month=2026-12')->assertOk()->assertJsonCount(3, 'data.deadlines');
 
         // Meta: pics only from visible tasks, permissions exclude task.view_all
         $this->getJson('/api/tasks/meta')
@@ -165,10 +156,10 @@ class FreelanceTaskVisibilityTest extends TestCase
         $this->get("/api/tasks/{$this->taskA->id}/evidences/{$evidenceA->id}/download")->assertOk();
         $this->get("/api/tasks/{$this->taskA->id}/evidences/{$evidenceA->id}/preview")->assertOk();
 
-        // Forbidden (403) on task B (other PIC) and task C (no PIC)
+        // Task B (other PIC) and task C (no PIC): summary only
         foreach ([$this->taskB, $this->taskC] as $other) {
-            $this->getJson("/api/tasks/{$other->id}")->assertForbidden();
-            $this->getJson("/api/tasks/{$other->id}/preview")->assertForbidden();
+            $this->getJson("/api/tasks/{$other->id}")->assertOk()->assertJsonPath('data.is_summary', true);
+            $this->getJson("/api/tasks/{$other->id}/preview")->assertOk()->assertJsonPath('data.is_summary', true);
             $this->getJson("/api/tasks/{$other->id}/comments")->assertForbidden();
             $this->getJson("/api/tasks/{$other->id}/activities")->assertForbidden();
             $this->getJson("/api/tasks/{$other->id}/reviews")->assertForbidden();
@@ -200,11 +191,9 @@ class FreelanceTaskVisibilityTest extends TestCase
 
         $this->actingAs($this->freelance1);
 
-        $this->getJson('/api/tasks')->assertOk()->assertJsonCount(0, 'data');
-        $this->getJson('/api/tasks/monitoring?scope=tasklist')->assertOk()->assertJsonPath('data.metrics.total_tasks', 0);
-        $this->getJson('/api/tasks/monitoring?scope=report')->assertOk()->assertJsonPath('data.metrics.total_tasks', 0);
-        $this->getJson('/api/tasks/calendar?month=2026-12')->assertOk()->assertJsonCount(0, 'data.deadlines');
-        $this->getJson("/api/tasks/{$this->taskA->id}")->assertForbidden();
+        $this->getJson('/api/tasks?scope=my_tasks')->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson('/api/tasks')->assertOk()->assertJsonCount(3, 'data');
+        $this->getJson("/api/tasks/{$this->taskA->id}")->assertOk()->assertJsonPath('data.is_summary', true);
         $this->getJson("/api/tasks/{$this->taskA->id}/comments")->assertForbidden();
         $this->get("/api/tasks/{$this->taskA->id}/evidences/{$evidenceA->id}/download")->assertForbidden();
         $this->get("/api/tasks/{$this->taskA->id}/evidences/{$evidenceA->id}/preview")->assertForbidden();
@@ -216,14 +205,14 @@ class FreelanceTaskVisibilityTest extends TestCase
         $sharedEvent = CalendarEvent::factory()->create(['start_at' => '2026-12-20', 'end_at' => null, 'division_id' => null]);
         $financeInternal = CalendarEvent::factory()->internalTo($this->finance)->create(['start_at' => '2026-12-21', 'end_at' => null]);
 
-        // Freelance 1 only sees Task A + shared agenda (Task B and Task C hidden, including under division filter)
+        // Freelance 1 sees every task on its deadline, but no internal agenda of another division
         $this->actingAs($this->freelance1);
         $data = $this->getJson($period)->assertOk()->json('data');
-        $this->assertSame([$this->taskA->id], collect($data)->where('type', 'task')->pluck('id')->values()->all());
+        $this->assertSame([$this->taskA->id, $this->taskB->id, $this->taskC->id], collect($data)->where('type', 'task')->pluck('id')->values()->all());
         $this->assertSame([$sharedEvent->id], collect($data)->where('type', 'event')->pluck('id')->values()->all());
 
         $finFiltered = $this->getJson($period.'&division=FIN')->assertOk()->json('data');
-        $this->assertSame([], collect($finFiltered)->where('type', 'task')->pluck('id')->values()->all());
+        $this->assertSame([$this->taskB->id, $this->taskC->id], collect($finFiltered)->where('type', 'task')->pluck('id')->values()->all());
         $this->assertSame([$sharedEvent->id], collect($finFiltered)->where('type', 'event')->pluck('id')->values()->all());
         $this->assertNotContains($financeInternal->id, collect($finFiltered)->where('type', 'event')->pluck('id')->all());
 
@@ -236,13 +225,13 @@ class FreelanceTaskVisibilityTest extends TestCase
             );
         }
 
-        // Releasing F1 as PIC removes Task A from Freelance Timeline immediately while keeping agendas
+        // Releasing F1 as PIC leaves Task A on the Timeline, as a summary like the others
         $this->taskA->activeAssignments()
             ->where('account_id', $this->freelance1->id)
             ->update(['unassigned_at' => now(), 'unassigned_by' => $this->admin->id]);
 
         $afterRelease = $this->actingAs($this->freelance1)->getJson($period)->assertOk()->json('data');
-        $this->assertSame([], collect($afterRelease)->where('type', 'task')->pluck('id')->values()->all());
+        $this->assertSame([null, null, null], collect($afterRelease)->where('type', 'task')->pluck('priority')->values()->all());
         $this->assertSame([$sharedEvent->id], collect($afterRelease)->where('type', 'event')->pluck('id')->values()->all());
     }
 

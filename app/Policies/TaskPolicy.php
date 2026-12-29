@@ -18,12 +18,19 @@ class TaskPolicy
     }
 
     /**
-     * Active accounts with task.view_all see tasks of every division; others (such as Freelance) only see tasks
-     * where they are an active PIC. Seeing grants no change.
+     * Every active account sees the summary of every task. Seeing grants no change.
      */
-    public function view(Account $user, Task $task): bool
+    public function view(Account $user): bool
     {
-        return $task->isVisibleTo($user);
+        return $user->is_active;
+    }
+
+    /**
+     * Detail, comments, history, reviews, and evidence: not for a Freelance who is not an active PIC.
+     */
+    public function viewDetail(Account $user, Task $task): bool
+    {
+        return $task->detailVisibleTo($user);
     }
 
     /**
@@ -83,6 +90,15 @@ class TaskPolicy
     }
 
     /**
+     * Filing a cross-division PIC or forward request is for whoever manages the task but may not do it directly,
+     * that is the Supervisor of its division. Admin and Managers assign and forward right away.
+     */
+    public function requestDivision(Account $user, Task $task): bool
+    {
+        return $task->assignableBy($user) && ! $user->assignsPicsAcrossDivisions();
+    }
+
+    /**
      * Only accounts that take part in the workflow may request a status change: an active PIC, or an account that
      * manages the task. Seeing the task is not enough (403). Whether this account may make this particular move
      * (PIC vs. Admin/Manager/Supervisor) is checked by TaskService so the rejection carries its reason (422).
@@ -95,8 +111,8 @@ class TaskPolicy
 
     /**
      * Admin and Managers for every division, and the Supervisor of the task's division, may approve a task that
-     * requires review or request its revision, also when they are its PIC (self-approval); Staff and Freelance only
-     * see the result. Whether the task is in On Review is checked by TaskReviewService so the rejection carries its
+     * requires review or request its revision; Staff and Freelance only see the result. Whether the task is in On
+     * Review, and whether this reviewer may approve it, is checked by TaskReviewService so the rejection carries its
      * reason.
      */
     public function review(Account $user, Task $task): bool
@@ -124,12 +140,12 @@ class TaskPolicy
     }
 
     /**
-     * Only the task's active PICs with task.update may delete evidence, and then only evidence they uploaded
-     * themselves; that and the task's status are checked by TaskEvidenceService so the rejection carries its reason.
-     * Admin, Managers, and Supervisors who are not its PIC never delete a PIC's evidence.
+     * An active PIC withdraws their own evidence; whoever manages the task may withdraw anyone's with a reason.
+     * Which evidence, the reason, and the task's status are checked by TaskEvidenceService.
      */
     public function deleteEvidence(Account $user, Task $task): bool
     {
-        return $user->hasPermission(Permission::TASK_UPDATE) && $task->assignedTo($user);
+        return $user->hasPermission(Permission::TASK_UPDATE)
+            && ($task->assignedTo($user) || $task->managedBy($user));
     }
 }

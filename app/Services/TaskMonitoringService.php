@@ -35,6 +35,9 @@ class TaskMonitoringService
         $today = CarbonImmutable::today();
         $query = $this->tasks->monitored($account, $scope, $filters);
         $counts = $this->tasks->monitoringCounts($query, $today);
+        // Priority is not part of a task summary, so those accounts get priority figures of their own tasks only.
+        $priorityQuery = $account->seesAllTaskDetails() ? $query : (clone $query)->assignedTo($account);
+        $counts['urgent'] = $this->tasks->monitoringCounts($priorityQuery, $today)['urgent'];
 
         return [
             'scope' => $this->scope($scope, $filters['task_scope'] ?? null),
@@ -45,7 +48,7 @@ class TaskMonitoringService
                 ...$counts,
                 'completion_rate' => $this->completionRate($counts['completed'], $counts['total_tasks']),
             ],
-            'by_priority' => $this->tasks->monitoringCountsByPriority($query),
+            'by_priority' => $this->tasks->monitoringCountsByPriority($priorityQuery),
             'by_division' => $this->byDivision($this->tasks->monitoringCountsByDivision($query, $today)),
         ];
     }

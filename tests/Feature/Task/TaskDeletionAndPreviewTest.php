@@ -213,7 +213,7 @@ class TaskDeletionAndPreviewTest extends TestCase
 
         $this->actingAs($this->accounts['freelance'])
             ->getJson("/api/tasks/{$task->id}/preview")
-            ->assertForbidden();
+            ->assertOk()->assertJsonPath('data.is_summary', true);
     }
 
     public function test_the_preview_reads_the_latest_data(): void
@@ -239,7 +239,7 @@ class TaskDeletionAndPreviewTest extends TestCase
 
         $this->actingAs($this->accounts['freelance'])
             ->getJson("/api/tasks/{$task->id}/preview")
-            ->assertForbidden();
+            ->assertOk()->assertJsonPath('data.is_summary', true);
 
         $this->actingAs($this->accounts['staff'])
             ->getJson("/api/tasks/{$task->id}/preview")
@@ -284,7 +284,7 @@ class TaskDeletionAndPreviewTest extends TestCase
         foreach (['admin', 'staff'] as $role) {
             $this->actingAs($this->accounts[$role])->getJson("/api/tasks/{$task->id}/preview")->assertOk();
         }
-        $this->actingAs($this->accounts['freelance'])->getJson("/api/tasks/{$task->id}/preview")->assertForbidden();
+        $this->actingAs($this->accounts['freelance'])->getJson("/api/tasks/{$task->id}/preview")->assertOk()->assertJsonPath('data.is_summary', true);
 
         $this->assertSame($before, $task->fresh()->getAttributes());
         $this->assertSame(0, $task->activities()->count());

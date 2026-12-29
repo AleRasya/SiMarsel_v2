@@ -295,7 +295,7 @@ class TaskStatusTransitionTest extends TestCase
 
     public function test_review_decisions_are_not_made_through_a_status_change(): void
     {
-        foreach (['done', 'todo'] as $status) {
+        foreach (['done', 'in_progress'] as $status) {
             $task = $this->task(TaskStatus::OnReview);
 
             $this->actingAs($this->manager)
@@ -330,7 +330,7 @@ class TaskStatusTransitionTest extends TestCase
             [TaskStatus::InProgress, 'todo', $this->staff],
             [TaskStatus::ReadyReview, 'done', $this->manager],
             [TaskStatus::ReadyReview, 'in_progress', $this->staff],
-            [TaskStatus::OnReview, 'in_progress', $this->manager],
+            [TaskStatus::OnReview, 'todo', $this->manager],
             [TaskStatus::InProgress, 'on_review', $this->manager],
             [TaskStatus::Done, 'in_progress', $this->admin],
         ];

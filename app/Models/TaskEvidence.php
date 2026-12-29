@@ -97,10 +97,16 @@ class TaskEvidence extends Model
      */
     public function deletableBy(Account $account): bool
     {
-        return $this->submitter_id !== null
-            && $this->submitter_id === $account->id
-            && $account->hasPermission(Permission::TASK_UPDATE)
+        return $account->hasPermission(Permission::TASK_UPDATE)
             && in_array($this->task->status, TaskEvidenceService::SUBMITTABLE_STATUSES, true)
-            && $this->task->assignedTo($account);
+            && ($this->ownedByActivePic($account, $this->task) || $this->task->managedBy($account));
+    }
+
+    /**
+     * An active PIC withdrawing what they sent themselves needs no reason; every other withdrawal does.
+     */
+    public function ownedByActivePic(Account $account, Task $task): bool
+    {
+        return $this->submitter_id === $account->id && $task->assignedTo($account);
     }
 }

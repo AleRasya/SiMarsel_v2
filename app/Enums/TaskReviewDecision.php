@@ -10,14 +10,14 @@ enum TaskReviewDecision: string
     case Revision = 'revision';
 
     /**
-     * Approval finishes the task; a revision sends it back to To Do, from where its PICs work through the
-     * workflow again until Ready Review.
+     * Approval finishes the task; a revision sends it back to On Process, from where its PICs hand it to
+     * Ready Review again.
      */
     public function nextStatus(): TaskStatus
     {
         return match ($this) {
             self::Approve => TaskStatus::Done,
-            self::Revision => TaskStatus::Todo,
+            self::Revision => TaskStatus::InProgress,
         };
     }
 

@@ -197,7 +197,7 @@ class TaskReviewTest extends TestCase
             ->postJson($this->url($task), $this->revision())
             ->assertOk()
             ->assertJsonPath('message', 'Permintaan revisi berhasil dikirim.')
-            ->assertJsonPath('data.status', 'todo')
+            ->assertJsonPath('data.status', 'in_progress')
             ->assertJsonPath('data.completed_at', null)
             ->assertJsonPath('data.last_review.decision', 'revision')
             ->assertJsonPath('data.last_review.note', 'Lengkapi data bulan Oktober.');
@@ -205,7 +205,7 @@ class TaskReviewTest extends TestCase
         $this->actingAs($this->staff)
             ->getJson("/api/tasks/{$task->id}")
             ->assertOk()
-            ->assertJsonPath('data.next_statuses', [['value' => 'in_progress', 'label' => 'On Process']])
+            ->assertJsonPath('data.next_statuses', [['value' => 'ready_review', 'label' => 'Ready Review']])
             ->assertJsonPath('data.last_review.note', 'Lengkapi data bulan Oktober.')
             ->assertJsonPath('data.can_review', false);
     }
@@ -250,12 +250,12 @@ class TaskReviewTest extends TestCase
         $activities = $task->activities()->get();
 
         $this->assertSame(
-            [TaskActivity::RESUBMITTED, TaskActivity::STATUS_CHANGED, TaskActivity::REVISION_REQUESTED],
+            [TaskActivity::RESUBMITTED, TaskActivity::REVISION_REQUESTED],
             $activities->pluck('action')->all(),
         );
-        $this->assertSame(['old' => 'on_review', 'new' => 'todo'], $activities[2]->orderedChanges()['status']);
-        $this->assertSame('Lengkapi data bulan Oktober.', $activities[2]->changes['review']['new']['note']);
-        $this->assertSame($this->manager->id, $activities[2]->account_id);
+        $this->assertSame(['old' => 'on_review', 'new' => 'in_progress'], $activities[1]->orderedChanges()['status']);
+        $this->assertSame('Lengkapi data bulan Oktober.', $activities[1]->changes['review']['new']['note']);
+        $this->assertSame($this->manager->id, $activities[1]->account_id);
         $this->assertSame($this->staff->id, $activities[0]->account_id);
     }
 
@@ -333,13 +333,11 @@ class TaskReviewTest extends TestCase
     }
 
     /**
-     * After a revision the PIC works through the workflow again: Back Log → To Do → On Process → Ready Review.
+     * After a revision the task is in On Process: the PIC hands it to Ready Review again.
      */
     private function rework(Task $task): void
     {
-        foreach (['in_progress', 'ready_review'] as $status) {
-            $this->moveTo($task, $this->staff, $status);
-        }
+        $this->moveTo($task, $this->staff, 'ready_review');
     }
 
     private function moveTo(Task $task, Account $actor, string $status): void
