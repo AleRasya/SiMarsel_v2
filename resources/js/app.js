@@ -3,6 +3,7 @@ import session from './stores/session';
 import notifications from './stores/notifications';
 import sidebar from './components/sidebar';
 import registerDialog from './components/dialog';
+import registerFailures from './failures';
 import registerSelects from './components/select';
 
 window.Alpine = Alpine;
@@ -10,6 +11,7 @@ window.Alpine = Alpine;
 Alpine.store('session', session);
 Alpine.store('notifications', notifications);
 registerDialog(Alpine);
+registerFailures(Alpine);
 Alpine.data('sidebar', sidebar);
 
 // Start after DOMContentLoaded so page modules can register Alpine.data() first.

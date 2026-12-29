@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
@@ -87,4 +88,12 @@ test('a server error uses the one load message; access and missing data keep the
     assert.equal(loadErrorMessage(new TypeError('Failed to fetch')), LOAD_FAILED);
     assert.equal(loadErrorMessage({ status: 403 }), 'Anda tidak memiliki akses untuk tindakan ini.');
     assert.equal(loadErrorMessage({ status: 404 }), 'Data tidak ditemukan atau sudah dihapus.');
+});
+
+test('app.js mendaftarkan store dan directive failures sebelum Alpine.start()', () => {
+    const app = readFileSync(new URL('../../resources/js/app.js', import.meta.url), 'utf8');
+
+    assert.match(app, /import registerFailures from '\.\/failures'/);
+    assert.ok(app.indexOf('registerFailures(Alpine)') > -1, 'registerFailures(Alpine) dipanggil');
+    assert.ok(app.indexOf('registerFailures(Alpine)') < app.indexOf('Alpine.start()'), 'dipanggil sebelum Alpine.start()');
 });

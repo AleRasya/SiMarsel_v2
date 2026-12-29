@@ -20,7 +20,8 @@ export const PERIOD_EVENT = 'performance-period';
 
 export const STATUS = Object.freeze({
     invalid: 'Filter belum diterapkan. Perbaiki isian yang ditandai.',
-    failed: 'Filter gagal diterapkan.',
+    // Kegagalan ringkasan sudah ditampilkan satu kali di kartu Ringkasan Sales; panel filter dibiarkan kosong.
+    failed: '',
     periodError: '—',
 });
 

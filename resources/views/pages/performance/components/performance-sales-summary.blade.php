@@ -37,14 +37,7 @@
     <h2 id="dashboard-sales-summary-title" class="text-base font-semibold text-ink">Ringkasan Sales</h2>
     <p x-show="salesComparisonNote" x-cloak class="mt-1 text-xs text-muted" x-text="salesComparisonNote"></p>
 
-    <div x-failure="{ id: 'summary', error: salesSummaryError, retry: () => retrySalesSummary() }" x-show="!salesSummaryLoading && $store.failures.visible(salesSummaryError, $el)" x-cloak class="mt-3 flex flex-col gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between" role="alert">
-        <p class="text-sm text-red-700" x-text="salesSummaryError"></p>
-        <button
-            type="button"
-            class="inline-flex h-9 shrink-0 items-center justify-center self-start rounded-lg border border-line bg-white px-3 text-sm font-semibold text-ink hover:bg-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:self-auto"
-            @click="retrySalesSummary()"
-        >Coba Lagi</button>
-    </div>
+    <x-failure-notice class="mt-3" id="summary" error="salesSummaryError" retry="retrySalesSummary()" show="!salesSummaryLoading" />
 
     <div x-show="salesSummaryLoading || !salesSummaryError">
         <div class="mt-3 grid gap-4 lg:grid-cols-2">

@@ -1,6 +1,4 @@
 <div class="space-y-4">
-    <x-failure-banner />
-
     {{-- Page Header --}}
     <header class="flex flex-wrap items-end justify-between gap-3">
         <div class="min-w-0">
@@ -32,6 +30,8 @@
         @endcan
     </header>
 
+    <x-failure-banner />
+
         <div x-show="uiState === 'loading'" x-cloak aria-hidden="true" class="animate-pulse motion-reduce:animate-none grid grid-cols-2 gap-3 rounded-xl border border-tile-line p-3.5 sm:grid-cols-5">
             <template x-for="stat in 4" :key="stat">
                 <div class="space-y-2">
@@ -40,6 +40,8 @@
                 </div>
             </template>
         </div>
+
+    <x-failure-notice id="summary" error="summaryError" retry="loadSummary()" message="'Data belum bisa ditampilkan.'" />
 
     {{-- Resume Summary Strip --}}
     <section
@@ -51,7 +53,6 @@
         <div>
             <p class="text-[11px]" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'" x-text="`Ringkasan konten · ${dateBasisLabel} (${activePeriod.badge.replace(' WIB', '')})`">Ringkasan konten</p>
             <p class="mt-0.5 text-sm font-bold tabular-nums" x-text="`${summary.total} konten`"></p>
-            <p x-failure="{ id: 'summary', error: summaryError, retry: () => loadSummary() }" x-show="$store.failures.visible(summaryError, $el)" x-cloak role="alert" class="text-[10px]" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">Data belum bisa ditampilkan. <button type="button" class="font-semibold underline" @click="loadSummary()">Coba Lagi</button></p>
         </div>
         <div x-show="summary.ready">
             <p class="text-[11px]" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">Komposisi tipe</p>
@@ -74,10 +75,7 @@
         </div>
     </section>
 
-    <p x-failure="{ id: 'options', error: optionsError, retry: () => loadFilterOptions() }" x-show="$store.failures.visible(optionsError, $el)" x-cloak role="alert" class="text-xs text-[#DC2626]">
-        <span x-text="optionsErrorMessage"></span>
-        <button type="button" class="font-semibold underline" @click="loadFilterOptions()">Coba Lagi</button>
-    </p>
+    <x-failure-notice id="options" error="optionsError" retry="loadFilterOptions()" message="optionsErrorMessage" />
 
     {{-- Filter Bar --}}
     <section
