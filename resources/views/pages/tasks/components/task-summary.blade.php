@@ -14,7 +14,9 @@
 <section class="mt-3" aria-labelledby="task-summary-title">
     <h2 id="task-summary-title" class="sr-only">Ringkasan Tugas</h2>
 
-    <dl class="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4" :aria-busy="summaryState === 'loading'">
+    <x-failure-notice id="summary" error="summaryState === 'error' ? summaryError : ''" retry="loadSummary()" show="summaryState === 'error'" />
+
+    <dl x-show="summaryState !== 'error'" class="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4" :aria-busy="summaryState === 'loading'">
         @foreach ($primary as $metric)
             <div class="{{ $card }} flex min-w-0 items-center justify-between gap-2 px-3 py-2 sm:px-4" data-metric="{{ $metric['key'] }}" title="{{ $metric['hint'] }}">
                 <dt class="truncate text-xs font-semibold text-label">{{ $metric['label'] }}</dt>
@@ -25,7 +27,7 @@
         @endforeach
     </dl>
 
-    <dl class="mt-2 flex flex-wrap gap-1.5" data-status-summary aria-label="Jumlah tugas per status">
+    <dl x-show="summaryState !== 'error'" class="mt-2 flex flex-wrap gap-1.5" data-status-summary aria-label="Jumlah tugas per status">
         <template x-for="item in statusSummary" :key="item.key">
             <div class="inline-flex items-center gap-1.5 rounded-md border border-line bg-surface px-2 py-1 text-xs" :data-status-metric="item.key">
                 <span class="size-2 shrink-0 rounded-full" :class="item.dot" aria-hidden="true"></span>
@@ -35,7 +37,7 @@
         </template>
     </dl>
 
-    <div class="mt-1.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-0.5 text-xs text-muted">
+    <div class="mt-1.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-0.5 text-xs text-muted" :class="summaryState === 'error' && 'mt-2'">
         <p class="min-w-0 truncate">
             Cakupan: <span class="font-semibold text-ink" x-text="scopeLabel"></span><span x-show="hasActiveFilter" x-cloak> · mengikuti filter aktif</span>
         </p>
@@ -45,11 +47,6 @@
             <span class="text-line">|</span> Belum Selesai <span class="font-semibold text-ink tabular-nums" x-text="metric('unfinished')">—</span>
             <span class="text-line">|</span> Urgent <span class="font-semibold text-red-700 tabular-nums" x-text="metric('urgent')">—</span>
             <span class="text-line">|</span> Selesai (%) <span class="font-semibold text-ink tabular-nums" x-text="completionRateText">—</span>
-        </p>
-        <p x-failure="{ id: 'summary', error: summaryState === 'error' ? summaryError : '', retry: () => loadSummary() }" x-show="summaryState === 'error' && $store.failures.visible(summaryError, $el)" x-cloak class="text-red-600" role="alert">
-            <span x-text="summaryError"></span>
-            <button x-show="$store.failures.retryable(summaryError)" type="button" class="ml-1 font-semibold underline" @click="loadSummary()">Coba Lagi</button>
-            <a x-show="$store.failures.isSession(summaryError)" href="{{ route('login') }}" class="ml-1 font-semibold underline">Login</a>
         </p>
     </div>
 </section>

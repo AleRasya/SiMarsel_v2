@@ -56,10 +56,7 @@
     </div>
 
     {{-- Error: Coba Lagi reloads with the same filter, search, sort and page. --}}
-    <div x-failure="{ id: 'products', error: productState === 'error' ? productError : '', retry: () => retryProducts() }" x-show="productState === 'error' && $store.failures.visible(productError, $el)" x-cloak class="mt-4 flex flex-col gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between" role="alert">
-        <p class="text-sm text-red-700" x-text="productError"></p>
-        <button type="button" class="{{ $button }} self-start sm:self-auto" @click="retryProducts()">Coba Lagi</button>
-    </div>
+    <x-failure-notice id="products" error="productState === 'error' ? productError : ''" retry="retryProducts()" show="productState === 'error'" class="mt-4" />
 
     {{-- Table (also holds the empty and no-match states). The Produk column stays pinned while the others scroll on phones. --}}
     <div x-show="productState === 'ready' || productState === 'empty' || productState === 'no-match'" x-cloak class="relative mt-4 rounded-lg border border-line">

@@ -28,8 +28,6 @@
         @endcan
     </header>
 
-    <x-failure-banner />
-
         <div x-show="uiState === 'loading'" x-cloak aria-hidden="true" class="animate-pulse motion-reduce:animate-none grid grid-cols-2 gap-3 rounded-xl border border-tile-line p-3.5 sm:grid-cols-5">
             <template x-for="stat in 4" :key="stat">
                 <div class="space-y-2">
@@ -524,6 +522,9 @@
         </div>
     </section>
 
+    {{-- Kegagalan beberapa bagian sekaligus: tepat di bawah filter. --}}
+    <x-failure-banner ::class="darkMode ? 'bg-[#151B22]! border-[#5F6B78]! text-[#FF8FA9]!' : ''" />
+
     {{-- UI State: Loading --}}
     <div x-show="uiState === 'loading'" x-cloak data-state="loading" class="animate-pulse motion-reduce:animate-none" aria-busy="true" aria-label="Mengambil daftar konten">
         <div class="hidden overflow-hidden rounded-xl border border-tile-line lg:block">
@@ -546,35 +547,8 @@
         </div>
     </div>
 
-    {{-- UI State: Error --}}
-    <div
-        x-failure="{ id: 'list', error: uiState === 'error' ? listError : '', retry: () => retryLoad() }"
-        x-show="uiState === 'error' && $store.failures.visible(listError, $el)"
-        x-cloak
-        data-state="error"
-        class="rounded-xl border px-6 py-10 text-center"
-        :class="darkMode ? 'border-tile-line bg-[#151B22]' : 'border-tile-line bg-white'"
-    >
-        <x-icon name="alert" class="mx-auto size-6" ::class="darkMode ? 'text-[#FF6B8E]' : 'text-[#CF0F47]'" />
-        <p class="mt-2 text-sm font-semibold" x-text="listError"></p>
-        <button
-            x-show="listRetryable"
-            type="button"
-            @click="retryLoad()"
-            class="mt-4 inline-flex h-9 items-center rounded-lg border px-4 text-xs font-semibold"
-            :class="darkMode ? 'border-[#5F6B78] text-[#E8EDF2] hover:bg-[#1B232C]' : 'border-[#7D8995] text-[#17212B] hover:bg-[#F8FAFB]'"
-        >
-            Coba Lagi
-        </button>
-        <a
-            x-show="listErrorKind === 'session'"
-            href="{{ route('login') }}"
-            class="mt-4 inline-flex h-9 items-center rounded-lg border px-4 text-xs font-semibold"
-            :class="darkMode ? 'border-[#5F6B78] text-[#E8EDF2] hover:bg-[#1B232C]' : 'border-[#7D8995] text-[#17212B] hover:bg-[#F8FAFB]'"
-        >
-            Login
-        </a>
-    </div>
+    {{-- UI State: Error (bentuk sama dengan modul lain; tepat di bawah filter) --}}
+    <x-failure-notice id="list" error="uiState === 'error' ? listError : ''" retry="retryLoad()" show="uiState === 'error'" data-state="error" ::class="darkMode ? 'bg-[#151B22]! border-[#5F6B78]! text-[#FF8FA9]!' : ''" />
 
     {{-- UI State: Not Found --}}
     <div

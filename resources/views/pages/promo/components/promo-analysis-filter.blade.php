@@ -35,10 +35,7 @@
         </div>
     </div>
 
-    <p x-failure="{ id: 'options', error: optionsError, retry: () => loadOptions() }" x-show="$store.failures.visible(optionsError, $el)" x-cloak class="mt-4 flex flex-wrap items-center gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-700" role="alert">
-        <span x-text="optionsError"></span>
-        <button type="button" class="font-semibold underline hover:no-underline" @click="loadOptions()">Coba Lagi</button>
-    </p>
+    <x-failure-notice id="options" error="optionsError" retry="loadOptions()" show="true" class="mt-4" />
 
     <form id="promo-analysis-controls" x-show="filtersOpen" x-cloak class="mt-4 border-t border-line pt-4" novalidate @submit.prevent="apply()">
         <p class="mb-4 text-sm text-muted">Bandingkan transaksi dan revenue dengan promo dan tanpa promo berdasarkan tanggal bayar Markaz.</p>

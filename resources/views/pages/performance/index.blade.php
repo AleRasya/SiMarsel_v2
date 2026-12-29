@@ -30,8 +30,6 @@
                     </div>
                 </header>
 
-                <x-failure-banner class="mt-4" />
-
                 {{-- Export Data (FIX-14 / Item 11): follows the filter, the trend grouping and the Jam Ramai day. --}}
                 <section
                     x-data="dashboardReportExport"
@@ -56,6 +54,8 @@
                     <p x-show="exportMessage" x-cloak class="mt-2 text-xs sm:text-right" :class="exportFailed ? 'font-semibold text-red-600' : 'text-muted'" :role="exportFailed ? 'alert' : 'status'" x-text="exportMessage"></p>
                 </section>
 
+                {{-- Kegagalan beberapa bagian sekaligus: tepat di bawah filter, di atas data yang terdampak. --}}
+                <x-failure-banner class="mt-4" />
 
                 {{-- 2. Ringkasan Sales: Hasil Penjualan, Aktivitas Transaksi and the supporting row (FIX-05-FE-01). --}}
                 <section data-dashboard-section="sales-summary" class="mt-6 min-w-0" aria-labelledby="dashboard-sales-summary-title">

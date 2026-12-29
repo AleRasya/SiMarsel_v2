@@ -32,15 +32,10 @@
                         <td colspan="3" class="px-4 py-10 text-center text-sm text-muted">Mengambil rekap tipe produk…</td>
                     </tr>
 
-                    <tr x-failure="{ id: 'product-type', error: loadError, retry: () => retry() }" x-show="!loading && $store.failures.visible(loadError, $el)" x-cloak>
-                        <td colspan="3" class="px-4 py-10 text-center" role="alert">
-                            <p class="text-sm font-medium text-red-600" x-text="loadError"></p>
-                            <button type="button" class="mt-2 text-xs font-semibold text-primary hover:text-primary-hover" @click="retry()">Coba Lagi</button>
-                        </td>
-                    </tr>
+                    <tr x-show="!loading" x-cloak><td colspan="3" class="p-3"><x-failure-notice id="product-type" error="loadError" retry="retry()" show="!loading"  /></td></tr>
 
                     <tr x-empty="{ id: 'product-type', empty: !loading && isEmpty }" x-show="!loading && isEmpty && !$store.empties.merged($el)" x-cloak>
-                        <td colspan="3" class="px-4 py-10 text-center text-sm font-medium text-ink" role="status" x-text="emptyMessage"></td>
+                        <td colspan="3" class="p-3"><x-state-notice tone="empty" show="true" message="emptyMessage" /></td>
                     </tr>
                 </tbody>
             </table>

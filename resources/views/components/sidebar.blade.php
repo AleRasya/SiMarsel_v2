@@ -123,7 +123,7 @@
                 @if ($loop->last)
                     <a href="{{ route('login') }}" data-logout class="{{ $base }} {{ $idle }}">
                         <x-icon name="logout" />
-                        Keluar
+                        Logout
                     </a>
                 @endif
             </nav>

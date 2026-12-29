@@ -76,12 +76,7 @@
                         <td colspan="{{ $columns }}" class="px-4 py-10 text-center text-sm text-muted">Mengambil daftar {{ $noun }}…</td>
                     </tr>
 
-                    <tr x-failure="{ id: 'master', error: loadError, retry: () => fetchItems() }" x-show="!loading && $store.failures.visible(loadError, $el)" x-cloak>
-                        <td colspan="{{ $columns }}" class="px-4 py-10 text-center">
-                            <p class="text-sm font-medium text-red-600" x-text="loadError"></p>
-                            <button type="button" class="mt-2 text-xs font-semibold text-primary hover:text-primary-hover" @click="fetchItems()">Coba Lagi</button>
-                        </td>
-                    </tr>
+                    <tr x-show="!loading" x-cloak><td colspan="{{ $columns }}" class="p-3"><x-failure-notice id="master" error="loadError" retry="fetchItems()" show="!loading"  /></td></tr>
 
                     <tr x-show="!loading && !loadError && items.length === 0" x-cloak>
                         <td colspan="{{ $columns }}" class="px-4 py-10 text-center">

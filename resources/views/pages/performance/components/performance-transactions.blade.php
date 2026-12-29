@@ -124,7 +124,10 @@
     <p x-show="Object.keys(listErrors).length" x-cloak class="mt-2 text-sm text-red-600" role="alert" x-text="Object.values(listErrors).join(' ')"></p>
 
     {{-- Table: the ID column stays visible while the table scrolls sideways. --}}
-    <div class="relative mt-4 min-h-40 overflow-hidden rounded-lg border border-line" :aria-busy="listLoading.toString()">
+    {{-- Gagal tanpa baris: hanya pesan kondisi yang tampil, tanpa kotak tabel kosong. --}}
+    <x-failure-notice id="transactions" error="listError" retry="retry()" show="!listLoading && !hasRows" class="mt-4" />
+
+    <div x-show="!(listError && !hasRows && !listLoading)" class="relative mt-4 min-h-40 overflow-hidden rounded-lg border border-line" :aria-busy="listLoading.toString()">
         @include('pages.performance.components.loading-spinner', ['show' => 'listLoading'])
 
         <div x-show="hasRows" x-cloak class="overflow-x-auto">
@@ -182,13 +185,6 @@
                 <button type="button" x-show="hasLocalFilters" class="{{ $control }}" @click="resetLocal()">Reset Filter Daftar</button>
             </div>
         </div>
-
-        <div x-failure="{ id: 'transactions', error: listError, retry: () => retry() }" x-show="!listLoading && $store.failures.visible(listError, $el)" x-cloak class="grid min-h-40 place-items-center px-4 py-8 text-center" role="alert">
-            <div class="flex flex-col items-center gap-3">
-                <p class="text-sm font-semibold text-red-600" x-text="listError"></p>
-                <button type="button" class="{{ $control }}" @click="retry()">Coba Lagi</button>
-            </div>
-        </div>
     </div>
 
     {{-- Pagination --}}
@@ -225,10 +221,7 @@
             </div>
 
             <p x-show="optionsLoading" class="mt-3 text-sm text-label" role="status">Mengambil pilihan…</p>
-            <div x-failure="{ id: 'transaction-options', error: optionsError, retry: () => loadOptions() }" x-show="$store.failures.visible(optionsError, $el)" x-cloak class="mt-3 flex flex-wrap items-center gap-3" role="alert">
-                <p class="text-sm text-red-600" x-text="optionsError"></p>
-                <x-retry-button @click="loadOptions()" />
-            </div>
+            <x-failure-notice id="transaction-options" error="optionsError" retry="loadOptions()" show="true" class="mt-3" />
 
             <template x-for="filter in moreFilters" :key="filter.key">
                 <fieldset class="mt-5">

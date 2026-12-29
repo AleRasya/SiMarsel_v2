@@ -71,11 +71,7 @@
         @include('pages.tasks.components.pending', ['text' => 'Agenda bersama dan deadline tugas akan tampil setelah fitur Calendar aktif.'])
     </div>
 
-    <div x-failure="{ id: 'schedule', error: state === 'error' ? message : '', retry: () => loadPeriod() }" x-show="state === 'error' && $store.failures.visible(message, $el)" x-cloak class="mt-4 flex flex-col items-center gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-8 text-center" role="alert">
-        <p class="text-sm text-red-700" x-text="message"></p>
-        <button x-show="$store.failures.retryable(message)" type="button" class="{{ $button }}" @click="loadPeriod()">Coba Lagi</button>
-        <x-login-link x-show="$store.failures.isSession(message)" />
-    </div>
+    <x-failure-notice id="schedule" error="state === 'error' ? message : ''" retry="loadPeriod()" show="state === 'error'" class="mt-4" />
 
     <div x-show="state === 'ready'" x-cloak class="mt-5 grid gap-4 lg:grid-cols-2">
         <div>

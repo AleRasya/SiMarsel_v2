@@ -37,7 +37,7 @@
 @endphp
 
 @php $bar = $bar ?? false; @endphp
-{{-- Di HP (hanya $bar): Periode dan rentang aktif tetap terlihat; Platform dan Pembanding ada di panel lipat "Filter lainnya". --}}
+{{-- Di HP (hanya $bar): Periode dan rentang aktif tetap terlihat; Platform dan Pembanding ada di panel lipat "Platform dan pembanding". --}}
 <div x-data="{ more: false }" @class(['flex flex-col gap-3 lg:flex-row lg:items-end' => $bar])>
 <div @class(['grid gap-4 sm:grid-cols-2 xl:grid-cols-3' => ! $bar, 'grid min-w-0 flex-1 gap-3 sm:grid-cols-3' => $bar])>
     {{-- Platform: one, several, or all. Tab moves through the checkboxes, Space toggles, Escape closes. --}}
@@ -110,7 +110,7 @@
             :aria-expanded="more.toString()"
             @click="more = !more"
         >
-            Filter lainnya
+            Platform dan pembanding
             <x-icon name="chevron-down" class="size-4 transition-transform duration-150" ::class="more && 'rotate-180'" />
         </button>
     @endif

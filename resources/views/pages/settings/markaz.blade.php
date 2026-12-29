@@ -8,12 +8,9 @@
     <x-failure-banner />
     <section class="{{ $card }}" aria-label="Status integrasi Markaz" :aria-busy="loading">
         <div class="flex flex-wrap items-start justify-end gap-4">
-            <button type="button" class="{{ $button }}" @click="load()" :disabled="loading" x-text="loading ? 'Mengambil data…' : 'Refresh status'">Refresh status</button>
+            <button type="button" class="{{ $button }}" x-show="!loadError" @click="load()" :disabled="loading" x-text="loading ? 'Mengambil data…' : 'Refresh status'">Refresh status</button>
         </div>
-        <div x-failure="{ id: 'monitoring', error: loadError, retry: () => load() }" x-show="$store.failures.visible(loadError, $el)" x-cloak class="mt-3 flex flex-wrap items-center gap-3" role="alert">
-            <p class="text-sm text-red-700" x-text="loadError"></p>
-            <x-retry-button @click="load()" />
-        </div>
+        <x-failure-notice id="monitoring" error="loadError" retry="load()" class="mt-3" />
         <div role="alert" class="mt-4 space-y-2" x-show="processWarnings.length">
             <template x-for="warning in processWarnings" :key="warning"><p class="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800" x-text="warning"></p></template>
             <p class="text-sm text-muted">Hubungi tim teknis bila berlangsung lama.</p>

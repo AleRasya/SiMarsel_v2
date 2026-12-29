@@ -264,8 +264,8 @@ class PerformancePageTest extends TestCase
             ->get('/dashboard')
             ->assertOk()
             ->assertSee("contributionState === 'loading'", false)
-            ->assertSee("contributionState === 'error'", false)
-            ->assertSee('x-text="contributionError"', false);
+            ->assertSee('contributionState === &#039;error&#039;', false)
+            ->assertSee('? contributionError : ', false);
     }
 
     public function test_transaction_status_chart_shows_bars_with_purchases_and_claims_and_the_subtotal_under_it(): void
@@ -291,8 +291,8 @@ class PerformancePageTest extends TestCase
                 'x-text="statusUnknownNote"',
             ], false)
             ->assertSee("statusState === 'loading'", false)
-            ->assertSee("statusState === 'error'", false)
-            ->assertSee('x-text="statusError"', false);
+            ->assertSee('statusState === &#039;error&#039;', false)
+            ->assertSee('? statusError : ', false);
     }
 
     public function test_composition_bar_details_open_on_focus_and_tap(): void
@@ -335,7 +335,7 @@ class PerformancePageTest extends TestCase
                 'x-text="conversion.detail"',
                 'x-text="conversion.note"',
             ], false)
-            ->assertSee("productTypeState === 'error'", false);
+            ->assertSee('productTypeState === &#039;error&#039;', false);
     }
 
     public function test_payment_method_section_listens_to_the_global_filter_and_comes_after_platform_contribution(): void
@@ -383,10 +383,10 @@ class PerformancePageTest extends TestCase
             ->get('/dashboard')
             ->assertOk()
             ->assertSee("paymentState === 'loading'", false)
-            ->assertSee("paymentState === 'error'", false)
+            ->assertSee('paymentState === &#039;error&#039;', false)
             ->assertSee("x-show=\"paymentState === 'empty'\"", false)
             ->assertSee('x-text="paymentEmptyMessage"', false)
-            ->assertSee('x-text="paymentError"', false)
+            ->assertSee('? paymentError : ', false)
             ->assertDontSee('retryPayment', false)
             ->assertDontSee('closePaymentDetail', false);
     }
@@ -625,7 +625,7 @@ class PerformancePageTest extends TestCase
             ->get('/dashboard')
             ->assertOk()
             ->assertSee("productState === 'loading'", false)
-            ->assertSeeInOrder(["productState === 'error'", 'role="alert"', 'x-text="productError"', '@click="retryProducts()">Coba Lagi'], false)
+            ->assertSeeInOrder(['productState === &#039;error&#039;', 'role="alert"', 'productError', 'retryProducts()'], false)
             ->assertSeeInOrder(["x-show=\"productState === 'empty'\"", 'x-text="productEmptyMessage"'], false)
             ->assertSeeInOrder(["x-show=\"productState === 'no-match'\"", 'x-text="productNoMatchMessage"', 'clearProductSearch(); $refs.productSearch.focus()', 'Hapus Pencarian'], false);
     }

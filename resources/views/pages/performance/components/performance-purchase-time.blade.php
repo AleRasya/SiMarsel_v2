@@ -77,6 +77,7 @@
     <div class="relative mt-4">
         <div
             class="relative h-72 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary sm:h-80"
+            :class="!hourlyLoading && !hasSlots && 'h-auto! sm:h-auto!'"
             :tabindex="hasSlots ? 0 : -1"
             role="group"
             :aria-label="chartLabel"
@@ -88,16 +89,12 @@
             @keydown.end.prevent="lastSlot()"
             @keydown.escape="closeSlot()"
         >
-            <canvas x-ref="canvas" aria-hidden="true" :class="hourlyLoading && hasSlots && 'opacity-50'"></canvas>
+            <canvas x-ref="canvas" x-show="hourlyLoading || hasSlots" aria-hidden="true" :class="hourlyLoading && hasSlots && 'opacity-50'"></canvas>
 
             <div x-show="hourlyLoading && !hasSlots" class="absolute inset-0 animate-pulse rounded-lg bg-soft" aria-hidden="true"></div>
 
-            <div x-failure="{ id: 'hourly', error: hourlyError, retry: () => retry() }" x-show="!hourlyLoading && !hasSlots && (!hourlyError || $store.failures.visible(hourlyError, $el))" x-cloak class="absolute inset-0 grid place-items-center text-center">
-                <div class="flex flex-col items-center gap-3">
-                    <p class="max-w-md text-sm" :class="hourlyError ? 'font-semibold text-red-600' : 'text-label'" :role="hourlyError ? 'alert' : 'status'" x-text="hourlyPlaceholder"></p>
-                    <button x-show="$store.failures.visible(hourlyError, $el)" type="button" class="{{ $control }}" @click="retry()">Coba Lagi</button>
-                </div>
-            </div>
+            <x-failure-notice id="hourly" error="hourlyError" retry="retry()" show="!hourlyLoading && !hasSlots" />
+            <x-state-notice tone="empty" show="!hourlyLoading && !hasSlots && !hourlyError" message="hourlyPlaceholder" />
 
             {{-- Slot detail --}}
             <div

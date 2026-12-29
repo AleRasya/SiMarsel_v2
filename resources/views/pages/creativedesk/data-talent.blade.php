@@ -18,7 +18,7 @@
     <div x-data="dataTalent" class="min-w-0 space-y-6">
         <header>
             <h1 class="text-2xl font-bold tracking-tight text-ink">Data Talent</h1>
-            <p class="mt-1 text-sm text-muted">Nama talent internal yang bisa dipilih pada Nama Talent di Manajemen Konten.</p>
+            <p class="mt-1 text-sm text-muted">Kelola daftar talent untuk Manajemen Konten.</p>
         </header>
 
         <section class="min-w-0 rounded-panel border border-line bg-surface p-5" aria-labelledby="talent-list-title">
@@ -90,10 +90,7 @@
                             </tr>
 
                             <tr x-show="!loading && loadError" x-cloak>
-                                <td :colspan="canManage ? 2 : 1" class="px-4 py-10 text-center">
-                                    <p class="text-sm font-medium text-red-600" x-text="loadError"></p>
-                                    <button type="button" class="mt-2 inline-flex min-h-11 items-center px-2 text-xs font-semibold text-primary hover:text-primary-hover" @click="fetchItems()">Coba Lagi</button>
-                                </td>
+                                <td :colspan="canManage ? 2 : 1" class="p-3"><x-failure-notice id="talent" error="loadError" retry="fetchItems()" /></td>
                             </tr>
 
                             <tr x-show="!loading && !loadError && items.length === 0" x-cloak>

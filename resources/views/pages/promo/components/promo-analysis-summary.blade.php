@@ -23,12 +23,9 @@
         <p x-show="previousPeriod">Pembanding: <span class="font-medium text-ink" x-text="previousPeriod"></span>. Persentase mengikuti cakupan tanggal ini; jumlah hari bisa berbeda.</p>
     </div>
 
-    <div x-failure="{ id: 'summary', error: loadError, retry: () => retry() }" x-show="!loading && $store.failures.visible(loadError, $el)" x-cloak class="flex flex-col items-center gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-10 text-center" role="alert">
-        <p class="text-sm text-red-700" x-text="loadError"></p>
-        <button type="button" class="{{ $stateButton }}" @click="retry()">Coba Lagi</button>
-    </div>
+    <x-failure-notice id="summary" error="loadError" retry="retry()" show="!loading" class="mt-4" />
 
-    <p x-empty="{ id: 'summary', empty: !loading && isEmpty }" x-show="!loading && isEmpty && !$store.empties.merged($el)" x-cloak x-text="emptyMessage" class="mb-4 rounded-lg border border-dashed border-line bg-soft px-4 py-6 text-center text-sm font-semibold text-ink" role="status"></p>
+    <x-state-notice tone="empty" x-empty="{ id: 'summary', empty: !loading && isEmpty }" :show="'!loading && isEmpty && !$store.empties.merged($el)'" message="emptyMessage" class="mb-4" />
 
     <div x-show="!loadError" class="mt-5 grid gap-5 sm:grid-cols-2" :aria-busy="loading.toString()">
         @foreach (array_slice($metrics, 0, 2) as $metric)

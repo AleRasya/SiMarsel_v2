@@ -53,10 +53,7 @@
     </div>
 
     {{-- Error --}}
-    <div x-failure="{ id: 'product-type', error: productTypeState === 'error' ? productTypeError : '', retry: () => loadProductType() }" x-show="productTypeState === 'error' && $store.failures.visible(productTypeError, $el)" x-cloak class="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3" role="alert">
-        <p class="text-sm text-red-700" x-text="productTypeError"></p>
-        <x-retry-button class="mt-3" @click="loadProductType()" />
-    </div>
+    <x-failure-notice id="product-type" error="productTypeState === 'error' ? productTypeError : ''" retry="loadProductType()" show="productTypeState === 'error'" class="mt-4" />
 
     {{-- Chart --}}
     <div x-show="productTypeState === 'ready'" x-cloak class="relative mt-4">
