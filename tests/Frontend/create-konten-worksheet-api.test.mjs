@@ -932,3 +932,68 @@ test('Master Platform integration loads /api/platforms, preserves partial failur
     assert.equal(vmFallback.optionsError, true);
     assert.equal(vmFallback.formAppLabel('Pilih Apps'), 'JADIASN');
 });
+
+test('Coba Lagi pilihan filter hanya meminta ulang request yang gagal dan mempertahankan yang berhasil', async () => {
+    const filtersOk = { data: { apps: [], statuses: [], divisions: [], pics: [], talents: [], talent_statuses: [] } };
+
+    for (const failing of ['/api/creative-desk/dashboard/filters', '/api/platforms']) {
+        const state = { fail: true, calls: [] };
+        const { createKonten } = await loadCreateKontenModule(async (url) => {
+            state.calls.push(url);
+            if (url === failing && state.fail) return json(500, { message: 'Error' });
+            if (url === '/api/platforms') return json(200, { data: [{ id: 7, slug: 'baru', name: 'Platform Baru' }] });
+            if (url === '/api/creative-desk/dashboard/filters') return json(200, filtersOk);
+            return json(200, { data: [] });
+        });
+        const vm = createKonten();
+
+        assert.equal(await vm.loadFilterOptions(), false, failing);
+        assert.equal(vm.optionsError, true);
+
+        state.calls.length = 0;
+        state.fail = false;
+        assert.equal(await vm.loadFilterOptions({ retry: true }), true, failing);
+
+        assert.deepEqual(state.calls, [failing], 'hanya request yang gagal yang diminta ulang');
+        assert.equal(vm.optionsError, false);
+        assert.deepEqual(vm.options.apps.map((p) => p.id), [7], 'pilihan Apps tetap ada');
+    }
+});
+
+test('Coba Lagi tanpa kegagalan tidak meminta apa pun, dan kegagalan kedua tetap tercatat', async () => {
+    const calls = [];
+    const { createKonten } = await loadCreateKontenModule(async (url) => {
+        calls.push(url);
+        return json(500, { message: 'Error' });
+    });
+    const vm = createKonten();
+
+    await vm.loadFilterOptions();
+    assert.deepEqual({ ...vm.optionsFailed }, { filters: true, platforms: true });
+    calls.length = 0;
+    await vm.loadFilterOptions({ retry: true });
+    assert.equal(calls.length, 2, 'dua-duanya masih gagal, jadi dua-duanya diminta ulang');
+    assert.equal(vm.optionsError, true);
+});
+
+test('daftar konten menampilkan pesan sesuai penyebab gagal dan tindakan yang sesuai', async () => {
+    const cases = [
+        { status: 500, body: { message: 'Server Error' }, kind: 'server', message: 'Data belum bisa ditampilkan.', retryable: true },
+        { status: 403, body: { message: 'Anda tidak punya akses ke daftar konten.' }, kind: 'forbidden', message: 'Anda tidak punya akses ke daftar konten.', retryable: false },
+        { status: 401, body: { message: 'Unauthenticated.' }, kind: 'session', message: 'Sesi berakhir. Silakan login kembali.', retryable: false },
+    ];
+
+    for (const item of cases) {
+        const { createKonten } = await loadCreateKontenModule(async (url) => {
+            if (url.startsWith('/api/creative-desk/contents?')) return json(item.status, item.body);
+            return json(200, { data: [] });
+        });
+        const vm = createKonten();
+        await vm.loadContents();
+
+        assert.equal(vm.uiState, 'error', String(item.status));
+        assert.equal(vm.listError, item.message, String(item.status));
+        assert.equal(vm.listErrorKind, item.kind, String(item.status));
+        assert.equal(vm.listRetryable, item.retryable, String(item.status));
+    }
+});

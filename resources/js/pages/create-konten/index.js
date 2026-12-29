@@ -65,6 +65,8 @@ export function createKonten(initial = {}) {
         options: { ...structuredClone(INITIAL_OPTIONS), apps: [], divisions: [], editors: [], editorCandidates: [], talentNames: [], talentStatuses: [] },
         optionsError: false,
         optionsErrorMessage: '',
+        // Request pilihan yang gagal; Coba Lagi hanya mengulang yang gagal.
+        optionsFailed: { filters: false, platforms: false },
         summaryData: null,
         summaryError: false,
         summaryRequestToken: 0,
@@ -78,6 +80,8 @@ export function createKonten(initial = {}) {
         view: 'worksheet',
         uiState: seeded ? 'success' : 'loading',
         listError: '',
+        // Jenis penyebab gagal daftar (server, network, forbidden, session, not-found); menentukan tindakan yang ditawarkan.
+        listErrorKind: '',
         // Dashboard drilldown parameters without a Worksheet control of their own (SAV-46); removable from the chips.
         queueGroup: null,
         picMetric: null,
@@ -585,6 +589,11 @@ export function createKonten(initial = {}) {
             this.loadContents();
         },
 
+        // Hanya kegagalan umum yang bisa dicoba ulang; akses ditolak, sesi berakhir, dan data tidak ada punya tindakan sendiri.
+        get listRetryable() {
+            return this.listErrorKind === 'server' || this.listErrorKind === 'network';
+        },
+
         get worksheetQuery() {
             const { month, dateFrom, dateTo } = this.activePeriod;
             return {
@@ -624,44 +633,54 @@ export function createKonten(initial = {}) {
                 this.lastPage = result.meta.lastPage;
                 this.canManage = result.meta.canManage;
                 this.listError = '';
+                this.listErrorKind = '';
                 this.uiState = 'success';
                 this.loadSummary();
             } catch (error) {
                 if (token !== this.contentsRequestToken) {
                     return;
                 }
-                this.listError = describeCreateKontenError(error, 'Daftar konten belum bisa ditampilkan.').message;
+                const info = describeCreateKontenError(error, LOAD_FAILED);
+                this.listError = info.message;
+                this.listErrorKind = info.kind;
                 // A reload after a save that failed must not keep showing rows that may no longer match the filters.
                 this.uiState = 'error';
             }
         },
 
-        async loadFilterOptions() {
+        // `retry` meminta ulang hanya pilihan yang gagal; yang sudah berhasil dipertahankan.
+        async loadFilterOptions({ retry = false } = {}) {
+            const failed = this.optionsFailed;
+            const wantFilters = !retry || failed.filters;
+            const wantPlatforms = !retry || failed.platforms;
             const [filterResult, platformsResult] = await Promise.allSettled([
-                fetchWorksheetFilterOptions(),
-                fetchPlatforms(),
+                wantFilters ? fetchWorksheetFilterOptions() : Promise.resolve(null),
+                wantPlatforms ? fetchPlatforms() : Promise.resolve(null),
             ]);
-            let hasError = false;
 
-            if (platformsResult.status === 'fulfilled') {
-                this.options.apps = platformsResult.value;
-            } else {
-                hasError = true;
-            }
-
-            if (filterResult.status === 'fulfilled') {
-                const mapped = mapWorksheetFilterOptions(filterResult.value);
-                if (mapped.productionStatuses.length > 0) {
-                    this.options.productionStatuses = mapped.productionStatuses;
+            if (wantPlatforms) {
+                failed.platforms = platformsResult.status !== 'fulfilled';
+                if (!failed.platforms) {
+                    this.options.apps = platformsResult.value;
                 }
-                this.options.divisions = mapped.divisions;
-                this.options.talentNames = mapped.talentNames;
-                this.options.talentStatuses = mapped.talentStatuses;
-                this.upsertEditorOptions(mapped.editors);
-                this.archivedLabels = mapped.labels;
-            } else {
-                hasError = true;
             }
+
+            if (wantFilters) {
+                failed.filters = filterResult.status !== 'fulfilled';
+                if (!failed.filters) {
+                    const mapped = mapWorksheetFilterOptions(filterResult.value);
+                    if (mapped.productionStatuses.length > 0) {
+                        this.options.productionStatuses = mapped.productionStatuses;
+                    }
+                    this.options.divisions = mapped.divisions;
+                    this.options.talentNames = mapped.talentNames;
+                    this.options.talentStatuses = mapped.talentStatuses;
+                    this.upsertEditorOptions(mapped.editors);
+                    this.archivedLabels = mapped.labels;
+                }
+            }
+
+            const hasError = failed.filters || failed.platforms;
 
             this.optionsError = hasError;
             this.optionsErrorMessage = hasError ? LOAD_FAILED : '';
@@ -968,7 +987,9 @@ export function createKonten(initial = {}) {
                     this.uiState = 'not-found';
                     return;
                 }
-                this.listError = describeCreateKontenError(error, 'Detail konten gagal dimuat.').message;
+                const info = describeCreateKontenError(error, LOAD_FAILED);
+                this.listError = info.message;
+                this.listErrorKind = info.kind;
                 this.uiState = 'error';
             }
         },

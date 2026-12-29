@@ -777,9 +777,9 @@
                             </div>
                         </div>
                         <p x-show="formErrors.platform_id" class="mt-1 text-xs text-[#DC2626]" x-text="formErrors.platform_id"></p>
-                        <p x-failure="{ id: 'options', error: optionsError, retry: () => loadFilterOptions() }" x-show="optionsError" x-cloak role="alert" class="mt-1 text-xs text-[#DC2626]">
+                        <p x-failure="{ id: 'options', error: optionsError, retry: () => loadFilterOptions({ retry: true }) }" x-show="optionsError" x-cloak role="alert" class="mt-1 text-xs text-[#DC2626]">
                             Data belum bisa ditampilkan.
-                            <button type="button" class="font-semibold underline" @click="loadFilterOptions()">Coba Lagi</button>
+                            <button type="button" class="font-semibold underline" @click="loadFilterOptions({ retry: true })">Coba Lagi</button>
                         </p>
                     </div>
 

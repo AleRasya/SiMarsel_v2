@@ -75,7 +75,7 @@
         </div>
     </section>
 
-    <x-failure-notice id="options" error="optionsError" retry="loadFilterOptions()" message="optionsErrorMessage" />
+    <x-failure-notice id="options" error="optionsError" retry="loadFilterOptions({ retry: true })" message="optionsErrorMessage" />
 
     {{-- Filter Bar --}}
     <section
@@ -550,16 +550,17 @@
 
     {{-- UI State: Error --}}
     <div
-        x-failure="{ id: 'list', error: uiState === 'error', retry: () => retryLoad() }"
-        x-show="uiState === 'error' && $store.failures.visible(true, $el)"
+        x-failure="{ id: 'list', error: uiState === 'error' ? listError : '', retry: () => retryLoad() }"
+        x-show="uiState === 'error' && $store.failures.visible(listError, $el)"
         x-cloak
         data-state="error"
         class="rounded-xl border px-6 py-10 text-center"
         :class="darkMode ? 'border-tile-line bg-[#151B22]' : 'border-tile-line bg-white'"
     >
         <x-icon name="alert" class="mx-auto size-6" ::class="darkMode ? 'text-[#FF6B8E]' : 'text-[#CF0F47]'" />
-        <p class="mt-2 text-sm font-semibold">Data belum bisa ditampilkan.</p>
+        <p class="mt-2 text-sm font-semibold" x-text="listError"></p>
         <button
+            x-show="listRetryable"
             type="button"
             @click="retryLoad()"
             class="mt-4 inline-flex h-9 items-center rounded-lg border px-4 text-xs font-semibold"
@@ -567,6 +568,14 @@
         >
             Coba Lagi
         </button>
+        <a
+            x-show="listErrorKind === 'session'"
+            href="{{ route('login') }}"
+            class="mt-4 inline-flex h-9 items-center rounded-lg border px-4 text-xs font-semibold"
+            :class="darkMode ? 'border-[#5F6B78] text-[#E8EDF2] hover:bg-[#1B232C]' : 'border-[#7D8995] text-[#17212B] hover:bg-[#F8FAFB]'"
+        >
+            Login
+        </a>
     </div>
 
     {{-- UI State: Not Found --}}
