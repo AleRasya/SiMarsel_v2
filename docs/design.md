@@ -95,7 +95,7 @@ The dark values are already mapped in `app.css`, so the class alone is enough.
 
 ### 3.3 Measured contrast
 
-Measured with the WCAG 2.x relative luminance formula (any WCAG checker gives the same ratios, for example the WebAIM Contrast Checker). Normal text needs 4.5:1. Large text needs 3:1: at least 24px regular, or about 18.67px (14pt) bold. Regular text at 18px still needs 4.5:1. Component boundaries need 3:1 ([WCAG 2.2, 1.4.3](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html)).
+Measured with the WCAG 2.x relative luminance formula (any WCAG checker gives the same ratios, for example the WebAIM Contrast Checker). Normal text needs 4.5:1. Large text needs 3:1: at least 24px regular, or about 18.67px (14pt) bold. Regular text at 18px still needs 4.5:1. See [WCAG 2.2, 1.4.3 Contrast (Minimum)](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html). Visual cues needed to identify controls, their states, or meaningful parts of graphics need at least 3:1 against adjacent colors. See [WCAG 2.2, 1.4.11 Non-text Contrast](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html).
 
 | Pair | Ratio | Result |
 |---|---|---|
@@ -305,7 +305,7 @@ The pattern used by `/dashboard`:
 - `<header class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">`.
 - Left: the `h1`, then one `text-sm text-muted` line describing the page, with extra facts appended after ` · ` (for example "Diperbarui 14.05").
 - Right: the page's actions, with the primary one last.
-- A page-level load error appears right under the header as the error banner from 3.2, with a "Coba Lagi" button.
+- Use the shared state notice pattern for loading outcomes across modules. Place each notice near the area it affects. For example, the Dashboard puts its combined data-load notice after the filter and before the affected results. Give session expiry a visible "Login" action and use "Coba Lagi" for failures that can be retried.
 
 ## 7. Layout and responsive behavior
 
@@ -347,9 +347,10 @@ The pattern used by `/dashboard`:
 
 | State | Must contain | Example from the app |
 |---|---|---|
-| Empty | Why it is empty and, when there is one, the action that fills it | "Belum ada divisi", "Belum ada platform" |
+| Empty | A neutral message that identifies the empty result and, when helpful, an action that fills it | "Belum ada divisi", "Belum ada platform" |
 | Loading | A skeleton or spinner with text naming what loads | "Mengambil data…", "Mengambil periode…" |
-| Error | What failed and a button to retry | "Daftar divisi belum bisa ditampilkan." + "Coba Lagi" button |
+| Retryable error | What failed and a retry action scoped to the failed requests | "Daftar divisi belum bisa ditampilkan." + "Coba Lagi" button |
+| Session expired | A single notice with a Login action | "Sesi berakhir. Silakan login kembali." + "Login" button |
 | Forbidden | An explanation without technical detail | "Anda tidak memiliki akses untuk tindakan ini." |
 | Deleted | A short explanation | "Tugas tidak ditemukan atau sudah dihapus." |
 
