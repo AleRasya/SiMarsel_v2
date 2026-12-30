@@ -33,6 +33,7 @@ Before implementing a ticket, read its acceptance criteria, parent ticket when r
 
 ### Frontend
 
+- Before any UI change (Blade, CSS, UI JavaScript, interface copy, charts, tables, forms, toasts, dialogs), read [docs/design.md](docs/design.md) and follow it. It holds the palette, typography, component rules, the no-pill rule, and the UI PR checklist. If a ticket or approved design conflicts with it, raise the conflict in the PR.
 - Keep the existing Blade, Alpine.js, Tailwind, and Vite approach. Register nontrivial Alpine behavior in `resources/js/` rather than large inline expressions.
 - Use the existing page entrypoints and shared helpers. Do not assume all JavaScript is loaded through `resources/js/app.js`.
 - Client-side validation can improve the form experience, but the server remains authoritative. For non-GET requests, preserve CSRF handling and show validation and API errors clearly.

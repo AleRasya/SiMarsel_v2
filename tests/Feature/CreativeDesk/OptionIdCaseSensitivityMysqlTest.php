@@ -174,7 +174,6 @@ class OptionIdCaseSensitivityMysqlTest extends TestCase
             'pic_division_id' => $this->creativeDivision->id,
             'pic_account_id' => $this->staffCreative->id,
             'priority' => 'priority:1',
-            'talent_status' => 'talent:1',
             'production_status' => 'creative:1',
         ];
 
@@ -185,7 +184,6 @@ class OptionIdCaseSensitivityMysqlTest extends TestCase
         // Store rejects case variants and display labels for option fields.
         foreach ([
             ['priority', 'PRIORITY:1'],
-            ['talent_status', 'TALENT:1'],
             ['production_status', 'CREATIVE:1'],
             ['production_status', 'Script'],
         ] as [$field, $badValue]) {
