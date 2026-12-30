@@ -1,5 +1,5 @@
 {{-- Evidence / Bukti Pekerjaan pada Detail Tugas (TASK-06, STEAM-264). Dipakai di dalam komponen taskDetail; data dari API evidence. --}}
-<section data-task-evidence aria-labelledby="task-evidence-title">
+<section data-task-evidence aria-labelledby="task-evidence-title" class="{{ $panel }}">
     <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-2">
             <h3 id="task-evidence-title" class="{{ $sectionTitle }}">Evidence</h3>

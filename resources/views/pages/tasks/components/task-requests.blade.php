@@ -1,5 +1,5 @@
 {{-- Pengajuan PIC lintas divisi dan Forward: tidak mengubah tugas sebelum disetujui. --}}
-<section x-show="task.can_request || task.requests?.length" x-cloak>
+<section x-show="task.can_request || task.requests?.length" x-cloak class="{{ $panel }}">
     <h3 class="{{ $sectionTitle }}">Pengajuan Lintas Divisi</h3>
     <div class="mt-3 flex flex-col gap-3 rounded-lg border border-line p-4">
         <p x-show="requestError" x-text="requestError" class="text-xs text-red-600" role="alert"></p>

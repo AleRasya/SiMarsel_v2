@@ -19,6 +19,7 @@
     'closeLabel' => 'Tutup',
     'initialFocus' => true,
     'footerShow' => null,
+    'headerClass' => '',
 ])
 @php
     $sizes = ['md' => 'max-w-md', 'lg' => 'max-w-lg', 'xl' => 'max-w-xl', '2xl' => 'max-w-2xl', '3xl' => 'max-w-3xl'];
@@ -48,7 +49,7 @@
         x-transition:enter-end="translate-x-0"
         class="absolute inset-y-0 right-0 flex w-full {{ $sizes[$size] ?? $sizes['lg'] }} flex-col border-l border-line bg-surface shadow-lg motion-reduce:transition-none!"
     >
-        <header class="flex shrink-0 items-start justify-between gap-4 border-b border-line px-5 py-4 sm:px-6">
+        <header class="flex shrink-0 items-start justify-between gap-4 border-b border-line px-5 py-4 sm:px-6 {{ $headerClass }}">
             <div class="min-w-0">
                 <h2 id="{{ $id }}-title" class="text-base font-semibold text-navy">{{ $title }}</h2>
                 @isset($subtitle)<p class="mt-0.5 text-sm break-all text-muted">{{ $subtitle }}</p>@endisset

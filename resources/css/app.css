@@ -508,3 +508,7 @@ html[data-ck-theme="dark"] .notif-shimmer {
         background-position: -200% 0;
     }
 }
+
+/* Detail Tugas: badan abu lembut, kartu putih, ubin abu kebiruan. Di mode gelap badan dan ubin lebih gelap dari kartu. */
+html[data-ck-theme="dark"] [data-task-body] { background-color: var(--color-soft); }
+html[data-ck-theme="dark"] .task-tile { background-color: var(--color-soft); }

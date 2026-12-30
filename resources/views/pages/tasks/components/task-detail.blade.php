@@ -4,7 +4,8 @@
     $inputClass = 'h-9 w-full rounded-lg border border-line bg-white px-3 text-sm text-ink placeholder:text-label focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none disabled:bg-soft';
     $textareaClass = 'w-full rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink placeholder:text-label focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none';
     $errorClass = 'mt-1.5 text-xs text-red-600';
-    $sectionTitle = 'text-base font-semibold text-ink';
+    $sectionTitle = 'text-lg font-semibold text-ink';
+    $panel = 'rounded-2xl border border-line bg-white p-5 shadow-xs';
     $dt = 'text-xs font-semibold text-label';
     $dd = 'mt-0.5 text-sm text-ink';
     $empty = 'italic text-muted';
@@ -13,7 +14,7 @@
     $actionPrimary = 'border-primary! bg-primary! text-white! hover:bg-primary-hover!';
 @endphp
 
-<x-popup.drawer id="task-detail" show="detailId !== null" close="closeTask()" size="2xl" x-data="taskDetail">
+<x-popup.drawer id="task-detail" show="detailId !== null" close="closeTask()" size="2xl" x-data="taskDetail" header-class="bg-white">
     <x-slot:title>Detail Tugas <span x-show="task" class="font-normal text-muted" x-text="`#${task?.id}`"></span></x-slot:title>
 
     {{-- Kondisi selain data siap --}}
@@ -35,7 +36,8 @@
     </div>
 
     <template x-if="state === 'ready' && task">
-        <div class="flex flex-col gap-8" x-data="{ tab: 'detail' }">
+        <div class="-mx-5 -my-6 flex min-h-[calc(100%+3rem)] flex-col sm:-mx-6" x-data="{ tab: 'detail' }">
+            <div class="flex flex-col gap-6 bg-white px-5 pt-5 sm:px-6">
             {{-- Informasi utama dan aksi: judul, status, prioritas, deadline, PIC, tombol workflow --}}
             <header class="flex flex-col gap-4">
                 <div>
@@ -55,7 +57,7 @@
                     <template x-for="transition in transitions" :key="transition.to">
                         <button type="button"
                             class="{{ $action }}"
-                            :class="transition.review === 'approve' || transition.to === 'done' ? 'border-primary! bg-primary! text-white! hover:bg-primary-hover!' : ''"
+                            :class="transition.review === 'approve' || transition.to === 'done' || (transition.review !== 'revision' && transitions[0] === transition) ? 'border-primary! bg-primary! text-white! hover:bg-primary-hover!' : ''"
                             :disabled="acting !== null"
                             @click="runTransition(transition)">
                             <span x-text="acting === transition.to ? 'Menyimpan…' : transition.label"></span>
@@ -149,26 +151,28 @@
                     </button>
                 </template>
             </div>
+            </div>
 
-            <div x-show="tab === 'detail'" class="flex flex-col gap-8">
-            <section>
-                <h3 class="{{ $sectionTitle }}">Informasi Tugas</h3>
+            <div data-task-body class="flex flex-1 flex-col gap-5 bg-surface px-5 py-6 sm:px-6">
+            <div x-show="tab === 'detail'" class="flex flex-col gap-5">
+            <section class="{{ $panel }}">
+                <h3 class="{{ $sectionTitle }}">Informasi tugas</h3>
 
-                <div x-show="!editing" class="mt-3 rounded-panel bg-soft p-3" data-task-info>
+                <div x-show="!editing" class="mt-4" data-task-info>
                 <dl class="grid gap-3 sm:grid-cols-2">
-                    <div class="rounded-lg border border-line bg-white p-3 shadow-xs sm:col-span-2">
-                        <dt class="{{ $dt }}">Deskripsi</dt>
-                        <dd class="{{ $dd }} whitespace-pre-line" :class="!task.description && @js($empty)" x-text="task.description || 'Belum ada deskripsi.'"></dd>
+                    <div class="task-tile rounded-xl border border-line bg-surface p-3 sm:col-span-2">
+                        <dt class="text-xs text-muted">Deskripsi</dt>
+                        <dd class="mt-0.5 text-base font-medium text-ink whitespace-pre-line" :class="!task.description && @js($empty)" x-text="task.description || 'Belum ada deskripsi.'"></dd>
                     </div>
-                    <div class="rounded-lg border border-line bg-white p-3 shadow-xs"><dt class="{{ $dt }}">Kategori Pekerjaan</dt><dd class="{{ $dd }}" :class="!task.category && @js($empty)" x-text="task.category?.name ?? 'Belum ditentukan'"></dd></div>
-                    <div x-show="task.category_other_description" class="rounded-lg border border-line bg-white p-3 shadow-xs"><dt class="{{ $dt }}">Keterangan Jenis Pekerjaan</dt><dd class="{{ $dd }} break-words" x-text="task.category_other_description"></dd></div>
-                    <div class="rounded-lg border border-line bg-white p-3 shadow-xs"><dt class="{{ $dt }}">Divisi</dt><dd class="{{ $dd }}" x-text="task.division?.name ?? '-'"></dd></div>
-                    <div class="rounded-lg border border-line bg-white p-3 shadow-xs"><dt class="{{ $dt }}">Platform</dt><dd class="{{ $dd }}" :class="!task.platform && @js($empty)" x-text="task.platform?.name ?? 'Tidak terkait platform'"></dd></div>
-                    <div class="rounded-lg border border-line bg-white p-3 shadow-xs"><dt class="{{ $dt }}">Tanggal Mulai</dt><dd class="{{ $dd }}" :class="!task.start_date && @js($empty)" x-text="task.start_date ? formatDate(task.start_date) : 'Belum ditentukan'"></dd></div>
-                    <div class="rounded-lg border border-line bg-white p-3 shadow-xs"><dt class="{{ $dt }}">Dibuat oleh</dt><dd class="{{ $dd }}"><span x-text="task.creator?.fullname ?? '-'"></span> <span class="text-muted" x-show="task.created_at" x-text="`· ${formatDateTime(task.created_at)}`"></span></dd></div>
-                    <div x-show="task.completed_at" class="rounded-lg border border-line bg-white p-3 shadow-xs"><dt class="{{ $dt }}">Selesai</dt><dd class="{{ $dd }}" x-text="formatDateTime(task.completed_at)"></dd></div>
-                    <div x-show="task.archived_at" class="rounded-lg border border-line bg-white p-3 shadow-xs"><dt class="{{ $dt }}">Diarsipkan</dt><dd class="{{ $dd }}" x-text="formatDateTime(task.archived_at)"></dd></div>
+                    <div class="task-tile rounded-xl border border-line bg-surface p-3"><dt class="text-xs text-muted">Kategori Pekerjaan</dt><dd class="mt-0.5 text-base font-medium text-ink" :class="!task.category && @js($empty)" x-text="task.category?.name ?? 'Belum ditentukan'"></dd></div>
+                    <div x-show="task.category_other_description" class="task-tile rounded-xl border border-line bg-surface p-3"><dt class="text-xs text-muted">Keterangan Jenis Pekerjaan</dt><dd class="mt-0.5 text-base font-medium text-ink break-words" x-text="task.category_other_description"></dd></div>
+                    <div class="task-tile rounded-xl border border-line bg-surface p-3"><dt class="text-xs text-muted">Divisi</dt><dd class="mt-0.5 text-base font-medium text-ink" x-text="task.division?.name ?? '-'"></dd></div>
+                    <div class="task-tile rounded-xl border border-line bg-surface p-3"><dt class="text-xs text-muted">Platform</dt><dd class="mt-0.5 text-base font-medium text-ink" :class="!task.platform && @js($empty)" x-text="task.platform?.name ?? 'Tidak terkait platform'"></dd></div>
+                    <div class="task-tile rounded-xl border border-line bg-surface p-3"><dt class="text-xs text-muted">Tanggal Mulai</dt><dd class="mt-0.5 text-base font-medium text-ink" :class="!task.start_date && @js($empty)" x-text="task.start_date ? formatDate(task.start_date) : 'Belum ditentukan'"></dd></div>
+                    <div x-show="task.completed_at" class="task-tile rounded-xl border border-line bg-surface p-3"><dt class="text-xs text-muted">Selesai</dt><dd class="mt-0.5 text-base font-medium text-ink" x-text="formatDateTime(task.completed_at)"></dd></div>
+                    <div x-show="task.archived_at" class="task-tile rounded-xl border border-line bg-surface p-3"><dt class="text-xs text-muted">Diarsipkan</dt><dd class="mt-0.5 text-base font-medium text-ink" x-text="formatDateTime(task.archived_at)"></dd></div>
                 </dl>
+                <p class="mt-4 border-t border-line pt-3 text-xs text-muted">Dibuat oleh <span class="font-semibold text-ink" x-text="task.creator?.fullname ?? '-'"></span> <span x-show="task.created_at" x-text="`· ${formatDateTime(task.created_at)}`"></span></p>
             </div>
 
                 <form x-show="editing" x-cloak class="mt-3 grid gap-4 sm:grid-cols-2" novalidate @submit.prevent="saveEdit()">
@@ -240,14 +244,20 @@
             </section>
 
             {{-- Penanggung jawab (TASK-04) --}}
-            <section>
-                <h3 class="{{ $sectionTitle }}">Penanggung Jawab</h3>
+            <section class="{{ $panel }}">
+                <h3 class="{{ $sectionTitle }}">Penanggung jawab</h3>
                 <div class="mt-3 flex flex-col gap-3">
-                    <div class="flex items-center justify-between gap-3">
-                        <span class="inline-flex items-center gap-2 text-sm">
-                            <x-icon name="user" class="size-4 text-label" />
-                            <span :class="task.pics?.length ? 'font-semibold text-ink' : @js($empty)" x-text="picNames(task) || 'Belum ada PIC'"></span>
-                        </span>
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <ul class="flex min-w-0 flex-col gap-2" aria-label="PIC aktif">
+                            <template x-for="pic in (task.is_summary ? [] : (task.pics ?? []))" :key="pic.id">
+                                <li class="flex min-w-0 items-center gap-3">
+                                    <span class="grid size-10 shrink-0 place-items-center rounded-full border border-line bg-surface text-sm font-semibold text-primary" aria-hidden="true" x-text="pic.fullname.split(' ').filter(Boolean).slice(0, 2).map((word) => word[0]).join('').toUpperCase()"></span>
+                                    <span class="truncate text-base font-medium text-ink" x-text="pic.fullname"></span>
+                                </li>
+                            </template>
+                            <li x-show="task.is_summary" class="text-sm text-muted">-</li>
+                            <li x-show="!task.is_summary && !task.pics?.length" class="text-sm text-muted italic">Belum ada PIC</li>
+                        </ul>
                         <button x-show="canAssignThis && assigneeState === 'idle'" type="button" class="{{ $action }}" @click="openAssign()" x-text="task.pics?.length ? 'Atur / Teruskan PIC' : 'Tetapkan PIC'"></button>
                     </div>
                     <p x-show="!canAssignThis && task.status !== 'done'" class="text-xs text-muted" x-text="assignment.reason"></p>
@@ -304,7 +314,7 @@
             </div>
 
             {{-- Diskusi (TASK-16): komentar dan balasan dua arah; tidak mengubah status, review, atau PIC. Isi selalu teks (x-text). --}}
-            <section data-task-comments aria-labelledby="task-comments-title" x-show="tab === 'diskusi'" x-cloak>
+            <section data-task-comments aria-labelledby="task-comments-title" x-show="tab === 'diskusi'" x-cloak class="{{ $panel }}">
                 <div class="flex items-center justify-between gap-2">
                     <h3 id="task-comments-title" class="{{ $sectionTitle }}">Diskusi</h3>
                     <span x-show="commentState === 'ready' && comments.length" class="text-xs text-muted" x-text="`${comments.length} komentar`"></span>
@@ -368,7 +378,7 @@
             </section>
 
             {{-- Histori aktivitas (TASK-08) --}}
-            <section x-show="tab === 'histori'" x-cloak>
+            <section x-show="tab === 'histori'" x-cloak class="{{ $panel }}">
                 <h3 class="{{ $sectionTitle }}">Histori Aktivitas</h3>
                 <div class="mt-3" :aria-busy="activityState === 'loading'">
                     <div x-show="activityState === 'loading'" class="flex animate-pulse flex-col gap-3" aria-label="Mengambil histori aktivitas">
@@ -393,6 +403,7 @@
                     <p x-show="activityState === 'ready' && !activities.length" class="rounded-lg border border-dashed border-line bg-soft px-3 py-4 text-center text-sm text-muted">Belum ada aktivitas yang tercatat.</p>
                 </div>
             </section>
+            </div>
         </div>
     </template>
 </x-popup.drawer>
