@@ -1,11 +1,11 @@
 @php
-    $periodControlClass = 'h-9 w-full rounded-lg border border-line bg-white pr-8 pl-3 text-sm text-ink focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none';
+    $periodControlClass = 'h-9 max-sm:h-11 w-full rounded-lg border border-line bg-white pr-8 pl-3 text-sm text-ink focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none';
 @endphp
 
 {{-- Baris 1: navigasi (tampilan dan cakupan, segmented). Baris 2: pencarian dan filter. Filter berlaku di semua tampilan. --}}
 @php
     $seg = 'inline-flex rounded-lg border border-line bg-soft p-1';
-    $segItem = 'h-7 rounded-md px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-primary';
+    $segItem = 'h-7 max-sm:h-9 rounded-md px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-primary';
 @endphp
 <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
     <div class="{{ $seg }}" role="group" aria-label="Pilih tampilan" id="task-view">

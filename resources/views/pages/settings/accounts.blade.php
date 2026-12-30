@@ -24,7 +24,7 @@
                 <dl class="grid grid-cols-2 gap-x-8 gap-y-4 sm:grid-cols-3 xl:grid-cols-5">
                     @foreach ($roles as $role)
                         <div class="flex min-w-0 items-baseline justify-between gap-3">
-                            <dt class="text-sm text-muted wrap-anywhere">{{ $role->name }}</dt>
+                            <dt class="text-sm text-ink wrap-anywhere">{{ $role->name }}</dt>
                             <dd class="text-lg font-semibold text-ink tabular-nums" x-text="loading ? '—' : loadError ? '—' : (accountSummary.roleCounts[@js($role->code_role)] ?? 0)">—</dd>
                         </div>
                     @endforeach

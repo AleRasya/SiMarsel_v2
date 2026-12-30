@@ -154,20 +154,22 @@
             <section>
                 <h3 class="{{ $sectionTitle }}">Informasi Tugas</h3>
 
-                <dl x-show="!editing" class="mt-3 grid gap-x-6 gap-y-4 rounded-lg border border-line bg-surface p-4 sm:grid-cols-2">
-                    <div class="sm:col-span-2">
+                <div x-show="!editing" class="mt-3 rounded-panel bg-soft p-3" data-task-info>
+                <dl class="grid gap-3 sm:grid-cols-2">
+                    <div class="rounded-lg border border-line bg-white p-3 shadow-xs sm:col-span-2">
                         <dt class="{{ $dt }}">Deskripsi</dt>
                         <dd class="{{ $dd }} whitespace-pre-line" :class="!task.description && @js($empty)" x-text="task.description || 'Belum ada deskripsi.'"></dd>
                     </div>
-                    <div><dt class="{{ $dt }}">Kategori Pekerjaan</dt><dd class="{{ $dd }}" :class="!task.category && @js($empty)" x-text="task.category?.name ?? 'Belum ditentukan'"></dd></div>
-                    <div x-show="task.category_other_description"><dt class="{{ $dt }}">Keterangan Jenis Pekerjaan</dt><dd class="{{ $dd }} break-words" x-text="task.category_other_description"></dd></div>
-                    <div><dt class="{{ $dt }}">Divisi</dt><dd class="{{ $dd }}" x-text="task.division?.name ?? '-'"></dd></div>
-                    <div><dt class="{{ $dt }}">Platform</dt><dd class="{{ $dd }}" :class="!task.platform && @js($empty)" x-text="task.platform?.name ?? 'Tidak terkait platform'"></dd></div>
-                    <div><dt class="{{ $dt }}">Tanggal Mulai</dt><dd class="{{ $dd }}" :class="!task.start_date && @js($empty)" x-text="task.start_date ? formatDate(task.start_date) : 'Belum ditentukan'"></dd></div>
-                    <div><dt class="{{ $dt }}">Dibuat oleh</dt><dd class="{{ $dd }}"><span x-text="task.creator?.fullname ?? '-'"></span> <span class="text-muted" x-show="task.created_at" x-text="`· ${formatDateTime(task.created_at)}`"></span></dd></div>
-                    <div x-show="task.completed_at"><dt class="{{ $dt }}">Selesai</dt><dd class="{{ $dd }}" x-text="formatDateTime(task.completed_at)"></dd></div>
-                    <div x-show="task.archived_at"><dt class="{{ $dt }}">Diarsipkan</dt><dd class="{{ $dd }}" x-text="formatDateTime(task.archived_at)"></dd></div>
+                    <div class="rounded-lg border border-line bg-white p-3 shadow-xs"><dt class="{{ $dt }}">Kategori Pekerjaan</dt><dd class="{{ $dd }}" :class="!task.category && @js($empty)" x-text="task.category?.name ?? 'Belum ditentukan'"></dd></div>
+                    <div x-show="task.category_other_description" class="rounded-lg border border-line bg-white p-3 shadow-xs"><dt class="{{ $dt }}">Keterangan Jenis Pekerjaan</dt><dd class="{{ $dd }} break-words" x-text="task.category_other_description"></dd></div>
+                    <div class="rounded-lg border border-line bg-white p-3 shadow-xs"><dt class="{{ $dt }}">Divisi</dt><dd class="{{ $dd }}" x-text="task.division?.name ?? '-'"></dd></div>
+                    <div class="rounded-lg border border-line bg-white p-3 shadow-xs"><dt class="{{ $dt }}">Platform</dt><dd class="{{ $dd }}" :class="!task.platform && @js($empty)" x-text="task.platform?.name ?? 'Tidak terkait platform'"></dd></div>
+                    <div class="rounded-lg border border-line bg-white p-3 shadow-xs"><dt class="{{ $dt }}">Tanggal Mulai</dt><dd class="{{ $dd }}" :class="!task.start_date && @js($empty)" x-text="task.start_date ? formatDate(task.start_date) : 'Belum ditentukan'"></dd></div>
+                    <div class="rounded-lg border border-line bg-white p-3 shadow-xs"><dt class="{{ $dt }}">Dibuat oleh</dt><dd class="{{ $dd }}"><span x-text="task.creator?.fullname ?? '-'"></span> <span class="text-muted" x-show="task.created_at" x-text="`· ${formatDateTime(task.created_at)}`"></span></dd></div>
+                    <div x-show="task.completed_at" class="rounded-lg border border-line bg-white p-3 shadow-xs"><dt class="{{ $dt }}">Selesai</dt><dd class="{{ $dd }}" x-text="formatDateTime(task.completed_at)"></dd></div>
+                    <div x-show="task.archived_at" class="rounded-lg border border-line bg-white p-3 shadow-xs"><dt class="{{ $dt }}">Diarsipkan</dt><dd class="{{ $dd }}" x-text="formatDateTime(task.archived_at)"></dd></div>
                 </dl>
+            </div>
 
                 <form x-show="editing" x-cloak class="mt-3 grid gap-4 sm:grid-cols-2" novalidate @submit.prevent="saveEdit()">
                     <div x-show="editOptionsState === 'loading'" class="h-9 animate-pulse rounded-lg bg-soft sm:col-span-2" aria-label="Mengambil pilihan edit"></div>

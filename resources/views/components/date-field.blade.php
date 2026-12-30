@@ -11,7 +11,7 @@
         type="button"
         id="{{ $id }}"
         x-ref="trigger"
-        class="{{ $buttonClass ?: 'h-9 rounded-lg px-3' }} flex w-full items-center gap-2 border border-line bg-white text-left text-sm focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none disabled:cursor-not-allowed disabled:bg-soft disabled:text-muted"
+        class="{{ $buttonClass ?: 'h-9 rounded-lg px-3 max-sm:h-11' }} flex w-full items-center gap-2 border border-line bg-white text-left text-sm focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none disabled:cursor-not-allowed disabled:bg-soft disabled:text-muted"
         :class="({!! $invalid !!}) && 'border-red-500!'"
         :disabled="{!! $disabled !!}"
         aria-haspopup="dialog"

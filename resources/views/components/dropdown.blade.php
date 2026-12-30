@@ -6,7 +6,7 @@
         type="button"
         id="{{ $id }}"
         x-ref="ddButton"
-        class="flex h-9 w-full items-center justify-between gap-2 rounded-lg border border-line bg-white px-3 text-left text-sm text-ink focus-visible:outline-2 focus-visible:outline-primary active:scale-[0.98] transition-transform duration-150"
+        class="flex h-9 w-full items-center justify-between max-sm:h-11 gap-2 rounded-lg border border-line bg-white px-3 text-left text-sm text-ink focus-visible:outline-2 focus-visible:outline-primary active:scale-[0.98] transition-transform duration-150"
         :class="ddOpen && 'border-primary ring-2 ring-primary/20'"
         aria-haspopup="listbox"
         :aria-expanded="ddOpen.toString()"

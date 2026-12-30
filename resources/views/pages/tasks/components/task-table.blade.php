@@ -34,8 +34,39 @@
                 <p x-show="bulkError" x-text="bulkError" class="{{ $errorClass }}" role="alert"></p>
             </div>
 
-            <div class="overflow-hidden rounded-lg border border-line">
-                <p class="px-3 pt-2.5 pb-1 text-xs text-muted md:hidden" data-scroll-hint>Geser ke samping untuk melihat kolom lain.</p>
+            {{-- HP: satu kartu per tugas, tanpa geser ke samping. Tablet ke atas: tabel. --}}
+            <ul class="flex flex-col gap-3 md:hidden" aria-label="Daftar tugas" data-task-cards>
+                <template x-for="task in pageRows" :key="task.id">
+                    <li class="rounded-lg border bg-white p-3 shadow-xs" :class="selectedIds.includes(task.id) ? 'border-primary' : 'border-line'">
+                        <div class="flex items-start gap-3">
+                            <input x-show="!showArchived && selectable(task)" type="checkbox" class="mt-0.5 size-5 shrink-0 rounded border-line accent-primary" :aria-label="`Pilih tugas ${task.title}`"
+                                :checked="selectedIds.includes(task.id)" @change="toggleSelect(task)">
+                            <div class="min-w-0 flex-1">
+                                <button x-show="canOpen(task)" type="button" class="text-left text-sm font-semibold break-words text-ink focus-visible:outline-2 focus-visible:outline-primary" @click="openTask(task)" x-text="task.title"></button>
+                                <span x-show="!canOpen(task)" class="text-sm font-semibold break-words text-ink" x-text="task.title"></span>
+                                <p class="mt-0.5 flex flex-wrap items-center justify-between gap-x-3 text-[11px] text-muted">
+                                    <span x-text="task.division?.name ?? ''"></span>
+                                    @include('pages.tasks.components.task-activity-hint')
+                                </p>
+                                <span x-show="task.archived_at" class="mt-1 inline-block text-[11px] font-semibold text-muted" x-text="`Diarsipkan ${formatDate(task.archived_at)}`"></span>
+                            </div>
+                        </div>
+                        <dl class="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
+                            <div><dt class="text-muted">Status</dt><dd class="mt-0.5 inline-flex items-center gap-2 text-sm text-ink"><span class="size-2 shrink-0 rounded-full" :class="statusOf(task.status).dot" aria-hidden="true"></span><span x-text="statusOf(task.status).label"></span></dd></div>
+                            <div><dt class="text-muted">Prioritas</dt><dd class="mt-0.5 text-sm font-semibold" :class="priorityOf(task.priority).text" x-text="priorityOf(task.priority).label"></dd></div>
+                            <div class="min-w-0"><dt class="text-muted">PIC</dt><dd class="mt-0.5 truncate text-sm" :class="task.pics?.length ? 'text-ink' : 'text-muted'" x-text="picNames(task) || '–'"></dd></div>
+                            <div><dt class="text-muted">Deadline</dt><dd class="mt-0.5 text-sm tabular-nums" :class="isOverdue(task) ? 'font-semibold text-red-700' : 'text-ink'"><span x-text="task.deadline ? formatDate(task.deadline) : '–'"></span><span x-show="isOverdue(task)" class="block text-xs font-semibold">Terlambat</span></dd></div>
+                        </dl>
+                        <div class="mt-3 flex gap-2 border-t border-line pt-3">
+                            <button x-show="canOpen(task)" type="button" class="{{ $button }} flex-1" @click="openTask(task)">Detail</button>
+                            <button x-show="canEdit(task)" type="button" class="{{ $button }} flex-1" @click="openTask(task, { focus: 'edit' })">Edit</button>
+                            <span x-show="!canOpen(task)" class="text-xs text-label">Terbatas</span>
+                        </div>
+                    </li>
+                </template>
+            </ul>
+
+            <div class="overflow-hidden rounded-lg border border-line max-md:hidden">
                 <div class="overflow-x-auto">
                     <table class="w-full min-w-[640px] table-fixed text-left text-sm xl:min-w-[900px]">
                         <thead class="bg-soft text-xs font-semibold text-label">
@@ -53,7 +84,7 @@
                                         </button>
                                     </th>
                                 @endforeach
-                                <th scope="col" class="w-[14%] px-3 py-3 xl:px-4 text-center max-md:sticky max-md:right-0 max-md:border-l max-md:border-line">Aksi</th>
+                                <th scope="col" class="w-[14%] px-3 py-3 xl:px-4 text-center">Aksi</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-line">
@@ -81,7 +112,7 @@
                                         <span x-show="isOverdue(task)" class="block text-xs font-semibold">Terlambat</span>
                                     </td>
                                     <td class="truncate px-3 py-3 text-ink max-xl:hidden xl:px-4" x-text="task.division?.name ?? '-'" :title="task.division?.name"></td>
-                                    <td class="px-3 py-3 text-center whitespace-nowrap max-md:sticky max-md:right-0 max-md:border-l max-md:border-line max-md:bg-surface xl:px-4">
+                                    <td class="px-3 py-3 text-center whitespace-nowrap xl:px-4">
                                         <span class="inline-flex items-center justify-center gap-3">
                                             <button x-show="canOpen(task)" type="button" class="text-xs font-semibold text-primary hover:underline" @click="openTask(task)">Detail</button>
                                             <button x-show="canEdit(task)" type="button" class="text-xs font-semibold text-ink hover:underline" @click="openTask(task, { focus: 'edit' })">Edit</button>

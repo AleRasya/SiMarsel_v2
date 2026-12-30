@@ -54,6 +54,8 @@ export default function registerDatePicker(Alpine) {
             [this.year, this.month] = [parsed.year, parsed.month];
             this.place();
             this.open = true;
+            // Di HP panel selalu di bawah field; gulirkan dialog supaya seluruh panel terlihat.
+            this.$nextTick(() => this.$refs.panel.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
         },
         close() { this.open = false; },
 
@@ -63,7 +65,7 @@ export default function registerDatePicker(Alpine) {
             const scroller = this.$root.closest('.overflow-y-auto')?.getBoundingClientRect()
                 ?? { top: 0, bottom: window.innerHeight, left: 0, right: window.innerWidth };
             const below = scroller.bottom - trigger.bottom;
-            this.up = below < PANEL_HEIGHT && trigger.top - scroller.top > below;
+            this.up = window.innerWidth >= 640 && below < PANEL_HEIGHT && trigger.top - scroller.top > below;
             // Panel dijepit ke dalam area scroll (selisih dari kiri kolom), jadi tidak pernah memicu scroll horizontal di HP.
             this.panelWidth = Math.min(PANEL_WIDTH, scroller.right - scroller.left - 24);
             const left = Math.min(Math.max(trigger.left, scroller.left + 12), scroller.right - 12 - this.panelWidth);
