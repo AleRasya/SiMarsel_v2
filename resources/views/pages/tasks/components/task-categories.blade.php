@@ -62,39 +62,41 @@
         </div>
     </section>
 
-    <div x-show="editing" x-dialog="editing" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="category-form-title" @keydown.escape.window="!busy && (editing = null)">
-        <div class="absolute inset-0 bg-slate-900/50" @click="!busy && (editing = null)"></div>
-        <form class="relative flex w-full max-w-md flex-col gap-4 rounded-panel border border-line bg-surface p-5 shadow-lg" novalidate @submit.prevent="save()">
-            <h2 id="category-form-title" class="text-base font-semibold text-ink" x-text="editing?.id ? 'Edit Kategori' : 'Tambah Kategori'"></h2>
+    <x-popup id="category-form" show="editing" close="!busy && (editing = null)" busy="busy" size="md"
+        @keydown.escape.stop="!busy && (editing = null)">
+        <x-slot:title><span x-text="editing?.id ? 'Edit Kategori' : 'Tambah Kategori'"></span></x-slot:title>
+        <x-slot:description>Kategori berlaku untuk seluruh divisi dan bisa dipilih saat membuat tugas.</x-slot:description>
+
+        <form class="mt-5 flex flex-col gap-4" novalidate @submit.prevent="save()" :aria-busy="busy">
             <p x-show="editing?.code === 'lainnya'" class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">Kategori bawaan Lainnya meminta keterangan jenis pekerjaan pada setiap tugas. Perubahan di sini memengaruhi tugas yang memakainya.</p>
             <div>
                 <label for="category-name" class="mb-1.5 block text-xs font-semibold text-label">Nama Kategori <span class="text-red-500">*</span></label>
-                <input id="category-name" type="text" data-dialog-initial x-model="form.name" maxlength="100" class="h-9 w-full rounded-lg border border-line bg-white px-3 text-sm text-ink" :class="errors.name && 'border-red-500!'">
+                <input id="category-name" type="text" data-dialog-initial x-model="form.name" maxlength="100" class="h-10 w-full rounded-lg border border-line bg-white px-3 text-sm text-ink focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none" :class="errors.name && 'border-red-500!'">
                 <p x-show="errors.name" x-text="errors.name" class="mt-1.5 text-xs text-red-600"></p>
             </div>
             <div>
                 <label for="category-description" class="mb-1.5 block text-xs font-semibold text-label">Deskripsi <span class="text-red-500">*</span></label>
-                <textarea id="category-description" x-model="form.description" rows="3" maxlength="1000" class="w-full rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink" :class="errors.description && 'border-red-500!'"></textarea>
+                <textarea id="category-description" x-model="form.description" rows="3" maxlength="1000" class="w-full rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none" :class="errors.description && 'border-red-500!'"></textarea>
                 <p x-show="errors.description" x-text="errors.description" class="mt-1.5 text-xs text-red-600"></p>
             </div>
-            <div class="flex justify-end gap-2">
-                <button type="button" class="{{ $button }}" :disabled="busy" @click="editing = null">Batal</button>
-                <button type="submit" class="{{ $primaryButton }}" :disabled="busy" x-text="busy ? 'Menyimpan…' : 'Simpan'"></button>
-            </div>
+            <x-popup.footer class="border-t border-line pt-4">
+                <x-popup.button x-bind:disabled="busy" @click="editing = null">Batal</x-popup.button>
+                <x-popup.button variant="primary" type="submit" x-bind:disabled="busy" x-text="busy ? 'Menyimpan…' : 'Simpan'">Simpan</x-popup.button>
+            </x-popup.footer>
         </form>
-    </div>
+    </x-popup>
 
-    <div x-show="deleting" x-dialog="deleting" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4" role="alertdialog" aria-modal="true" aria-label="Konfirmasi hapus kategori" @keydown.escape.window="!busy && (deleting = null)">
-        <div class="absolute inset-0 bg-slate-900/50" @click="!busy && (deleting = null)"></div>
-        <div class="relative w-full max-w-md rounded-panel border border-line bg-surface p-5 shadow-lg">
-            <p class="text-sm font-semibold text-ink">Hapus kategori <span x-text="deleting?.name"></span>?</p>
-            <p x-show="deleting?.is_used" class="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">Kategori ini sudah digunakan tugas. Tugas dan historinya tetap menampilkan kategori ini.</p>
-            <p x-show="deleting?.code === 'lainnya'" class="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">Ini kategori bawaan Lainnya. Setelah dihapus, tugas baru tidak lagi dapat memakai keterangan bebas.</p>
-            <p class="mt-2 text-xs text-muted">Kategori yang dihapus tidak dapat dipilih lagi.</p>
-            <div class="mt-4 flex justify-end gap-2">
-                <button type="button" class="{{ $button }}" :disabled="busy" @click="deleting = null">Batal</button>
-                <button type="button" class="{{ $button }} border-red-200! text-red-700!" :disabled="busy" @click="remove()">Hapus</button>
-            </div>
-        </div>
-    </div>
+    <x-popup id="category-delete" show="deleting" close="!busy && (deleting = null)" busy="busy" variant="danger" alert size="sm"
+        @keydown.escape.stop="!busy && (deleting = null)">
+        <x-slot:title>Hapus kategori <span x-text="deleting?.name"></span>?</x-slot:title>
+        <x-slot:description>Kategori yang dihapus tidak bisa dipilih lagi.</x-slot:description>
+
+        <p x-show="deleting?.is_used" class="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">Kategori ini sudah digunakan tugas. Tugas dan historinya tetap menampilkan kategori ini.</p>
+        <p x-show="deleting?.code === 'lainnya'" class="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">Ini kategori bawaan Lainnya. Setelah dihapus, tugas baru tidak lagi dapat memakai keterangan bebas.</p>
+
+        <x-popup.footer>
+            <x-popup.button data-dialog-initial x-bind:disabled="busy" @click="deleting = null">Batal</x-popup.button>
+            <x-popup.button variant="danger" x-bind:disabled="busy" @click="remove()">Ya, Hapus</x-popup.button>
+        </x-popup.footer>
+    </x-popup>
 </div>

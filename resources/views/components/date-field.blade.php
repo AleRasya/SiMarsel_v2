@@ -1,0 +1,74 @@
+{{-- Pemilih satu tanggal bergaya dropdown. `model` = ekspresi Alpine bernilai YYYY-MM-DD di komponen induk. --}}
+@props(['id', 'model', 'disabled' => 'false', 'invalid' => 'false', 'change' => '', 'placeholder' => 'Pilih tanggal', 'clearable' => true, 'buttonClass' => '', 'iconEnd' => false])
+
+<div
+    class="relative"
+    x-data="datePicker({ get: () => {!! $model !!}, set: (value) => { {!! $model !!} = value; }, change: () => { {!! $change ?: 'null' !!}; } })"
+    @keydown.escape="if (open) { $event.stopPropagation(); close(); $refs.trigger.focus(); }"
+    @click.outside="close()"
+>
+    <button
+        type="button"
+        id="{{ $id }}"
+        x-ref="trigger"
+        class="{{ $buttonClass ?: 'h-9 rounded-lg px-3' }} flex w-full items-center gap-2 border border-line bg-white text-left text-sm focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none disabled:cursor-not-allowed disabled:bg-soft disabled:text-muted"
+        :class="({!! $invalid !!}) && 'border-red-500!'"
+        :disabled="{!! $disabled !!}"
+        aria-haspopup="dialog"
+        :aria-expanded="open.toString()"
+        @click="toggle()"
+    >
+        @unless ($iconEnd)<x-icon name="calendar" class="size-4 shrink-0 text-label" aria-hidden="true" />@endunless
+        <span class="min-w-0 flex-1 truncate" :class="value ? 'text-ink' : 'text-label'" x-text="label || @js($placeholder)"></span>
+        @if ($iconEnd)<x-icon name="calendar" class="size-4 shrink-0 text-label" aria-hidden="true" />@endif
+    </button>
+
+    <div
+        x-show="open"
+        x-cloak
+        x-ref="panel"
+        role="dialog"
+        aria-label="Pilih tanggal"
+        class="absolute z-40 w-[280px] max-w-[calc(100vw-3rem)] overflow-hidden rounded-[10px] border border-line bg-surface shadow-lg"
+        :class="[up ? 'bottom-full mb-1.5' : 'top-full mt-1.5', alignRight ? 'right-0' : 'left-0']"
+    >
+        <div class="p-3">
+            <div class="mb-2.5 flex items-center justify-between">
+                <button type="button" class="inline-grid size-7 place-items-center rounded-md text-muted hover:bg-soft hover:text-ink focus-visible:outline-2 focus-visible:outline-primary" aria-label="Bulan sebelumnya" @click="shift(-1)">
+                    <x-icon name="chevron-left" class="size-4" aria-hidden="true" />
+                </button>
+                <span class="text-xs font-semibold text-ink" aria-live="polite" x-text="title"></span>
+                <button type="button" class="inline-grid size-7 place-items-center rounded-md text-muted hover:bg-soft hover:text-ink focus-visible:outline-2 focus-visible:outline-primary" aria-label="Bulan berikutnya" @click="shift(1)">
+                    <x-icon name="chevron-right" class="size-4" aria-hidden="true" />
+                </button>
+            </div>
+
+            <div class="mb-1.5 grid grid-cols-7 text-center text-[11px] font-medium text-muted" aria-hidden="true">
+                <span>Sn</span><span>Sl</span><span>Rb</span><span>Km</span><span>Jm</span><span>Sb</span><span>Mg</span>
+            </div>
+
+            <div class="grid grid-cols-7 gap-0.5 text-center text-xs tabular-nums">
+                <template x-for="blank in grid.lead" :key="'b' + blank"><span></span></template>
+                <template x-for="day in grid.days" :key="day">
+                    <button
+                        type="button"
+                        class="inline-grid size-8 place-items-center rounded-md focus-visible:outline-2 focus-visible:outline-primary"
+                        :class="isSelected(day) ? 'bg-primary font-semibold text-white' : (isToday(day) ? 'font-semibold text-primary ring-1 ring-primary hover:bg-soft' : 'text-ink hover:bg-soft')"
+                        :aria-pressed="isSelected(day).toString()"
+                        @click="pick(day)"
+                        x-text="day"
+                    ></button>
+                </template>
+            </div>
+        </div>
+
+        <div class="flex items-center justify-between border-t border-line px-3 py-2 text-xs font-semibold">
+            @if ($clearable)
+                <button type="button" class="text-muted hover:text-ink disabled:opacity-0" :disabled="!value" @click="clear()">Hapus tanggal</button>
+            @else
+                <span></span>
+            @endif
+            <button type="button" class="text-primary hover:text-primary-hover" @click="today()">Hari ini</button>
+        </div>
+    </div>
+</div>

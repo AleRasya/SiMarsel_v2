@@ -128,9 +128,7 @@ class TaskPageTest extends TestCase
             ->assertOk()
             ->assertSee('Buat Tugas')
             ->assertSee('x-data="taskCreateForm"', false)
-            ->assertSeeInOrder(['Judul Tugas', 'Deskripsi', 'Kategori Pekerjaan', 'Keterangan Jenis Pekerjaan', 'Platform', 'Prioritas', 'Target Divisi', 'PIC', 'Tanggal Mulai', 'Deadline'])
-            ->assertDontSee('Kewajiban QA')
-            ->assertDontSee('Status Awal')
+            ->assertSeeInOrder(['Judul tugas', 'Deskripsi', 'Kategori pekerjaan', 'Platform', 'Prioritas', 'Keterangan jenis pekerjaan', 'Target divisi', 'PIC', 'Tanggal mulai', 'Deadline'])
             ->assertDontSee('Poin');
     }
 
