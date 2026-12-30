@@ -7,21 +7,20 @@
 <div x-data="markazIntegration(true, @js($today))" class="mt-6 space-y-5 min-w-0">
     <x-failure-banner />
     <section class="{{ $card }}" aria-label="Status integrasi Markaz" :aria-busy="loading">
-        <div class="flex flex-wrap items-start justify-end gap-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <h2 class="text-lg font-semibold text-ink">Status</h2>
             <button type="button" class="{{ $button }}" x-show="!loadError" @click="load()" :disabled="loading" x-text="loading ? 'Mengambil data…' : 'Refresh status'">Refresh status</button>
         </div>
         <x-failure-notice id="monitoring" error="loadError" retry="load()" class="mt-3" />
-        <div role="alert" class="mt-4 space-y-2" x-show="processWarnings.length">
-            <template x-for="warning in processWarnings" :key="warning"><p class="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800" x-text="warning"></p></template>
-            <p class="text-sm text-muted">Hubungi tim teknis bila berlangsung lama.</p>
-        </div>
         <template x-if="integration">
             <div class="mt-5 grid gap-5 rounded-lg border border-line bg-soft p-4 sm:grid-cols-3">
                 <div><h3 class="text-sm text-muted">Token</h3><p class="mt-1 font-semibold text-ink" x-text="tokenState"></p><p class="mt-1 text-sm text-muted" x-text="'Berlaku sampai: ' + date(integration.expires_at)"></p><p class="mt-1 text-sm font-medium text-red-700" x-show="integration.state === 'expired'">Token Markaz kedaluwarsa. Perbarui token sebelum menarik ulang data.</p></div>
-                <div><h3 class="text-sm text-muted">Sinkronisasi rutin</h3><p class="mt-1 font-semibold text-ink" x-text="integration.scheduler_enabled ? 'Diaktifkan' : 'Belum diaktifkan'"></p><p class="mt-1 text-sm text-muted" x-show="!integration.configured">Alamat API belum dikonfigurasi.</p></div>
-                <div><h3 class="text-sm text-muted">Antrean Markaz · semua platform</h3><p class="mt-1 font-semibold text-ink" x-text="queue ? queue.pending + ' menunggu · ' + queue.processing + ' diproses' : '—'"></p><p class="mt-1 text-sm text-muted" x-text="'Terakhir selesai: ' + date(queue?.last_success_at)"></p></div>
+                <div><h3 class="text-sm text-muted">Sinkronisasi rutin</h3><p class="mt-1 font-semibold text-ink" x-text="integration.scheduler_enabled ? 'Diaktifkan' : 'Belum diaktifkan'"></p><p class="mt-1 text-sm text-muted" x-show="!integration.configured">Alamat API belum dikonfigurasi.</p><p role="alert" class="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm font-medium text-amber-800" x-show="queue?.scheduler && !queue.scheduler.alive">Sinkronisasi otomatis berhenti. Data tidak diperbarui.</p></div>
+                <div><h3 class="text-sm text-muted">Antrean Markaz · semua platform</h3><p class="mt-1 font-semibold text-ink" x-text="queue ? queue.pending + ' menunggu · ' + queue.processing + ' diproses' : '\u2014'"></p><p class="mt-1 text-sm text-muted" x-text="'Terakhir selesai: ' + date(queue?.last_success_at)"></p>
+                    <p role="alert" class="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm font-medium text-amber-800" x-show="queue?.scheduler && !queue.worker.alive">Pemrosesan permintaan berhenti. Permintaan yang masuk akan menunggu.</p></div>
             </div>
         </template>
+        <p class="mt-3 text-sm text-muted" x-show="processWarnings.length">Hubungi tim teknis bila berlangsung lama.</p>
         <p class="mt-4 text-sm text-muted" x-show="integration?.last_check" x-text="integration?.last_check ? 'Cek koneksi terakhir: ' + (integration.last_check.status === 'success' ? 'berhasil' : 'gagal') + ' · ' + date(integration.last_check.checked_at) + (integration.last_check.applies_to_active_token ? ' · token tersimpan' : ' · token yang dicoba') : ''"></p>
         <p class="mt-3 text-sm text-muted" x-show="loaded && !platforms.length">Belum ada platform. Tambahkan master platform sebelum mengatur koneksi atau menarik ulang data.</p>
     </section>

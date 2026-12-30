@@ -55,7 +55,7 @@ class DivisionCrudTest extends TestCase
             ->assertSee('akun di divisi ini. Pindahkan dulu.', false)
             ->assertSee('tugas yang sudah dihapus ikut terhapus permanen, beserta riwayat dan filenya.', false)
             ->assertSee('Ringkasan Divisi')
-            ->assertSee('Keanggotaan divisi')
+            ->assertSee('divisi tanpa anggota')
             ->assertSee('Identitas divisi')
             ->assertSee('id="discard-division-title"', false)
             ->assertSee('id="discard-account-title"', false)

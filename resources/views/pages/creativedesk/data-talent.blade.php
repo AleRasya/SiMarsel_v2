@@ -22,26 +22,23 @@
         </header>
 
         <section class="min-w-0 rounded-panel border border-line bg-surface p-5" aria-labelledby="talent-list-title">
-            <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-                <div class="min-w-0">
-                    <h2 id="talent-list-title" class="text-base font-semibold text-ink">Daftar Talent</h2>
-                    <p class="mt-1 text-sm text-muted">Talent tidak perlu punya akun SiMarsel.</p>
-                    <p x-show="!loading && !loadError" x-cloak class="mt-2 text-xs tabular-nums text-muted" aria-live="polite">
-                        <span class="font-semibold text-ink" x-text="filteredItems.length"></span><span x-show="search.trim()"> dari <span x-text="items.length"></span></span> talent
-                    </p>
-                </div>
+            <div class="flex items-center justify-between gap-3">
+                <h2 id="talent-list-title" class="min-w-0 text-base font-semibold text-ink">Daftar Talent</h2>
 
                 <button
                     type="button"
                     x-show="canManage"
                     x-cloak
-                    class="inline-flex h-11 w-full shrink-0 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-white hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:w-auto"
+                    class="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-white hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                     @click="openCreate()"
                 >
                     <x-icon name="plus" />
                     Tambah Data Talent
                 </button>
             </div>
+            <p class="mt-1 text-sm text-muted">
+                Talent tidak perlu punya akun SiMarsel.<span x-show="!loading && !loadError" x-cloak class="tabular-nums" aria-live="polite"> · <span class="font-semibold text-ink" x-text="filteredItems.length"></span><span x-show="search.trim()"> dari <span x-text="items.length"></span></span> talent</span>
+            </p>
 
             <div class="mt-5 flex flex-col gap-3 border-t border-line pt-4 sm:flex-row sm:items-end">
                 <div class="min-w-0 flex-1">

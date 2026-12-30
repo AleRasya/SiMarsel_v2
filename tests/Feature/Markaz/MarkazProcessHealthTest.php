@@ -109,6 +109,7 @@ class MarkazProcessHealthTest extends TestCase
     {
         $this->withoutVite()->get('/markaz')->assertOk()
             ->assertSee('processWarnings', false)
+            ->assertSeeInOrder(['>Status</h2>', 'Refresh status', 'Sinkronisasi rutin', 'Sinkronisasi otomatis berhenti.', 'Antrean Markaz', 'Pemrosesan permintaan berhenti.'], false)
             ->assertSee('requestLabel(request)', false)
             ->assertSee('Token Markaz kedaluwarsa. Perbarui token sebelum menarik ulang data.');
     }
