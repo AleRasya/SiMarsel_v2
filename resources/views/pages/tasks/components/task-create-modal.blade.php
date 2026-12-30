@@ -1,6 +1,8 @@
 {{-- Create Task (TASK-02): hanya untuk Admin dan Manajer. --}}
 @php
-    $labelClass = 'mb-2 block text-sm font-semibold text-ink';
+    $labelClass = 'mb-1.5 block text-sm font-semibold text-ink';
+    $groupClass = 'flex flex-col gap-3 border-t border-line pt-4';
+    $groupTitle = 'text-xs font-semibold text-muted';
     $fieldClass = 'h-10 w-full rounded-xl border border-line bg-white px-3.5 text-sm text-ink placeholder:text-label focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none disabled:bg-soft disabled:text-muted';
     $dateClass = 'h-10 rounded-xl px-3.5';
     $errorClass = 'mt-1.5 text-xs text-red-600';
@@ -11,7 +13,7 @@
     x-data="taskCreateForm">
     <x-slot:title>Buat Tugas</x-slot:title>
 
-    <form class="mt-6 flex flex-col gap-5" novalidate @submit.prevent="submit()">
+    <form class="mt-4 flex flex-col gap-4" novalidate @submit.prevent="submit()">
         <div>
             <label for="create-task-title-input" class="{{ $labelClass }}">Judul tugas {!! $required !!}</label>
             <input id="create-task-title-input" x-ref="createTitle" type="text" x-model="form.title" maxlength="150" placeholder="Contoh: Desain banner promo Oktober"
@@ -21,12 +23,14 @@
 
         <div>
             <label for="create-task-description" class="{{ $labelClass }}">Deskripsi</label>
-            <textarea id="create-task-description" x-model="form.description" rows="4" maxlength="5000" placeholder="Jelaskan kebutuhan dan hasil yang diharapkan"
+            <textarea id="create-task-description" x-model="form.description" rows="2" maxlength="5000" placeholder="Jelaskan kebutuhan dan hasil yang diharapkan"
                 class="w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm text-ink placeholder:text-label focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none"></textarea>
         </div>
 
-        {{-- Kategori, platform, prioritas --}}
-        <div class="grid gap-5 sm:grid-cols-3">
+        {{-- Klasifikasi: kategori, platform, prioritas --}}
+        <div role="group" aria-label="Klasifikasi" class="{{ $groupClass }}">
+        <p class="{{ $groupTitle }}" aria-hidden="true">Klasifikasi</p>
+        <div class="grid gap-3 sm:grid-cols-3">
             <div>
                 <label for="create-task-category" class="{{ $labelClass }}">Kategori pekerjaan {!! $required !!}</label>
                 <select id="create-task-category" x-model="form.category_id" class="{{ $fieldClass }}" :class="errors.category_id && 'border-red-500!'" :disabled="optionsState !== 'ready'" @change="errors.category_id = null">
@@ -59,8 +63,8 @@
         </div>
 
         {{-- Muncul hanya bila relevan, selalu satu baris penuh agar baris di atasnya tetap rata. --}}
-        <p x-show="selectedCategory?.description" class="-mt-2 text-xs text-muted" x-text="selectedCategory?.description"></p>
-        <p x-show="optionsState === 'ready' && !categories.length" class="-mt-2 text-xs text-muted">Belum ada kategori pekerjaan.</p>
+        <p x-show="selectedCategory?.description" class="-mt-1 text-xs text-muted" x-text="selectedCategory?.description"></p>
+        <p x-show="optionsState === 'ready' && !categories.length" class="-mt-1 text-xs text-muted">Belum ada kategori pekerjaan.</p>
 
         <div x-show="needsOtherDescription">
             <label for="create-task-category-other" class="{{ $labelClass }}">Keterangan jenis pekerjaan {!! $required !!}</label>
@@ -68,8 +72,12 @@
             <p x-show="errors.category_other_description" x-text="errors.category_other_description" class="{{ $errorClass }}"></p>
         </div>
 
-        {{-- Target divisi dan PIC --}}
-        <div class="grid gap-5 sm:grid-cols-2">
+        </div>
+
+        {{-- Penugasan: target divisi dan PIC --}}
+        <div role="group" aria-label="Penugasan" class="{{ $groupClass }}">
+        <p class="{{ $groupTitle }}" aria-hidden="true">Penugasan</p>
+        <div class="grid gap-3 sm:grid-cols-2">
             <div>
                 <label for="create-task-division" class="{{ $labelClass }}">Target divisi {!! $required !!}</label>
                 <select id="create-task-division" x-model="form.division_id" class="{{ $fieldClass }}" :class="errors.division_id && 'border-red-500!'" :disabled="optionsState !== 'ready' || creatableDivisions.length === 1" @change="errors.division_id = null">
@@ -121,10 +129,14 @@
         </div>
 
         {{-- Hanya muncul bila akun tidak punya divisi, karena form tidak bisa disimpan. --}}
-        <p x-show="optionsState === 'ready' && !creatableDivisions.length" class="-mt-2 text-xs text-amber-800">Akun Anda belum memiliki divisi. Hubungi Admin untuk menetapkan divisi.</p>
+        <p x-show="optionsState === 'ready' && !creatableDivisions.length" class="-mt-1 text-xs text-amber-800">Akun Anda belum memiliki divisi. Hubungi Admin untuk menetapkan divisi.</p>
+
+        </div>
 
         {{-- Jadwal --}}
-        <div class="grid gap-5 sm:grid-cols-2">
+        <div role="group" aria-label="Jadwal" class="{{ $groupClass }}">
+        <p class="{{ $groupTitle }}" aria-hidden="true">Jadwal</p>
+        <div class="grid gap-3 sm:grid-cols-2">
             <div>
                 <label for="create-task-start" class="{{ $labelClass }}">Tanggal mulai</label>
                 <x-date-field id="create-task-start" model="form.start_date" button-class="{{ $dateClass }}" icon-end />
@@ -135,6 +147,8 @@
                 <x-date-field id="create-task-deadline" model="form.deadline" invalid="errors.deadline" change="errors.deadline = null" button-class="{{ $dateClass }}" icon-end />
                 <p x-show="errors.deadline" x-text="errors.deadline" class="{{ $errorClass }}"></p>
             </div>
+        </div>
+
         </div>
 
         <div x-show="optionsState === 'loading'" class="rounded-lg border border-line bg-soft px-3 py-2 text-xs text-muted" role="status">Mengambil pilihan divisi, kategori, dan PIC…</div>

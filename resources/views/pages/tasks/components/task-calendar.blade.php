@@ -197,7 +197,7 @@
                             <ul x-show="taskPreview.task.pics?.length" class="flex flex-col gap-0.5 text-ink" data-preview-pics>
                                 <template x-for="pic in taskPreview.task.pics" :key="pic.id"><li class="break-words" x-text="pic.fullname"></li></template>
                             </ul>
-                            <span x-show="!taskPreview.task.pics?.length" class="italic text-muted">Belum ada PIC</span>
+                            <span x-show="!taskPreview.task.pics?.length" class="text-muted">-</span>
                         </dd>
                     </div>
                     <div class="{{ $summaryRow }}"><dt class="{{ $summaryLabel }}">Divisi</dt><dd class="text-ink" x-text="taskPreview.task.division?.name ?? '-'"></dd></div>

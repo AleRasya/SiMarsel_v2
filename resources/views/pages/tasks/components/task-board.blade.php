@@ -54,8 +54,7 @@
 
                                     <div class="mt-2 flex items-center justify-between gap-2 text-xs">
                                         <span x-show="!task.is_summary" class="text-xs font-semibold" :class="priorityOf(task.priority).text" x-text="priorityOf(task.priority).label"></span>
-                                        <span x-show="task.deadline" class="inline-flex shrink-0 items-center gap-1" :class="isOverdue(task) ? 'font-semibold text-red-700' : 'text-muted'">
-                                            <x-icon name="clock" class="size-3.5" />
+                                        <span x-show="task.deadline" class="shrink-0" :class="isOverdue(task) ? 'font-semibold text-red-700' : 'text-muted'">
                                             <span x-text="formatDate(task.deadline)"></span>
                                             <span x-show="isOverdue(task)" class="sr-only">(terlambat)</span>
                                         </span>
@@ -65,7 +64,7 @@
                                     <div class="mt-2 flex min-w-0 items-center justify-between gap-2 text-xs">
                                         <p class="flex min-w-0 items-center gap-1.5" :title="picNames(task) || 'Belum ada PIC'">
                                             <x-icon name="user" class="size-3.5 shrink-0 text-label" />
-                                            <span class="truncate" :class="task.pics?.length ? 'text-ink' : 'text-muted'" x-text="picNames(task) || '–'"></span>
+                                            <span class="truncate" :class="task.pics?.length ? 'text-ink' : 'text-muted'" x-text="picNames(task) || '-'"></span>
                                         </p>
                                     </div>
 
@@ -73,7 +72,7 @@
                                 </article>
                             </template>
 
-                            <p x-show="!tasksIn(column.key).length" class="rounded-lg border border-dashed border-line px-3 py-6 text-center text-xs text-label">Tidak ada tugas</p>
+                            <p x-show="!tasksIn(column.key).length" class="px-3 py-4 text-center text-xs text-label">Tidak ada tugas</p>
                         </div>
                     </div>
                 </template>

@@ -29,7 +29,7 @@
                         </span>
                     </span>
                 </div>
-                <p class="mt-1 text-sm text-muted"><span class="sm:hidden">Kelola tugas berdasarkan status dan deadline.</span><span class="max-sm:hidden">Pantau dan kelola tugas berdasarkan status, prioritas, dan deadline.</span></p>
+                <p class="mt-1 text-sm text-muted">Kelola tugas berdasarkan status dan deadline.</p>
             </div>
 
             <button x-show="canCreate && section === 'tasks'" x-cloak type="button" class="{{ $primaryButton }}" @click="createOpen = true">

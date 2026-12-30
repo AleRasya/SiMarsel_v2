@@ -50,7 +50,7 @@
                 <dl class="flex flex-wrap gap-x-6 gap-y-1 text-sm" data-testid="detail-key-facts">
                     <div class="flex items-center gap-1.5"><dt class="text-muted">Prioritas</dt><dd class="font-semibold" :class="priorityOf(task.priority).text" x-text="priorityOf(task.priority).label"></dd></div>
                     <div class="flex gap-1.5"><dt class="text-muted">Deadline</dt><dd :class="!task.deadline ? @js($empty) : (isOverdue(task) ? 'font-semibold text-red-700' : 'font-semibold text-ink')" x-text="task.deadline ? formatDate(task.deadline) : 'Tanpa deadline'"></dd></div>
-                    <div class="flex min-w-0 gap-1.5"><dt class="text-muted">PIC</dt><dd class="truncate" :class="task.pics?.length ? 'font-semibold text-ink' : @js($empty)" x-text="picNames(task) || 'Belum ada PIC'" :title="picNames(task)"></dd></div>
+                    <div class="flex min-w-0 gap-1.5"><dt class="text-muted">PIC</dt><dd class="truncate" :class="task.pics?.length ? 'font-semibold text-ink' : @js($empty)" x-text="picNames(task) || '-'" :title="picNames(task)"></dd></div>
                 </dl>
 
                 <div class="flex flex-wrap gap-2">
@@ -67,7 +67,7 @@
                     <button x-show="task.can_reopen === true && !reopening" type="button" class="{{ $action }}" :disabled="postActing !== null" @click="startReopen()" data-action="reopen">Buka Kembali</button>
                     <button x-show="task.can_archive === true" type="button" class="{{ $action }}" :disabled="postActing !== null" @click="archiveThis()" data-action="archive" x-text="postActing === 'archive' ? 'Mengarsipkan…' : 'Arsipkan'"></button>
                     <button x-show="task.can_unarchive === true" type="button" class="{{ $action }}" :disabled="postActing !== null" @click="unarchiveThis()" data-action="unarchive" x-text="postActing === 'unarchive' ? 'Memproses…' : 'Keluarkan dari Arsip'"></button>
-                    <button x-show="task.can_delete === true" type="button" class="{{ $action }} text-red-700! hover:bg-red-50!" :disabled="confirmingDelete" @click="confirmingDelete = true; deleteReason = ''; deleteError = ''">Hapus Tugas</button>
+                    <button x-show="task.can_delete === true" type="button" class="{{ $action }} hover:border-red-300! hover:bg-red-50! hover:text-red-700!" :disabled="confirmingDelete" @click="confirmingDelete = true; deleteReason = ''; deleteError = ''">Hapus Tugas</button>
                     <p x-show="!transitions.length && task.status !== 'done' && !isReadOnlyThis" class="self-center text-xs text-muted" x-text="noTransitionHint"></p>
                 </div>
 
@@ -251,14 +251,14 @@
                         <ul class="flex min-w-0 flex-col gap-2" aria-label="PIC aktif">
                             <template x-for="pic in (task.is_summary ? [] : (task.pics ?? []))" :key="pic.id">
                                 <li class="flex min-w-0 items-center gap-3">
-                                    <span class="grid size-10 shrink-0 place-items-center rounded-full border border-line bg-surface text-sm font-semibold text-primary" aria-hidden="true" x-text="pic.fullname.split(' ').filter(Boolean).slice(0, 2).map((word) => word[0]).join('').toUpperCase()"></span>
+                                    <span class="grid size-10 shrink-0 place-items-center rounded-lg border border-line bg-surface text-sm font-semibold text-primary" aria-hidden="true" x-text="pic.fullname.split(' ').filter(Boolean).slice(0, 2).map((word) => word[0]).join('').toUpperCase()"></span>
                                     <span class="truncate text-base font-medium text-ink" x-text="pic.fullname"></span>
                                 </li>
                             </template>
                             <li x-show="task.is_summary" class="text-sm text-muted">-</li>
-                            <li x-show="!task.is_summary && !task.pics?.length" class="text-sm text-muted italic">Belum ada PIC</li>
+                            <li x-show="!task.is_summary && !task.pics?.length" class="text-sm text-muted">-</li>
                         </ul>
-                        <button x-show="canAssignThis && assigneeState === 'idle'" type="button" class="{{ $action }}" @click="openAssign()" x-text="task.pics?.length ? 'Atur / Teruskan PIC' : 'Tetapkan PIC'"></button>
+                        <button x-show="canAssignThis && assigneeState === 'idle'" type="button" class="{{ $action }}" @click="openAssign()" x-text="task.pics?.length ? 'Atur PIC' : 'Tetapkan PIC'"></button>
                     </div>
                     <p x-show="!canAssignThis && task.status !== 'done'" class="text-xs text-muted" x-text="assignment.reason"></p>
 

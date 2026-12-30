@@ -13,18 +13,18 @@
                 <div class="min-w-0 flex-1">
                     <h2 id="division-total-title" class="text-lg font-semibold text-ink">Total Divisi</h2>
                 </div>
-                <p aria-labelledby="division-total-title" class="text-4xl font-bold text-ink tabular-nums" :class="loadError && 'text-base!'" x-text="loading ? '—' : loadError ? 'Tidak tersedia' : divisions.length">—</p>
+                <p aria-labelledby="division-total-title" class="text-4xl font-bold text-ink tabular-nums" :class="loadError && 'text-base!'" x-text="loading ? '-' : loadError ? 'Tidak tersedia' : divisions.length">-</p>
             </div>
             <div class="border-t border-line px-5 py-4 sm:px-6">
                 <h3 class="mb-3 text-sm font-semibold text-ink">Keanggotaan divisi</h3>
                 <dl class="grid gap-x-8 gap-y-4 sm:grid-cols-2">
                     <div class="flex min-w-0 items-baseline justify-between gap-3">
                         <dt class="text-sm text-ink">Akun dalam divisi</dt>
-                        <dd class="text-lg font-semibold text-ink tabular-nums" x-text="loading || loadError ? '—' : totalMembers">—</dd>
+                        <dd class="text-lg font-semibold text-ink tabular-nums" x-text="loading || loadError ? '-' : totalMembers">-</dd>
                     </div>
                     <div class="flex min-w-0 items-baseline justify-between gap-3">
                         <dt class="text-sm text-ink">Divisi tanpa anggota</dt>
-                        <dd class="text-lg font-semibold text-ink tabular-nums" x-text="loading || loadError ? '—' : emptyDivisions">—</dd>
+                        <dd class="text-lg font-semibold text-ink tabular-nums" x-text="loading || loadError ? '-' : emptyDivisions">-</dd>
                     </div>
                 </dl>
             </div>

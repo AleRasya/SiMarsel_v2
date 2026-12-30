@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { formatDisplay, monthGrid, monthLabel, parseIso, toIso } from '../../resources/js/components/date-picker.js';
+import { formatDisplay, formatMonth, monthGrid, monthLabel, parseIso, parseMonth, toIso, yearPageStart, yearsOfPage } from '../../resources/js/components/date-picker.js';
 
 test('parseIso menolak tanggal yang tidak ada dan format salah', () => {
     assert.deepEqual(parseIso('2026-12-28'), { year: 2026, month: 11, day: 28 });
@@ -22,4 +22,20 @@ test('monthGrid memulai minggu dari Senin', () => {
     assert.deepEqual(monthGrid(2026, 11), { lead: 1, days: 31 });
     assert.deepEqual(monthGrid(2027, 1), { lead: 0, days: 28 });
     assert.equal(monthGrid(2028, 1).days, 29);
+});
+
+test('parseMonth dan formatMonth hanya menerima YYYY-MM yang valid', () => {
+    assert.deepEqual(parseMonth('2026-12'), { year: 2026, month: 11 });
+    assert.equal(parseMonth('2026-13'), null);
+    assert.equal(parseMonth('2026-00'), null);
+    assert.equal(parseMonth('26-12'), null);
+    assert.equal(formatMonth('2026-05'), 'Mei 2026');
+    assert.equal(formatMonth(''), '');
+});
+
+test('halaman tahun berisi 12 tahun dan dijepit ke rentang 4 digit', () => {
+    assert.equal(yearPageStart(2026), 2016);
+    assert.deepEqual(yearsOfPage(2016), [2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026, 2027]);
+    assert.equal(yearPageStart(5), 1000);
+    assert.equal(yearPageStart(9999), 9988);
 });

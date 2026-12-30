@@ -3,11 +3,11 @@
     // Urutan kolom sesuai review: Judul | Status | Prioritas | PIC | Deadline | Divisi | Aksi.
     // Lebar kolom tetap (table-fixed) agar sorting/pagination tidak menggeser layout.
     $columns = [
-        ['key' => 'title', 'label' => 'Judul Tugas', 'width' => 'w-[22%]'],
-        ['key' => 'status', 'label' => 'Status', 'width' => 'w-[12%]'],
-        ['key' => 'priority', 'label' => 'Prioritas', 'width' => 'w-[10%]'],
-        ['key' => 'pic', 'label' => 'PIC', 'width' => 'w-[13%]'],
-        ['key' => 'deadline', 'label' => 'Deadline', 'width' => 'w-[15%]'],
+        ['key' => 'title', 'label' => 'Judul Tugas', 'width' => 'w-[22%] max-xl:w-[21%]'],
+        ['key' => 'status', 'label' => 'Status', 'width' => 'w-[12%] max-xl:w-[15%]'],
+        ['key' => 'priority', 'label' => 'Prioritas', 'width' => 'w-[10%] max-xl:w-[11%]'],
+        ['key' => 'pic', 'label' => 'PIC', 'width' => 'w-[13%] max-xl:w-[16%]'],
+        ['key' => 'deadline', 'label' => 'Deadline', 'width' => 'w-[15%] max-xl:w-[15%]'],
         ['key' => 'division', 'label' => 'Divisi', 'width' => 'w-[10%] max-xl:hidden'],
     ];
     $pageButton = 'grid h-8 min-w-8 place-items-center rounded-lg border px-2 text-xs font-semibold tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-40';
@@ -54,7 +54,7 @@
                         <dl class="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
                             <div><dt class="text-muted">Status</dt><dd class="mt-0.5 inline-flex items-center gap-2 text-sm text-ink"><span class="size-2 shrink-0 rounded-full" :class="statusOf(task.status).dot" aria-hidden="true"></span><span x-text="statusOf(task.status).label"></span></dd></div>
                             <div><dt class="text-muted">Prioritas</dt><dd class="mt-0.5 text-sm font-semibold" :class="priorityOf(task.priority).text" x-text="priorityOf(task.priority).label"></dd></div>
-                            <div class="min-w-0"><dt class="text-muted">PIC</dt><dd class="mt-0.5 truncate text-sm" :class="task.pics?.length ? 'text-ink' : 'text-muted'" x-text="picNames(task) || '–'"></dd></div>
+                            <div class="min-w-0"><dt class="text-muted">PIC</dt><dd class="mt-0.5 truncate text-sm" :class="task.pics?.length ? 'text-ink' : 'text-muted'" x-text="picNames(task) || '-'"></dd></div>
                             <div><dt class="text-muted">Deadline</dt><dd class="mt-0.5 text-sm tabular-nums" :class="isOverdue(task) ? 'font-semibold text-red-700' : 'text-ink'"><span x-text="task.deadline ? formatDate(task.deadline) : '–'"></span><span x-show="isOverdue(task)" class="block text-xs font-semibold">Terlambat</span></dd></div>
                         </dl>
                         <div class="mt-3 flex gap-2 border-t border-line pt-3">
@@ -71,12 +71,12 @@
                     <table class="w-full min-w-[640px] table-fixed text-left text-sm xl:min-w-[900px]">
                         <thead class="bg-soft text-xs font-semibold text-label">
                             <tr>
-                                <th scope="col" class="w-[4%] px-3 py-3" x-show="!showArchived">
+                                <th scope="col" class="w-12 py-3 pr-0 pl-4" x-show="!showArchived && selectableRows.length > 0">
                                     <input type="checkbox" class="size-4 rounded border-line accent-primary disabled:opacity-40" aria-label="Pilih semua tugas Done di halaman ini"
                                         :checked="allPageSelected" :disabled="!selectableRows.length" @change="togglePageSelection()">
                                 </th>
                                 @foreach ($columns as $column)
-                                    <th scope="col" class="{{ $column['width'] }} px-3 py-3 xl:px-4" :aria-sort="ariaSort('{{ $column['key'] }}')">
+                                    <th scope="col" class="{{ $column['width'] }} px-4 py-3" :aria-sort="ariaSort('{{ $column['key'] }}')">
                                         <button type="button" class="inline-flex items-center gap-1 whitespace-nowrap hover:text-ink focus-visible:outline-2 focus-visible:outline-primary" @click="sortBy('{{ $column['key'] }}')">
                                             {{ $column['label'] }}
                                             <x-icon name="chevron-down" class="size-3 transition-transform"
@@ -84,17 +84,17 @@
                                         </button>
                                     </th>
                                 @endforeach
-                                <th scope="col" class="w-[14%] px-3 py-3 xl:px-4 text-center">Aksi</th>
+                                <th scope="col" class="w-[14%] px-4 py-3 text-center max-xl:w-[22%]">Aksi</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-line">
                             <template x-for="task in pageRows" :key="task.id">
                                 <tr class="align-top hover:bg-soft/60" :class="selectedIds.includes(task.id) && 'bg-primary-soft/50'">
-                                    <td class="px-3 py-3" x-show="!showArchived">
+                                    <td class="py-3 pr-0 pl-4" x-show="!showArchived && selectableRows.length > 0">
                                         <input x-show="selectable(task)" type="checkbox" class="size-4 rounded border-line accent-primary" :aria-label="`Pilih tugas ${task.title}`"
                                             :checked="selectedIds.includes(task.id)" @change="toggleSelect(task)">
                                     </td>
-                                    <td class="px-3 py-3 xl:px-4">
+                                    <td class="px-4 py-3">
                                         {{-- Judul = jalan ke Detail yang selalu terlihat (tombol Aksi bisa tergeser keluar layar di HP). --}}
                                         <span class="block text-xs">
                                             <button x-show="canOpen(task)" type="button" class="line-clamp-2 text-left text-sm font-semibold break-words text-ink hover:underline focus-visible:outline-2 focus-visible:outline-primary" @click="openTask(task)" :title="task.title" :aria-label="`Buka detail tugas ${task.title}`" x-text="task.title"></button>
@@ -104,18 +104,18 @@
                                         </span>
                                         <span x-show="task.archived_at" class="mt-1 inline-block rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-700" x-text="`Diarsipkan ${formatDate(task.archived_at)}`"></span>
                                     </td>
-                                    <td class="px-3 py-3 xl:px-4"><span class="inline-flex items-center gap-2 text-ink"><span class="size-2 shrink-0 rounded-full" :class="statusOf(task.status).dot" aria-hidden="true"></span><span x-text="statusOf(task.status).label"></span></span></td>
-                                    <td class="px-3 py-3 xl:px-4"><span class="text-sm font-semibold" :class="priorityOf(task.priority).text" x-text="priorityOf(task.priority).label"></span></td>
-                                    <td class="truncate px-3 py-3 xl:px-4" :class="task.pics?.length ? 'text-ink' : 'text-muted'" x-text="picNames(task) || '–'" :title="picNames(task) || 'Belum ada PIC'"></td>
-                                    <td class="px-3 py-3 xl:px-4 tabular-nums" :class="isOverdue(task) ? 'font-semibold text-red-700' : 'text-ink'">
+                                    <td class="px-4 py-3"><span class="inline-flex items-center gap-2 whitespace-nowrap text-ink"><span class="size-2 shrink-0 rounded-full" :class="statusOf(task.status).dot" aria-hidden="true"></span><span x-text="statusOf(task.status).label"></span></span></td>
+                                    <td class="px-4 py-3"><span class="text-sm font-semibold" :class="priorityOf(task.priority).text" x-text="priorityOf(task.priority).label"></span></td>
+                                    <td class="truncate px-4 py-3" :class="task.pics?.length ? 'text-ink' : 'text-muted'" x-text="picNames(task) || '-'" :title="picNames(task) || 'Belum ada PIC'"></td>
+                                    <td class="px-4 py-3 tabular-nums" :class="isOverdue(task) ? 'font-semibold text-red-700' : 'text-ink'">
                                         <span class="block whitespace-nowrap" x-text="formatDate(task.deadline)"></span>
                                         <span x-show="isOverdue(task)" class="block text-xs font-semibold">Terlambat</span>
                                     </td>
-                                    <td class="truncate px-3 py-3 text-ink max-xl:hidden xl:px-4" x-text="task.division?.name ?? '-'" :title="task.division?.name"></td>
-                                    <td class="px-3 py-3 text-center whitespace-nowrap xl:px-4">
-                                        <span class="inline-flex items-center justify-center gap-3">
-                                            <button x-show="canOpen(task)" type="button" class="text-xs font-semibold text-primary hover:underline" @click="openTask(task)">Detail</button>
-                                            <button x-show="canEdit(task)" type="button" class="text-xs font-semibold text-ink hover:underline" @click="openTask(task, { focus: 'edit' })">Edit</button>
+                                    <td class="truncate px-4 py-3 text-ink max-xl:hidden" x-text="task.division?.name ?? '-'" :title="task.division?.name"></td>
+                                    <td class="px-4 py-3 text-center whitespace-nowrap">
+                                        <span class="inline-flex items-center justify-center gap-2">
+                                            <button x-show="canOpen(task)" type="button" class="inline-flex h-8 items-center justify-center rounded-lg border border-line bg-white px-3 text-xs font-semibold text-ink hover:bg-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" @click="openTask(task)">Detail</button>
+                                            <button x-show="canEdit(task)" type="button" class="inline-flex h-8 items-center justify-center rounded-lg border border-line bg-white px-3 text-xs font-semibold text-ink hover:bg-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" @click="openTask(task, { focus: 'edit' })">Edit</button>
                                             <span x-show="!canOpen(task)" class="text-xs text-label">Terbatas</span>
                                         </span>
                                     </td>
