@@ -510,5 +510,8 @@ html[data-ck-theme="dark"] .notif-shimmer {
 }
 
 /* Detail Tugas: badan abu lembut, kartu putih, ubin abu kebiruan. Di mode gelap badan dan ubin lebih gelap dari kartu. */
+/* Kartu luar putih murni di mode terang (global .bg-white di kotak membulat diubah jadi surface, jadi pakai kelas sendiri). */
+.task-panel { background-color: var(--color-white); }
+html[data-ck-theme="dark"] .task-panel { background-color: var(--color-surface); }
 html[data-ck-theme="dark"] [data-task-body] { background-color: var(--color-soft); }
 html[data-ck-theme="dark"] .task-tile { background-color: var(--color-soft); }

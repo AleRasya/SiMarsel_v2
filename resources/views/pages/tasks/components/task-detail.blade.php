@@ -5,7 +5,7 @@
     $textareaClass = 'w-full rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink placeholder:text-label focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none';
     $errorClass = 'mt-1.5 text-xs text-red-600';
     $sectionTitle = 'text-lg font-semibold text-ink';
-    $panel = 'rounded-2xl border border-line bg-white p-5 shadow-xs';
+    $panel = 'task-panel rounded-2xl border border-line p-5 shadow-xs';
     $dt = 'text-xs font-semibold text-label';
     $dd = 'mt-0.5 text-sm text-ink';
     $empty = 'italic text-muted';
