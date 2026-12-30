@@ -62,17 +62,17 @@
         x-transition
         class="relative flex max-h-[calc(100dvh-2rem)] w-full {{ $sizes[$size] ?? $sizes['md'] }} flex-col rounded-panel border border-line bg-surface shadow-lg motion-reduce:transition-none! motion-reduce:transform-none!"
     >
-        <button
-            type="button"
-            class="absolute top-3 right-3 z-10 inline-flex size-8 items-center justify-center rounded-md text-muted hover:bg-soft hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50"
-            aria-label="Tutup"
-            :disabled="{!! $busy !!}"
-            @click="{!! $close !!}"
-        >
-            <x-icon name="close" class="size-4" aria-hidden="true" />
-        </button>
+        <div class="relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-5 sm:p-6">
+            <button
+                type="button"
+                class="absolute top-3 right-3 z-10 inline-flex size-8 items-center justify-center rounded-md text-muted hover:bg-soft hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50"
+                aria-label="Tutup"
+                :disabled="{!! $busy !!}"
+                @click="{!! $close !!}"
+            >
+                <x-icon name="close" class="size-4" aria-hidden="true" />
+            </button>
 
-        <div class="min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-5 sm:p-6">
             @if ($icon)
                 <x-icon :name="$icon[0]" class="mx-auto size-11 {{ $icon[1] }}" aria-hidden="true" />
                 <h2 id="{{ $id }}-title" class="mx-auto mt-4 max-w-xs text-center text-lg font-semibold text-navy wrap-anywhere">{{ $title }}</h2>
