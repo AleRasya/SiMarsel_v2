@@ -1621,7 +1621,7 @@ export function createKonten(initial = {}) {
             if (Object.keys(this.formErrors).length === 0) return;
             // after paint: Chrome drops focus from the Simpan button it disabled while saving, which can undo an earlier focus()
             requestAnimationFrame(() => requestAnimationFrame(() => {
-                const message = [...this.$root.querySelectorAll('.ck-form p[x-show^="formErrors"]')].find((el) => el.offsetParent && el.textContent.trim());
+                const message = [...this.$root.querySelectorAll('.ck-form [data-field-error]')].find((el) => el.offsetParent && el.textContent.trim());
                 const field = message?.parentElement.querySelector('input:not([type="hidden"]), select, textarea, button');
                 if (!field) return;
                 field.scrollIntoView({ block: 'center' });

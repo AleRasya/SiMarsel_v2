@@ -74,7 +74,7 @@
                             </template>
                         </select>
                         <p x-show="!can(editingContent, 'manage')" class="mt-1 text-sm font-medium" x-text="editingContent?.marketing_label ?? 'Belum ditugaskan'"></p>
-                        <p x-show="formErrors.marketing_user_id" class="mt-1 text-xs text-[#DC2626]" x-text="formErrors.marketing_user_id"></p>
+                        <p data-field-error x-show="formErrors.marketing_user_id" class="mt-1 text-xs text-red-700" x-text="formErrors.marketing_user_id"></p>
                     </div>
 
                     {{-- Tile 1: Editor & Divisi --}}
@@ -399,7 +399,7 @@
                             </div>
 
                             <p x-show="!formErrors.published_date" class="mt-1 text-[11px] text-tile-sub">Otomatis hari ini saat status diubah ke Posted. Bisa diubah.</p>
-                            <p x-show="formErrors.published_date" x-cloak class="mt-1 text-[11px] text-[#DC2626]" x-text="formErrors.published_date"></p>
+                            <p data-field-error x-show="formErrors.published_date" x-cloak class="mt-1 text-[11px] text-red-700" x-text="formErrors.published_date"></p>
                         </div>
 
                         <div
@@ -595,7 +595,7 @@
                                 formErrors.link ? 'border-[#DC2626]' : ''
                             ]"
                         />
-                        <p x-show="formErrors.link" x-cloak class="mt-1 text-[11px] text-[#DC2626]" x-text="formErrors.link"></p>
+                        <p data-field-error x-show="formErrors.link" x-cloak class="mt-1 text-[11px] text-red-700" x-text="formErrors.link"></p>
                     </div>
                 </div>
 
@@ -632,7 +632,7 @@
                                     formErrors.deadline_reason ? 'border-[#DC2626]' : ''
                                 ]"
                             ></textarea>
-                            <p x-show="formErrors.deadline_reason" x-cloak class="mt-1 text-xs text-[#DC2626]" x-text="formErrors.deadline_reason"></p>
+                            <p data-field-error x-show="formErrors.deadline_reason" x-cloak class="mt-1 text-xs text-red-700" x-text="formErrors.deadline_reason"></p>
                         </div>
                     </div>
                 </div>
@@ -698,6 +698,8 @@
                     </template>
                 </div>
 
+                {{-- Di HP petunjuk kolom wajib ada di sini, dekat kolomnya, supaya bar aksi bawah tetap ringkas. --}}
+                <p class="mb-3 text-xs text-muted sm:hidden">Kolom bertanda <span class="text-red-700">*</span> wajib diisi.</p>
                 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     {{-- Apps (Versi A Popover) --}}
                     <div class="relative" @click.outside="if (openMenu === 'form-app') openMenu = null">
@@ -756,7 +758,7 @@
                                 </template>
                             </div>
                         </div>
-                        <p x-show="formErrors.platform_id" class="mt-1 text-xs text-[#DC2626]" x-text="formErrors.platform_id"></p>
+                        <p data-field-error x-show="formErrors.platform_id" class="mt-1 text-xs text-red-700" x-text="formErrors.platform_id"></p>
                         <p x-failure="{ id: 'options', error: optionsErrorMessage, retry: () => loadFilterOptions({ retry: true }) }" x-show="optionsError" x-cloak role="alert" class="mt-1 text-xs text-[#DC2626]">
                             Data belum bisa ditampilkan.
                             <button type="button" class="font-semibold underline" @click="loadFilterOptions({ retry: true })">Coba Lagi</button>
@@ -837,7 +839,7 @@
                                 formErrors.title ? 'border-[#DC2626]' : ''
                             ]"
                         />
-                        <p x-show="formErrors.title" class="mt-1 text-xs text-[#DC2626]" x-text="formErrors.title"></p>
+                        <p data-field-error x-show="formErrors.title" class="mt-1 text-xs text-red-700" x-text="formErrors.title"></p>
                     </div>
 
                     {{-- PIC Produksi (Create Mode only; wajib oleh backend, Edit Mode memakai tile Kontrol produksi) --}}
@@ -861,7 +863,7 @@
                                 <option :value="ed.id" :selected="form.editor_account_id === ed.id" x-text="`${ed.fullname} · ${ed.division_name ?? 'Tanpa Divisi'}`"></option>
                             </template>
                         </select>
-                        <p x-show="formErrors.editor_account_id" class="mt-1 text-xs text-[#DC2626]" x-text="formErrors.editor_account_id"></p>
+                        <p data-field-error x-show="formErrors.editor_account_id" class="mt-1 text-xs text-red-700" x-text="formErrors.editor_account_id"></p>
                         <p x-show="!formErrors.editor_account_id && editorCandidatesError" class="mt-1 text-xs text-[#DC2626]" x-text="editorCandidatesError"></p>
                     </div>
 
@@ -886,7 +888,7 @@
                                 <option :value="mk.id" :selected="form.marketing_user_id === mk.id" x-text="mk.fullname"></option>
                             </template>
                         </select>
-                        <p x-show="formErrors.marketing_user_id" class="mt-1 text-xs text-[#DC2626]" x-text="formErrors.marketing_user_id"></p>
+                        <p data-field-error x-show="formErrors.marketing_user_id" class="mt-1 text-xs text-red-700" x-text="formErrors.marketing_user_id"></p>
                     </div>
 
                     {{-- Deadline (Animated Mini Calendar Popover matching Worksheet - Create Mode only; Edit Mode uses top Production Controls) --}}
@@ -984,7 +986,7 @@
                             </div>
                         </div>
 
-                        <p x-show="formErrors.upload_date" class="mt-1 text-xs text-[#DC2626]" x-text="formErrors.upload_date"></p>
+                        <p data-field-error x-show="formErrors.upload_date" class="mt-1 text-xs text-red-700" x-text="formErrors.upload_date"></p>
                         <p x-show="!formErrors.upload_date" class="mt-1 text-[11px] text-tile-sub">
                             Boleh dikosongkan jika jadwal tayang belum ditetapkan.
                         </p>
@@ -1727,7 +1729,7 @@
             class="sticky bottom-0 z-20 flex flex-col-reverse gap-2 rounded-2xl border p-3 shadow-[0_-8px_24px_rgba(23,33,43,0.12)] sm:flex-row sm:items-center sm:justify-between sm:p-4 lg:col-start-1 lg:row-start-2"
             :class="darkMode ? 'border-tile-line bg-[#141B23]' : 'border-tile-line bg-white'"
         >
-            <p class="text-xs" :class="darkMode ? 'text-[#94A3B8]' : 'text-[#64748B]'">
+            <p class="hidden text-xs text-muted sm:block">
                 Pastikan kolom wajib Apps, Judul konten, PIC Produksi, dan PIC Marketing sudah terisi sebelum menyimpan.
             </p>
             <div class="flex items-center justify-end gap-2">
