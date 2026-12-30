@@ -38,30 +38,29 @@
         <x-failure-banner kind="failure" class="mt-4" />
 
         @include('pages.creativedesk.components.panel', [
+            'key' => 'deadline',
+            'title' => 'Perlu ditindak sekarang',
+            'alpine' => 'creativeDeskDeadline',
+            'content' => 'pages.creativedesk.components.deadline-content',
+            'emptyTitle' => 'Belum ada data deadline untuk filter ini.',
+            'flat' => true,
+        ])
+        @include('pages.creativedesk.components.panel', [
             'key' => 'kpi',
             'title' => 'Ringkasan KPI',
             'alpine' => 'creativeDeskTarget',
             'content' => 'pages.creativedesk.components.kpi-content',
             'emptyTitle' => 'Belum ada ringkasan KPI untuk filter ini.',
+            'flat' => true,
         ])
 
-        <div class="grid gap-6 xl:grid-cols-[minmax(0,5fr)_minmax(0,4fr)]">
-            @include('pages.creativedesk.components.panel', [
-                'key' => 'deadline',
-                'title' => 'Perlu ditindak sekarang',
-                'alpine' => 'creativeDeskDeadline',
-                'content' => 'pages.creativedesk.components.deadline-content',
-                'emptyTitle' => 'Belum ada data deadline untuk filter ini.',
-            ])
-            @include('pages.creativedesk.components.panel', [
-                'key' => 'queue',
-                'title' => 'Antrean produksi',
-                'alpine' => 'creativeDeskQueue',
-                'content' => 'pages.creativedesk.components.queue-content',
-                'emptyTitle' => 'Belum ada data antrean produksi untuk filter ini.',
-            ])
-        </div>
-
+        @include('pages.creativedesk.components.panel', [
+            'key' => 'queue',
+            'title' => 'Antrean produksi',
+            'alpine' => 'creativeDeskQueue',
+            'content' => 'pages.creativedesk.components.queue-content',
+            'emptyTitle' => 'Belum ada data antrean produksi untuk filter ini.',
+        ])
         @include('pages.creativedesk.components.panel', [
             'key' => 'target',
             'title' => 'Target & capaian',

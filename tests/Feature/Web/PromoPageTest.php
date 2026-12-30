@@ -268,6 +268,20 @@ class PromoPageTest extends TestCase
             ->assertSeeInOrder(['Sebelumnya', 'Berikutnya']);
     }
 
+    public function test_promo_code_table_keeps_code_and_actions_in_view_and_states_outside_the_scroll_area(): void
+    {
+        $content = $this->actingAs($this->employee)->get(route('promo.index'))->getContent();
+        $scroll = str($content)->betweenFirst('aria-label="Daftar kode promo terdaftar"', '</table>');
+        $states = str($content)->betweenFirst('aria-label="Daftar kode promo terdaftar"', 'aria-label="Navigasi halaman kode promo"')->after('</table>');
+
+        $this->assertSame(2, substr_count($scroll, 'sticky left-0'));
+        $this->assertSame(2, substr_count($scroll, 'sticky right-0'));
+        foreach (['Mengambil daftar kode promo', 'Belum ada kode promo terdaftar.', 'Tidak ada kode promo yang cocok.', 'Atur Ulang Filter', '@click="fetchItems()"'] as $text) {
+            $this->assertStringNotContainsString($text, $scroll);
+            $this->assertStringContainsString($text, $states);
+        }
+    }
+
     public function test_single_entry_form_has_required_code_and_platform_and_optional_funnel_source(): void
     {
         $this->actingAs($this->employee)
@@ -387,7 +401,6 @@ class PromoPageTest extends TestCase
             ->assertSeeInOrder(['totalError &amp;&amp; !reviewOpen', 'x-text="totalError"', 'refresh()'], false)
             ->assertSeeInOrder([
                 'Kode transaksi belum terdaftar',
-                'Ada kode pada transaksi yang belum terdaftar pada sistem. Daftarkan kode tersebut supaya bisa dianalisis.',
                 'Tinjau kode',
                 'aria-label="Daftar kode transaksi belum terdaftar"',
             ], false)
@@ -472,6 +485,8 @@ class PromoPageTest extends TestCase
             $this->assertStringContainsString('x-text="items.length"', $list);
             $this->assertStringContainsString('Kode promo terkait', $list);
             $this->assertStringContainsString('x-text="item.promo_codes_count', $list);
+            $this->assertStringContainsString('sm:hidden" x-text="item.promo_codes_count', $list);
+            $this->assertStringContainsString('max-sm:hidden">Kode promo terkait', $list);
             $this->assertStringNotContainsString('Belum Dipakai', $list);
             $this->assertStringContainsString('@click="openEdit(item)"', $list);
             $this->assertStringContainsString('@click="openDelete(item)"', $list);
@@ -523,7 +538,7 @@ class PromoPageTest extends TestCase
                 ->assertOk()
                 ->assertSee('Manajemen Promo')
                 ->assertSee('Kode transaksi belum terdaftar')
-                ->assertSee('Ada kode pada transaksi yang belum terdaftar pada sistem.')
+                ->assertDontSee('Ada kode pada transaksi yang belum terdaftar pada sistem.')
                 ->assertDontSee('Tambah kode promo')
                 ->assertDontSee('Input massal')
                 ->assertDontSee('Tambah Kode Promo Pertama')
@@ -563,7 +578,7 @@ class PromoPageTest extends TestCase
                 ->assertSee('Tambah Source')
                 ->assertSee('>Aksi</th>', false)
                 ->assertSee('@click="register(item)"', false)
-                ->assertSee('Daftarkan kode tersebut supaya bisa dianalisis.')
+                ->assertDontSee('Daftarkan kode tersebut supaya bisa dianalisis.')
                 ->assertSee('Daftarkan kode sesuai platform asal transaksi.');
         }
     }

@@ -15,7 +15,6 @@
                     <h2 id="promo-list-title" class="text-base font-semibold text-ink">Kode promo terdaftar</h2>
                     <p x-show="meta" x-cloak class="text-sm tabular-nums text-muted" aria-live="polite">(<span x-text="meta?.total ?? 0"></span><span x-show="hasFilter"> hasil filter</span>)</p>
                 </div>
-                <p class="mt-1 text-sm text-muted">Petakan setiap kode promo ke platform, funnel, dan source yang tepat.</p>
             </div>
 
             @if ($canManagePromo)

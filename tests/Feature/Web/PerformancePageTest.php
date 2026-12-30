@@ -125,14 +125,18 @@ class PerformancePageTest extends TestCase
 
     public function test_filter_shows_the_resolved_period_status_and_empty_data_notice(): void
     {
-        $this->actingAs($this->employee)
-            ->get('/dashboard')
+        $response = $this->actingAs($this->employee)->get('/dashboard');
+        $filterCard = str($response->getContent())->betweenFirst('data-dashboard-section="filter"', 'data-dashboard-section="sales-summary"');
+        $this->assertStringContainsString('Export Data', $filterCard);
+        $this->assertStringNotContainsString('Rentang aktif', $filterCard);
+
+        $response
             ->assertOk()
             ->assertSee('role="status"', false)
             ->assertSee('x-text="!filterPanelOpen ? filterStatus : \'\'"', false)
             ->assertSeeInOrder(['Rentang aktif', 'periodInfo?.provisionalLabel', 'Rentang pembanding', 'Batas lengkap', 'Catatan pembanding', 'Rentang yang dipakai untuk perubahan', 'Durasi'], false)
             ->assertSee('x-show="emptyMessage"', false)
-            ->assertSeeInOrder(['data-dashboard-section="filter"', 'Rentang aktif', 'data-dashboard-section="sales-summary"', 'x-text="emptyMessage"'], false)
+            ->assertSeeInOrder(['data-dashboard-section="filter"', 'data-dashboard-section="sales-summary"', 'Ringkasan Sales</h2>', 'Rentang aktif', 'x-text="emptyMessage"'], false)
             ->assertSee('Pantau penjualan dan transaksi per platform.');
     }
 

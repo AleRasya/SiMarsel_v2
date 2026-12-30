@@ -47,12 +47,12 @@
 
     <div class="mt-4 overflow-hidden rounded-lg border border-line">
         <div class="overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" tabindex="0" role="region" aria-label="Daftar {{ $label }}">
-            <table class="w-full min-w-[420px] text-left text-sm" :aria-busy="loading.toString()">
+            <table class="w-full text-left text-sm sm:min-w-[420px]" :aria-busy="loading.toString()">
                 <caption class="sr-only">Daftar {{ $label }} dan jumlah kode promo yang terkait saat ini</caption>
                 <thead class="bg-soft text-xs font-semibold text-label">
                     <tr>
                         <th scope="col" class="px-4 py-3">Nama {{ $label }}</th>
-                        <th scope="col" class="px-4 py-3 text-right">Kode promo terkait</th>
+                        <th scope="col" class="px-4 py-3 text-right max-sm:hidden">Kode promo terkait</th>
                         @if ($canManage)
                             <th scope="col" class="px-4 py-3 text-right">Aksi</th>
                         @endif
@@ -62,8 +62,12 @@
                 <tbody class="divide-y divide-line">
                     <template x-for="item in filteredItems" :key="item.id">
                         <tr x-show="!loading && !loadError" class="hover:bg-soft/60">
-                            <td class="px-4 py-3 font-semibold break-all text-ink" x-text="item.name"></td>
-                            <td class="px-4 py-3 text-right tabular-nums text-muted" x-text="item.promo_codes_count + ' kode promo'"></td>
+                            <td class="px-4 py-3">
+                                <span class="font-semibold break-all text-ink" x-text="item.name"></span>
+                                {{-- Di HP jumlah kode pindah ke bawah nama supaya Aksi tetap terlihat tanpa menggeser. --}}
+                                <span class="mt-0.5 block text-xs tabular-nums text-muted sm:hidden" x-text="item.promo_codes_count + ' kode promo'"></span>
+                            </td>
+                            <td class="px-4 py-3 text-right tabular-nums text-muted max-sm:hidden" x-text="item.promo_codes_count + ' kode promo'"></td>
                             @if ($canManage)
                                 <td class="px-4 py-3 text-right whitespace-nowrap">
                                     @include('pages.promo.components.row-actions', ['identifier' => 'item.name'])
