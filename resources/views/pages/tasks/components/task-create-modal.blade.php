@@ -94,7 +94,7 @@
                     @click="picOpen = !picOpen">
                     <x-icon name="users" class="size-4 shrink-0 text-label" aria-hidden="true" />
                     <span class="min-w-0 flex-1 truncate" :class="form.pic_ids.length ? 'text-ink' : 'text-label'"
-                        x-text="form.pic_ids.length ? assignees.filter((person) => form.pic_ids.includes(person.id)).map((person) => person.fullname).join(', ') : (assigneeState === 'ready' ? 'Pilih PIC' : ({ idle: 'Mengambil pilihan…', loading: 'Mengambil pilihan…', error: 'Belum bisa ditampilkan', empty: 'Belum ada akun yang dapat menjadi PIC' }[assigneeState]))"></span>
+                        x-text="form.pic_ids.length ? assignees.filter((person) => form.pic_ids.includes(person.id)).map((person) => person.fullname).join(', ') : (assigneeState === 'ready' || assigneeState === 'empty' ? 'Pilih PIC' : (assigneeState === 'error' ? 'Belum bisa ditampilkan' : 'Mengambil pilihan…'))"></span>
                     <x-icon name="chevron-down" class="size-4 shrink-0 text-label transition-transform duration-150" ::class="picOpen && 'rotate-180'" />
                 </button>
 
@@ -116,6 +116,7 @@
                     </template>
                 </div>
                 <p x-show="errors.pic_ids" x-text="errors.pic_ids" class="{{ $errorClass }}"></p>
+                <p x-show="assigneeState === 'empty'" x-cloak class="mt-1.5 text-xs text-muted">Belum ada akun yang bisa menjadi PIC.</p>
             </div>
         </div>
 
@@ -126,12 +127,12 @@
         <div class="grid gap-5 sm:grid-cols-2">
             <div>
                 <label for="create-task-start" class="{{ $labelClass }}">Tanggal mulai</label>
-                <x-date-field id="create-task-start" model="form.start_date" button-class="{{ $dateClass }}" icon-end placeholder="dd/mm/yyyy" />
+                <x-date-field id="create-task-start" model="form.start_date" button-class="{{ $dateClass }}" icon-end />
             </div>
 
             <div>
                 <label for="create-task-deadline" class="{{ $labelClass }}">Deadline</label>
-                <x-date-field id="create-task-deadline" model="form.deadline" invalid="errors.deadline" change="errors.deadline = null" button-class="{{ $dateClass }}" icon-end placeholder="dd/mm/yyyy" />
+                <x-date-field id="create-task-deadline" model="form.deadline" invalid="errors.deadline" change="errors.deadline = null" button-class="{{ $dateClass }}" icon-end />
                 <p x-show="errors.deadline" x-text="errors.deadline" class="{{ $errorClass }}"></p>
             </div>
         </div>

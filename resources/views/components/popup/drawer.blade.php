@@ -65,7 +65,7 @@
             </button>
         </header>
 
-        <div class="min-h-0 flex-1 overflow-y-auto px-5 py-6 sm:px-6">{{ $slot }}</div>
+        <div class="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-5 py-6 sm:px-6">{{ $slot }}</div>
 
         @isset($footer)
             <footer @if ($footerShow) x-show="{!! $footerShow !!}" x-cloak @endif class="shrink-0 border-t border-line px-5 py-4 sm:px-6">{{ $footer }}</footer>

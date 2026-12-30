@@ -43,9 +43,6 @@
                     <p class="mt-1 text-sm font-semibold" :class="isOverdue(task) ? 'text-red-700' : 'text-ink'">
                         <span class="inline-flex items-center gap-2"><span class="size-2 rounded-full" :class="statusOf(task.status).dot" aria-hidden="true"></span><span :class="statusOf(task.status).text" x-text="statusOf(task.status).label"></span></span><span x-show="isOverdue(task)"> · Terlambat</span><span x-show="task.archived_at" data-archived-badge> · Diarsipkan</span>
                     </p>
-                    <p class="mt-1 text-sm text-muted">
-                        <span x-text="task.division?.name ?? '-'"></span> · <span x-text="task.category?.name ?? 'Tanpa kategori'"></span>
-                    </p>
                 </div>
 
                 <dl class="flex flex-wrap gap-x-6 gap-y-1 text-sm" data-testid="detail-key-facts">
@@ -68,7 +65,7 @@
                     <button x-show="task.can_reopen === true && !reopening" type="button" class="{{ $action }}" :disabled="postActing !== null" @click="startReopen()" data-action="reopen">Buka Kembali</button>
                     <button x-show="task.can_archive === true" type="button" class="{{ $action }}" :disabled="postActing !== null" @click="archiveThis()" data-action="archive" x-text="postActing === 'archive' ? 'Mengarsipkan…' : 'Arsipkan'"></button>
                     <button x-show="task.can_unarchive === true" type="button" class="{{ $action }}" :disabled="postActing !== null" @click="unarchiveThis()" data-action="unarchive" x-text="postActing === 'unarchive' ? 'Memproses…' : 'Keluarkan dari Arsip'"></button>
-                    <x-popup.button variant="danger" x-show="task.can_delete === true" x-bind:disabled="confirmingDelete" @click="confirmingDelete = true; deleteReason = ''; deleteError = ''">Hapus Tugas</x-popup.button>
+                    <button x-show="task.can_delete === true" type="button" class="{{ $action }} text-red-700! hover:bg-red-50!" :disabled="confirmingDelete" @click="confirmingDelete = true; deleteReason = ''; deleteError = ''">Hapus Tugas</button>
                     <p x-show="!transitions.length && task.status !== 'done' && !isReadOnlyThis" class="self-center text-xs text-muted" x-text="noTransitionHint"></p>
                 </div>
 

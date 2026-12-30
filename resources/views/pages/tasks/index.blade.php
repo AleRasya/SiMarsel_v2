@@ -53,11 +53,11 @@
 
         <x-failure-banner class="mt-3" />
 
-        <div x-show="!showArchived">@include('pages.tasks.components.task-summary')</div>
-
         <section class="{{ $card }} mt-4 p-3 sm:p-4" aria-label="Tampilan dan filter tugas">
             @include('pages.tasks.components.task-filter')
         </section>
+
+        <div x-show="!showArchived">@include('pages.tasks.components.task-summary')</div>
 
         <div class="mt-4">
             <div x-show="view === 'board'" x-transition:enter="transition ease-[cubic-bezier(0.16,1,0.3,1)] duration-200" x-transition:enter-start="opacity-0 translate-y-1.5" x-transition:enter-end="opacity-100 translate-y-0">@include('pages.tasks.components.task-board')</div>

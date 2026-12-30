@@ -72,7 +72,7 @@
             <x-icon name="close" class="size-4" aria-hidden="true" />
         </button>
 
-        <div class="min-h-0 flex-1 overflow-y-auto p-5 sm:p-6">
+        <div class="min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-5 sm:p-6">
             @if ($icon)
                 <x-icon :name="$icon[0]" class="mx-auto size-11 {{ $icon[1] }}" aria-hidden="true" />
                 <h2 id="{{ $id }}-title" class="mx-auto mt-4 max-w-xs text-center text-lg font-semibold text-navy wrap-anywhere">{{ $title }}</h2>

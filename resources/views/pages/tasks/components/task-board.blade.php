@@ -22,7 +22,7 @@
                                 <span class="size-2 rounded-full" :class="column.dot" aria-hidden="true"></span>
                                 <span x-text="column.label"></span>
                             </span>
-                            <span class="rounded-md bg-primary-soft px-2 py-0.5 text-xs font-semibold text-primary-hover tabular-nums" x-text="tasksIn(column.key).length"></span>
+                            <span x-show="tasksIn(column.key).length" class="rounded-md bg-primary-soft px-2 py-0.5 text-xs font-semibold text-primary-hover tabular-nums" x-text="tasksIn(column.key).length"></span>
                         </div>
 
                         {{-- Alasan kolom tidak menerima kartu yang sedang diseret --}}
@@ -49,7 +49,7 @@
                                     </button>
                                     <p class="mt-0.5 flex min-w-0 items-center justify-between gap-2 text-[11px] text-label">
                                         <span class="truncate" x-text="task.division?.name ?? 'Tanpa divisi'" :title="task.division?.name"></span>
-                                        <span x-show="isReadOnly(task)" class="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 font-semibold text-slate-700" data-read-only>Hanya lihat</span>
+                                        @include('pages.tasks.components.task-activity-hint')
                                     </p>
 
                                     <div class="mt-2 flex items-center justify-between gap-2 text-xs">
@@ -63,11 +63,10 @@
                                     </div>
 
                                     <div class="mt-2 flex min-w-0 items-center justify-between gap-2 text-xs">
-                                        <p class="flex min-w-0 items-center gap-1.5" :title="picNames(task)">
+                                        <p class="flex min-w-0 items-center gap-1.5" :title="picNames(task) || 'Belum ada PIC'">
                                             <x-icon name="user" class="size-3.5 shrink-0 text-label" />
-                                            <span class="truncate" :class="task.pics?.length ? 'text-ink' : 'italic text-muted'" x-text="picNames(task) || 'Belum ada PIC'"></span>
+                                            <span class="truncate" :class="task.pics?.length ? 'text-ink' : 'text-muted'" x-text="picNames(task) || '–'"></span>
                                         </p>
-                                        @include('pages.tasks.components.task-activity-hint')
                                     </div>
 
                                     <span x-show="movingId === task.id" class="absolute inset-0 grid place-items-center rounded-lg bg-white/70 text-xs font-semibold text-muted">Menyimpan…</span>

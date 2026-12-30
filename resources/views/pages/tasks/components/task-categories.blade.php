@@ -1,6 +1,6 @@
-{{-- Tab Kategori (Admin, Manajer, Supervisor). Tabel: Kategori, Dipakai, Diperbarui, Status, Aksi (kontrol interaktif berdampingan di kanan). Di HP tiap baris menumpuk. --}}
+{{-- Tab Kategori (Admin, Manajer, Supervisor). Tabel: Kategori, Diperbarui, Status, Aksi (kontrol interaktif berdampingan di kanan). Di HP tiap baris menumpuk. --}}
 @php
-    $cols = 'grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,1.8fr)_minmax(0,0.8fr)_minmax(0,1fr)_minmax(0,1.1fr)_minmax(0,1.1fr)]';
+    $cols = 'grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1.1fr)_minmax(0,1.1fr)]';
     $linkAction = 'inline-flex min-h-9 items-center rounded-md px-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-primary';
 @endphp
 <div x-data="taskCategories" x-show="section === 'categories'" x-cloak data-task-categories>
@@ -20,7 +20,6 @@
         <div x-show="state === 'ready' && categories.length" role="table" aria-label="Daftar kategori pekerjaan">
             <div role="row" class="hidden border-y border-line bg-sidebar-accent px-5 py-2.5 text-xs font-semibold text-sidebar-accent-text sm:grid {{ $cols }} gap-x-4">
                 <span role="columnheader">Kategori</span>
-                <span role="columnheader">Dipakai</span>
                 <span role="columnheader">Diperbarui</span>
                 <span role="columnheader">Status</span>
                 <span role="columnheader" class="text-right">Aksi</span>
@@ -33,9 +32,6 @@
                     </div>
 
                     <div class="order-3 col-span-2 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm sm:order-none sm:contents">
-                        <div role="cell" :class="category.is_used ? 'text-ink' : 'text-label'">
-                            <span class="text-xs text-label sm:hidden">Dipakai: </span><span x-text="category.is_used ? 'Ya' : 'Belum'"></span>
-                        </div>
                         <div role="cell" class="tabular-nums" :class="category.is_active ? 'text-ink' : 'text-muted'">
                             <span class="text-xs text-label sm:hidden">Diperbarui: </span><span x-text="updatedLabel(category)"></span>
                         </div>
@@ -58,14 +54,12 @@
                 </div>
             </template>
 
-            <p class="border-t border-line bg-surface px-4 py-3.5 text-xs text-muted sm:px-5">Kategori yang sudah dipakai tugas tidak bisa dihapus, hanya dinonaktifkan. Kategori nonaktif tidak bisa dipilih untuk tugas baru.</p>
         </div>
     </section>
 
     <x-popup id="category-form" show="editing" close="!busy && (editing = null)" busy="busy" size="md"
         @keydown.escape.stop="!busy && (editing = null)">
         <x-slot:title><span x-text="editing?.id ? 'Edit Kategori' : 'Tambah Kategori'"></span></x-slot:title>
-        <x-slot:description>Kategori berlaku untuk seluruh divisi dan bisa dipilih saat membuat tugas.</x-slot:description>
 
         <form class="mt-5 flex flex-col gap-4" novalidate @submit.prevent="save()" :aria-busy="busy">
             <p x-show="editing?.code === 'lainnya'" class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">Kategori bawaan Lainnya meminta keterangan jenis pekerjaan pada setiap tugas. Perubahan di sini memengaruhi tugas yang memakainya.</p>

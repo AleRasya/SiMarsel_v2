@@ -29,8 +29,9 @@
         x-ref="panel"
         role="dialog"
         aria-label="Pilih tanggal"
-        class="absolute z-40 w-[280px] max-w-[calc(100vw-3rem)] overflow-hidden rounded-[10px] border border-line bg-surface shadow-lg"
-        :class="[up ? 'bottom-full mb-1.5' : 'top-full mt-1.5', alignRight ? 'right-0' : 'left-0']"
+        class="absolute z-40 overflow-hidden rounded-[10px] border border-line bg-surface shadow-lg"
+        :class="up ? 'bottom-full mb-1.5' : 'top-full mt-1.5'"
+        :style="`left: ${offset}px; width: ${panelWidth}px`"
     >
         <div class="p-3">
             <div class="mb-2.5 flex items-center justify-between">

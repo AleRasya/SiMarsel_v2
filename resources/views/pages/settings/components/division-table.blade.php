@@ -48,12 +48,11 @@
                 <template x-for="division in filteredDivisions" :key="division.id">
                     <tr class="hover:bg-soft/60">
                         <td class="max-w-xs px-4 py-3 wrap-anywhere">
-                            <span class="inline-flex items-center rounded-md bg-primary-soft px-2 py-0.5 text-xs font-semibold text-primary-hover" x-text="division.code_division"></span>
+                            <span class="font-semibold text-ink" x-text="division.code_division"></span>
                         </td>
                         <td class="max-w-sm px-4 py-3 font-semibold text-ink wrap-anywhere" x-text="division.name"></td>
                         <td class="px-4 py-3">
-                            <span x-show="division.accounts_count" class="text-muted" x-text="division.accounts_count + ' akun'"></span>
-                            <span x-show="!division.accounts_count" class="inline-flex items-center rounded-md bg-soft px-2 py-0.5 text-xs font-semibold text-muted">Belum ada anggota</span>
+                            <span x-text="division.accounts_count ? division.accounts_count + ' akun' : 'Belum ada anggota'" :class="division.accounts_count ? 'text-ink' : 'text-muted'"></span>
                         </td>
                         @if ($canManage)
                             <td class="px-4 py-3 text-right whitespace-nowrap">

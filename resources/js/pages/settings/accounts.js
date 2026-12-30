@@ -362,7 +362,7 @@ Alpine.data('accountSettings', (roles = [], divisions = [], canManage = false, i
             notifyMasterDataChanged('accounts');
             showToast({ title: 'Status Akun', text: `${data.fullname} sekarang ${data.is_active ? 'aktif' : 'nonaktif'}.` });
         } catch (error) {
-            showToast({ title: 'Status Akun', text: errorMessage(error) });
+            showToast({ type: 'error', title: 'Status Akun', text: errorMessage(error), duration: 5000 });
         } finally {
             this.togglingId = null;
         }

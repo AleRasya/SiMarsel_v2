@@ -32,7 +32,8 @@ export default function registerDatePicker(Alpine) {
     Alpine.data('datePicker', ({ get, set, change = () => {} }) => ({
         open: false,
         up: false,
-        alignRight: false,
+        offset: 0,
+        panelWidth: PANEL_WIDTH,
         year: 0,
         month: 0,
 
@@ -63,7 +64,10 @@ export default function registerDatePicker(Alpine) {
                 ?? { top: 0, bottom: window.innerHeight, left: 0, right: window.innerWidth };
             const below = scroller.bottom - trigger.bottom;
             this.up = below < PANEL_HEIGHT && trigger.top - scroller.top > below;
-            this.alignRight = trigger.left + PANEL_WIDTH > scroller.right - 8;
+            // Panel dijepit ke dalam area scroll (selisih dari kiri kolom), jadi tidak pernah memicu scroll horizontal di HP.
+            this.panelWidth = Math.min(PANEL_WIDTH, scroller.right - scroller.left - 24);
+            const left = Math.min(Math.max(trigger.left, scroller.left + 12), scroller.right - 12 - this.panelWidth);
+            this.offset = Math.round(left - trigger.left);
         },
 
         shift(step) {

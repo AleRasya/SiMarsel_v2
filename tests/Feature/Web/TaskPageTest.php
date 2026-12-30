@@ -45,16 +45,16 @@ class TaskPageTest extends TestCase
                 ->assertOk()
                 ->assertSee('Tasklist')
                 ->assertSee('x-data="tasklist"', false)
-                ->assertSeeInOrder(['Total Tugas', 'Sedang Berjalan', 'Terlambat', 'Deadline hari ini'])
+                ->assertSeeInOrder(['Total Tugas', 'On Process', 'Terlambat', 'Deadline hari ini'])
                 ->assertSee('selesai')
                 ->assertSee('data-metric="on_process"', false)
                 ->assertSee('Lihat Detail')
                 ->assertSee('Cari judul tugas')
                 ->assertSee('Atur Ulang Filter')
-                ->assertSee(':disabled="!hasActiveFilter && !hasPeriodConfiguration" @click="resetFilters()"', false)
+                ->assertSee('x-show="hasActiveFilter || hasPeriodConfiguration"', false)
                 ->assertSee('x-data="taskTimeline"', false)
                 ->assertSee('id="timeline-division"', false)
-                ->assertSee('Agenda internal')
+                ->assertSee('Kegiatan / Tugas')
                 ->assertSee("x-show=\"view === 'board' || view === 'table'\"", false)
                 ->assertSee('id="task-period-year" type="number"', false)
                 ->assertSee('data-applied-period', false)
@@ -95,15 +95,15 @@ class TaskPageTest extends TestCase
         }
     }
 
-    public function test_summary_sits_above_every_view(): void
+    public function test_filter_comes_first_then_summary_above_every_view(): void
     {
-        // The summary sits before the view containers, so it stays visible in Board, Table, Timeline, and Calendar.
+        // Order: filter, summary, then the view containers, so the summary stays visible in Board, Table, Timeline, and Calendar.
         $this->actingAs($this->manager)
             ->get('/tasks')
             ->assertOk()
             ->assertSeeInOrder([
-                'aria-labelledby="task-summary-title"',
                 'aria-label="Tampilan dan filter tugas"',
+                'aria-labelledby="task-summary-title"',
                 'x-show="view === \'board\'"',
                 'x-show="view === \'table\'"',
                 'x-show="view === \'timeline\'"',

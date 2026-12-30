@@ -14,8 +14,8 @@
             <dl class="grid grid-cols-3 divide-x divide-line bg-soft py-5">
                 @foreach (['total' => 'Total Akun', 'active' => 'Aktif', 'inactive' => 'Nonaktif'] as $key => $label)
                     <div class="min-w-0 px-5 sm:px-6">
-                        <dt class="text-sm font-semibold text-navy">{{ $label }}</dt>
-                        <dd class="mt-1 text-3xl font-bold text-navy tabular-nums" :class="loadError && 'text-base!'" x-text="loading ? '—' : loadError ? 'Tidak tersedia' : accountSummary.{{ $key }}">—</dd>
+                        <dt class="text-sm font-semibold text-ink">{{ $label }}</dt>
+                        <dd class="mt-1 text-3xl font-bold text-ink tabular-nums" :class="loadError && 'text-base!'" x-text="loading ? '—' : loadError ? 'Tidak tersedia' : accountSummary.{{ $key }}">—</dd>
                     </div>
                 @endforeach
             </dl>
@@ -36,9 +36,6 @@
             <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                 <div>
                     <h2 id="account-list-title" class="text-lg font-semibold text-ink">Daftar Akun</h2>
-                    <p class="mt-1 text-sm text-muted">
-                        {{ $canManageAccounts ? 'Kelola identitas, role, dan divisi anggota tim.' : 'Cari akun anggota tim dan saring berdasarkan divisi.' }}
-                    </p>
                 </div>
 
                 @if ($canManageAccounts)

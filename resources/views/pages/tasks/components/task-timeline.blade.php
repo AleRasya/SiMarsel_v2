@@ -29,11 +29,7 @@
                     <div class="grid grid-cols-[220px_1fr] items-center py-2">
                         <div class="min-w-0 pr-3">
                             <p class="truncate text-sm font-semibold text-ink" x-text="item.title"></p>
-                            <p class="truncate text-xs text-muted">
-                                <span x-text="item.division?.name ?? 'Lintas divisi'"></span>
-                                <span x-show="item.type === 'event'" x-text="item.target_divisions?.length ? ` · Agenda internal ${item.target_divisions.map(({ name }) => name).join(', ')}` : ' · Agenda bersama'"></span>
-                                <span x-show="item.type === 'task' && item.end_date" :class="item.overdue && 'font-semibold text-red-700'" x-text="` · Deadline ${formatDate(item.end_date)}`"></span>
-                            </p>
+                            <p class="truncate text-xs text-muted" x-text="item.type === 'event' ? `Agenda · ${item.division?.name ?? 'Bersama'}` : (item.division?.name ?? 'Lintas divisi')"></p>
                         </div>
                         <div class="relative h-8">
                             <div class="absolute inset-0 grid" :style="`grid-template-columns: repeat(${length}, minmax(0, 1fr))`" aria-hidden="true">
@@ -43,16 +39,15 @@
                             </div>
                             <button
                                 type="button"
-                                class="absolute top-1 bottom-1 flex min-w-0 items-center gap-1.5 rounded-md px-2 text-left text-[11px] font-semibold text-white shadow-xs focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
+                                class="absolute top-1 bottom-1 flex min-w-0 items-center overflow-hidden rounded-md px-2 text-left text-[11px] font-semibold text-white shadow-xs focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
                                 :class="item.type === 'event' ? 'bg-navy' : (item.overdue ? 'bg-red-600' : (item.status === 'done' ? 'bg-slate-500' : 'bg-primary'))"
                                 :style="`left: ${item.left}; width: ${item.width}`"
-                                :title="`${item.title} · ${formatDate(item.start_date)} – ${formatDate(item.end_date)}`"
+                                :title="`${item.title} · ${formatDate(item.start_date)} – ${formatDate(item.end_date)}${item.overdue ? ' · Terlambat' : ''}${item.partial ? ' · satu tanggal saja' : ''}`"
                                 @click="select(item)"
                             >
-                                <span x-show="item.status" class="size-1.5 shrink-0 rounded-full bg-white/80" aria-hidden="true"></span>
                                 <span class="truncate" x-text="item.status ? statusOf(item.status).label : 'Agenda'"></span>
-                                <span x-show="item.overdue" class="shrink-0 font-bold">· Terlambat</span>
-                                <span x-show="item.partial" class="shrink-0 opacity-80">· 1 hari</span>
+                                <span x-show="item.overdue" class="sr-only">Terlambat</span>
+                                <span x-show="item.partial" class="sr-only">satu tanggal saja</span>
                             </button>
                         </div>
                     </div>
@@ -82,7 +77,6 @@
         <span class="inline-flex items-center gap-1.5"><span class="size-2 rounded-full bg-red-600"></span> Terlambat</span>
         <span class="inline-flex items-center gap-1.5"><span class="size-2 rounded-full bg-slate-500"></span> Selesai</span>
         <span class="inline-flex items-center gap-1.5"><span class="size-2 rounded-full bg-navy"></span> Agenda</span>
-        <span class="text-label" title="&quot;1 hari&quot; berarti tugas hanya memiliki tanggal mulai atau deadline."><span class="max-sm:hidden">· </span>1 hari = satu tanggal saja</span>
         <span x-show="undatedCount" x-text="`${undatedCount} item tanpa tanggal tidak ditampilkan.`"></span>
     </div>
 </section>
