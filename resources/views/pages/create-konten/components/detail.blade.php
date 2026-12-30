@@ -69,7 +69,7 @@
                     class="inline-flex h-9 items-center justify-center rounded-lg border px-3.5 text-sm font-medium transition-colors"
                     :class="darkMode ? 'border-[#2B3746] bg-[#161E27] text-[#CBD5E1] hover:bg-[#1E293B]' : 'border-[#D5DDE5] bg-white text-[#334155] hover:bg-[#F8FAFC]'"
                 >
-                    Kembali ke Worksheet
+                    Kembali ke Daftar Konten
                 </button>
                 <button
                     type="button"

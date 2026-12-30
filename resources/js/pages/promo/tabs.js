@@ -1,5 +1,5 @@
 /**
- * WAI-ARIA tabs for the promo page. `id` prefixes the tab and panel ids (`tab-{id}-{key}`, `panel-{id}-{key}`).
+ * WAI-ARIA tabs for the promo and Manajemen Konten pages. `id` prefixes the tab and panel ids (`tab-{id}-{key}`, `panel-{id}-{key}`).
  * With `urlParam` the active tab is read from and kept in the query string, so a reload or link opens it again.
  * Panels use x-show, so switching tabs never clears inputs or filters.
  */

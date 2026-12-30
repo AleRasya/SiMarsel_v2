@@ -1,79 +1,7 @@
-<div class="space-y-4" data-early-session-notice>
-    {{-- Page Header --}}
-    <header class="flex flex-wrap items-end justify-between gap-3">
-        <div class="min-w-0">
-            <div class="flex flex-wrap items-center gap-2.5">
-                <h1 class="text-2xl font-bold tracking-tight" :class="darkMode ? 'text-[#E8EDF2]' : 'text-[#17212B]'">
-                    Manajemen Konten
-                </h1>
-            </div>
-            <p class="mt-1 text-sm" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">Kelola jadwal, status, dan PIC produksi konten.</p>
-        </div>
-
-        @can('manage', \App\Models\Content::class)
-            <div class="flex items-center gap-2">
-                <button
-                    type="button"
-                    x-show="canManage && !$store.failures.sessionMerged($el)"
-                    @click="openCreate('Video')"
-                    class="inline-flex h-9 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold transition-all duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2"
-                    :class="darkMode
-                        ? 'bg-[#8FB0D6] text-[#151B22] hover:bg-[#A6C1E0] focus-visible:outline-[#8FB0D6]'
-                        : 'bg-[#3D5A80] text-white hover:bg-[#324B6B] focus-visible:outline-[#3D5A80]'"
-                >
-                    <x-icon name="plus" class="size-4" />
-                    Buat Konten
-                </button>
-            </div>
-        @endcan
-    </header>
-
+<div class="space-y-4">
     <x-failure-banner kind="session" />
 
     <div x-show="!$store.failures.sessionMerged($el)" class="space-y-4">
-
-        <div x-show="uiState === 'loading'" x-cloak aria-hidden="true" class="animate-pulse motion-reduce:animate-none grid grid-cols-2 gap-3 rounded-xl border border-tile-line p-3.5 sm:grid-cols-5">
-            <template x-for="stat in 4" :key="stat">
-                <div class="space-y-2">
-                    <div class="h-3 w-20 rounded" :class="darkMode ? 'bg-[#1B232C]' : 'bg-[#EEF1F4]'"></div>
-                    <div class="h-4 w-28 rounded" :class="darkMode ? 'bg-[#1B232C]' : 'bg-[#EEF1F4]'"></div>
-                </div>
-            </template>
-        </div>
-
-    <x-failure-notice id="summary" error="summaryError" retry="loadSummary()" message="$store.failures.isSession(summaryError) ? summaryError : 'Data belum bisa ditampilkan.'" />
-
-    {{-- Resume Summary Strip --}}
-    <section
-        aria-label="Ringkasan konten"
-        x-show="uiState !== 'loading' && uiState !== 'error'"
-        class="grid grid-cols-2 gap-3 rounded-xl border p-3.5 sm:grid-cols-5"
-        :class="darkMode ? 'border-tile-line bg-[#151B22]' : 'border-tile-line bg-white'"
-    >
-        <div>
-            <p class="text-[11px]" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'" x-text="`Ringkasan konten · ${dateBasisLabel} (${activePeriod.badge.replace(' WIB', '')})`">Ringkasan konten</p>
-            <p class="mt-0.5 text-sm font-bold tabular-nums" x-text="`${summary.total} konten`"></p>
-        </div>
-        <div x-show="summary.ready">
-            <p class="text-[11px]" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">Komposisi tipe</p>
-            <p class="mt-0.5 text-xs font-semibold tabular-nums" x-text="`${summary.byType.Video} Video · ${summary.byType.Carousel} Carousel · ${summary.byType.Singlepost} Singlepost`"></p>
-        </div>
-        <div x-show="summary.ready">
-            <p class="text-[11px]" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">Status produksi</p>
-            <p class="mt-0.5 text-xs font-semibold tabular-nums" x-text="`${summary.inProgress} diproses · ${summary.revision} revisi · ${summary.published} tayang`"></p>
-        </div>
-        <div x-show="summary.ready">
-            <p class="text-[11px]" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">Terlambat</p>
-            <p
-                class="mt-0.5 text-sm font-bold tabular-nums"
-                :class="darkMode ? 'text-[#FF6B8E]' : 'text-[#CF0F47]'"
-                x-text="`${summary.overdue} konten`"
-            ></p>
-        </div>
-        <div x-show="summary.ready" class="col-span-2 flex items-center sm:col-span-1 sm:justify-end">
-            <p class="text-xs tabular-nums" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'" x-text="`Tanpa deadline: ${summary.noDeadline} konten`"></p>
-        </div>
-    </section>
 
     <x-failure-notice id="options" error="optionsErrorMessage" retry="loadFilterOptions({ retry: true })" message="optionsErrorMessage" />
 
@@ -83,31 +11,10 @@
         class="space-y-3 rounded-xl border p-3.5"
         :class="darkMode ? 'border-tile-line bg-[#18212B]' : 'border-tile-line bg-[#F0F4F8]'"
     >
-        {{-- Row 1: Segmented Type + Search + Apps + Period --}}
+        {{-- Row 1: Cakupan + Search + Period --}}
         <div class="flex flex-wrap items-center gap-2.5 max-sm:relative">
             <div
-                class="inline-flex rounded-full border p-1"
-                :class="darkMode ? 'border-tile-line bg-[#151B22]' : 'border-tile-line bg-white'"
-                role="tablist"
-                aria-label="Filter tipe konten"
-            >
-                <template x-for="tab in [{ id: 'all', label: 'Semua tipe' }, { id: 'Video', label: 'Video' }, { id: 'Carousel', label: 'Carousel' }, { id: 'Singlepost', label: 'Singlepost' }]" :key="tab.id">
-                    <button
-                        type="button"
-                        role="tab"
-                        :aria-selected="filters.type === tab.id"
-                        @click="setTypeFilter(tab.id)"
-                        class="rounded-full px-3 py-1 text-xs font-semibold transition-colors max-[359px]:px-2"
-                        :class="filters.type === tab.id
-                            ? (darkMode ? 'bg-[#8FB0D6] text-[#151B22]' : 'bg-[#3D5A80] text-white')
-                            : (darkMode ? 'text-[#9AA6B2] hover:text-[#E8EDF2]' : 'text-[#556270] hover:text-[#17212B]')"
-                        x-text="tab.label"
-                    ></button>
-                </template>
-            </div>
-
-            <div
-                class="inline-flex rounded-full border p-1"
+                class="inline-flex rounded-lg border p-1"
                 :class="darkMode ? 'border-tile-line bg-[#151B22]' : 'border-tile-line bg-white'"
                 role="group"
                 aria-label="Cakupan daftar konten"
@@ -117,7 +24,7 @@
                         type="button"
                         :aria-pressed="scope === opt.id"
                         @click="setScope(opt.id)"
-                        class="rounded-full px-3 py-1 text-xs font-semibold transition-colors max-[359px]:px-2"
+                        class="rounded-md px-3 py-1 text-xs font-semibold transition-colors max-[359px]:px-2"
                         :class="scope === opt.id
                             ? (darkMode ? 'bg-[#8FB0D6] text-[#151B22]' : 'bg-[#3D5A80] text-white')
                             : (darkMode ? 'text-[#9AA6B2] hover:text-[#E8EDF2]' : 'text-[#556270] hover:text-[#17212B]')"
@@ -232,7 +139,7 @@
         </div>
 
         {{-- Row 2: Apps and secondary filters in equal boxes + Reset --}}
-        <div class="grid grid-cols-2 items-center gap-2 max-sm:relative sm:grid-cols-3 xl:grid-cols-[repeat(5,minmax(0,1fr))_auto]">
+        <div class="grid grid-cols-2 items-center gap-2 max-sm:relative sm:grid-cols-3 xl:grid-cols-[repeat(6,minmax(0,1fr))_auto]">
             {{-- Custom Popover: Apps --}}
             <div class="sm:relative" @click.outside="if (openMenu === 'app') openMenu = null">
                 <button
@@ -290,6 +197,50 @@
                 </div>
             </div>
 
+                {{-- Tipe Popover --}}
+                <div class="sm:relative" @click.outside="if (openMenu === 'type') openMenu = null">
+                    <button
+                        type="button"
+                        @click="toggleMenu('type')"
+                        aria-label="Filter Tipe"
+                        :aria-expanded="openMenu === 'type'"
+                        class="inline-flex h-9 w-full items-center justify-between gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-all duration-150 active:scale-[0.98]"
+                        :class="openMenu === 'type'
+                            ? (darkMode ? 'border-[#8FB0D6] bg-[#1B2634] text-[#E8EDF2]' : 'border-[#3D5A80] bg-white text-[#17212B]')
+                            : filters.type !== 'all'
+                                ? (darkMode ? 'border-[#344A64] bg-[#1B2938] text-[#8FB0D6]' : 'border-[#CBD8E8] bg-[#EFF4FA] text-[#3D5A80]')
+                                : (darkMode ? 'border-field-line bg-[#151B22] text-[#E8EDF2] hover:bg-[#1B232C]' : 'border-field-line bg-white text-[#17212B] hover:bg-[#F8FAFB]')"
+                    >
+                        <span class="min-w-0 truncate">Tipe: <strong class="font-semibold" x-text="typeFilterLabel"></strong></span>
+                        <x-icon name="chevron-down" class="size-3.5 transition-transform duration-150" ::class="openMenu === 'type' ? 'rotate-180' : ''" />
+                    </button>
+
+                    <div
+                        x-show="openMenu === 'type'"
+                        x-cloak
+                        x-transition:enter="transition ease-[cubic-bezier(0.16,1,0.3,1)] duration-150 origin-top-left"
+                        x-transition:enter-start="opacity-0 scale-[0.96] -translate-y-1"
+                        x-transition:enter-end="opacity-100 scale-100 translate-y-0"
+                        x-transition:leave="transition ease-in duration-100 origin-top-left"
+                        x-transition:leave-start="opacity-100 scale-100 translate-y-0"
+                        x-transition:leave-end="opacity-0 scale-[0.96] -translate-y-1"
+                        class="absolute left-0 z-40 mt-1.5 w-48 rounded-xl border p-1.5 shadow-[0_12px_32px_rgba(23,33,43,0.14)] max-sm:right-0 max-sm:w-auto"
+                        :class="darkMode ? 'border-tile-line bg-[#151B22]' : 'border-tile-line bg-white'"
+                    >
+                        <template x-for="type in [{ id: 'all', label: 'Semua' }, { id: 'Video', label: 'Video' }, { id: 'Carousel', label: 'Carousel' }, { id: 'Singlepost', label: 'Singlepost' }]" :key="type.id">
+                            <button
+                                type="button"
+                                @click="setTypeFilter(type.id); openMenu = null"
+                                class="flex w-full items-center justify-between rounded-lg px-3 py-1.5 text-left text-xs transition-colors"
+                                :class="filters.type === type.id ? (darkMode ? 'bg-[#1D2C3D] text-[#8FB0D6] font-semibold' : 'bg-[#EDF2F8] text-[#3D5A80] font-semibold') : (darkMode ? 'text-[#E8EDF2] hover:bg-[#1B232C]' : 'text-[#17212B] hover:bg-[#F5F7FA]')"
+                            >
+                                <span x-text="type.label"></span>
+                                <x-icon name="check" x-show="filters.type === type.id" class="size-3.5" />
+                            </button>
+                        </template>
+                    </div>
+                </div>
+
                 {{-- Status Produksi Popover --}}
                 <div class="sm:relative" @click.outside="if (openMenu === 'status') openMenu = null">
                     <button
@@ -337,6 +288,49 @@
                             >
                                 <span x-text="st.label"></span>
                                 <x-icon name="check" x-show="filters.productionStatus === st.id" class="size-3.5" />
+                            </button>
+                        </template>
+                    </div>
+                </div>
+
+                {{-- Deadline Popover --}}
+                <div class="sm:relative" @click.outside="if (openMenu === 'deadline') openMenu = null">
+                    <button
+                        type="button"
+                        @click="toggleMenu('deadline')"
+                        aria-label="Filter Deadline"
+                        class="inline-flex h-9 w-full items-center justify-between gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-all duration-150 active:scale-[0.98]"
+                        :class="openMenu === 'deadline'
+                            ? (darkMode ? 'border-[#8FB0D6] bg-[#1B2634] text-[#E8EDF2]' : 'border-[#3D5A80] bg-white text-[#17212B]')
+                            : filters.deadline !== 'all'
+                                ? (darkMode ? 'border-[#344A64] bg-[#1B2938] text-[#8FB0D6]' : 'border-[#CBD8E8] bg-[#EFF4FA] text-[#3D5A80]')
+                                : (darkMode ? 'border-field-line bg-[#151B22] text-[#E8EDF2] hover:bg-[#1B232C]' : 'border-field-line bg-white text-[#17212B] hover:bg-[#F8FAFB]')"
+                    >
+                        <span class="min-w-0 truncate">Deadline: <strong class="font-semibold" x-text="deadlineFilterLabel"></strong></span>
+                        <x-icon name="chevron-down" class="size-3.5 transition-transform duration-150" ::class="openMenu === 'deadline' ? 'rotate-180' : ''" />
+                    </button>
+
+                    <div
+                        x-show="openMenu === 'deadline'"
+                        x-cloak
+                        x-transition:enter="transition ease-[cubic-bezier(0.16,1,0.3,1)] duration-150 origin-top-right"
+                        x-transition:enter-start="opacity-0 scale-[0.96] -translate-y-1"
+                        x-transition:enter-end="opacity-100 scale-100 translate-y-0"
+                        x-transition:leave="transition ease-in duration-100 origin-top-right"
+                        x-transition:leave-start="opacity-100 scale-100 translate-y-0"
+                        x-transition:leave-end="opacity-0 scale-[0.96] -translate-y-1"
+                        class="absolute right-0 max-sm:left-0 z-40 mt-1.5 w-48 rounded-xl border p-1.5 shadow-[0_12px_32px_rgba(23,33,43,0.14)] max-sm:right-0 max-sm:w-auto"
+                        :class="darkMode ? 'border-tile-line bg-[#151B22]' : 'border-tile-line bg-white'"
+                    >
+                        <template x-for="dl in deadlineOptions" :key="dl.id">
+                            <button
+                                type="button"
+                                @click="selectFilter('deadline', dl.id)"
+                                class="flex w-full items-center justify-between rounded-lg px-3 py-1.5 text-left text-xs transition-colors"
+                                :class="filters.deadline === dl.id ? (darkMode ? 'bg-[#1D2C3D] text-[#8FB0D6] font-semibold' : 'bg-[#EDF2F8] text-[#3D5A80] font-semibold') : (darkMode ? 'text-[#E8EDF2] hover:bg-[#1B232C]' : 'text-[#17212B] hover:bg-[#F5F7FA]')"
+                            >
+                                <span x-text="dl.label"></span>
+                                <x-icon name="check" x-show="filters.deadline === dl.id" class="size-3.5" />
                             </button>
                         </template>
                     </div>
@@ -446,59 +440,17 @@
                     </div>
                 </div>
 
-                {{-- Deadline Popover --}}
-                <div class="sm:relative" @click.outside="if (openMenu === 'deadline') openMenu = null">
-                    <button
-                        type="button"
-                        @click="toggleMenu('deadline')"
-                        aria-label="Filter Deadline"
-                        class="inline-flex h-9 w-full items-center justify-between gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-all duration-150 active:scale-[0.98]"
-                        :class="openMenu === 'deadline'
-                            ? (darkMode ? 'border-[#8FB0D6] bg-[#1B2634] text-[#E8EDF2]' : 'border-[#3D5A80] bg-white text-[#17212B]')
-                            : filters.deadline !== 'all'
-                                ? (darkMode ? 'border-[#344A64] bg-[#1B2938] text-[#8FB0D6]' : 'border-[#CBD8E8] bg-[#EFF4FA] text-[#3D5A80]')
-                                : (darkMode ? 'border-field-line bg-[#151B22] text-[#E8EDF2] hover:bg-[#1B232C]' : 'border-field-line bg-white text-[#17212B] hover:bg-[#F8FAFB]')"
-                    >
-                        <span class="min-w-0 truncate">Deadline: <strong class="font-semibold" x-text="deadlineFilterLabel"></strong></span>
-                        <x-icon name="chevron-down" class="size-3.5 transition-transform duration-150" ::class="openMenu === 'deadline' ? 'rotate-180' : ''" />
-                    </button>
-
-                    <div
-                        x-show="openMenu === 'deadline'"
-                        x-cloak
-                        x-transition:enter="transition ease-[cubic-bezier(0.16,1,0.3,1)] duration-150 origin-top-right"
-                        x-transition:enter-start="opacity-0 scale-[0.96] -translate-y-1"
-                        x-transition:enter-end="opacity-100 scale-100 translate-y-0"
-                        x-transition:leave="transition ease-in duration-100 origin-top-right"
-                        x-transition:leave-start="opacity-100 scale-100 translate-y-0"
-                        x-transition:leave-end="opacity-0 scale-[0.96] -translate-y-1"
-                        class="absolute right-0 max-sm:left-0 z-40 mt-1.5 w-48 rounded-xl border p-1.5 shadow-[0_12px_32px_rgba(23,33,43,0.14)] max-sm:right-0 max-sm:w-auto"
-                        :class="darkMode ? 'border-tile-line bg-[#151B22]' : 'border-tile-line bg-white'"
-                    >
-                        <template x-for="dl in deadlineOptions" :key="dl.id">
-                            <button
-                                type="button"
-                                @click="selectFilter('deadline', dl.id)"
-                                class="flex w-full items-center justify-between rounded-lg px-3 py-1.5 text-left text-xs transition-colors"
-                                :class="filters.deadline === dl.id ? (darkMode ? 'bg-[#1D2C3D] text-[#8FB0D6] font-semibold' : 'bg-[#EDF2F8] text-[#3D5A80] font-semibold') : (darkMode ? 'text-[#E8EDF2] hover:bg-[#1B232C]' : 'text-[#17212B] hover:bg-[#F5F7FA]')"
-                            >
-                                <span x-text="dl.label"></span>
-                                <x-icon name="check" x-show="filters.deadline === dl.id" class="size-3.5" />
-                            </button>
-                        </template>
-                    </div>
-                </div>
-
             <button
                 type="button"
+                x-show="activeFilterCount > 0"
+                x-cloak
                 @click="resetFilters()"
-                :disabled="activeFilterCount === 0"
                 aria-label="Reset filter"
-                class="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border px-4 text-xs font-semibold transition-all duration-150 active:scale-[0.98] disabled:cursor-default disabled:opacity-50 disabled:active:scale-100"
+                class="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border px-4 text-xs font-semibold transition-all duration-150 active:scale-[0.98]"
                 :class="darkMode ? 'border-[#5C2A36] bg-[#2A1A20] text-[#FF6B8E]' : 'border-[#F2C4CF] bg-[#FDECEF] text-[#B00D3C]'"
             >
                 <x-icon name="close" class="size-3.5" />
-                <span x-text="activeFilterCount > 0 ? `Reset (${activeFilterCount})` : 'Reset'"></span>
+                <span x-text="`Reset (${activeFilterCount})`">Reset</span>
             </button>
         </div>
 
@@ -526,6 +478,49 @@
         </div>
     </section>
 
+        <div x-show="uiState === 'loading'" x-cloak aria-hidden="true" class="animate-pulse motion-reduce:animate-none grid grid-cols-2 gap-3 rounded-xl border border-tile-line p-3.5 sm:grid-cols-5">
+            <template x-for="stat in 4" :key="stat">
+                <div class="space-y-2">
+                    <div class="h-3 w-20 rounded" :class="darkMode ? 'bg-[#1B232C]' : 'bg-[#EEF1F4]'"></div>
+                    <div class="h-4 w-28 rounded" :class="darkMode ? 'bg-[#1B232C]' : 'bg-[#EEF1F4]'"></div>
+                </div>
+            </template>
+        </div>
+
+    <x-failure-notice id="summary" error="summaryError" retry="loadSummary()" message="$store.failures.isSession(summaryError) ? summaryError : 'Data belum bisa ditampilkan.'" />
+
+    {{-- Resume Summary Strip --}}
+    <section
+        aria-label="Ringkasan konten"
+        x-show="uiState !== 'loading' && uiState !== 'error'"
+        class="grid grid-cols-2 gap-3 rounded-xl border p-3.5 sm:grid-cols-5"
+        :class="darkMode ? 'border-tile-line bg-[#151B22]' : 'border-tile-line bg-white'"
+    >
+        <div>
+            <p class="text-[11px]" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">Ringkasan konten</p>
+            <p class="mt-0.5 text-sm font-bold tabular-nums" x-text="`${summary.total} konten`"></p>
+        </div>
+        <div x-show="summary.ready">
+            <p class="text-[11px]" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">Komposisi tipe</p>
+            <p class="mt-0.5 text-xs font-semibold tabular-nums" x-text="`${summary.byType.Video} Video · ${summary.byType.Carousel} Carousel · ${summary.byType.Singlepost} Singlepost`"></p>
+        </div>
+        <div x-show="summary.ready">
+            <p class="text-[11px]" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">Status produksi</p>
+            <p class="mt-0.5 text-xs font-semibold tabular-nums" x-text="`${summary.inProgress} diproses · ${summary.revision} revisi · ${summary.published} tayang`"></p>
+        </div>
+        <div x-show="summary.ready">
+            <p class="text-[11px]" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">Terlambat</p>
+            <p
+                class="mt-0.5 text-sm font-bold tabular-nums"
+                :class="darkMode ? 'text-[#FF6B8E]' : 'text-[#CF0F47]'"
+                x-text="`${summary.overdue} konten`"
+            ></p>
+        </div>
+        <div x-show="summary.ready" class="col-span-2 flex items-center sm:col-span-1 sm:justify-end">
+            <p class="text-xs tabular-nums" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'" x-text="`Tanpa deadline: ${summary.noDeadline} konten`"></p>
+        </div>
+    </section>
+
     {{-- Kegagalan beberapa bagian sekaligus: tepat di bawah filter. --}}
     <x-failure-banner kind="failure" ::class="darkMode ? 'bg-[#151B22]! border-[#5F6B78]! text-[#FF8FA9]!' : ''" />
 
@@ -533,8 +528,8 @@
     <div x-show="uiState === 'loading'" x-cloak data-state="loading" class="animate-pulse motion-reduce:animate-none" aria-busy="true" aria-label="Mengambil daftar konten">
         <div class="hidden overflow-hidden rounded-xl border border-tile-line lg:block">
             <template x-for="row in 6" :key="row">
-                <div class="grid grid-cols-[3fr_1fr_1fr_1fr_1.5fr_1fr] gap-6 border-b border-tile-line px-4 py-4 last:border-b-0">
-                    <template x-for="cell in 6" :key="cell">
+                <div class="grid grid-cols-12 gap-6 border-b border-tile-line px-4 py-4 last:border-b-0">
+                    <template x-for="cell in 12" :key="cell">
                         <div class="h-3 rounded" :class="darkMode ? 'bg-[#1B232C]' : 'bg-[#EEF1F4]'"></div>
                     </template>
                 </div>
@@ -569,7 +564,7 @@
             class="mt-4 inline-flex h-9 items-center rounded-lg border px-4 text-xs font-semibold"
             :class="darkMode ? 'border-[#5F6B78] text-[#E8EDF2] hover:bg-[#1B232C]' : 'border-[#7D8995] text-[#17212B] hover:bg-[#F8FAFB]'"
         >
-            Kembali ke Worksheet
+            Kembali ke Daftar Konten
         </button>
     </div>
 
@@ -603,7 +598,7 @@
 
         {{-- Empty State: Tugas Saya without assigned contents --}}
         <div
-            x-show="filteredContents.length === 0 && scope === 'mine'"
+            x-show="filteredContents.length === 0 && scope === 'mine' && !worksheetFiltered"
             x-cloak
             data-state="empty-mine"
             class="rounded-xl border px-6 py-10 text-center"
@@ -625,7 +620,7 @@
 
         {{-- Empty State: Filtered Result Empty --}}
         <div
-            x-show="filteredContents.length === 0 && (contents.length > 0 || worksheetFiltered) && scope === 'all'"
+            x-show="filteredContents.length === 0 && (worksheetFiltered || (contents.length > 0 && scope === 'all'))"
             x-cloak
             data-state="empty-filter"
             class="rounded-xl border px-6 py-10 text-center"
@@ -652,63 +647,56 @@
             :class="darkMode ? 'border-tile-line bg-[#151B22]' : 'border-tile-line bg-white'"
         >
             <div class="overflow-x-auto">
-                <table class="w-full border-collapse text-left text-xs">
-                    <thead>
+                <table class="grid w-full grid-cols-[repeat(12,auto)] text-left text-xs">
+                    <thead class="col-span-full grid grid-cols-subgrid">
                         <tr
-                            class="border-b text-[11px] font-semibold"
+                            class="col-span-full grid grid-cols-subgrid items-center border-b text-[11px] font-semibold"
                             :class="darkMode ? 'border-[#26303A] bg-[#18212B] text-[#9AA6B2]' : 'border-[#E2E7EC] bg-[#F8FAFB] text-[#556270]'"
                         >
-                            <th class="px-4 py-3">No &amp; Judul Konten</th>
-                            <th class="px-3 py-3">Deadline</th>
-                            <th class="px-3 py-3">Status Produksi</th>
-                            <th class="px-3 py-3">Status Talent</th>
-                            <th class="px-3 py-3">PIC Produksi &amp; PIC Marketing</th>
-                            <th class="px-3 py-3">Talent</th>
-                            <th class="px-3 py-3">Link Hasil</th>
-                            <th class="px-4 py-3 text-right">Aksi</th>
+                            <th class="px-4 py-3 whitespace-nowrap">No</th>
+                            <th class="px-1.5 py-3 whitespace-nowrap">Judul Konten</th>
+                            <th class="px-1.5 py-3 whitespace-nowrap">Apps</th>
+                            <th class="px-1.5 py-3 whitespace-nowrap">Tipe</th>
+                            <th class="px-1.5 py-3 whitespace-nowrap">Status Produksi</th>
+                            <th class="px-1.5 py-3 whitespace-nowrap">Deadline</th>
+                            <th class="px-1.5 py-3 whitespace-nowrap">PIC Marketing</th>
+                            <th class="px-1.5 py-3 whitespace-nowrap">PIC Produksi</th>
+                            <th class="px-1.5 py-3 whitespace-nowrap">Talent</th>
+                            <th class="px-1.5 py-3 whitespace-nowrap">Status Talent</th>
+                            <th class="px-1.5 py-3 text-center whitespace-nowrap">Link Hasil</th>
+                            <th class="px-4 py-3 text-center whitespace-nowrap">Aksi</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y" :class="darkMode ? 'divide-[#26303A]' : 'divide-[#E2E7EC]'">
+                    <tbody class="col-span-full grid grid-cols-subgrid divide-y" :class="darkMode ? 'divide-[#26303A]' : 'divide-[#E2E7EC]'">
                         <template x-for="item in paginatedContents" :key="item.id">
                             <tr
                                 @click="openDetail(item.id)"
-                                class="cursor-pointer transition-colors"
+                                class="col-span-full grid cursor-pointer grid-cols-subgrid items-center transition-colors"
                                 :class="darkMode ? 'hover:bg-[#1B232C]' : 'hover:bg-[#F8FAFB]'"
                             >
-                                <td class="px-4 py-3">
-                                    <div class="flex items-center gap-1.5">
-                                        <span class="font-medium tabular-nums" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'" x-text="item.code"></span>
-                                        <span class="font-semibold" x-text="item.title"></span>
-                                    </div>
+                                <td class="px-4 py-3 font-medium whitespace-nowrap tabular-nums" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'" x-text="item.code"></td>
+
+                                <td class="px-1.5 py-3">
+                                    <p class="font-semibold" x-text="item.title"></p>
                                     <div class="mt-0.5 flex items-center gap-1.5 text-[11px]" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">
-                                        <span x-text="contentAppLabel(item)"></span>
-                                        <span>·</span>
-                                        <span x-text="item.type"></span>
                                         <template x-if="item.priority === 'priority:3'">
-                                            <span class="font-semibold" :class="darkMode ? 'text-[#FF6B8E]' : 'text-[#CF0F47]'">· Urgent</span>
+                                            <span class="font-semibold whitespace-nowrap" :class="darkMode ? 'text-[#FF6B8E]' : 'text-[#CF0F47]'">Urgent</span>
                                         </template>
                                         <template x-if="item.priority === 'priority:2'">
-                                            <span>· Trend</span>
+                                            <span>Trend</span>
                                         </template>
                                         <template x-if="item.archived">
-                                            <span>· Diarsipkan</span>
+                                            <span>Diarsipkan</span>
                                         </template>
                                     </div>
                                 </td>
 
-                                <td class="px-3 py-3 whitespace-nowrap tabular-nums">
-                                    <p class="font-medium" x-text="item.upload_date ?? 'Belum ditetapkan'"></p>
-                                    <p
-                                        class="text-[11px]"
-                                        :class="item.deadline_state === 'overdue'
-                                            ? (darkMode ? 'text-[#FF6B8E]' : 'text-[#CF0F47]')
-                                            : (darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]')"
-                                        x-text="item.upload_date ? item.deadline_note : ''"
-                                    ></p>
-                                </td>
+                                <td class="px-1.5 py-3 whitespace-nowrap" x-text="contentAppLabel(item)"></td>
+
+                                <td class="px-1.5 py-3 whitespace-nowrap" x-text="item.type"></td>
 
                                 <td
-                                    class="px-3 py-3 whitespace-nowrap"
+                                    class="px-1.5 py-3 whitespace-nowrap"
                                     @click.stop
                                 >
                                     <template x-if="!item.archived && can(item, 'change_production_status')">
@@ -778,39 +766,34 @@
                                     </template>
                                 </td>
 
-                                <td class="px-3 py-3 whitespace-nowrap" x-text="optionLabel('talentStatuses', item.talent_status, 'Belum ditetapkan')"></td>
-
-                                <td class="px-3 py-3 whitespace-nowrap">
+                                <td class="px-1.5 py-3 whitespace-nowrap tabular-nums">
+                                    <p class="font-medium" x-text="item.upload_date ?? '-'"></p>
                                     <p
-                                        class="font-medium"
-                                        :class="!editorObj(item.editor_account_id) || editorObj(item.editor_account_id)?.active === false ? 'text-tile-sub' : ''"
-                                        x-text="editorObj(item.editor_account_id)?.fullname ?? 'Belum ditugaskan'"
+                                        class="text-[11px]"
+                                        :class="item.deadline_state === 'overdue'
+                                            ? (darkMode ? 'text-[#FF6B8E]' : 'text-[#CF0F47]')
+                                            : (darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]')"
+                                        x-text="item.upload_date ? item.deadline_note : ''"
                                     ></p>
-                                    <p
-                                        x-show="editorObj(item.editor_account_id)"
-                                        class="mt-0.5 text-xs text-tile-sub"
-                                        x-text="editorObj(item.editor_account_id)?.active === false
-                                            ? `${editorObj(item.editor_account_id)?.division_name ?? 'Tanpa Divisi'} · Nonaktif`
-                                            : (editorObj(item.editor_account_id)?.division_name ?? 'Tanpa Divisi')"
-                                    ></p>
-                                    <p class="mt-1 text-xs text-tile-sub">
-                                        Mkt:
-                                        <span
-                                            x-show="item.marketing_user_id"
-                                            class="font-medium"
-                                            :class="darkMode ? 'text-[#E8EDF2]' : 'text-[#17212B]'"
-                                            x-text="item.marketing_label"
-                                        ></span>
-                                        <span
-                                            x-show="!item.marketing_user_id"
-                                            class="text-tile-sub"
-                                        >Belum ditugaskan</span>
-                                    </p>
                                 </td>
 
-                                <td class="px-3 py-3 whitespace-nowrap" x-text="talentLabel(item.talent_name)"></td>
+                                <td class="px-1.5 py-3 font-medium" :class="item.marketing_user_id ? '' : 'text-tile-sub'">
+                                    <span class="block max-w-[140px] truncate" :title="item.marketing_user_id ? item.marketing_label : null" x-text="item.marketing_user_id ? item.marketing_label : '-'"></span>
+                                </td>
 
-                                <td class="px-3 py-3 whitespace-nowrap" @click.stop>
+                                <td class="px-1.5 py-3 font-medium" :class="!editorObj(item.editor_account_id) || editorObj(item.editor_account_id)?.active === false ? 'text-tile-sub' : ''">
+                                    <span
+                                        class="block max-w-[104px] truncate"
+                                        :title="editorObj(item.editor_account_id) ? `${editorObj(item.editor_account_id).fullname}${editorObj(item.editor_account_id).active === false ? ' (Nonaktif)' : ''}` : null"
+                                        x-text="editorObj(item.editor_account_id)?.fullname ?? 'Belum ditugaskan'"
+                                    ></span>
+                                </td>
+
+                                <td class="px-1.5 py-3 whitespace-nowrap" x-text="talentLabel(item.talent_name)"></td>
+
+                                <td class="px-1.5 py-3 whitespace-nowrap" x-text="optionLabel('talentStatuses', item.talent_status, 'Belum ditetapkan')"></td>
+
+                                <td class="px-1.5 py-3 text-center whitespace-nowrap" @click.stop>
                                     <template x-if="item.link">
                                         <a
                                             :href="item.link"
@@ -828,7 +811,7 @@
                                     </template>
                                 </td>
 
-                                <td class="px-4 py-3 text-right whitespace-nowrap" @click.stop>
+                                <td class="px-4 py-3 text-center whitespace-nowrap" @click.stop>
                                     <template x-if="!item.archived && canEditAny(item)">
                                         <button
                                             type="button"
@@ -1026,11 +1009,6 @@
                     <h2 class="text-sm font-bold" x-text="item.title"></h2>
 
                     <div class="space-y-1.5 text-xs" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">
-                        <div class="flex flex-wrap items-center gap-1.5">
-                            <span>PIC Produksi: <strong class="font-semibold" :class="darkMode ? 'text-[#E8EDF2]' : 'text-[#17212B]'" x-text="editorObj(item.editor_account_id)?.fullname ?? 'Belum ditugaskan'"></strong></span>
-                            <span x-show="editorObj(item.editor_account_id)" x-text="`· ${editorObj(item.editor_account_id)?.division_name ?? 'Tanpa Divisi'}`"></span>
-                            <span x-show="editorObj(item.editor_account_id)?.active === false" class="text-[#DC2626]">· Nonaktif</span>
-                        </div>
                         <p>
                             PIC Marketing:
                             <strong
@@ -1042,9 +1020,13 @@
                             <span
                                 x-show="!item.marketing_user_id"
                                 class="text-tile-sub"
-                            >Belum ditugaskan</span>
+                            >-</span>
                         </p>
-                        <p x-text="`Talent: ${talentLabel(item.talent_name)} · Deadline: ${item.upload_date ?? 'Belum ditetapkan'}`"></p>
+                        <p>
+                            PIC Produksi:
+                            <strong class="font-semibold" :class="darkMode ? 'text-[#E8EDF2]' : 'text-[#17212B]'" :title="editorObj(item.editor_account_id)?.active === false ? 'Nonaktif' : null" x-text="editorObj(item.editor_account_id)?.fullname ?? 'Belum ditugaskan'"></strong>
+                        </p>
+                        <p x-text="`Talent: ${talentLabel(item.talent_name)} · Deadline: ${item.upload_date ?? '-'}`"></p>
                     </div>
 
                     <div class="flex items-center justify-between border-t pt-2.5 text-xs" :class="darkMode ? 'border-tile-line' : 'border-tile-line'" @click.stop>

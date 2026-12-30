@@ -750,12 +750,12 @@ export function formatPeriodBadge(dateFrom, dateTo) {
     const to = parseIso(dateTo);
     const label = (date) => `${date.getUTCDate()} ${MONTH_SHORT[date.getUTCMonth()]} ${date.getUTCFullYear()}`;
     if (dateFrom === dateTo) {
-        return `${label(from)} WIB`;
+        return label(from);
     }
     if (from.getUTCMonth() === to.getUTCMonth() && from.getUTCFullYear() === to.getUTCFullYear()) {
-        return `${from.getUTCDate()}-${label(to)} WIB`;
+        return `${from.getUTCDate()}-${label(to)}`;
     }
-    return `${label(from)} - ${label(to)} WIB`;
+    return `${label(from)} - ${label(to)}`;
 }
 
 /**

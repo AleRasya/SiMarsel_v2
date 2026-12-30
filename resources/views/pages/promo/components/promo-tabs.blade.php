@@ -1,4 +1,4 @@
-{{-- Main tabs of the promo page. Variables: $id (id prefix), $label (accessible name), $tabs (key => label). Used inside promoTabs. --}}
+{{-- Main tabs of the promo and Manajemen Konten pages. Variables: $id (id prefix), $label (accessible name), $tabs (key => label). Used inside promoTabs. --}}
 <div class="mt-6 border-b border-line">
     <div
         role="tablist"

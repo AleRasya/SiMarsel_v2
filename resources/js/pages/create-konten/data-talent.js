@@ -4,7 +4,7 @@ import { errorMessage, http, loadErrorMessage, validationErrors } from '../../ht
 const ENDPOINT = '/api/creative-desk/talents';
 
 /**
- * Data Talent page: the names Create Konten offers as Nama Talent. Hapus archives a talent on the backend, so contents
+ * Tab Data Talent of Manajemen Konten: the names its form offers as Nama Talent. Hapus archives a talent on the backend, so contents
  * that already use it keep showing its name. Tambah, Edit, and Hapus follow meta.can_manage from the list.
  */
 export function dataTalent() {
@@ -119,10 +119,11 @@ export function dataTalent() {
                 showToast({ title: 'Perubahan Tersimpan', text: `Nama talent diubah menjadi ${result.data.label}.` });
             } else {
                 this.items.push(result.data);
-                showToast({ title: 'Data Talent Ditambahkan', text: `${result.data.label} sudah ditambahkan.` });
+                showToast({ title: 'Talent Ditambahkan', text: `${result.data.label} sudah ditambahkan.` });
             }
 
             this.closeModal();
+            this.$dispatch('talents-changed');
         },
 
         async confirmDelete() {
@@ -134,15 +135,10 @@ export function dataTalent() {
 
             this.items = this.items.filter((item) => item.id !== deleting.id);
             this.closeModal();
-            showToast({ title: 'Data Talent Dihapus', text: `${deleting.label} sudah dihapus.` });
+            this.$dispatch('talents-changed');
+            showToast({ title: 'Talent Dihapus', text: `${deleting.label} sudah dihapus.` });
         },
     };
-}
-
-if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
-    document.addEventListener('alpine:init', () => {
-        window.Alpine.data('dataTalent', dataTalent);
-    });
 }
 
 export default dataTalent;

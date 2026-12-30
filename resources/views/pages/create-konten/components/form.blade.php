@@ -1782,7 +1782,7 @@
         >
             <h3 class="text-base font-semibold">Tutup tanpa menyimpan?</h3>
             <p class="mt-1.5 text-xs leading-relaxed" :class="darkMode ? 'text-[#94A3B8]' : 'text-[#64748B]'">
-                Perubahan pada form ini belum disimpan dan akan hilang jika Anda kembali ke Worksheet.
+                Perubahan pada form ini belum disimpan dan akan hilang jika Anda kembali ke Daftar Konten.
             </p>
             <div class="mt-5 flex items-center justify-end gap-2">
                 <button

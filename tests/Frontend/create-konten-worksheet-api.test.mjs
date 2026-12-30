@@ -253,7 +253,7 @@ test('resolvePeriod builds month and range periods in WIB', () => {
     assert.equal(today.month, null);
     assert.equal(today.dateFrom, today.dateTo);
     const custom = resolvePeriod('custom', '2026-12-10', { dateFrom: '2026-11-03', dateTo: '2026-11-09' });
-    assert.equal(custom.badge, '3-9 Nov 2026 WIB');
+    assert.equal(custom.badge, '3-9 Nov 2026');
 });
 
 test('mapWorksheetContent maps the API item to the UI shape', () => {
@@ -561,7 +561,7 @@ test('createKonten opens from a Dashboard deadline deep-link: filters, period, r
     assert.equal(vm1.filters.deadline, 'overdue');
     assert.equal(vm1.filters.type, 'Video');
     assert.equal(vm1.periodPreset, 'custom');
-    assert.equal(vm1.activePeriod.badge, 's/d 30 Nov 2026 WIB');
+    assert.equal(vm1.activePeriod.badge, 's/d 30 Nov 2026');
     assert.match(vm1.deepLinkNotice, /platform_ids\[\]/);
     assert.equal(vm1.uiState, 'success');
     assert.match(win.state.search, /deadline=overdue/, 'the URL keeps the context for a refresh');
@@ -996,4 +996,20 @@ test('daftar konten menampilkan pesan sesuai penyebab gagal dan tindakan yang se
         assert.equal(vm.listErrorKind, item.kind, String(item.status));
         assert.equal(vm.listRetryable, item.retryable, String(item.status));
     }
+});
+
+test('changing a filter keeps the open tab in the URL, and the tab is not reported as an invalid parameter', async () => {
+    const { fetchImpl } = createBackend({ total: 3 });
+    const win = deepLinkWindow('?tab=talent&deadline=overdue&date_to=2026-11-30');
+    const { createKonten } = await loadCreateKontenModule(fetchImpl, win.extra);
+    const vm1 = createKonten();
+    await vm1.start();
+    await flush();
+
+    assert.equal(vm1.deepLinkNotice, '');
+    assert.match(win.state.search, /^\?tab=talent&.*deadline=overdue/);
+
+    vm1.resetFilters();
+    await flush();
+    assert.equal(win.state.search, '?tab=talent');
 });

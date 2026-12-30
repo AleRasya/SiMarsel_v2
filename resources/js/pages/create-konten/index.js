@@ -23,6 +23,8 @@ import {
     updateWorksheetContent,
 } from './api';
 import { toWorksheetQuery } from '../creativedesk/worksheet-deeplink';
+import promoTabs from '../promo/tabs';
+import dataTalent from './data-talent';
 import { PIC_METRIC_LABELS, QUEUE_GROUP_LABELS, parseWorksheetDeepLink } from './deeplink';
 import { INITIAL_OPTIONS } from './fixtures';
 import {
@@ -183,6 +185,10 @@ export function createKonten(initial = {}) {
             const search = window.location?.search ?? '';
             const requestedContentId = parseContentQueryId(search);
             if (!parseWorksheetDeepLink(search).recognized) {
+                // Non-Admins open on their own tasks; a Dashboard drilldown keeps every content so its numbers match.
+                if (this.$el?.dataset.defaultScope === 'mine') {
+                    this.scope = 'mine';
+                }
                 const optionsPromise = this.loadFilterOptions();
                 const listPromise = this.loadContents();
                 this.syncUrlEnabled = true;
@@ -256,7 +262,8 @@ export function createKonten(initial = {}) {
                 const { month, dateFrom, dateTo } = this.activePeriod;
                 Object.assign(params, month ? { month } : { date_from: dateFrom, date_to: dateTo });
             }
-            const query = toWorksheetQuery(params);
+            const tab = new URLSearchParams(window.location.search ?? '').get('tab');
+            const query = [tab && `tab=${encodeURIComponent(tab)}`, toWorksheetQuery(params)].filter(Boolean).join('&');
             window.history.replaceState(window.history.state, '', `${window.location.pathname}${query ? `?${query}` : ''}`);
         },
 
@@ -448,6 +455,11 @@ export function createKonten(initial = {}) {
             return this.filters.app === 'all' ? 'Semua' : this.optionLabel('apps', this.filters.app);
         },
 
+        get typeFilterLabel() {
+            if (Array.isArray(this.filters.type)) return `${this.filters.type.length} dipilih`;
+            return this.filters.type === 'all' ? 'Semua' : this.filters.type;
+        },
+
         get statusFilterLabel() {
             if (Array.isArray(this.filters.productionStatus)) return `${this.filters.productionStatus.length} dipilih`;
             return this.filters.productionStatus === 'all' ? 'Semua' : this.productionStatusObj(this.filters.productionStatus).label;
@@ -465,16 +477,6 @@ export function createKonten(initial = {}) {
             if (this.filters.divisionId === 'all') return 'Semua';
             if (this.filters.divisionId === 'none') return 'Tanpa Divisi';
             return this.options.divisions.find((d) => String(d.id) === String(this.filters.divisionId))?.name ?? 'Semua';
-        },
-
-        // Dasar tanggal periode, sama dengan WorksheetContentService::dateBasis().
-        get dateBasisLabel() {
-            if (this.picMetric === 'assigned') return 'tanggal penugasan';
-            const byDeadline = ['overdue', 'today', 'upcoming'].includes(this.filters.deadline)
-                || Boolean(this.queueGroup)
-                || this.picMetric === 'completed';
-
-            return byDeadline ? 'tanggal deadline' : 'tanggal dibuat';
         },
 
         get deadlineFilterLabel() {
@@ -1922,6 +1924,8 @@ export function createKonten(initial = {}) {
 if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
     document.addEventListener('alpine:init', () => {
         window.Alpine.data('createKonten', createKonten);
+        window.Alpine.data('kontenTabs', () => promoTabs('konten', ['konten', 'talent'], 'tab'));
+        window.Alpine.data('dataTalent', dataTalent);
     });
 }
 

@@ -408,7 +408,6 @@ The code below breaks this document. Do not copy it. A PR that touches one of th
 | Location | Problem | Fix |
 |---|---|---|
 | `pages/creativedesk/components/filter-bar.blade.php`, `target-header.blade.php` | `rounded-full` segmented control | Container `rounded-lg`, items `rounded-md` (6.5) |
-| `pages/create-konten/components/worksheet.blade.php` (view toggles) | `rounded-full` segmented control | Same as above |
 | `pages/performance/components/performance-transactions.blade.php` | Status as a `rounded-full ring-1` capsule | Status-colored text (3.2) |
 | `pages/performance/components/sales-summary-card.blade.php`, `performance-payment-method.blade.php`, `performance-product-type.blade.php` | Notes as yellow `rounded-full border-amber-300` capsules | `text-amber-700` text with the `alert` icon |
 | `components/sidebar.blade.php`, `layouts/dashboard.blade.php` | Role as a filled label | `text-xs text-sidebar-muted` text |

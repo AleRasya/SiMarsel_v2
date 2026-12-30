@@ -86,6 +86,26 @@ class CreateKontenPageTest extends TestCase
         }
     }
 
+    public function test_every_account_gets_the_data_talent_tab_and_the_old_page_is_gone(): void
+    {
+        foreach ([$this->manager, $this->employee] as $account) {
+            $html = $this->actingAs($account)
+                ->get('/creative-desk/create-konten?tab=talent')
+                ->assertOk()
+                ->assertSeeInOrder(['id="tab-konten-konten"', 'Daftar Konten', 'id="tab-konten-talent"', 'Data Talent'], false)
+                ->assertSeeInOrder(['id="panel-konten-konten"', 'id="panel-konten-talent"', 'x-data="dataTalent"', 'Daftar Talent'], false)
+                // Tambah, Edit, and Hapus show only when GET /talents says meta.can_manage.
+                ->assertSeeInOrder(['x-show="canManage"', 'Tambah Talent', 'Belum ada data talent.', 'Hapus Talent?'], false)
+                ->getContent();
+
+            $creativeDesk = (string) str($html)->between('aria-label="CreativeDesk"', '</nav>');
+            $this->assertStringContainsString('Manajemen Konten', $creativeDesk);
+            $this->assertStringNotContainsString('Data Talent', $creativeDesk);
+
+            $this->actingAs($account)->get('/creative-desk/data-talent')->assertNotFound();
+        }
+    }
+
     public function test_create_content_buttons_are_rendered_only_for_authorized_accounts(): void
     {
         $mkt = Division::firstOrCreate(['code_division' => 'MKT'], ['name' => 'Marketing']);
