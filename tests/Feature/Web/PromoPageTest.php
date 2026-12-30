@@ -401,7 +401,6 @@ class PromoPageTest extends TestCase
             ->assertSeeInOrder(['totalError &amp;&amp; !reviewOpen', 'x-text="totalError"', 'refresh()'], false)
             ->assertSeeInOrder([
                 'Kode transaksi belum terdaftar',
-                'Ada kode pada transaksi yang belum terdaftar pada sistem. Daftarkan kode tersebut supaya bisa dianalisis.',
                 'Tinjau kode',
                 'aria-label="Daftar kode transaksi belum terdaftar"',
             ], false)
@@ -539,7 +538,7 @@ class PromoPageTest extends TestCase
                 ->assertOk()
                 ->assertSee('Manajemen Promo')
                 ->assertSee('Kode transaksi belum terdaftar')
-                ->assertSee('Ada kode pada transaksi yang belum terdaftar pada sistem.')
+                ->assertDontSee('Ada kode pada transaksi yang belum terdaftar pada sistem.')
                 ->assertDontSee('Tambah kode promo')
                 ->assertDontSee('Input massal')
                 ->assertDontSee('Tambah Kode Promo Pertama')
@@ -579,7 +578,7 @@ class PromoPageTest extends TestCase
                 ->assertSee('Tambah Source')
                 ->assertSee('>Aksi</th>', false)
                 ->assertSee('@click="register(item)"', false)
-                ->assertSee('Daftarkan kode tersebut supaya bisa dianalisis.')
+                ->assertDontSee('Daftarkan kode tersebut supaya bisa dianalisis.')
                 ->assertSee('Daftarkan kode sesuai platform asal transaksi.');
         }
     }
