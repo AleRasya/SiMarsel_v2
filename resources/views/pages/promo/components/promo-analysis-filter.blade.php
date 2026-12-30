@@ -26,7 +26,7 @@
                 </template>
             </dl>
         </div>
-        <div class="flex flex-col gap-2 sm:flex-row sm:items-start lg:shrink-0">
+        <div class="grid grid-cols-2 gap-2 sm:flex sm:items-start lg:shrink-0">
             <button type="button" x-ref="filterToggle" class="{{ $button }} shrink-0 border border-line bg-white text-ink hover:bg-soft" aria-controls="promo-analysis-controls" :aria-expanded="filtersOpen.toString()" @click="filtersOpen = !filtersOpen">
                 <x-icon name="chevron-down" class="size-4" ::class="filtersOpen && 'rotate-180'" />
                 Ubah filter

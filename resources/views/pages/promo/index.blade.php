@@ -14,7 +14,7 @@
     <div x-data="promoManagement" class="min-w-0 selection:bg-primary selection:text-white [&_input]:caret-primary [&_textarea]:caret-primary">
         <header>
             <h1 class="text-2xl font-bold tracking-tight text-ink">Manajemen Promo</h1>
-            <p class="mt-1 text-sm text-muted">Analisis dan kelola kode promo beserta master funnel, source, dan platform.</p>
+            <p class="mt-1 text-sm text-muted">Analisis dan kelola kode promo.</p>
         </header>
 
         @include('pages.promo.components.promo-tabs', ['id' => 'promo', 'label' => 'Manajemen Promo', 'tabs' => $tabs])

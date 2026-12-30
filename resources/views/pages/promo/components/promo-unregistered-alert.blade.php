@@ -15,7 +15,6 @@
                         <h2 id="unregistered-title" class="text-base font-semibold text-ink">Kode transaksi belum terdaftar</h2>
                         <span class="rounded-md bg-amber-100 px-2 py-0.5 text-xs font-semibold tabular-nums text-amber-900" x-text="pendingTotal + ' perlu ditinjau'" aria-live="polite"></span>
                     </div>
-                    <p class="mt-1 text-sm text-muted">Ada kode pada transaksi yang belum terdaftar pada sistem.@if ($canManage) Daftarkan kode tersebut supaya bisa dianalisis.@endif</p>
                 </div>
             </div>
 

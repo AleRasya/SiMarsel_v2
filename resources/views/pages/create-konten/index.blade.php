@@ -19,8 +19,7 @@
         data-default-scope="{{ auth()->user()->isAdmin() ? 'all' : 'mine' }}"
         @keydown.escape.window="closeMenus()"
         :data-ck-theme="darkMode ? 'dark' : 'light'"
-        class="min-w-0 transition-colors duration-200"
-        :class="darkMode ? 'text-[#E8EDF2]' : 'text-[#17212B]'"
+        class="min-w-0 text-ink transition-colors duration-200"
     >
         <div
             x-show="view === 'worksheet'"
@@ -30,26 +29,23 @@
             x-transition:enter-end="opacity-100 translate-y-0"
         >
             {{-- Page Header --}}
-            <header data-early-session-notice class="flex flex-wrap items-end justify-between gap-3">
+            <header data-early-session-notice class="flex items-start justify-between gap-3">
                 <div class="min-w-0">
                     <div class="flex flex-wrap items-center gap-2.5">
-                        <h1 class="text-2xl font-bold tracking-tight" :class="darkMode ? 'text-[#E8EDF2]' : 'text-[#17212B]'">
+                        <h1 class="text-xl font-bold tracking-tight text-ink sm:text-2xl">
                             Manajemen Konten
                         </h1>
                     </div>
-                    <p class="mt-1 text-sm" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">Kelola daftar konten dan daftar talent yang bisa dipilih pada Nama Talent.</p>
+                    <p class="mt-1 text-sm text-muted">Kelola konten dan data talent.</p>
                 </div>
 
                 @can('manage', \App\Models\Content::class)
-                    <div class="flex items-center gap-2">
+                    <div class="flex shrink-0 items-center gap-2">
                         <button
                             type="button"
                             x-show="tab === 'konten' && canManage && !$store.failures.sessionMerged($el)"
                             @click="openCreate('Video')"
-                            class="inline-flex h-11 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold transition-all duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2"
-                            :class="darkMode
-                                ? 'bg-[#8FB0D6] text-[#151B22] hover:bg-[#A6C1E0] focus-visible:outline-[#8FB0D6]'
-                                : 'bg-[#3D5A80] text-white hover:bg-[#324B6B] focus-visible:outline-[#3D5A80]'"
+                            class="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-white transition-all duration-150 hover:bg-primary-hover active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                         >
                             <x-icon name="plus" class="size-4" />
                             Buat Konten

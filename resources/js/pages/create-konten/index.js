@@ -449,6 +449,11 @@ export function createKonten(initial = {}) {
             return count;
         },
 
+        get moreFilterCount() {
+            const selects = [this.filters.app, this.filters.type, this.filters.productionStatus, this.filters.editorId, this.filters.divisionId, this.filters.deadline];
+            return selects.filter((value) => value !== 'all').length + (this.periodOpen || this.periodPreset !== 'this_month' ? 1 : 0);
+        },
+
         // A deep-link may carry several ids for one filter; the control then shows how many are selected.
         get appFilterLabel() {
             if (Array.isArray(this.filters.app)) return `${this.filters.app.length} dipilih`;
@@ -1614,6 +1619,18 @@ export function createKonten(initial = {}) {
             this.removeRowWithAnimation(kind, rowId);
         },
 
+        focusFirstFormError() {
+            if (Object.keys(this.formErrors).length === 0) return;
+            // after paint: Chrome drops focus from the Simpan button it disabled while saving, which can undo an earlier focus()
+            requestAnimationFrame(() => requestAnimationFrame(() => {
+                const message = [...this.$root.querySelectorAll('.ck-form [data-field-error]')].find((el) => el.offsetParent && el.textContent.trim());
+                const field = message?.parentElement.querySelector('input:not([type="hidden"]), select, textarea, button');
+                if (!field) return;
+                field.scrollIntoView({ block: 'center' });
+                field.focus({ preventScroll: true });
+            }));
+        },
+
         async submitForm() {
             if (this.form.mode === 'edit' && this.form.id !== null) {
                 const target = this.contents.find((item) => item.id === this.form.id);
@@ -1709,7 +1726,7 @@ export function createKonten(initial = {}) {
                         const fieldKeys = ['editor_account_id', 'marketing_user_id', 'talent_name', 'talent_status', 'link', 'production_status', 'published_date', 'title', 'platform_id', 'priority', 'notes', 'sheet'];
                         this.formErrors = {
                             ...this.formErrors,
-                            ...Object.fromEntries(fieldKeys.filter((key) => info.fields[key]).map((key) => [key, info.fields[key]])),
+                            ...Object.fromEntries(Object.keys(info.fields).filter((key) => fieldKeys.includes(key) || key.startsWith('sheet.')).map((key) => [key, info.fields[key]])),
                         };
                         this.formSubmitError = info.message;
                         await this.refreshRejectedPics(info.fields, previous);

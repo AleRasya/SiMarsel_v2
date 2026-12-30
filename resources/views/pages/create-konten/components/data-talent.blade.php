@@ -2,14 +2,11 @@
 <div x-data="dataTalent" class="min-w-0">
     {{-- Kontrol dan tabel jadi dua kartu berjarak, sama dengan Daftar Konten. --}}
     <div class="space-y-4">
-    <section class="flex flex-col gap-3 rounded-panel border border-line bg-surface p-3.5 sm:flex-row sm:items-center" aria-labelledby="talent-list-title">
-        <div class="shrink-0 sm:pr-3">
-            <h2 id="talent-list-title" class="text-[11px] text-muted">Jumlah Talent</h2>
-            <p class="mt-0.5 text-sm font-bold tabular-nums text-ink" aria-live="polite">
-                <span x-show="!loading && !loadError" x-cloak><span x-text="filteredItems.length"></span><span x-show="search.trim()"> dari <span x-text="items.length"></span></span> talent</span>
-                <span x-show="loading || loadError">-</span>
-            </p>
-        </div>
+    <section class="flex flex-col gap-3 rounded-panel border border-line bg-surface p-3.5 sm:flex-row sm:items-center" aria-label="Pencarian talent">
+        <p class="shrink-0 text-sm font-bold tabular-nums text-ink sm:pr-3" aria-live="polite">
+            <span x-show="!loading && !loadError" x-cloak><span x-text="filteredItems.length"></span><span x-show="search.trim()"> dari <span x-text="items.length"></span></span> talent</span>
+            <span x-show="loading || loadError">-</span>
+        </p>
 
         <div class="relative min-w-0 flex-1">
             <x-icon name="search" class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-label" />
@@ -17,7 +14,7 @@
                 id="talent-search"
                 type="search"
                 x-model="search"
-                placeholder="Cari nama talent…"
+                placeholder="Cari nama talent"
                 aria-label="Cari nama talent"
                 class="h-11 w-full rounded-lg border border-line bg-white pr-3 pl-9 text-sm text-ink placeholder:text-label focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none"
             >
@@ -42,25 +39,25 @@
                     <thead class="bg-soft text-xs font-semibold text-label">
                         <tr>
                             <th scope="col" class="px-4 py-3">Nama Talent</th>
-                            <th x-show="canManage" x-cloak scope="col" class="px-2 py-3 text-right sm:px-4">Aksi</th>
+                            <th x-show="canManage" x-cloak scope="col" class="w-px px-2 py-3 text-center sm:px-4">Aksi</th>
                         </tr>
                     </thead>
 
                     <tbody class="divide-y divide-line">
                         <template x-for="item in filteredItems" :key="item.id">
                             <tr x-show="!loading && !loadError" class="hover:bg-soft/60">
-                                <td class="px-4 py-3 font-semibold break-words text-ink" x-text="item.label"></td>
-                                <td x-show="canManage" class="px-2 py-3 text-right whitespace-nowrap sm:px-4">
+                                <td class="px-4 py-1 font-semibold break-words text-ink" x-text="item.label"></td>
+                                <td x-show="canManage" class="px-2 py-1 text-center whitespace-nowrap sm:px-4">
                                     <div class="inline-flex items-center sm:gap-1">
-                                        <button type="button" class="inline-flex min-h-11 items-center rounded-md px-2 font-semibold text-primary sm:px-3 hover:bg-primary-soft hover:text-primary-hover focus-visible:outline-2 focus-visible:outline-primary" :aria-label="'Edit ' + item.label" @click="openEdit(item)">Edit</button>
-                                        <button type="button" class="inline-flex min-h-11 items-center rounded-md px-2 font-semibold text-red-700 sm:px-3 hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-red-600" :aria-label="'Hapus ' + item.label" @click="openDelete(item)">Hapus</button>
+                                        <button type="button" class="inline-flex min-h-11 items-center rounded-md px-2 font-semibold sm:min-h-9 text-primary sm:px-3 hover:bg-primary-soft hover:text-primary-hover focus-visible:outline-2 focus-visible:outline-primary" :aria-label="'Edit ' + item.label" @click="openEdit(item)">Edit</button>
+                                        <button type="button" class="inline-flex min-h-11 items-center rounded-md px-2 font-semibold text-muted sm:min-h-9 sm:px-3 hover:bg-red-50 hover:text-red-700 focus-visible:text-red-700 focus-visible:outline-2 focus-visible:outline-red-600" :aria-label="'Hapus ' + item.label" @click="openDelete(item)">Hapus</button>
                                     </div>
                                 </td>
                             </tr>
                         </template>
 
                         <tr x-show="loading" x-cloak>
-                            <td :colspan="canManage ? 2 : 1" class="px-4 py-10 text-center text-sm text-muted">Mengambil Data Talent…</td>
+                            <td :colspan="canManage ? 2 : 1" class="px-4 py-10 text-center text-sm text-muted">Mengambil data talent…</td>
                         </tr>
 
                         <tr x-show="!loading && loadError" x-cloak>

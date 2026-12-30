@@ -196,6 +196,20 @@ test('describeCreateKontenError maps 422 validation/archived, 404, 401/419, and 
     assert.equal(valErr.fields.reason, 'Alasan perubahan deadline wajib diisi.');
     assert.equal(valErr.fields.deadline_reason, 'Alasan perubahan deadline wajib diisi.');
 
+    // Catatan produksi and nested naskah keys keep their own entry so the form shows them under the field.
+    const fieldErr = describeCreateKontenError({
+        status: 422,
+        data: {
+            message: 'Validasi gagal.',
+            errors: {
+                notes: ['Catatan produksi maksimal 10000 karakter.'],
+                'sheet.stages.1.script': ['Naskah maksimal 10000 karakter.'],
+            },
+        },
+    });
+    assert.equal(fieldErr.fields.notes, 'Catatan produksi maksimal 10000 karakter.');
+    assert.equal(fieldErr.fields['sheet.stages.1.script'], 'Naskah maksimal 10000 karakter.');
+    assert.equal(fieldErr.fields.sheet, 'Naskah maksimal 10000 karakter.');
     const archivedErr = describeCreateKontenError({
         status: 422,
         data: {

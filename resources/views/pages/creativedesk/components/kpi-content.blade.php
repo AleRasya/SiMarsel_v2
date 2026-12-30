@@ -3,7 +3,7 @@
     (calendar_plans), kept strictly separate from per-staff individual KPIs.
     Values are formatted as returned by the backend without recalculation.
 --}}
-<div class="p-4 sm:p-5">
+<div>
     <div class="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">
         <span x-text="`${periodLabel} · ${appLabel} · ${type === 'all' ? 'Semua tipe' : type}`"></span>
         <span x-show="individual.length > 0" x-text="`KPI individu tercatat: ${individual.length} baris (terpisah dari target kalender)`"></span>

@@ -12,8 +12,7 @@
         <div
             role="radiogroup"
             aria-label="Tipe konten"
-            class="flex overflow-x-auto rounded-full border border-tile-line p-1 sm:inline-flex sm:self-start"
-            :class="darkMode ? 'bg-[#151B22]' : 'bg-white'"
+            class="grid grid-cols-4 rounded-lg border border-tile-line bg-canvas p-1 sm:inline-flex sm:self-start"
             @keydown.right.prevent="moveType(1, $event)"
             @keydown.left.prevent="moveType(-1, $event)"
         >
@@ -24,10 +23,8 @@
                     :data-type="item.value"
                     :aria-checked="type === item.value"
                     :tabindex="type === item.value ? 0 : -1"
-                    class="h-11 flex-auto shrink-0 rounded-full px-2 text-sm sm:px-4 font-semibold max-[359px]:px-1 max-[359px]:text-xs whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 sm:h-9 sm:flex-none"
-                    :class="type === item.value
-                        ? (darkMode ? 'bg-[#8FB0D6] text-[#151B22] focus-visible:outline-[#8FB0D6]' : 'bg-[#3D5A80] text-white focus-visible:outline-[#3D5A80]')
-                        : (darkMode ? 'text-[#9AA6B2] hover:text-[#E8EDF2] focus-visible:outline-[#8FB0D6]' : 'text-[#556270] hover:text-[#17212B] focus-visible:outline-[#3D5A80]')"
+                    class="h-11 min-w-0 rounded-md px-1 text-xs font-semibold whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:h-9 sm:flex-none sm:px-3"
+                    :class="type === item.value ? 'bg-primary text-white' : 'text-muted hover:text-ink'"
                     @click="selectType(item.value)"
                     x-text="item.label"
                 ></button>
@@ -48,8 +45,8 @@
                     x-ref="appsTrigger"
                     class="{{ $triggerBase }}"
                     :class="appError
-                        ? (darkMode ? 'border-[#FF6B8E] bg-[#151B22] text-[#FF6B8E] hover:bg-[#1E2A38] focus-visible:outline-[#FF6B8E]' : 'border-[#CF0F47] bg-white text-[#CF0F47] hover:bg-[#F8FAFB] focus-visible:outline-[#CF0F47]')
-                        : (darkMode ? 'border-tile-line bg-[#151B22] text-[#E8EDF2] hover:bg-[#1E2A38] focus-visible:outline-[#8FB0D6]' : 'border-tile-line bg-white text-[#17212B] hover:bg-[#F8FAFB] focus-visible:outline-[#3D5A80]')"
+                        ? 'border-urgent bg-canvas text-urgent hover:bg-soft focus-visible:outline-urgent'
+                        : 'border-tile-line bg-canvas text-ink hover:bg-soft focus-visible:outline-primary'"
                     aria-haspopup="listbox"
                     :aria-expanded="open === 'apps'"
                     aria-controls="filter-apps-list"
@@ -121,14 +118,14 @@
                     x-ref="periodTrigger"
                     class="{{ $triggerBase }}"
                     :class="periodError
-                        ? (darkMode ? 'border-[#FF6B8E] bg-[#151B22] text-[#FF6B8E] hover:bg-[#1E2A38] focus-visible:outline-[#FF6B8E]' : 'border-[#CF0F47] bg-white text-[#CF0F47] hover:bg-[#F8FAFB] focus-visible:outline-[#CF0F47]')
-                        : (darkMode ? 'border-tile-line bg-[#151B22] text-[#E8EDF2] hover:bg-[#1E2A38] focus-visible:outline-[#8FB0D6]' : 'border-tile-line bg-white text-[#17212B] hover:bg-[#F8FAFB] focus-visible:outline-[#3D5A80]')"
+                        ? 'border-urgent bg-canvas text-urgent hover:bg-soft focus-visible:outline-urgent'
+                        : 'border-tile-line bg-canvas text-ink hover:bg-soft focus-visible:outline-primary'"
                     aria-haspopup="dialog"
                     :aria-expanded="open === 'period'"
                     aria-controls="filter-period-panel"
                     @click="toggle('period')"
                 >
-                    <x-icon name="calendar" class="size-4" ::class="periodError ? (darkMode ? 'text-[#FF6B8E]' : 'text-[#CF0F47]') : (darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]')" />
+                    <x-icon name="calendar" class="size-4" ::class="periodError ? 'text-urgent' : 'text-muted'" />
                     <span class="inline-flex items-center gap-1.5 leading-none">
                         <span x-text="periodLabel"></span>
                         <span
@@ -248,10 +245,7 @@
         x-cloak
         role="alert"
         data-filter-errors
-        class="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border px-3 py-2 text-xs font-medium"
-        :class="darkMode
-            ? 'border-[#FF6B8E]/40 bg-[#3A1220]/60 text-[#FF6B8E]'
-            : 'border-[#CF0F47]/30 bg-[#FFDEDE]/60 text-[#CF0F47]'"
+        class="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border border-urgent/30 bg-canvas px-3 py-2 text-xs font-medium text-urgent"
     >
         <x-icon name="alert" class="size-4 shrink-0" />
         <span x-text="filterErrors.join(' ')"></span>
