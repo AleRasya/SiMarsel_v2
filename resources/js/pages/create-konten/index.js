@@ -185,7 +185,7 @@ export function createKonten(initial = {}) {
             const search = window.location?.search ?? '';
             const requestedContentId = parseContentQueryId(search);
             if (!parseWorksheetDeepLink(search).recognized) {
-                // Non-Admins open on their own tasks; a Dashboard drilldown keeps every content so its numbers match.
+                // Staff and Freelance open on their own tasks; a Dashboard drilldown keeps every content so its numbers match.
                 if (this.$el?.dataset.defaultScope === 'mine') {
                     this.scope = 'mine';
                 }

@@ -488,11 +488,11 @@
     {{-- Resume Summary Strip --}}
     <section
         aria-label="Ringkasan konten"
-        x-show="uiState !== 'loading' && uiState !== 'error'"
+        x-show="uiState !== 'loading' && uiState !== 'error' && filteredContents.length > 0"
         class="grid grid-cols-2 gap-3 rounded-xl border border-tile-line bg-canvas p-3.5 sm:grid-cols-3 xl:flex xl:flex-wrap xl:gap-x-12"
     >
-        <div>
-            <p class="text-[11px] text-muted">Ringkasan konten</p>
+        <div class="col-span-2 sm:col-span-1">
+            <p class="text-[11px] text-muted">Total</p>
             <p class="mt-0.5 text-sm font-bold tabular-nums" x-text="`${summary.total} konten`"></p>
         </div>
         <div x-show="summary.ready">
@@ -596,7 +596,7 @@
         >
             <p class="text-sm font-semibold">Belum ada konten yang ditugaskan ke akun ini</p>
             <p class="mt-1 text-xs text-muted">
-                Daftar ini hanya memuat konten tempat akun ini menjadi PIC Marketing atau PIC Produksi, sesuai periode dan filter aktif
+                Hanya menampilkan konten yang kamu tangani.
             </p>
             <button
                 type="button"

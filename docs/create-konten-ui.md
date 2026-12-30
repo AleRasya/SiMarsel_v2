@@ -31,7 +31,7 @@ Dokumen ini merangkum arsitektur komponen, aturan pemisahan field form, kontrol 
 ## 3. Interaksi Utama & UI States
 
 - **Custom Filter Popover:** Filter `Apps`, `Tipe`, `Periode WIB` (preset + mini calendar), `Status Produksi`, `Editor`, `Divisi`, dan `Deadline` memakai popover bergaya kartu dengan indikator pilihan aktif, rotasi chevron, klik di luar untuk menutup, dan tombol `Escape`.
-- **Urutan & cakupan:** filter berada di atas ringkasan. Admin membuka daftar pada `Semua konten`, role lain pada `Tugas Saya`; tautan drilldown Dashboard tetap memakai `Semua konten`. Ringkasan mengikuti cakupan dan filter yang aktif.
+- **Urutan & cakupan:** filter berada di atas ringkasan. Admin, Manager, dan Supervisor membuka daftar pada `Semua konten`; Staff dan Freelance pada `Tugas Saya`; tautan drilldown Dashboard tetap memakai `Semua konten`. Ringkasan mengikuti cakupan dan filter yang aktif. Ringkasan disembunyikan saat daftar kosong.
 - **5 UI States Worksheet:** `loading` (skeleton), `empty` (belum ada konten), `empty-filter` (tidak ada hasil cocok + Reset), `not-found` (konten tidak ditemukan), dan `error` (pesan gangguan + tombol `Muat Ulang`).
 - **Validasi & Konfirmasi Form:**
   - Field wajib `Apps` dan `Judul konten`, serta format tanggal `YYYY-MM-DD` divalidasi sebelum submit dengan banner error dan pesan inline.

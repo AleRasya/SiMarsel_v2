@@ -38,6 +38,31 @@ class CreateKontenPageTest extends TestCase
         $this->get('/creative-desk/create-konten')->assertRedirect(route('login'));
     }
 
+    public function test_only_staff_and_freelance_open_on_their_own_tasks(): void
+    {
+        $expected = [
+            Role::ADMIN => 'all',
+            Role::MANAGER => 'all',
+            Role::SUPERVISOR => 'all',
+            Role::EMPLOYEE => 'mine',
+            Role::FREELANCE => 'mine',
+        ];
+
+        foreach ($expected as $code => $scope) {
+            $account = Account::create([
+                'role_id' => Role::where('code_role', $code)->value('id'),
+                'fullname' => "Scope {$code}",
+                'username' => 'scope-'.strtolower($code),
+                'password' => 'Scope123!',
+            ]);
+
+            $this->actingAs($account)
+                ->get('/creative-desk/create-konten')
+                ->assertOk()
+                ->assertSee('data-default-scope="'.$scope.'"', false);
+        }
+    }
+
     public function test_authenticated_roles_can_open_create_konten_with_worksheet_form_and_detail_views(): void
     {
         foreach ([$this->manager, $this->employee] as $account) {

@@ -16,7 +16,7 @@
 @section('page')
     <div
         x-data="createKonten"
-        data-default-scope="{{ auth()->user()->isAdmin() ? 'all' : 'mine' }}"
+        data-default-scope="{{ auth()->user()->isAdmin() || auth()->user()->isManager() || auth()->user()->isSupervisor() ? 'all' : 'mine' }}"
         @keydown.escape.window="closeMenus()"
         :data-ck-theme="darkMode ? 'dark' : 'light'"
         class="min-w-0 text-ink transition-colors duration-200"
