@@ -489,7 +489,7 @@
     <section
         aria-label="Ringkasan konten"
         x-show="uiState !== 'loading' && uiState !== 'error'"
-        class="grid grid-cols-2 gap-3 rounded-xl border border-tile-line bg-canvas p-3.5 sm:flex sm:flex-wrap sm:gap-x-12"
+        class="grid grid-cols-2 gap-3 rounded-xl border border-tile-line bg-canvas p-3.5 sm:grid-cols-3 xl:flex xl:flex-wrap xl:gap-x-12"
     >
         <div>
             <p class="text-[11px] text-muted">Ringkasan konten</p>
