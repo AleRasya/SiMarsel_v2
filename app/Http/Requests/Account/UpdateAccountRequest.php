@@ -28,6 +28,11 @@ class UpdateAccountRequest extends StoreAccountRequest
             'password' => ['sometimes', 'required', 'string', 'max:255', Password::min(8)->mixedCase()->numbers()->symbols()],
             'role_id' => ['sometimes', 'required', 'integer', Rule::exists('roles', 'id')],
             'division_id' => ['sometimes', 'nullable', 'integer', Rule::exists('divisions', 'id')],
+            'is_active' => ['sometimes', 'boolean', function (string $attribute, mixed $value, callable $fail) {
+                if (! $this->boolean('is_active') && $this->route('account')?->is($this->user())) {
+                    $fail('Anda tidak bisa menonaktifkan akun sendiri.');
+                }
+            }],
         ];
     }
 }

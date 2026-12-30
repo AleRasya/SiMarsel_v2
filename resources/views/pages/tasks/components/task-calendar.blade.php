@@ -40,18 +40,20 @@
                 <span class="pointer-events-none relative grid size-6 place-items-center rounded-full text-xs font-semibold"
                     :class="cell.today ? 'bg-primary text-white' : (cell.inMonth ? 'text-ink' : 'text-label')" x-text="cell.day"></span>
                 <span class="pointer-events-none relative flex w-full min-w-0 flex-col gap-0.5" x-show="state === 'ready'">
-                    <span x-show="cell.events" class="inline-flex max-w-full items-center gap-1 truncate rounded bg-navy px-1 text-[10px] font-semibold text-white">
-                        <span x-text="cell.events"></span><span class="hidden sm:inline">agenda</span>
+                    <span x-show="cell.events" class="inline-flex max-w-full items-center gap-1 truncate text-[11px] font-medium text-ink">
+                        <span class="size-1.5 shrink-0 rounded-full bg-navy" aria-hidden="true"></span><span x-text="cell.events"></span><span class="hidden sm:inline">agenda</span>
                     </span>
                     {{-- Mobile: jumlah deadline; tugasnya dipilih dari daftar tanggal. --}}
-                    <span x-show="cell.deadlines" class="inline-flex max-w-full items-center truncate rounded px-1 text-[10px] font-semibold text-white sm:hidden!"
-                        :class="cell.overdue ? 'bg-red-600' : 'bg-primary'" x-text="cell.deadlines"></span>
+                    <span x-show="cell.deadlines" class="inline-flex max-w-full items-center gap-1 truncate text-[11px] font-medium text-ink sm:hidden!">
+                        <span class="size-1.5 shrink-0 rounded-full" :class="cell.overdue ? 'bg-red-600' : 'bg-primary'" aria-hidden="true"></span><span x-text="cell.deadlines"></span>
+                    </span>
                     {{-- Desktop: judul tugas dapat diklik langsung; sisanya dipilih dari daftar tanggal. --}}
                     <template x-for="task in cell.tasks.slice(0, 2)" :key="task.id">
                         <button type="button" data-calendar-task aria-haspopup="dialog"
-                            class="pointer-events-auto hidden w-full truncate rounded px-1 text-left text-[10px] font-semibold text-white hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary sm:block"
-                            :class="isOverdue(task) ? 'bg-red-600' : 'bg-primary'"
-                            :aria-label="`Ringkasan tugas ${task.title}`" @click="openPreview(task)" x-text="task.title"></button>
+                            class="pointer-events-auto hidden w-full items-center gap-1.5 truncate rounded text-left text-[11px] font-medium text-ink hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary sm:flex"
+                            :aria-label="`Ringkasan tugas ${task.title}`" @click="openPreview(task)">
+                            <span class="size-1.5 shrink-0 rounded-full" :class="isOverdue(task) ? 'bg-red-600' : 'bg-primary'" aria-hidden="true"></span><span class="truncate" x-text="task.title"></span>
+                        </button>
                     </template>
                     <span x-show="cell.tasks.length > 2" class="hidden text-[10px] font-semibold text-muted sm:block" x-text="`+${cell.tasks.length - 2} tugas lainnya`"></span>
                 </span>
@@ -60,9 +62,9 @@
     </div>
 
     <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted">
-        <span class="inline-flex items-center gap-1.5"><span class="size-2.5 rounded-sm bg-navy"></span> Agenda (bersama atau internal divisi)</span>
-        <span class="inline-flex items-center gap-1.5"><span class="size-2.5 rounded-sm bg-primary"></span> Deadline tugas</span>
-        <span class="inline-flex items-center gap-1.5"><span class="size-2.5 rounded-sm bg-red-600"></span> Ada deadline terlewat (masih aktif)</span>
+        <span class="inline-flex items-center gap-1.5"><span class="size-2 rounded-full bg-navy"></span> Agenda</span>
+        <span class="inline-flex items-center gap-1.5"><span class="size-2 rounded-full bg-primary"></span> Deadline</span>
+        <span class="inline-flex items-center gap-1.5"><span class="size-2 rounded-full bg-red-600"></span> Terlambat</span>
     </div>
 
     <div x-show="state === 'loading'" class="mt-4 h-24 animate-pulse rounded-lg bg-soft" aria-label="Mengambil kalender"></div>
@@ -111,8 +113,8 @@
                                 <span x-text="task.division?.name ?? '-'"></span> · PIC <span x-text="picNames(task) || '-'"></span>
                             </span>
                             <span class="mt-2 flex flex-wrap gap-1.5">
-                                <span class="{{ $badge }}" :class="priorityOf(task.priority).badge" x-text="priorityOf(task.priority).label"></span>
-                                <span class="{{ $badge }}" :class="statusOf(task.status).badge" x-text="statusOf(task.status).label"></span>
+                                <span class="text-xs font-semibold" :class="priorityOf(task.priority).text" x-text="priorityOf(task.priority).label"></span>
+                                <span class="text-xs font-semibold" :class="statusOf(task.status).text" x-text="statusOf(task.status).label"></span>
                             </span>
                         </button>
                     </li>

@@ -35,6 +35,7 @@
             </div>
 
             <div class="overflow-hidden rounded-lg border border-line">
+                <p class="px-3 pt-2.5 pb-1 text-xs text-muted xl:hidden" data-scroll-hint>Geser ke samping untuk melihat kolom lain.</p>
                 <div class="overflow-x-auto">
                     <table class="w-full min-w-[900px] table-fixed text-left text-sm">
                         <thead class="bg-soft text-xs font-semibold text-label">
@@ -64,17 +65,20 @@
                                     </td>
                                     <td class="px-4 py-3">
                                         {{-- Judul = jalan ke Detail yang selalu terlihat (tombol Aksi bisa tergeser keluar layar di HP). --}}
-                                        <button x-show="canOpen(task)" type="button" class="line-clamp-2 text-left font-semibold break-words text-ink hover:underline focus-visible:outline-2 focus-visible:outline-primary" @click="openTask(task)" :title="task.title" :aria-label="`Buka detail tugas ${task.title}`" x-text="task.title"></button>
-                                        <span x-show="!canOpen(task)" class="line-clamp-2 font-semibold break-words text-ink" x-text="task.title" :title="task.title"></span>
+                                        <span class="flex items-start justify-between gap-3 text-xs">
+                                            <button x-show="canOpen(task)" type="button" class="line-clamp-2 text-left text-sm font-semibold break-words text-ink hover:underline focus-visible:outline-2 focus-visible:outline-primary" @click="openTask(task)" :title="task.title" :aria-label="`Buka detail tugas ${task.title}`" x-text="task.title"></button>
+                                            <span x-show="!canOpen(task)" class="line-clamp-2 text-sm font-semibold break-words text-ink" x-text="task.title" :title="task.title"></span>
+                                            @include('pages.tasks.components.task-activity-hint')
+                                        </span>
                                         <span x-show="task.archived_at" class="mt-1 inline-block rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-700" x-text="`Diarsipkan ${formatDate(task.archived_at)}`"></span>
                                         <span x-show="isReadOnly(task)" class="mt-1 inline-block rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-700" data-read-only>Hanya lihat</span>
                                     </td>
-                                    <td class="px-4 py-3"><span class="{{ $badge }}" :class="statusOf(task.status).badge" x-text="statusOf(task.status).label"></span></td>
-                                    <td class="px-4 py-3"><span class="{{ $badge }}" :class="priorityOf(task.priority).badge" x-text="priorityOf(task.priority).label"></span></td>
+                                    <td class="px-4 py-3"><span class="inline-flex items-center gap-2 text-ink"><span class="size-2 shrink-0 rounded-full" :class="statusOf(task.status).dot" aria-hidden="true"></span><span x-text="statusOf(task.status).label"></span></span></td>
+                                    <td class="px-4 py-3"><span class="text-sm font-semibold" :class="priorityOf(task.priority).text" x-text="priorityOf(task.priority).label"></span></td>
                                     <td class="truncate px-4 py-3" :class="task.pics?.length ? 'text-ink' : 'italic text-muted'" x-text="picNames(task) || 'Belum ada PIC'" :title="picNames(task)"></td>
                                     <td class="px-4 py-3 tabular-nums" :class="isOverdue(task) ? 'font-semibold text-red-700' : 'text-ink'">
                                         <span class="block truncate" x-text="formatDate(task.deadline)"></span>
-                                        <span x-show="isOverdue(task)" class="mt-0.5 inline-block rounded bg-red-50 px-1.5 py-0.5 text-[10px] font-bold uppercase">Terlambat</span>
+                                        <span x-show="isOverdue(task)" class="block text-xs font-semibold">Terlambat</span>
                                     </td>
                                     <td class="truncate px-4 py-3 text-ink" x-text="task.division?.name ?? '-'" :title="task.division?.name"></td>
                                     <td class="px-4 py-3 text-right whitespace-nowrap">

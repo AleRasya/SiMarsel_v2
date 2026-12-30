@@ -236,7 +236,7 @@ Alpine.data('tasklist', () => ({
         { key: 'calendar', label: 'Kalender' },
     ],
     view: 'board',
-    // 'tasks' atau 'categories' (tab Master Kategori).
+    // 'tasks' atau 'categories' (tab Kategori).
     section: 'tasks',
     scopes: [
         { key: 'all_tasks', label: 'Semua Tugas' },
@@ -247,6 +247,13 @@ Alpine.data('tasklist', () => ({
     user: userContext(Alpine.store('session').user),
     meta: null,
     divisions: [],
+
+    // Filter divisi Timeline terpisah dari cakupan Tasklist: semua role dapat melihat jadwal lintas divisi.
+    // Default Admin dan Staff: Semua Divisi; Manajer: divisinya, dan dapat memilih Semua Divisi atau divisi lain.
+    division: null,
+    timelineDivisions: [],
+    // Rentang linimasa ('week' | 'biweek') dipilih dari bar filter di atas.
+    mode: 'week',
 
     tasks: [],
     status: null,
@@ -351,6 +358,44 @@ Alpine.data('tasklist', () => ({
         return this.user.role === 'manager' ? (this.user.division ?? '') : '';
     },
 
+    // Default Admin dan Staff: Semua Divisi; Manajer: divisinya sendiri.
+    get timelineDefaultDivision() {
+        return this.user.role === 'manager' ? (this.user.division ?? '') : '';
+    },
+
+    get timelineDivision() {
+        return this.division ?? this.timelineDefaultDivision;
+    },
+
+    set timelineDivision(value) {
+        this.division = value;
+    },
+
+    // Label mengikuti divisi yang benar-benar dikirim ke backend; bila namanya belum dimuat, tampilkan kodenya.
+    get timelineScopeLabel() {
+        if (!this.timelineDivision) return 'Semua Divisi';
+
+        const division = this.timelineDivisionOptions.find((item) => item.code_division === this.timelineDivision);
+
+        return `Divisi ${division?.name ?? this.timelineDivision}`;
+    },
+
+    // Master divisi; bila gagal dimuat, pakai divisi dari meta Tasklist agar filter tetap tersedia.
+    get timelineDivisionOptions() {
+        return this.timelineDivisions.length ? this.timelineDivisions : this.divisions;
+    },
+
+    async loadTimelineDivisions() {
+        if (this.timelineDivisions.length) return;
+
+        try {
+            const { data } = await fetchDivisions();
+            this.timelineDivisions = data.map(({ code_division, name }) => ({ code_division, name }));
+        } catch {
+            this.timelineDivisions = [];
+        }
+    },
+
     get divisionOptions() {
         return this.divisions;
     },
@@ -382,6 +427,7 @@ Alpine.data('tasklist', () => ({
     get hasActiveFilter() {
         return ['search', 'priority', 'status', 'pic'].some((key) => this.filters[key] !== '')
             || this.filters.division !== this.defaultDivision()
+            || (this.view === 'timeline' && this.timelineDivision !== this.timelineDefaultDivision)
             || this.appliedPeriod !== null;
     },
 
@@ -473,6 +519,7 @@ Alpine.data('tasklist', () => ({
 
     resetFilters() {
         this.filters = { search: '', division: this.defaultDivision(), priority: '', status: '', pic: '' };
+        this.division = null;
         this.clearPeriod();
         this.sort = { key: 'deadline', dir: 'asc' };
     },
@@ -610,14 +657,14 @@ Alpine.data('tasklist', () => ({
         return this.monitoring?.metrics ?? {};
     },
 
-    // Angka hanya tampil untuk respons filter yang sedang aktif; selama dimuat atau gagal tampil "—",
+    // Angka hanya tampil untuk respons filter yang sedang aktif; selama dimuat atau gagal tampil "-",
     // agar angka filter sebelumnya tidak terbaca sebagai hasil filter baru.
     metric(key) {
-        return this.summaryState === 'ready' ? (this.summary[key] ?? 0) : '—';
+        return this.summaryState === 'ready' ? (this.summary[key] ?? 0) : '-';
     },
 
     get completionRateText() {
-        return this.summaryState === 'ready' ? `${(this.summary.completion_rate ?? 0).toLocaleString('id-ID')}%` : '—';
+        return this.summaryState === 'ready' ? `${(this.summary.completion_rate ?? 0).toLocaleString('id-ID')}%` : '-';
     },
 
     // Jumlah tiap status di ringkasan, terlihat di semua tampilan (kolom Board tersembunyi di Tabel/Linimasa/Kalender).
@@ -2147,52 +2194,18 @@ const dayLabel = new Intl.DateTimeFormat('id-ID', { weekday: 'short', day: 'nume
 const monthLabel = new Intl.DateTimeFormat('id-ID', { month: 'long', year: 'numeric' });
 
 Alpine.data('taskTimeline', () => ({
-    mode: 'week',
     start: mondayOf(today()),
     items: [],
     state: 'idle',
     message: '',
     periodSequence: 0,
 
-    // Filter divisi Timeline terpisah dari cakupan Tasklist: semua role dapat melihat jadwal lintas divisi.
-    // Default Admin dan Staff: Semua Divisi; Manajer: divisinya, dan dapat memilih Semua Divisi atau divisi lain.
-    division: null,
-    timelineDivisions: [],
-
     init() {
         this.$watch('view', (view) => view === 'timeline' && this.loadPeriod());
         this.$watch('division', () => this.view === 'timeline' && this.loadPeriod());
+        this.$watch('mode', () => this.view === 'timeline' && this.loadPeriod());
         this.$watch('tasksRevision', () => this.view === 'timeline' && this.loadPeriod());
         if (this.view === 'timeline') this.loadPeriod();
-    },
-
-    get timelineDivision() {
-        return this.division ?? (this.user.role === 'manager' ? (this.user.division ?? '') : '');
-    },
-
-    // Label mengikuti divisi yang benar-benar dikirim ke backend; bila namanya belum dimuat, tampilkan kodenya.
-    get timelineScopeLabel() {
-        if (!this.timelineDivision) return 'Semua Divisi';
-
-        const division = this.timelineDivisionOptions.find((item) => item.code_division === this.timelineDivision);
-
-        return `Divisi ${division?.name ?? this.timelineDivision}`;
-    },
-
-    // Master divisi; bila gagal dimuat, pakai divisi dari meta Tasklist agar filter tetap tersedia.
-    get timelineDivisionOptions() {
-        return this.timelineDivisions.length ? this.timelineDivisions : this.divisions;
-    },
-
-    async loadTimelineDivisions() {
-        if (this.timelineDivisions.length) return;
-
-        try {
-            const { data } = await fetchDivisions();
-            this.timelineDivisions = data.map(({ code_division, name }) => ({ code_division, name }));
-        } catch {
-            this.timelineDivisions = [];
-        }
     },
 
     get length() {
@@ -2213,11 +2226,6 @@ Alpine.data('taskTimeline', () => ({
 
     get periodLabel() {
         return `${formatDate(this.start)} – ${formatDate(this.end)}`;
-    },
-
-    setMode(mode) {
-        this.mode = mode;
-        this.loadPeriod();
     },
 
     shift(direction) {

@@ -1,47 +1,71 @@
-{{-- Tab Master Kategori (Admin, Manajer, Supervisor). --}}
+{{-- Tab Kategori (Admin, Manajer, Supervisor). Tabel: Kategori, Dipakai, Diperbarui, Status, Aksi (kontrol interaktif berdampingan di kanan). Di HP tiap baris menumpuk. --}}
+@php
+    $cols = 'grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,1.8fr)_minmax(0,0.8fr)_minmax(0,1fr)_minmax(0,1.1fr)_minmax(0,1.1fr)]';
+    $linkAction = 'inline-flex min-h-9 items-center rounded-md px-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-primary';
+@endphp
 <div x-data="taskCategories" x-show="section === 'categories'" x-cloak data-task-categories>
-    <section class="{{ $card }} p-3 sm:p-4" aria-labelledby="category-master-title">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-            <div>
-                <h2 id="category-master-title" class="text-base font-semibold text-ink">Master Kategori Pekerjaan</h2>
-                <p class="text-xs text-muted">Berlaku untuk seluruh divisi. Kategori nonaktif tetap tampil pada tugas lama.</p>
+    <section class="overflow-hidden rounded-panel border border-line bg-canvas shadow-sm mt-4" aria-labelledby="category-master-title">
+        <div class="flex flex-wrap items-start justify-between gap-3 p-4 sm:p-5">
+            <div class="min-w-0">
+                <h2 id="category-master-title" class="text-sm font-semibold text-ink">Kategori Pekerjaan</h2>
+                <p class="mt-1 text-sm text-muted">Berlaku untuk seluruh divisi. Kategori nonaktif tetap tampil pada tugas lama.</p>
             </div>
             <button type="button" class="{{ $primaryButton }}" x-ref="addCategory" @click="openForm()"><x-icon name="plus" class="size-4" /> Tambah Kategori</button>
         </div>
 
-        <p x-show="state === 'loading'" class="mt-4 text-sm text-muted" role="status">Memuat kategori…</p>
-        <x-failure-notice id="categories" error="state === 'error' ? message : ''" retry="load()" show="state === 'error'" class="mt-4" />
-        <p x-show="state === 'ready' && !categories.length" class="mt-4 text-sm text-muted">Belum ada kategori pekerjaan.</p>
+        <p x-show="state === 'loading'" class="px-4 pb-5 text-sm text-muted sm:px-5" role="status">Mengambil kategori…</p>
+        <x-failure-notice id="categories" error="state === 'error' ? message : ''" retry="load()" show="state === 'error'" class="mx-4 mb-5 sm:mx-5" />
+        <p x-show="state === 'ready' && !categories.length" class="px-4 pb-5 text-sm text-muted sm:px-5">Belum ada kategori pekerjaan.</p>
 
-        <ul x-show="state === 'ready'" class="mt-4 divide-y divide-line rounded-lg border border-line">
+        <div x-show="state === 'ready' && categories.length" role="table" aria-label="Daftar kategori pekerjaan">
+            <div role="row" class="hidden border-y border-line bg-sidebar-accent px-5 py-2.5 text-xs font-semibold text-sidebar-accent-text sm:grid {{ $cols }} gap-x-4">
+                <span role="columnheader">Kategori</span>
+                <span role="columnheader">Dipakai</span>
+                <span role="columnheader">Diperbarui</span>
+                <span role="columnheader">Status</span>
+                <span role="columnheader" class="text-right">Aksi</span>
+            </div>
+
             <template x-for="category in categories" :key="category.id">
-                <li class="flex flex-wrap items-start justify-between gap-3 p-3">
-                    <div class="min-w-0 flex-1 basis-60">
-                        <p class="flex flex-wrap items-center gap-2 text-sm font-semibold text-ink">
-                            <span class="break-words" x-text="category.name"></span>
-                            <span class="{{ $badge }}" :class="category.is_active ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-700'" x-text="category.is_active ? 'Aktif' : 'Nonaktif'"></span>
-                        </p>
-                        <p class="mt-0.5 text-xs break-words text-muted" x-text="category.description || 'Belum ada deskripsi.'"></p>
-                        <p class="mt-1 text-xs text-muted">
-                            Dibuat <span x-text="category.created_at?.slice(0, 10) ?? '-'"></span> · Diperbarui <span x-text="category.updated_at?.slice(0, 10) ?? '-'"></span>
-                        </p>
-                        <p x-show="!category.can_edit" class="mt-1 text-xs text-muted">Hanya Admin yang dapat mengelola kategori ini.</p>
-                        <p x-show="category.can_edit && !category.can_delete" class="mt-1 text-xs text-muted">Sudah digunakan tugas: hanya Admin yang dapat menghapus. Anda dapat menonaktifkannya.</p>
+                <div role="row" class="grid items-center gap-x-4 gap-y-2 border-t border-line px-4 py-3.5 first:border-t-0 sm:px-5 sm:first:border-t {{ $cols }}" :data-category="category.id">
+                    <div role="cell" class="order-1 min-w-0 sm:order-none">
+                        <p class="text-sm font-semibold break-words" :class="category.is_active ? 'text-ink' : 'text-muted'" x-text="category.name"></p>
                     </div>
-                    <div class="flex flex-wrap gap-2">
-                        <button x-show="category.can_edit" type="button" class="{{ $button }}" @click="openForm(category)" :aria-label="`Ubah kategori ${category.name}`">Ubah</button>
-                        <button x-show="category.can_activate || category.can_deactivate" type="button" class="{{ $button }}" :disabled="busy" @click="toggle(category)" x-text="category.is_active ? 'Nonaktifkan' : 'Aktifkan'"></button>
-                        <button x-show="category.can_delete" type="button" class="{{ $button }} border-red-200! text-red-700!" @click="deleting = category" :aria-label="`Hapus kategori ${category.name}`">Hapus</button>
+
+                    <div class="order-3 col-span-2 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm sm:order-none sm:contents">
+                        <div role="cell" :class="category.is_used ? 'text-ink' : 'text-label'">
+                            <span class="text-xs text-label sm:hidden">Dipakai: </span><span x-text="category.is_used ? 'Ya' : 'Belum'"></span>
+                        </div>
+                        <div role="cell" class="tabular-nums" :class="category.is_active ? 'text-ink' : 'text-muted'">
+                            <span class="text-xs text-label sm:hidden">Diperbarui: </span><span x-text="updatedLabel(category)"></span>
+                        </div>
+                        <div role="cell" class="max-sm:basis-full">
+                            <button type="button" role="switch" class="inline-flex min-h-9 items-center gap-2 rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-60"
+                                :aria-checked="category.is_active.toString()" :aria-label="`Status kategori ${category.name}`"
+                                :disabled="busy || !(category.can_activate || category.can_deactivate)" @click="toggle(category)">
+                                <span class="relative inline-flex h-5 w-9 shrink-0 rounded-full transition-colors" :class="category.is_active ? 'bg-primary' : 'bg-line'" aria-hidden="true">
+                                    <span class="absolute top-0.5 size-4 rounded-full bg-white shadow transition-all" :class="category.is_active ? 'left-[1.125rem]' : 'left-0.5'"></span>
+                                </span>
+                                <span :class="category.is_active ? 'text-ink' : 'text-muted'" x-text="category.is_active ? 'Aktif' : 'Nonaktif'"></span>
+                            </button>
+                        </div>
                     </div>
-                </li>
+
+                    <div role="cell" class="order-2 flex items-center justify-end gap-1 sm:order-none" :title="lockReason(category)">
+                        <button type="button" class="{{ $linkAction }} text-primary hover:bg-soft disabled:cursor-not-allowed disabled:text-label disabled:opacity-60 disabled:hover:bg-transparent" :disabled="!category.can_edit" @click="openForm(category)" :aria-label="`Edit kategori ${category.name}`">Edit</button>
+                        <button type="button" class="{{ $linkAction }} text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:text-label disabled:opacity-60 disabled:hover:bg-transparent" :disabled="!category.can_delete" @click="deleting = category" :aria-label="`Hapus kategori ${category.name}`">Hapus</button>
+                    </div>
+                </div>
             </template>
-        </ul>
+
+            <p class="border-t border-line bg-surface px-4 py-3.5 text-xs text-muted sm:px-5">Kategori yang sudah dipakai tugas tidak bisa dihapus, hanya dinonaktifkan. Kategori nonaktif tidak bisa dipilih untuk tugas baru.</p>
+        </div>
     </section>
 
     <div x-show="editing" x-dialog="editing" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="category-form-title" @keydown.escape.window="!busy && (editing = null)">
         <div class="absolute inset-0 bg-slate-900/50" @click="!busy && (editing = null)"></div>
         <form class="relative flex w-full max-w-md flex-col gap-4 rounded-panel border border-line bg-surface p-5 shadow-lg" novalidate @submit.prevent="save()">
-            <h2 id="category-form-title" class="text-base font-semibold text-ink" x-text="editing?.id ? 'Ubah Kategori' : 'Tambah Kategori'"></h2>
+            <h2 id="category-form-title" class="text-base font-semibold text-ink" x-text="editing?.id ? 'Edit Kategori' : 'Tambah Kategori'"></h2>
             <p x-show="editing?.code === 'lainnya'" class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">Kategori bawaan Lainnya meminta keterangan jenis pekerjaan pada setiap tugas. Perubahan di sini memengaruhi tugas yang memakainya.</p>
             <div>
                 <label for="category-name" class="mb-1.5 block text-xs font-semibold text-label">Nama Kategori <span class="text-red-500">*</span></label>

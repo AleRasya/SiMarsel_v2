@@ -1,33 +1,18 @@
 {{-- Timeline (TASK-10): jadwal bersama lintas divisi, hanya baca (tanpa drag-and-drop). --}}
 <section x-data="taskTimeline" class="{{ $card }} min-w-0 p-4 sm:p-5" aria-labelledby="timeline-title">
-    <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div>
-            <h2 id="timeline-title" class="text-base font-semibold text-ink">Linimasa</h2>
-            <p class="mt-1 text-sm text-muted"><span x-text="periodLabel"></span> · <span x-text="timelineScopeLabel"></span></p>
-        </div>
-
-        <div class="flex flex-wrap items-center gap-2">
-            <label class="block">
-                <span class="sr-only">Divisi linimasa</span>
-                <select id="timeline-division" class="h-9 rounded-lg border border-line bg-white pr-8 pl-3 text-sm text-ink focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none"
-                    :value="timelineDivision" @change="division = $event.target.value" title="Divisi linimasa">
-                    <option value="">Semua Divisi</option>
-                    <template x-for="item in timelineDivisionOptions" :key="item.code_division">
-                        <option :value="item.code_division" x-text="item.name" :selected="item.code_division === timelineDivision"></option>
-                    </template>
-                </select>
-            </label>
-            <div class="inline-flex rounded-lg border border-line bg-soft p-1" role="group" aria-label="Rentang linimasa">
-                <button type="button" class="rounded-md px-3 py-1 text-xs font-semibold" :class="mode === 'week' ? 'bg-white text-ink shadow-sm' : 'text-muted'" :aria-pressed="mode === 'week'" @click="setMode('week')">1 Minggu</button>
-                <button type="button" class="rounded-md px-3 py-1 text-xs font-semibold" :class="mode === 'biweek' ? 'bg-white text-ink shadow-sm' : 'text-muted'" :aria-pressed="mode === 'biweek'" @click="setMode('biweek')">2 Minggu</button>
-            </div>
+    <h2 id="timeline-title" class="sr-only">Linimasa</h2>
+    {{-- Divisi linimasa ada dan rentang (1/2 Minggu) ada di bar filter di atas; di sini hanya navigasi periode. --}}
+    <div class="flex flex-wrap items-center gap-2">
+        <p class="ml-1 text-sm text-muted"><span class="font-semibold text-ink" x-text="periodLabel"></span> · <span x-text="timelineScopeLabel"></span></p>
+        <div class="ml-auto flex items-center gap-2">
             <button type="button" class="{{ $button }} px-2.5" @click="shift(-1)" aria-label="Periode sebelumnya"><x-icon name="chevron-left" /></button>
             <button type="button" class="{{ $button }}" @click="goToday()">Minggu Ini</button>
             <button type="button" class="{{ $button }} px-2.5" @click="shift(1)" aria-label="Periode berikutnya"><x-icon name="chevron-right" /></button>
         </div>
     </div>
 
-    <div class="mt-4 overflow-x-auto">
+    <p class="mt-3 text-xs text-muted xl:hidden" data-scroll-hint>Geser ke samping untuk melihat seluruh hari.</p>
+    <div class="mt-2 overflow-x-auto xl:mt-4">
         <div class="min-w-[760px]">
             {{-- Kepala tanggal --}}
             <div class="grid grid-cols-[220px_1fr] border-b border-line pb-2">
@@ -93,11 +78,11 @@
     </p>
 
     <div x-show="state === 'ready'" x-cloak class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted">
-        <span class="inline-flex items-center gap-1.5"><span class="size-2.5 rounded-sm bg-primary"></span> Tugas aktif</span>
-        <span class="inline-flex items-center gap-1.5"><span class="size-2.5 rounded-sm bg-red-600"></span> Terlambat (aktif, lewat deadline)</span>
-        <span class="inline-flex items-center gap-1.5"><span class="size-2.5 rounded-sm bg-slate-500"></span> Tugas selesai</span>
-        <span class="inline-flex items-center gap-1.5"><span class="size-2.5 rounded-sm bg-navy"></span> Agenda (bersama atau internal divisi)</span>
-        <span>"1 hari" = hanya memiliki tanggal mulai atau deadline.</span>
+        <span class="inline-flex items-center gap-1.5"><span class="size-2 rounded-full bg-primary"></span> Aktif</span>
+        <span class="inline-flex items-center gap-1.5"><span class="size-2 rounded-full bg-red-600"></span> Terlambat</span>
+        <span class="inline-flex items-center gap-1.5"><span class="size-2 rounded-full bg-slate-500"></span> Selesai</span>
+        <span class="inline-flex items-center gap-1.5"><span class="size-2 rounded-full bg-navy"></span> Agenda</span>
+        <span class="text-label" title="&quot;1 hari&quot; berarti tugas hanya memiliki tanggal mulai atau deadline."><span class="max-sm:hidden">· </span>1 hari = satu tanggal saja</span>
         <span x-show="undatedCount" x-text="`${undatedCount} item tanpa tanggal tidak ditampilkan.`"></span>
     </div>
 </section>

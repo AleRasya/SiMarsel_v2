@@ -216,6 +216,8 @@ class TaskListingTest extends TestCase
                 'requires_review' => true,
                 'evidence_required' => false,
                 'evidence_count' => 0,
+                'comment_count' => 0,
+                'activity_count' => 0,
                 'can_view_detail' => true,
                 'can_edit' => true,
                 'can_change_status' => true,

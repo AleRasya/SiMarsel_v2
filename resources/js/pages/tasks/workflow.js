@@ -5,27 +5,27 @@
  */
 
 export const STATUSES = [
-    { key: 'backlog', label: 'Back Log', dot: 'bg-slate-400', badge: 'bg-slate-100 text-slate-700' },
-    { key: 'todo', label: 'To Do', dot: 'bg-sky-500', badge: 'bg-sky-50 text-sky-700' },
-    { key: 'in_progress', label: 'On Process', dot: 'bg-amber-500', badge: 'bg-amber-50 text-amber-800' },
-    { key: 'ready_review', label: 'Ready Review', dot: 'bg-violet-500', badge: 'bg-violet-50 text-violet-700' },
-    { key: 'on_review', label: 'On Review', dot: 'bg-fuchsia-500', badge: 'bg-fuchsia-50 text-fuchsia-700' },
-    { key: 'done', label: 'Done', dot: 'bg-emerald-500', badge: 'bg-emerald-50 text-emerald-700' },
+    { key: 'backlog', label: 'Back Log', dot: 'bg-slate-400', badge: 'bg-slate-100 text-slate-700', text: 'text-muted' },
+    { key: 'todo', label: 'To Do', dot: 'bg-sky-500', badge: 'bg-sky-50 text-sky-700', text: 'text-sky-700' },
+    { key: 'in_progress', label: 'On Process', dot: 'bg-amber-500', badge: 'bg-amber-50 text-amber-800', text: 'text-amber-700' },
+    { key: 'ready_review', label: 'Ready Review', dot: 'bg-violet-500', badge: 'bg-violet-50 text-violet-700', text: 'text-primary' },
+    { key: 'on_review', label: 'On Review', dot: 'bg-fuchsia-500', badge: 'bg-fuchsia-50 text-fuchsia-700', text: 'text-primary' },
+    { key: 'done', label: 'Done', dot: 'bg-emerald-500', badge: 'bg-emerald-50 text-emerald-700', text: 'text-emerald-700' },
 ];
 
 export const PRIORITIES = [
-    { key: 'low', label: 'Low', rank: 1, badge: 'bg-slate-100 text-slate-700' },
-    { key: 'medium', label: 'Medium', rank: 2, badge: 'bg-sky-50 text-sky-700' },
-    { key: 'high', label: 'High', rank: 3, badge: 'bg-orange-50 text-orange-700' },
-    { key: 'urgent', label: 'Urgent', rank: 4, badge: 'bg-red-50 text-red-700' },
+    { key: 'low', label: 'Low', rank: 1, badge: 'bg-slate-100 text-slate-700', text: 'text-muted' },
+    { key: 'medium', label: 'Medium', rank: 2, badge: 'bg-sky-50 text-sky-700', text: 'text-sky-700' },
+    { key: 'high', label: 'High', rank: 3, badge: 'bg-orange-50 text-orange-700', text: 'text-amber-700' },
+    { key: 'urgent', label: 'Urgent', rank: 4, badge: 'bg-red-50 text-red-700', text: 'text-red-700' },
 ];
 
 // Nama status QA lama sebelum migrasi TASK-17 tetap dibaca dengan label Review terbaru.
 const LEGACY_STATUSES = { ready_for_qa: 'ready_review', on_qa: 'on_review' };
 
-export const statusOf = (key) => STATUSES.find((status) => status.key === (LEGACY_STATUSES[key] ?? key)) ?? { key, label: key ?? '-', dot: 'bg-slate-300', badge: 'bg-slate-100 text-slate-700' };
+export const statusOf = (key) => STATUSES.find((status) => status.key === (LEGACY_STATUSES[key] ?? key)) ?? { key, label: key ?? '-', dot: 'bg-slate-300', badge: 'bg-slate-100 text-slate-700', text: 'text-muted' };
 
-export const priorityOf = (key) => PRIORITIES.find((priority) => priority.key === key) ?? { key, label: key ?? '-', rank: 0, badge: 'bg-slate-100 text-slate-700' };
+export const priorityOf = (key) => PRIORITIES.find((priority) => priority.key === key) ?? { key, label: key ?? '-', rank: 0, badge: 'bg-slate-100 text-slate-700', text: 'text-muted' };
 
 /**
  * Role dari meta API bila tersedia; sebelum itu diturunkan dari role akun yang login.

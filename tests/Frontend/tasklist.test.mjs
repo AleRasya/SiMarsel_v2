@@ -1360,7 +1360,7 @@ test('The count of every status is in the summary in every view, zero included',
     }
 });
 
-test('While a new filter is loading the summary shows — instead of the previous filter numbers, then the new numbers', async () => {
+test('While a new filter is loading the summary shows - instead of the previous filter numbers, then the new numbers', async () => {
     const pending = [];
     const { board } = await tasklistPage({
         'GET /api/tasks': () => ({ json: { data: [task()], meta: { status_counts: {} } } }),
@@ -1379,14 +1379,14 @@ test('While a new filter is loading the summary shows — instead of the previou
     assert.equal(board.scopeLabel, 'Divisi Sales');
     assert.equal(board.summaryState, 'loading');
     for (const key of ['total_tasks', 'on_process', 'overdue', 'due_today', 'completed', 'unfinished', 'urgent']) {
-        assert.equal(board.metric(key), '—', `${key} hides the number of the previous filter`);
+        assert.equal(board.metric(key), '-', `${key} hides the number of the previous filter`);
     }
-    assert.equal(board.completionRateText, '—');
-    assert.ok(board.statusSummary.every(({ value }) => value === '—'));
+    assert.equal(board.completionRateText, '-');
+    assert.ok(board.statusSummary.every(({ value }) => value === '-'));
 
     // Switching the view while it loads keeps the summary hidden too.
     board.view = 'table';
-    assert.equal(board.metric('total_tasks'), '—');
+    assert.equal(board.metric('total_tasks'), '-');
 
     pending[0]({ json: { data: monitoringOf({ total_tasks: 7, todo: 4, on_process: 3, unfinished: 7, completion_rate: 0 }) } });
     await loading;
@@ -1452,7 +1452,8 @@ test('With the default config, the Timeline loads the shared schedule of the wee
     assert.equal(timeline.undatedCount, 1);
 
     // Two-week mode and the next period ask the backend for the new range.
-    timeline.setMode('biweek');
+    timeline.mode = 'biweek';
+    timeline.loadPeriod();
     await new Promise((resolve) => setTimeout(resolve));
     assert.equal(scheduleRequests(requests).at(-1).url, '/api/tasks/schedule?from=2026-11-16&to=2026-11-29');
     timeline.shift(1);

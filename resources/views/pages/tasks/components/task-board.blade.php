@@ -5,7 +5,7 @@
             <div class="-mx-1 grid grid-flow-col auto-cols-[minmax(240px,1fr)] gap-3 overflow-x-auto px-1 pb-2">
                 <template x-for="column in statuses" :key="column.key">
                     <div
-                        class="relative flex min-h-64 flex-col rounded-panel border-2 bg-soft p-2 transition-colors"
+                        class="relative flex min-h-64 flex-col rounded-panel border-2 bg-soft p-2.5 transition-colors"
                         :class="{
                             'border-transparent': !dropState(column.key),
                             'border-primary bg-primary-soft': dropState(column.key) === 'allowed' && dropTarget === column.key,
@@ -22,7 +22,7 @@
                                 <span class="size-2 rounded-full" :class="column.dot" aria-hidden="true"></span>
                                 <span x-text="column.label"></span>
                             </span>
-                            <span class="rounded-md bg-white px-2 py-0.5 text-xs font-semibold text-muted tabular-nums" x-text="tasksIn(column.key).length"></span>
+                            <span class="rounded-md bg-primary-soft px-2 py-0.5 text-xs font-semibold text-primary-hover tabular-nums" x-text="tasksIn(column.key).length"></span>
                         </div>
 
                         {{-- Alasan kolom tidak menerima kartu yang sedang diseret --}}
@@ -32,7 +32,7 @@
                         <div class="flex flex-1 flex-col gap-2">
                             <template x-for="task in tasksIn(column.key)" :key="task.id">
                                 <article
-                                    class="relative rounded-lg border bg-white p-3 shadow-xs transition hover:border-primary/40 hover:shadow-sm"
+                                    class="relative rounded-lg border bg-white p-3 shadow-xs transition hover:border-primary/40 hover:shadow-sm" :title="`${task.division?.name ?? 'Tanpa divisi'}`"
                                     :class="{
                                         'border-line': highlightId !== task.id,
                                         'border-primary ring-2 ring-primary/30': highlightId === task.id,
@@ -52,8 +52,8 @@
                                         <span x-show="isReadOnly(task)" class="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 font-semibold text-slate-700" data-read-only>Hanya lihat</span>
                                     </p>
 
-                                    <div class="mt-2.5 flex items-center justify-between gap-2 text-xs">
-                                        <span x-show="!task.is_summary" class="{{ $badge }}" :class="priorityOf(task.priority).badge" x-text="priorityOf(task.priority).label"></span>
+                                    <div class="mt-2 flex items-center justify-between gap-2 text-xs">
+                                        <span x-show="!task.is_summary" class="text-xs font-semibold" :class="priorityOf(task.priority).text" x-text="priorityOf(task.priority).label"></span>
                                         <span x-show="task.deadline" class="inline-flex shrink-0 items-center gap-1" :class="isOverdue(task) ? 'font-semibold text-red-700' : 'text-muted'">
                                             <x-icon name="clock" class="size-3.5" />
                                             <span x-text="formatDate(task.deadline)"></span>
@@ -62,10 +62,13 @@
                                         <span x-show="!task.deadline" class="text-[11px] text-label">Tanpa deadline</span>
                                     </div>
 
-                                    <p class="mt-2 flex min-w-0 items-center gap-1.5 border-t border-line pt-2 text-xs" :title="picNames(task)">
-                                        <x-icon name="user" class="size-3.5 shrink-0 text-label" />
-                                        <span class="truncate" :class="task.pics?.length ? 'text-ink' : 'italic text-muted'" x-text="picNames(task) || 'Belum ada PIC'"></span>
-                                    </p>
+                                    <div class="mt-2 flex min-w-0 items-center justify-between gap-2 text-xs">
+                                        <p class="flex min-w-0 items-center gap-1.5" :title="picNames(task)">
+                                            <x-icon name="user" class="size-3.5 shrink-0 text-label" />
+                                            <span class="truncate" :class="task.pics?.length ? 'text-ink' : 'italic text-muted'" x-text="picNames(task) || 'Belum ada PIC'"></span>
+                                        </p>
+                                        @include('pages.tasks.components.task-activity-hint')
+                                    </div>
 
                                     <span x-show="movingId === task.id" class="absolute inset-0 grid place-items-center rounded-lg bg-white/70 text-xs font-semibold text-muted">Menyimpan…</span>
                                 </article>
@@ -76,7 +79,7 @@
                     </div>
                 </template>
             </div>
-            <p class="mt-1 text-[11px] text-label">Seret kartu ke kolom lain untuk mengubah status. Hanya kolom dengan perpindahan yang sah yang bisa menerima kartu.</p>
+            <p class="sr-only">Seret kartu ke kolom lain untuk mengubah status. Hanya kolom dengan perpindahan yang sah yang bisa menerima kartu.</p>
         </div>
 
         <div x-show="loading && status === 'ready'" x-cloak class="absolute inset-0 grid place-items-center rounded-lg bg-surface/70">

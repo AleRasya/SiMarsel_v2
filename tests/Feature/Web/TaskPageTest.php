@@ -46,9 +46,8 @@ class TaskPageTest extends TestCase
                 ->assertSee('Tasklist')
                 ->assertSee('x-data="tasklist"', false)
                 ->assertSeeInOrder(['Total Tugas', 'Sedang Berjalan', 'Terlambat', 'Deadline hari ini'])
-                ->assertSeeInOrder(['Selesai', 'Belum Selesai', 'Urgent', 'Selesai (%)'])
+                ->assertSee('selesai')
                 ->assertSee('data-metric="on_process"', false)
-                ->assertSee('x-for="item in statusSummary"', false)
                 ->assertSee('Lihat Detail')
                 ->assertSee('Cari judul tugas')
                 ->assertSee('Atur Ulang Filter')
@@ -96,7 +95,7 @@ class TaskPageTest extends TestCase
         }
     }
 
-    public function test_status_counts_are_in_the_summary_above_every_view(): void
+    public function test_summary_sits_above_every_view(): void
     {
         // The summary sits before the view containers, so it stays visible in Board, Table, Timeline, and Calendar.
         $this->actingAs($this->manager)
@@ -104,8 +103,6 @@ class TaskPageTest extends TestCase
             ->assertOk()
             ->assertSeeInOrder([
                 'aria-labelledby="task-summary-title"',
-                'data-status-summary',
-                'x-for="item in statusSummary"',
                 'aria-label="Tampilan dan filter tugas"',
                 'x-show="view === \'board\'"',
                 'x-show="view === \'table\'"',

@@ -3,8 +3,9 @@ import { showToast } from '../../components/toast';
 import { errorMessage, loadErrorMessage, http, validationErrors } from '../../http';
 
 const URL_BASE = '/api/task-categories';
+const DATE = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
 
-/** Tab Master Kategori. Tombol mengikuti flag can_* dari backend; backend tetap menegakkan hak aksesnya. */
+/** Tab Kategori. Tombol mengikuti flag can_* dari backend; backend tetap menegakkan hak aksesnya. */
 Alpine.data('taskCategories', () => ({
     categories: [],
     state: 'idle',
@@ -33,6 +34,21 @@ Alpine.data('taskCategories', () => ({
             this.state = 'error';
             this.message = loadErrorMessage(error);
         }
+    },
+
+    /** Tanggal pembaruan terakhir, mis. "10 Des 2026". */
+    updatedLabel(category) {
+        const day = category.updated_at?.slice(0, 10);
+        return day ? DATE.format(new Date(`${day}T00:00:00`)) : '';
+    },
+
+    /** Kenapa Edit, Hapus, atau toggle tidak tersedia; kosong bila semuanya boleh. */
+    lockReason(category) {
+        if (!category.can_edit) return 'Hanya Admin yang bisa mengelola kategori ini.';
+        if (category.is_used && category.is_active && !category.can_deactivate) return 'Sudah dipakai tugas, tidak bisa dihapus. Hanya Admin yang bisa menonaktifkannya.';
+        if (category.is_used) return 'Sudah dipakai tugas, tidak bisa dihapus. Nonaktifkan bila tidak dipakai lagi.';
+
+        return '';
     },
 
     openForm(category = {}) {
@@ -70,7 +86,7 @@ Alpine.data('taskCategories', () => ({
         try {
             const { message } = await request();
             done();
-            showToast({ title: 'Master Kategori', text: message });
+            showToast({ title: 'Kategori Pekerjaan', text: message });
             await this.load();
         } catch (error) {
             const fields = error?.status === 422 ? validationErrors(error) : {};
