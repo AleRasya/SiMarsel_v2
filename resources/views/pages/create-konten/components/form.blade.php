@@ -998,11 +998,12 @@
                         <input
                             type="text"
                             x-model="form.notes"
-                            @input="markDirty()"
+                            @input="markDirty(); delete formErrors['notes']"
                             placeholder="Arahan singkat untuk tim produksi"
                             class="h-10 w-full rounded-lg border px-3 text-sm focus:border-[#3D5A80] focus:outline-none"
                             :class="darkMode ? 'border-field-line bg-field text-[#E8EDF2] placeholder:text-[#64748B]' : 'border-field-line bg-field text-[#17212B] placeholder:text-[#94A3B8]'"
                         />
+                        @include('pages.create-konten.components.field-error', ['key' => "'notes'"])
                     </div>
 
                     <div x-show="form.type === 'Carousel'">
@@ -1012,11 +1013,12 @@
                         <input
                             type="text"
                             x-model="form.carousel.theme"
-                            @input="markDirty()"
+                            @input="markDirty(); delete formErrors['sheet.theme']"
                             placeholder="Contoh: Edukasi fitur baru, Checklist mingguan"
                             class="h-10 w-full rounded-lg border px-3 text-sm focus:border-[#3D5A80] focus:outline-none"
                             :class="darkMode ? 'border-field-line bg-field text-[#E8EDF2] placeholder:text-[#64748B]' : 'border-field-line bg-field text-[#17212B] placeholder:text-[#94A3B8]'"
                         />
+                        @include('pages.create-konten.components.field-error', ['key' => "'sheet.theme'"])
                     </div>
                 </div>
             </section>
@@ -1193,11 +1195,12 @@
                             <textarea
                                 rows="2"
                                 x-model="form.video.concept"
-                                @input="markDirty()"
+                                @input="markDirty(); delete formErrors['sheet.concept']"
                                 placeholder="Ringkas alur, angle kamera, atau target audiens video"
                                 class="w-full rounded-lg border p-3 text-sm focus:border-[#3D5A80] focus:outline-none"
                                 :class="darkMode ? 'border-field-line bg-field text-[#E8EDF2] placeholder:text-[#64748B]' : 'border-field-line bg-field text-[#17212B] placeholder:text-[#94A3B8]'"
                             ></textarea>
+                            @include('pages.create-konten.components.field-error', ['key' => "'sheet.concept'"])
                         </div>
                     </div>
                 </section>
@@ -1231,11 +1234,12 @@
                         <textarea
                             rows="2"
                             x-model="form.video.concept"
-                            @input="markDirty()"
+                            @input="markDirty(); delete formErrors['sheet.concept']"
                             placeholder="Ringkas alur, angle kamera, atau target audiens video"
                             class="w-full rounded-lg border p-3 text-sm focus:border-[#3D5A80] focus:outline-none"
                             :class="darkMode ? 'border-field-line bg-field text-[#E8EDF2] placeholder:text-[#64748B]' : 'border-field-line bg-field text-[#17212B] placeholder:text-[#94A3B8]'"
                         ></textarea>
+                        @include('pages.create-konten.components.field-error', ['key' => "'sheet.concept'"])
                     </div>
 
                     <div class="space-y-4">
@@ -1280,11 +1284,12 @@
                                         <textarea
                                             rows="2"
                                             x-model="stage.script"
-                                            @input="markDirty()"
+                                            @input="markDirty(); delete formErrors['sheet.stages.' + idx + '.script']"
                                             placeholder="Tulis dialog atau naskah untuk tahapan ini"
                                             class="w-full rounded-lg border p-2.5 text-sm focus:border-[#3D5A80] focus:outline-none"
                                             :class="darkMode ? 'border-field-line bg-field text-[#E8EDF2] placeholder:text-[#64748B]' : 'border-field-line bg-white text-[#17212B] placeholder:text-[#94A3B8]'"
                                         ></textarea>
+                                        @include('pages.create-konten.components.field-error', ['key' => "'sheet.stages.' + idx + '.script'"])
                                     </div>
 
                                     <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -1295,11 +1300,12 @@
                                             <input
                                                 type="url"
                                                 x-model="stage.footage_url"
-                                                @input="markDirty(); stage.footage_status = stage.footage_url ? 'ready' : 'empty'"
+                                                @input="markDirty(); delete formErrors['sheet.stages.' + idx + '.footage_url']; stage.footage_status = stage.footage_url ? 'ready' : 'empty'"
                                                 placeholder="https://drive.google.com/..."
                                                 class="h-9 w-full rounded-lg border px-2.5 text-xs focus:border-[#3D5A80] focus:outline-none"
                                                 :class="darkMode ? 'border-field-line bg-field text-[#E8EDF2] placeholder:text-[#64748B]' : 'border-field-line bg-white text-[#17212B] placeholder:text-[#94A3B8]'"
                                             />
+                                            @include('pages.create-konten.components.field-error', ['key' => "'sheet.stages.' + idx + '.footage_url'"])
                                             <div x-show="stage.footage_status === 'error'" class="mt-1 flex items-center gap-1.5 text-[11px] text-[#DC2626]">
                                                 <span>Upload file gagal. Cek link atau upload ulang.</span>
                                             </div>
@@ -1317,11 +1323,12 @@
                                             <input
                                                 type="text"
                                                 x-model="stage.editing_note"
-                                                @input="markDirty()"
+                                                @input="markDirty(); delete formErrors['sheet.stages.' + idx + '.editing_note']"
                                                 placeholder="B-roll, teks layar, atau tempo cut"
                                                 class="h-9 w-full rounded-lg border px-2.5 text-xs focus:border-[#3D5A80] focus:outline-none"
                                                 :class="darkMode ? 'border-field-line bg-field text-[#E8EDF2] placeholder:text-[#64748B]' : 'border-field-line bg-white text-[#17212B] placeholder:text-[#94A3B8]'"
                                             />
+                                            @include('pages.create-konten.components.field-error', ['key' => "'sheet.stages.' + idx + '.editing_note'"])
                                         </div>
                                     </div>
                                 </div>
@@ -1347,11 +1354,12 @@
                             <textarea
                                 rows="3"
                                 x-model="form.video.caption_tiktok"
-                                @input="markDirty()"
+                                @input="markDirty(); delete formErrors['sheet.caption_tiktok']"
                                 placeholder="Tulis caption ringkas dan hashtag untuk TikTok"
                                 class="w-full rounded-lg border p-3 text-sm focus:border-[#3D5A80] focus:outline-none"
                                 :class="darkMode ? 'border-field-line bg-field text-[#E8EDF2] placeholder:text-[#64748B]' : 'border-field-line bg-field text-[#17212B] placeholder:text-[#94A3B8]'"
                             ></textarea>
+                            @include('pages.create-konten.components.field-error', ['key' => "'sheet.caption_tiktok'"])
                         </div>
 
                         <div>
@@ -1364,11 +1372,12 @@
                             <textarea
                                 rows="3"
                                 x-model="form.video.caption_instagram"
-                                @input="markDirty()"
+                                @input="markDirty(); delete formErrors['sheet.caption_instagram']"
                                 placeholder="Tulis caption lengkap dan CTA untuk Instagram Reels"
                                 class="w-full rounded-lg border p-3 text-sm focus:border-[#3D5A80] focus:outline-none"
                                 :class="darkMode ? 'border-field-line bg-field text-[#E8EDF2] placeholder:text-[#64748B]' : 'border-field-line bg-field text-[#17212B] placeholder:text-[#94A3B8]'"
                             ></textarea>
+                            @include('pages.create-konten.components.field-error', ['key' => "'sheet.caption_instagram'"])
                         </div>
                     </div>
                 </section>
@@ -1439,11 +1448,12 @@
                                         <textarea
                                             rows="2"
                                             x-model="slide.text"
-                                            @input="markDirty()"
+                                            @input="markDirty(); delete formErrors['sheet.slides.' + idx + '.text']"
                                             placeholder="Headline atau poin utama pada slide ini"
                                             class="w-full rounded-lg border p-2.5 text-sm focus:border-[#3D5A80] focus:outline-none"
                                             :class="darkMode ? 'border-field-line bg-field text-[#E8EDF2] placeholder:text-[#64748B]' : 'border-field-line bg-white text-[#17212B] placeholder:text-[#94A3B8]'"
                                         ></textarea>
+                                        @include('pages.create-konten.components.field-error', ['key' => "'sheet.slides.' + idx + '.text'"])
                                     </div>
                                     <div>
                                         <label class="mb-1 block text-[11px] font-medium" :class="darkMode ? 'text-[#94A3B8]' : 'text-[#64748B]'">
@@ -1452,11 +1462,12 @@
                                         <textarea
                                             rows="2"
                                             x-model="slide.visual_note"
-                                            @input="markDirty()"
+                                            @input="markDirty(); delete formErrors['sheet.slides.' + idx + '.visual_note']"
                                             placeholder="Komposisi, ilustrasi, atau penekanan warna"
                                             class="w-full rounded-lg border p-2.5 text-sm focus:border-[#3D5A80] focus:outline-none"
                                             :class="darkMode ? 'border-field-line bg-field text-[#E8EDF2] placeholder:text-[#64748B]' : 'border-field-line bg-white text-[#17212B] placeholder:text-[#94A3B8]'"
                                         ></textarea>
+                                        @include('pages.create-konten.components.field-error', ['key' => "'sheet.slides.' + idx + '.visual_note'"])
                                     </div>
                                 </div>
                             </div>
@@ -1475,11 +1486,12 @@
                     <textarea
                         rows="3"
                         x-model="form.carousel.caption_instagram"
-                        @input="markDirty()"
+                        @input="markDirty(); delete formErrors['sheet.caption_instagram']"
                         placeholder="Tulis caption Instagram untuk konten Carousel ini"
                         class="mt-2 w-full rounded-lg border p-3 text-sm focus:border-[#3D5A80] focus:outline-none"
                         :class="darkMode ? 'border-field-line bg-field text-[#E8EDF2] placeholder:text-[#64748B]' : 'border-field-line bg-field text-[#17212B] placeholder:text-[#94A3B8]'"
                     ></textarea>
+                    @include('pages.create-konten.components.field-error', ['key' => "'sheet.caption_instagram'"])
                 </section>
             </div>
 
@@ -1502,11 +1514,12 @@
                             <input
                                 type="text"
                                 x-model="form.singlepost.reference"
-                                @input="markDirty()"
+                                @input="markDirty(); delete formErrors['sheet.reference']"
                                 placeholder="Link referensi, riset, atau catatan sumber"
                                 class="h-10 w-full rounded-lg border px-3 text-sm focus:border-[#3D5A80] focus:outline-none"
                                 :class="darkMode ? 'border-field-line bg-field text-[#E8EDF2] placeholder:text-[#64748B]' : 'border-field-line bg-field text-[#17212B] placeholder:text-[#94A3B8]'"
                             />
+                            @include('pages.create-konten.components.field-error', ['key' => "'sheet.reference'"])
                         </div>
 
                         <div>
@@ -1516,11 +1529,12 @@
                             <input
                                 type="text"
                                 x-model="form.singlepost.visual_hook"
-                                @input="markDirty()"
+                                @input="markDirty(); delete formErrors['sheet.visual_hook']"
                                 placeholder="Kalimat utama yang tampil besar di gambar"
                                 class="h-10 w-full rounded-lg border px-3 text-sm focus:border-[#3D5A80] focus:outline-none"
                                 :class="darkMode ? 'border-field-line bg-field text-[#E8EDF2] placeholder:text-[#64748B]' : 'border-field-line bg-field text-[#17212B] placeholder:text-[#94A3B8]'"
                             />
+                            @include('pages.create-konten.components.field-error', ['key' => "'sheet.visual_hook'"])
                         </div>
 
                         <div>
@@ -1530,11 +1544,12 @@
                             <textarea
                                 rows="2"
                                 x-model="form.singlepost.image_direction"
-                                @input="markDirty()"
+                                @input="markDirty(); delete formErrors['sheet.image_direction']"
                                 placeholder="Gaya visual, warna dominan, elemen grafis atau foto"
                                 class="w-full rounded-lg border p-3 text-sm focus:border-[#3D5A80] focus:outline-none"
                                 :class="darkMode ? 'border-field-line bg-field text-[#E8EDF2] placeholder:text-[#64748B]' : 'border-field-line bg-field text-[#17212B] placeholder:text-[#94A3B8]'"
                             ></textarea>
+                            @include('pages.create-konten.components.field-error', ['key' => "'sheet.image_direction'"])
                         </div>
 
                         <div>
@@ -1544,11 +1559,12 @@
                             <textarea
                                 rows="3"
                                 x-model="form.singlepost.body_cta"
-                                @input="markDirty()"
+                                @input="markDirty(); delete formErrors['sheet.body_cta']"
                                 placeholder="Poin ringkas dan ajakan tindakan yang diletakkan pada gambar"
                                 class="w-full rounded-lg border p-3 text-sm focus:border-[#3D5A80] focus:outline-none"
                                 :class="darkMode ? 'border-field-line bg-field text-[#E8EDF2] placeholder:text-[#64748B]' : 'border-field-line bg-field text-[#17212B] placeholder:text-[#94A3B8]'"
                             ></textarea>
+                            @include('pages.create-konten.components.field-error', ['key' => "'sheet.body_cta'"])
                         </div>
                     </div>
                 </section>
@@ -1564,11 +1580,12 @@
                     <textarea
                         rows="3"
                         x-model="form.singlepost.caption_instagram"
-                        @input="markDirty()"
+                        @input="markDirty(); delete formErrors['sheet.caption_instagram']"
                         placeholder="Tulis caption Instagram untuk konten Singlepost ini"
                         class="mt-2 w-full rounded-lg border p-3 text-sm focus:border-[#3D5A80] focus:outline-none"
                         :class="darkMode ? 'border-field-line bg-field text-[#E8EDF2] placeholder:text-[#64748B]' : 'border-field-line bg-field text-[#17212B] placeholder:text-[#94A3B8]'"
                     ></textarea>
+                    @include('pages.create-konten.components.field-error', ['key' => "'sheet.caption_instagram'"])
                 </section>
             </div>
 

@@ -1621,7 +1621,7 @@ export function createKonten(initial = {}) {
             if (Object.keys(this.formErrors).length === 0) return;
             // after paint: Chrome drops focus from the Simpan button it disabled while saving, which can undo an earlier focus()
             requestAnimationFrame(() => requestAnimationFrame(() => {
-                const message = [...this.$root.querySelectorAll('.ck-form p[x-show^="formErrors."]')].find((el) => el.offsetParent && el.textContent.trim());
+                const message = [...this.$root.querySelectorAll('.ck-form p[x-show^="formErrors"]')].find((el) => el.offsetParent && el.textContent.trim());
                 const field = message?.parentElement.querySelector('input:not([type="hidden"]), select, textarea, button');
                 if (!field) return;
                 field.scrollIntoView({ block: 'center' });
@@ -1724,7 +1724,7 @@ export function createKonten(initial = {}) {
                         const fieldKeys = ['editor_account_id', 'marketing_user_id', 'talent_name', 'talent_status', 'link', 'production_status', 'published_date', 'title', 'platform_id', 'priority', 'notes', 'sheet'];
                         this.formErrors = {
                             ...this.formErrors,
-                            ...Object.fromEntries(fieldKeys.filter((key) => info.fields[key]).map((key) => [key, info.fields[key]])),
+                            ...Object.fromEntries(Object.keys(info.fields).filter((key) => fieldKeys.includes(key) || key.startsWith('sheet.')).map((key) => [key, info.fields[key]])),
                         };
                         this.formSubmitError = info.message;
                         await this.refreshRejectedPics(info.fields, previous);
