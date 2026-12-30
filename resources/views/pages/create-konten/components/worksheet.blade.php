@@ -79,6 +79,7 @@
 
     {{-- Filter Bar --}}
     <section
+        x-data="{ moreFilters: false }"
         aria-label="Filter Worksheet Manajemen Konten"
         class="space-y-3 rounded-xl border p-3.5"
         :class="darkMode ? 'border-tile-line bg-[#18212B]' : 'border-tile-line bg-[#F0F4F8]'"
@@ -141,8 +142,23 @@
                 />
             </div>
 
+            <button
+                type="button"
+                @click="moreFilters = !moreFilters"
+                :aria-expanded="moreFilters"
+                aria-controls="worksheet-more-filters"
+                class="inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 sm:hidden"
+                :class="moreFilterCount > 0
+                    ? (darkMode ? 'border-[#344A64] bg-[#1B2938] text-[#8FB0D6] focus-visible:outline-[#8FB0D6]' : 'border-[#CBD8E8] bg-[#EFF4FA] text-[#3D5A80] focus-visible:outline-[#3D5A80]')
+                    : (darkMode ? 'border-field-line bg-[#151B22] text-[#E8EDF2] focus-visible:outline-[#8FB0D6]' : 'border-field-line bg-white text-[#17212B] focus-visible:outline-[#3D5A80]')"
+            >
+                <x-icon name="sliders" class="size-3.5 opacity-75" />
+                <span x-text="moreFilterCount > 0 ? `Filter lainnya (${moreFilterCount})` : 'Filter lainnya'"></span>
+                <x-icon name="chevron-down" class="size-3.5 transition-transform duration-150" ::class="moreFilters ? 'rotate-180' : ''" />
+            </button>
+
             {{-- Custom Popover: Periode WIB (FigCraft Bar Filter Style) --}}
-            <div class="sm:relative" @click.outside="if (openMenu === 'period') openMenu = null">
+            <div class="sm:relative" :class="moreFilters ? '' : 'max-sm:hidden'" @click.outside="if (openMenu === 'period') openMenu = null">
                 <button
                     type="button"
                     @click="toggleMenu('period')"
@@ -232,7 +248,7 @@
         </div>
 
         {{-- Row 2: Apps and secondary filters in equal boxes + Reset --}}
-        <div class="grid grid-cols-2 items-center gap-2 max-sm:relative sm:grid-cols-3 xl:grid-cols-[repeat(5,minmax(0,1fr))_auto]">
+        <div id="worksheet-more-filters" class="grid grid-cols-2 items-center gap-2 max-sm:relative sm:grid-cols-3 xl:grid-cols-[repeat(5,minmax(0,1fr))_auto]" :class="moreFilters ? '' : 'max-sm:hidden'">
             {{-- Custom Popover: Apps --}}
             <div class="sm:relative" @click.outside="if (openMenu === 'app') openMenu = null">
                 <button
@@ -678,7 +694,7 @@
                                 <td class="px-4 py-3">
                                     <div class="flex items-center gap-1.5">
                                         <span class="font-medium tabular-nums" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'" x-text="item.code"></span>
-                                        <span class="font-semibold" x-text="item.title"></span>
+                                        <button type="button" @click.stop="openDetail(item.id)" :aria-label="`Detail ${item.title}`" class="rounded-sm text-left font-semibold underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2" :class="darkMode ? 'focus-visible:outline-[#8FB0D6]' : 'focus-visible:outline-[#3D5A80]'" x-text="item.title"></button>
                                     </div>
                                     <div class="mt-0.5 flex items-center gap-1.5 text-[11px]" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">
                                         <span x-text="contentAppLabel(item)"></span>
@@ -851,7 +867,7 @@
                 class="flex items-center justify-between border-t px-4 py-3 text-xs"
                 :class="darkMode ? 'border-tile-line text-[#9AA6B2]' : 'border-tile-line text-[#556270]'"
             >
-                <span x-text="`Menampilkan ${paginatedContents.length} dari ${totalContents} konten · Klik baris untuk membuka Detail Konten`"></span>
+                <span x-text="`Menampilkan ${paginatedContents.length} dari ${totalContents} konten`"></span>
                 <div class="flex items-center gap-1.5">
                     <button
                         type="button"
@@ -954,7 +970,7 @@
                                         aria-label="Edit Status Produksi"
                                         class="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-bold transition-colors"
                                         :class="[
-                                            productionStatusObj(item.production_status).semantic === 'danger' || item.deadline_state === 'overdue'
+                                            productionStatusObj(item.production_status).semantic === 'danger'
                                                 ? (darkMode ? 'text-[#FF6B8E]' : 'text-[#CF0F47]')
                                                 : (darkMode ? 'text-[#8FB0D6]' : 'text-[#3D5A80]'),
                                             darkMode ? 'hover:bg-white/10' : 'hover:bg-black/5'
@@ -1014,7 +1030,7 @@
                             <template x-if="item.archived || !can(item, 'change_production_status')">
                                 <span
                                     class="font-bold"
-                                    :class="productionStatusObj(item.production_status).semantic === 'danger' || item.deadline_state === 'overdue'
+                                    :class="productionStatusObj(item.production_status).semantic === 'danger'
                                         ? (darkMode ? 'text-[#FF6B8E]' : 'text-[#CF0F47]')
                                         : (darkMode ? 'text-[#8FB0D6]' : 'text-[#3D5A80]')"
                                     x-text="productionStatusObj(item.production_status).label"
@@ -1023,7 +1039,7 @@
                         </div>
                     </div>
 
-                    <h2 class="text-sm font-bold" x-text="item.title"></h2>
+                    <h2 class="text-sm font-bold"><button type="button" @click.stop="openDetail(item.id)" :aria-label="`Detail ${item.title}`" class="rounded-sm text-left font-bold underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2" :class="darkMode ? 'focus-visible:outline-[#8FB0D6]' : 'focus-visible:outline-[#3D5A80]'" x-text="item.title"></button></h2>
 
                     <div class="space-y-1.5 text-xs" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">
                         <div class="flex flex-wrap items-center gap-1.5">
@@ -1044,7 +1060,15 @@
                                 class="text-tile-sub"
                             >Belum ditugaskan</span>
                         </p>
-                        <p x-text="`Talent: ${talentLabel(item.talent_name)} · Deadline: ${item.upload_date ?? 'Belum ditetapkan'}`"></p>
+                        <p>
+                            <span x-text="`Talent: ${talentLabel(item.talent_name)} · Deadline: ${item.upload_date ?? 'Belum ditetapkan'}`"></span>
+                            <span
+                                x-show="item.upload_date && item.deadline_note"
+                                class="font-semibold"
+                                :class="item.deadline_state === 'overdue' ? (darkMode ? 'text-[#FF6B8E]' : 'text-[#CF0F47]') : ''"
+                                x-text="`· ${item.deadline_note}`"
+                            ></span>
+                        </p>
                     </div>
 
                     <div class="flex items-center justify-between border-t pt-2.5 text-xs" :class="darkMode ? 'border-tile-line' : 'border-tile-line'" @click.stop>

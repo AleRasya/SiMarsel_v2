@@ -15,26 +15,6 @@
                 <h1 class="text-xl font-semibold tracking-tight sm:text-2xl" x-text="form.mode === 'edit' ? 'Edit Konten ' + form.code : 'Buat Konten Baru'"></h1>
             </div>
         </div>
-
-        <div class="flex items-center gap-2">
-            <button
-                type="button"
-                @click="openWorksheet()"
-                class="inline-flex h-9 items-center justify-center rounded-lg border px-3.5 text-sm font-medium transition-colors"
-                :class="darkMode ? 'border-field-line bg-[#161E27] text-[#CBD5E1] hover:bg-[#1E293B]' : 'border-field-line bg-white text-[#334155] hover:bg-[#F8FAFC]'"
-            >
-                Batal
-            </button>
-            <button
-                type="button"
-                @click="submitForm()"
-                :disabled="saving"
-                class="inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-[#3D5A80] px-4 text-sm font-medium text-white shadow-xs transition-colors hover:bg-[#324B6B] disabled:opacity-60"
-            >
-                <svg x-show="saving" class="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 0 1 8-8v4a4 4 0 0 0-4 4H4z"/></svg>
-                <span x-text="saving ? 'Menyimpan…' : (form.mode === 'edit' ? 'Simpan Perubahan' : 'Simpan Konten')"></span>
-            </button>
-        </div>
     </div>
 
     {{-- Submit Error Banner --}}
@@ -1727,7 +1707,7 @@
 
         {{-- Bottom Action Bar --}}
         <div
-            class="flex flex-col-reverse gap-2 rounded-2xl border p-4 sm:flex-row sm:items-center sm:justify-between lg:col-start-1 lg:row-start-2"
+            class="sticky bottom-0 z-20 flex flex-col-reverse gap-2 rounded-2xl border p-3 shadow-[0_-8px_24px_rgba(23,33,43,0.12)] sm:flex-row sm:items-center sm:justify-between sm:p-4 lg:col-start-1 lg:row-start-2"
             :class="darkMode ? 'border-tile-line bg-[#141B23]' : 'border-tile-line bg-white'"
         >
             <p class="text-xs" :class="darkMode ? 'text-[#94A3B8]' : 'text-[#64748B]'">
@@ -1744,7 +1724,7 @@
                 </button>
                 <button
                     type="button"
-                    @click="submitForm()"
+                    @click="submitForm().then(() => focusFirstFormError())"
                     :disabled="saving"
                     class="inline-flex h-9 items-center justify-center rounded-lg bg-[#3D5A80] px-4 text-sm font-medium text-white transition-colors hover:bg-[#324B6B] disabled:opacity-60"
                     x-text="saving ? 'Menyimpan…' : (form.mode === 'edit' ? 'Simpan Perubahan' : 'Simpan Konten')"

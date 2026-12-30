@@ -442,6 +442,11 @@ export function createKonten(initial = {}) {
             return count;
         },
 
+        get moreFilterCount() {
+            const selects = [this.filters.app, this.filters.productionStatus, this.filters.editorId, this.filters.divisionId, this.filters.deadline];
+            return selects.filter((value) => value !== 'all').length + (this.periodOpen || this.periodPreset !== 'this_month' ? 1 : 0);
+        },
+
         // A deep-link may carry several ids for one filter; the control then shows how many are selected.
         get appFilterLabel() {
             if (Array.isArray(this.filters.app)) return `${this.filters.app.length} dipilih`;
@@ -1610,6 +1615,18 @@ export function createKonten(initial = {}) {
             const list = kind === 'stage' ? this.form.video.stages : this.form.carousel.slides;
             const rowId = id ?? list[index]?.id;
             this.removeRowWithAnimation(kind, rowId);
+        },
+
+        focusFirstFormError() {
+            if (Object.keys(this.formErrors).length === 0) return;
+            // after paint: Chrome drops focus from the Simpan button it disabled while saving, which can undo an earlier focus()
+            requestAnimationFrame(() => requestAnimationFrame(() => {
+                const message = [...this.$root.querySelectorAll('.ck-form p[x-show^="formErrors."]')].find((el) => el.offsetParent && el.textContent.trim());
+                const field = message?.parentElement.querySelector('input:not([type="hidden"]), select, textarea, button');
+                if (!field) return;
+                field.scrollIntoView({ block: 'center' });
+                field.focus({ preventScroll: true });
+            }));
         },
 
         async submitForm() {

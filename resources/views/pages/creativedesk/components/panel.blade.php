@@ -2,7 +2,7 @@
     Dashboard panel container. The content and its data belong to the feature tickets (SAV-21/24/27/30);
     they switch `state` between pending, loading, empty, error and ready and fill [data-panel-content].
     Variables: $key, $title, $alpine (optional Alpine component with `state`), $header and $content
-    (optional views for the header controls and the ready content), $emptyTitle, $emptyText (optional).
+    (optional views for the header controls and the ready content), $emptyTitle, $emptyText (optional), $flat (optional: tiles sit directly in the card).
 --}}
 <section
     x-data="{{ $alpine ?? "{ state: 'pending', errorMessage: '' }" }}"
@@ -23,8 +23,12 @@
     </div>
 
     <div
-        class="mt-4 min-w-0 rounded-xl border border-tile-line"
-        :class="darkMode ? 'bg-[#0E141B]' : 'bg-[#D9E3EE]'"
+        @if (empty($flat))
+            class="mt-4 min-w-0 rounded-xl border border-tile-line"
+            :class="darkMode ? 'bg-[#0E141B]' : 'bg-[#D9E3EE]'"
+        @else
+            class="mt-3 min-w-0"
+        @endif
         aria-live="polite"
         :aria-busy="state === 'loading'"
     >

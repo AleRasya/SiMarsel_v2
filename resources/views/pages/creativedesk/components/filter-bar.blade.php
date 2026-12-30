@@ -12,7 +12,7 @@
         <div
             role="radiogroup"
             aria-label="Tipe konten"
-            class="flex overflow-x-auto rounded-full border border-tile-line p-1 sm:inline-flex sm:self-start"
+            class="grid grid-cols-4 rounded-full border border-tile-line p-1 sm:inline-flex sm:self-start"
             :class="darkMode ? 'bg-[#151B22]' : 'bg-white'"
             @keydown.right.prevent="moveType(1, $event)"
             @keydown.left.prevent="moveType(-1, $event)"
@@ -24,7 +24,7 @@
                     :data-type="item.value"
                     :aria-checked="type === item.value"
                     :tabindex="type === item.value ? 0 : -1"
-                    class="h-11 flex-auto shrink-0 rounded-full px-2 text-sm sm:px-4 font-semibold max-[359px]:px-1 max-[359px]:text-xs whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 sm:h-9 sm:flex-none"
+                    class="h-11 min-w-0 rounded-full px-1 text-sm sm:px-4 font-semibold max-[359px]:text-xs whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 sm:h-9 sm:flex-none"
                     :class="type === item.value
                         ? (darkMode ? 'bg-[#8FB0D6] text-[#151B22] focus-visible:outline-[#8FB0D6]' : 'bg-[#3D5A80] text-white focus-visible:outline-[#3D5A80]')
                         : (darkMode ? 'text-[#9AA6B2] hover:text-[#E8EDF2] focus-visible:outline-[#8FB0D6]' : 'text-[#556270] hover:text-[#17212B] focus-visible:outline-[#3D5A80]')"
