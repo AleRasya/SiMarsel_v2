@@ -2,7 +2,7 @@
     Dashboard panel container. The content and its data belong to the feature tickets (SAV-21/24/27/30);
     they switch `state` between pending, loading, empty, error and ready and fill [data-panel-content].
     Variables: $key, $title, $alpine (optional Alpine component with `state`), $header and $content
-    (optional views for the header controls and the ready content), $emptyTitle, $emptyText (optional).
+    (optional views for the header controls and the ready content), $emptyTitle, $emptyText (optional), $flat (optional: tiles sit directly in the card).
 --}}
 <section
     x-data="{{ $alpine ?? "{ state: 'pending', errorMessage: '' }" }}"
@@ -23,8 +23,11 @@
     </div>
 
     <div
-        class="mt-4 min-w-0 rounded-xl border border-tile-line"
-        :class="darkMode ? 'bg-[#0E141B]' : 'bg-[#D9E3EE]'"
+        @if (empty($flat))
+            class="mt-4 min-w-0 rounded-xl border border-tile-line bg-soft"
+        @else
+            class="mt-3 min-w-0"
+        @endif
         aria-live="polite"
         :aria-busy="state === 'loading'"
     >
@@ -54,7 +57,7 @@
 
         <div x-failure="{ id: @js($key), error: state === 'error' ? errorMessage : '', retry: () => $dispatch('creativedesk-retry', { panel: @js($key) }) }" x-show="state === 'error' && $store.failures.visible(errorMessage, $el)" x-cloak class="grid min-h-40 place-items-center px-4 py-8 text-center" role="alert">
             <div class="flex flex-col items-center gap-2">
-                <x-icon name="alert" class="size-5" ::class="darkMode ? 'text-[#FF6B8E]' : 'text-[#CF0F47]'" />
+                <x-icon name="alert" class="size-5" ::class="'text-urgent'" />
                 {{-- Hanya penyebab gagal; judul kartu tidak diulang. 401 dan 403 tidak bisa dicoba ulang. --}}
                 <p
                     x-show="typeof errorMessage === 'string' && errorMessage"

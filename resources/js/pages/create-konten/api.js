@@ -356,6 +356,12 @@ export function describeCreateKontenError(error, fallback = 'Permintaan gagal di
         if (sheetError) {
             fields.sheet = sheetError;
         }
+        // Nested keys such as sheet.stages.0.script also keep their own entry, so the message shows under that field.
+        for (const [key, value] of Object.entries(rawFields)) {
+            if (key.startsWith('sheet.')) {
+                fields[key] = value;
+            }
+        }
         const message =
             rawFields.content ||
             fields.title ||

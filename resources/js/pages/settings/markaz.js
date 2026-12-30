@@ -65,12 +65,10 @@ export const markazIntegration = (initiallyActive = false, today = '') => ({
     requestLabel(request) { return request.expired ? 'Kedaluwarsa' : this.requestStatus(request.status); },
     get expiredMessage() { return 'Permintaan tarik ulang kedaluwarsa karena melewati batas waktu. Ajukan ulang setelah sinkronisasi kembali berjalan.'; },
     // The scheduler and the worker report liveness separately, so each stopped process gets its own warning.
+    get schedulerWarning() { return this.queue?.scheduler && !this.queue.scheduler.alive ? 'Sinkronisasi otomatis berhenti. Data tidak diperbarui.' : ''; },
+    get workerWarning() { return this.queue?.scheduler && !this.queue.worker.alive ? 'Pemrosesan permintaan berhenti. Permintaan yang masuk akan menunggu.' : ''; },
     get processWarnings() {
-        if (!this.queue?.scheduler) return [];
-        return [
-            ...(this.queue.scheduler.alive ? [] : ['Sinkronisasi otomatis berhenti. Data tidak diperbarui.']),
-            ...(this.queue.worker.alive ? [] : ['Pemrosesan permintaan berhenti. Permintaan yang masuk akan menunggu.']),
-        ];
+        return [this.schedulerWarning, this.workerWarning].filter(Boolean);
     },
     requestStatus(value) { return ({ queued: 'Menunggu', running: 'Diproses', success: 'Selesai', partial: 'Selesai Sebagian', failed: 'Gagal' })[value] ?? value; },
     unitStatus(unit) { return unit.status === 'queued' ? (unit.started_at ? 'Menunggu retry' : (unit.dispatched_at ? 'Menunggu' : 'Menunggu pengantrean')) : this.status(unit.status); },

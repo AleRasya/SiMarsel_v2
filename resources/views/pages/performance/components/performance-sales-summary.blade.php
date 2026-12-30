@@ -35,6 +35,10 @@
 
 <div x-data="performanceSalesSummary" :aria-busy="salesSummaryLoading.toString()">
     <h2 id="dashboard-sales-summary-title" class="text-base font-semibold text-ink">Ringkasan Sales</h2>
+    {{-- Panel filter (header ringkas) punya salinan periode sendiri; yang ini disembunyikan selama panel terbuka. --}}
+    <div x-show="!filterPanelOpen">
+        @include('pages.performance.components.performance-period', ['prefix' => 'summary', 'class' => 'mt-1'])
+    </div>
     <p x-show="salesComparisonNote" x-cloak class="mt-1 text-xs text-muted" x-text="salesComparisonNote"></p>
 
     {{-- Data kosong untuk filter ini: pesannya milik Ringkasan Sales, bukan banner di bawah filter. --}}
