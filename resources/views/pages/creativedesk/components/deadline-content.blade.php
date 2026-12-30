@@ -16,7 +16,7 @@
                     <p
                         class="text-2xl font-bold tabular-nums"
                         :class="category.key === 'overdue' && category.count > 0
-                            ? (darkMode ? 'text-[#FF6B8E]' : 'text-[#CF0F47]')
+                            ? 'text-urgent'
                             : (darkMode ? 'text-[#E8EDF2]' : 'text-[#17212B]')"
                         x-text="category.count.toLocaleString('id-ID')"
                     ></p>

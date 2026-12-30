@@ -87,11 +87,11 @@ A status is always colored text, plus an icon for `danger` and `warning`. Status
 | warning | `text-amber-700` | `#b45309` | `#fcd34d` | Deadline reminders, Markaz token about to expire |
 | info | `text-sky-700` | `#0369a1` | `#7dd3fc` | Neutral notices the user should read |
 | success | `text-emerald-700` | `#047857` | `#6ee7b7` | Saved, succeeded, posted |
-| urgent (Creative Desk) | no token yet | `#cf0f47` | `#ff6b8e` | Urgent priority in the worksheet and queue |
+| urgent (Creative Desk) | `text-urgent` | `#cf0f47` | `#ff6b8e` | Urgent priority in the worksheet and queue |
 
 The dark values are already mapped in `app.css`, so the class alone is enough.
 
-`urgent` is still written as raw hex in `create-konten` and `creativedesk`. **(to add)** The next PR that touches those files adds `--color-urgent` for both themes and replaces the hex.
+`--color-urgent` is defined for both themes in `app.css`; `create-konten` and `creativedesk` use `text-urgent`, `bg-urgent`, and `border-urgent` instead of raw hex.
 
 ### 3.3 Measured contrast
 
@@ -106,7 +106,10 @@ Measured with the WCAG 2.x relative luminance formula (any WCAG checker gives th
 | `primary` on `canvas` / `surface` / `primary-soft` | 7.06 / 6.39 / 6.05 | Pass |
 | white on `primary` / `primary-hover` | 7.06 / 9.48 | Pass |
 | light status on `surface` (danger, warning, info, success) | 5.85 / 4.54 / 5.37 / 4.96 | Pass. `warning` is close to the limit: never put it on `soft` |
-| urgent `#cf0f47` on `surface` | 4.98 | Pass |
+| urgent `#cf0f47` on `surface` / `canvas` | 4.98 / 5.51 | Pass |
+| dark: urgent `#ff6b8e` on `surface` / `canvas` | 6.00 / 6.82 | Pass |
+| light: urgent on a 10% urgent tint over `surface` | 4.22 | **Fail.** Put urgent text on `canvas`, not on a tint |
+| `primary` on `primary-soft` (selected "Filter lainnya") / dark: `#8fb0d6` on `primary-soft` | 6.05 / 6.48 | Pass |
 | dark: `ink` / `muted` / `label` on `surface` | 13.81 / 6.56 / 6.34 | Pass |
 | dark: `#8fb0d6` on `surface` | 7.24 | Pass |
 | dark: white on `primary` | 5.17 | Pass |
@@ -407,13 +410,12 @@ The code below breaks this document. Do not copy it. A PR that touches one of th
 
 | Location | Problem | Fix |
 |---|---|---|
-| `pages/creativedesk/components/filter-bar.blade.php`, `target-header.blade.php` | `rounded-full` segmented control | Container `rounded-lg`, items `rounded-md` (6.5) |
-| `pages/create-konten/components/worksheet.blade.php` (view toggles) | `rounded-full` segmented control | Same as above |
+| `pages/creativedesk/components/target-header.blade.php` | `rounded-full` segmented control | Container `rounded-lg`, items `rounded-md` (6.5) |
 | `pages/performance/components/performance-transactions.blade.php` | Status as a `rounded-full ring-1` capsule | Status-colored text (3.2) |
 | `pages/performance/components/sales-summary-card.blade.php`, `performance-payment-method.blade.php`, `performance-product-type.blade.php` | Notes as yellow `rounded-full border-amber-300` capsules | `text-amber-700` text with the `alert` icon |
 | `components/sidebar.blade.php`, `layouts/dashboard.blade.php` | Role as a filled label | `text-xs text-sidebar-muted` text |
 | `pages/promo/...`, `pages/settings/...` (`rounded-md bg-primary-soft px-2 py-0.5`) | Filled labels for values that are not numbers | Plain text, except number counters and "Anda" (6.6) |
-| `pages/create-konten/...`, `pages/creativedesk/...` | Raw hex and `darkMode` ternaries | Tokens (section 3), including `--color-urgent` |
+| `pages/create-konten/...`, `pages/creativedesk/...` | Raw hex and `darkMode` ternaries | Tokens (section 3) |
 | Every file with `text-[10px]` or `text-[9px]` | Text below 11px | At least `text-[11px]` |
 | Input borders in every form | 1.69 to 2.82:1 | `--color-control-line` (3.4) |
 | Solid danger buttons `bg-red-600 text-white` | 2.77:1 in the dark theme | `--color-danger-solid` (6.1) |

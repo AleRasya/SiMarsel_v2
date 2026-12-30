@@ -66,7 +66,7 @@
             <p class="text-[11px]" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">Terlambat</p>
             <p
                 class="mt-0.5 text-sm font-bold tabular-nums"
-                :class="darkMode ? 'text-[#FF6B8E]' : 'text-[#CF0F47]'"
+                :class="'text-urgent'"
                 x-text="`${summary.overdue} konten`"
             ></p>
         </div>
@@ -87,8 +87,7 @@
         {{-- Row 1: Segmented Type + Search + Apps + Period --}}
         <div class="flex flex-wrap items-center gap-2.5 max-sm:relative">
             <div
-                class="inline-flex rounded-full border p-1"
-                :class="darkMode ? 'border-tile-line bg-[#151B22]' : 'border-tile-line bg-white'"
+                class="inline-flex rounded-lg border border-tile-line bg-canvas p-1"
                 role="tablist"
                 aria-label="Filter tipe konten"
             >
@@ -98,18 +97,15 @@
                         role="tab"
                         :aria-selected="filters.type === tab.id"
                         @click="setTypeFilter(tab.id)"
-                        class="rounded-full px-3 py-1 text-xs font-semibold transition-colors max-[359px]:px-2"
-                        :class="filters.type === tab.id
-                            ? (darkMode ? 'bg-[#8FB0D6] text-[#151B22]' : 'bg-[#3D5A80] text-white')
-                            : (darkMode ? 'text-[#9AA6B2] hover:text-[#E8EDF2]' : 'text-[#556270] hover:text-[#17212B]')"
+                        class="rounded-md px-3 py-1 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary max-[359px]:px-2"
+                        :class="filters.type === tab.id ? 'bg-primary text-white' : 'text-muted hover:text-ink'"
                         x-text="tab.label"
                     ></button>
                 </template>
             </div>
 
             <div
-                class="inline-flex rounded-full border p-1"
-                :class="darkMode ? 'border-tile-line bg-[#151B22]' : 'border-tile-line bg-white'"
+                class="inline-flex rounded-lg border border-tile-line bg-canvas p-1"
                 role="group"
                 aria-label="Cakupan daftar konten"
             >
@@ -118,10 +114,8 @@
                         type="button"
                         :aria-pressed="scope === opt.id"
                         @click="setScope(opt.id)"
-                        class="rounded-full px-3 py-1 text-xs font-semibold transition-colors max-[359px]:px-2"
-                        :class="scope === opt.id
-                            ? (darkMode ? 'bg-[#8FB0D6] text-[#151B22]' : 'bg-[#3D5A80] text-white')
-                            : (darkMode ? 'text-[#9AA6B2] hover:text-[#E8EDF2]' : 'text-[#556270] hover:text-[#17212B]')"
+                        class="rounded-md px-3 py-1 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary max-[359px]:px-2"
+                        :class="scope === opt.id ? 'bg-primary text-white' : 'text-muted hover:text-ink'"
                         x-text="opt.label"
                     ></button>
                 </template>
@@ -147,10 +141,8 @@
                 @click="moreFilters = !moreFilters"
                 :aria-expanded="moreFilters"
                 aria-controls="worksheet-more-filters"
-                class="inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 sm:hidden"
-                :class="moreFilterCount > 0
-                    ? (darkMode ? 'border-[#344A64] bg-[#1B2938] text-[#8FB0D6] focus-visible:outline-[#8FB0D6]' : 'border-[#CBD8E8] bg-[#EFF4FA] text-[#3D5A80] focus-visible:outline-[#3D5A80]')
-                    : (darkMode ? 'border-field-line bg-[#151B22] text-[#E8EDF2] focus-visible:outline-[#8FB0D6]' : 'border-field-line bg-white text-[#17212B] focus-visible:outline-[#3D5A80]')"
+                class="inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:hidden"
+                :class="moreFilterCount > 0 ? 'border-primary bg-primary-soft text-primary' : 'border-field-line bg-canvas text-ink'"
             >
                 <x-icon name="sliders" class="size-3.5 opacity-75" />
                 <span x-text="moreFilterCount > 0 ? `Filter lainnya (${moreFilterCount})` : 'Filter lainnya'"></span>
@@ -510,8 +502,7 @@
                 @click="resetFilters()"
                 :disabled="activeFilterCount === 0"
                 aria-label="Reset filter"
-                class="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border px-4 text-xs font-semibold transition-all duration-150 active:scale-[0.98] disabled:cursor-default disabled:opacity-50 disabled:active:scale-100"
-                :class="darkMode ? 'border-[#5C2A36] bg-[#2A1A20] text-[#FF6B8E]' : 'border-[#F2C4CF] bg-[#FDECEF] text-[#B00D3C]'"
+                class="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-urgent/30 bg-canvas px-4 text-xs font-semibold text-urgent transition-all duration-150 active:scale-[0.98] disabled:cursor-default disabled:opacity-50 disabled:active:scale-100"
             >
                 <x-icon name="close" class="size-3.5" />
                 <span x-text="activeFilterCount > 0 ? `Reset (${activeFilterCount})` : 'Reset'"></span>
@@ -694,14 +685,14 @@
                                 <td class="px-4 py-3">
                                     <div class="flex items-center gap-1.5">
                                         <span class="font-medium tabular-nums" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'" x-text="item.code"></span>
-                                        <button type="button" @click.stop="openDetail(item.id)" :aria-label="`Detail ${item.title}`" class="rounded-sm text-left font-semibold underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2" :class="darkMode ? 'focus-visible:outline-[#8FB0D6]' : 'focus-visible:outline-[#3D5A80]'" x-text="item.title"></button>
+                                        <button type="button" @click.stop="openDetail(item.id)" :aria-label="`Detail ${item.title}`" class="rounded-sm text-left font-semibold underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" x-text="item.title"></button>
                                     </div>
                                     <div class="mt-0.5 flex items-center gap-1.5 text-[11px]" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">
                                         <span x-text="contentAppLabel(item)"></span>
                                         <span>·</span>
                                         <span x-text="item.type"></span>
                                         <template x-if="item.priority === 'priority:3'">
-                                            <span class="font-semibold" :class="darkMode ? 'text-[#FF6B8E]' : 'text-[#CF0F47]'">· Urgent</span>
+                                            <span class="font-semibold" :class="'text-urgent'">· Urgent</span>
                                         </template>
                                         <template x-if="item.priority === 'priority:2'">
                                             <span>· Trend</span>
@@ -717,7 +708,7 @@
                                     <p
                                         class="text-[11px]"
                                         :class="item.deadline_state === 'overdue'
-                                            ? (darkMode ? 'text-[#FF6B8E]' : 'text-[#CF0F47]')
+                                            ? 'text-urgent'
                                             : (darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]')"
                                         x-text="item.upload_date ? item.deadline_note : ''"
                                     ></p>
@@ -741,8 +732,7 @@
                                                 <span class="inline-flex items-center gap-1 font-semibold">
                                                     <span
                                                         :class="{
-                                                            'text-[#CF0F47]': !darkMode && productionStatusObj(item.production_status).semantic === 'danger',
-                                                            'text-[#FF6B8E]': darkMode && productionStatusObj(item.production_status).semantic === 'danger',
+                                                            'text-urgent': productionStatusObj(item.production_status).semantic === 'danger',
                                                             'text-[#2F6F4F]': !darkMode && productionStatusObj(item.production_status).semantic === 'success',
                                                             'text-[#7CC49C]': darkMode && productionStatusObj(item.production_status).semantic === 'success',
                                                         }"
@@ -756,7 +746,7 @@
                                                             class="size-1.5 rounded-full"
                                                             :class="dot <= productionStatusObj(item.production_status).stage
                                                                 ? (productionStatusObj(item.production_status).semantic === 'danger'
-                                                                    ? (darkMode ? 'bg-[#FF6B8E]' : 'bg-[#CF0F47]')
+                                                                    ? 'bg-urgent'
                                                                     : (darkMode ? 'bg-[#8FB0D6]' : 'bg-[#3D5A80]'))
                                                                 : (darkMode ? 'bg-[#26303A]' : 'bg-[#E2E7EC]')"
                                                         ></span>
@@ -771,8 +761,7 @@
                                             <p
                                                 class="font-semibold"
                                                 :class="{
-                                                    'text-[#CF0F47]': !darkMode && productionStatusObj(item.production_status).semantic === 'danger',
-                                                    'text-[#FF6B8E]': darkMode && productionStatusObj(item.production_status).semantic === 'danger',
+                                                    'text-urgent': productionStatusObj(item.production_status).semantic === 'danger',
                                                     'text-[#2F6F4F]': !darkMode && productionStatusObj(item.production_status).semantic === 'success',
                                                     'text-[#7CC49C]': darkMode && productionStatusObj(item.production_status).semantic === 'success',
                                                 }"
@@ -784,7 +773,7 @@
                                                         class="size-1.5 rounded-full"
                                                         :class="dot <= productionStatusObj(item.production_status).stage
                                                             ? (productionStatusObj(item.production_status).semantic === 'danger'
-                                                                ? (darkMode ? 'bg-[#FF6B8E]' : 'bg-[#CF0F47]')
+                                                                ? 'bg-urgent'
                                                                 : (darkMode ? 'bg-[#8FB0D6]' : 'bg-[#3D5A80]'))
                                                             : (darkMode ? 'bg-[#26303A]' : 'bg-[#E2E7EC]')"
                                                     ></span>
@@ -971,7 +960,7 @@
                                         class="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-bold transition-colors"
                                         :class="[
                                             productionStatusObj(item.production_status).semantic === 'danger'
-                                                ? (darkMode ? 'text-[#FF6B8E]' : 'text-[#CF0F47]')
+                                                ? 'text-urgent'
                                                 : (darkMode ? 'text-[#8FB0D6]' : 'text-[#3D5A80]'),
                                             darkMode ? 'hover:bg-white/10' : 'hover:bg-black/5'
                                         ]"
@@ -1031,7 +1020,7 @@
                                 <span
                                     class="font-bold"
                                     :class="productionStatusObj(item.production_status).semantic === 'danger'
-                                        ? (darkMode ? 'text-[#FF6B8E]' : 'text-[#CF0F47]')
+                                        ? 'text-urgent'
                                         : (darkMode ? 'text-[#8FB0D6]' : 'text-[#3D5A80]')"
                                     x-text="productionStatusObj(item.production_status).label"
                                 ></span>
@@ -1039,7 +1028,7 @@
                         </div>
                     </div>
 
-                    <h2 class="text-sm font-bold"><button type="button" @click.stop="openDetail(item.id)" :aria-label="`Detail ${item.title}`" class="rounded-sm text-left font-bold underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2" :class="darkMode ? 'focus-visible:outline-[#8FB0D6]' : 'focus-visible:outline-[#3D5A80]'" x-text="item.title"></button></h2>
+                    <h2 class="text-sm font-bold"><button type="button" @click.stop="openDetail(item.id)" :aria-label="`Detail ${item.title}`" class="rounded-sm text-left font-bold underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" x-text="item.title"></button></h2>
 
                     <div class="space-y-1.5 text-xs" :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'">
                         <div class="flex flex-wrap items-center gap-1.5">
@@ -1065,7 +1054,7 @@
                             <span
                                 x-show="item.upload_date && item.deadline_note"
                                 class="font-semibold"
-                                :class="item.deadline_state === 'overdue' ? (darkMode ? 'text-[#FF6B8E]' : 'text-[#CF0F47]') : ''"
+                                :class="item.deadline_state === 'overdue' ? 'text-urgent' : ''"
                                 x-text="`· ${item.deadline_note}`"
                             ></span>
                         </p>

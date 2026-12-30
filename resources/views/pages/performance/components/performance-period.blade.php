@@ -5,12 +5,10 @@
         <p class="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span class="font-semibold text-label">Rentang aktif</span>
             <span class="text-ink" x-text="periodInfo?.active ?? 'Mengambil periode…'">Mengambil periode…</span>
-            <span
-                x-show="periodInfo?.provisional"
-                x-cloak
-                x-text="periodInfo?.provisionalLabel"
-                class="rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 font-semibold text-amber-800"
-            ></span>
+            <span x-show="periodInfo?.provisional" x-cloak class="inline-flex items-center gap-1 font-semibold text-amber-700">
+                <x-icon name="alert" class="size-3.5" />
+                <span x-text="periodInfo?.provisionalLabel"></span>
+            </span>
         </p>
         <p class="flex flex-wrap items-center gap-x-2">
             <span class="font-semibold text-label">Rentang pembanding</span>

@@ -17,7 +17,7 @@
                         :class="group.count === 0
                             ? (darkMode ? 'font-normal text-[#9AA6B2]' : 'font-normal text-[#556270]')
                             : (group.key === 'revision'
-                                ? (darkMode ? 'text-[#FF6B8E]' : 'text-[#B00D3C]')
+                                ? 'text-urgent'
                                 : (darkMode ? 'text-[#E8EDF2]' : 'text-[#17212B]'))"
                         x-text="group.label"
                     ></span>
@@ -41,7 +41,7 @@
                         <span
                             class="block h-2.5 rounded-full transition-all duration-300"
                             :class="group.key === 'revision'
-                                ? (darkMode ? 'bg-[#FF6B8E]' : 'bg-[#CF0F47]')
+                                ? 'bg-urgent'
                                 : (darkMode ? 'bg-[#8FB0D6]' : 'bg-[#3D5A80]')"
                             :style="`width: ${barWidth(group, maxCount)}%`"
                         ></span>
@@ -50,7 +50,7 @@
                     <span
                         class="text-right text-[13px] font-semibold tabular-nums"
                         :class="group.key === 'revision' && group.count > 0
-                            ? (darkMode ? 'text-[#FF6B8E]' : 'text-[#B00D3C]')
+                            ? 'text-urgent'
                             : (group.count === 0
                                 ? (darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]')
                                 : (darkMode ? 'text-[#E8EDF2]' : 'text-[#17212B]'))"
