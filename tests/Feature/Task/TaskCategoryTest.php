@@ -25,13 +25,13 @@ class TaskCategoryTest extends TestCase
         $this->seed(DatabaseSeeder::class);
     }
 
-    public function test_only_admin_managers_and_supervisors_reach_the_category_master(): void
+    public function test_only_admin_and_managers_reach_the_category_master(): void
     {
-        foreach ([Role::ADMIN, Role::MANAGER, Role::SUPERVISOR] as $role) {
+        foreach ([Role::ADMIN, Role::MANAGER] as $role) {
             $this->actingAs($this->account($role))->getJson('/api/task-categories')->assertOk()->assertJsonCount(9, 'data');
         }
 
-        foreach ([Role::EMPLOYEE, Role::FREELANCE] as $role) {
+        foreach ([Role::SUPERVISOR, Role::EMPLOYEE, Role::FREELANCE] as $role) {
             $this->actingAs($this->account($role));
             $id = TaskCategory::value('id');
 
@@ -70,26 +70,24 @@ class TaskCategoryTest extends TestCase
         $this->postJson('/api/task-categories', ['name' => 'Legal', 'description' => 'x'])->assertJsonValidationErrors('name');
     }
 
-    public function test_only_an_admin_deletes_a_used_category_and_the_task_keeps_it(): void
+    public function test_a_used_category_is_deactivated_but_never_deleted(): void
     {
         $category = TaskCategory::where('code', 'desain')->firstOrFail();
         $task = Task::factory()->create(['category_id' => $category->id, 'status' => TaskStatus::Done]);
         // A deleted task still counts as use.
         $task->delete();
 
-        foreach ([Role::MANAGER, Role::SUPERVISOR] as $role) {
+        foreach ([Role::MANAGER, Role::ADMIN] as $role) {
             $this->actingAs($this->account($role))->getJson("/api/task-categories/{$category->id}")
                 ->assertJsonPath('data.can_delete', false)
-                ->assertJsonPath('data.can_deactivate', true);
+                ->assertJsonPath('data.can_deactivate', $role === Role::ADMIN);
             $this->deleteJson("/api/task-categories/{$category->id}")->assertForbidden();
         }
 
         $task->restore();
-        $this->actingAs($admin = $this->account(Role::ADMIN))->deleteJson("/api/task-categories/{$category->id}")->assertOk();
+        $this->patchJson("/api/task-categories/{$category->id}/status", ['is_active' => false])->assertOk();
 
-        $this->getJson("/api/tasks/{$task->id}")
-            ->assertJsonPath('data.category.name', 'Desain')
-            ->assertJsonPath('data.category.is_deleted', true);
+        $this->getJson("/api/tasks/{$task->id}")->assertJsonPath('data.category.name', 'Desain');
         $this->getJson('/api/tasks/create-options')->assertJsonMissing(['code' => 'desain']);
     }
 

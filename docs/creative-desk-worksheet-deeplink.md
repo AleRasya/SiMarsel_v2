@@ -7,7 +7,7 @@ Kontrak ini selaras dengan kontrak filter bersama `SAV-3` / `SAV-16` ([docs/api/
 ## Batas Tanggung Jawab
 
 - **`SAV-33` (dokumen & modul kontrak ini):** Definisi nama parameter, tipe data, format nilai, identifier sumber data, serta pemetaan indikator Dashboard ke parameter deep-link Worksheet (`resources/js/pages/creativedesk/worksheet-deeplink.js`).
-- **`SAV-32` (FE UI Dashboard):** Pemasangan tautan/aksi klik pada indikator Dashboard yang mendukung drilldown.
+- **`SAV-32` (FE UI Dashboard):** Pemasangan link/aksi klik pada indikator Dashboard yang mendukung drilldown.
 - **`SAV-46` (FE API Worksheet):** Pembacaan query URL saat `/creative-desk/create-konten` dibuka, validasi parameter masuk, penerapan filter awal ke Worksheet, mempertahankan parameter saat refresh, perilaku browser back, dan reset filter.
 - **`SAV-34` (BE Consistency Tests):** Pengujian konsistensi hasil query antara indikator Dashboard dan Worksheet untuk kombinasi filter yang sama.
 
@@ -45,7 +45,7 @@ Kontrak ini selaras dengan kontrak filter bersama `SAV-3` / `SAV-16` ([docs/api/
 |---|---|---|---|---|
 | **Deadline Monitoring** (`Upcoming`, `Due Today`, `Overdue`) | `SAV-6` (`SAV-23`, `SAV-56`) | `deadline`, `date_from` (jika tidak `null`), `date_to` (jika tidak `null`), serta seluruh filter dimensi global aktif (`platform_ids[]`, `types[]`, `statuses[]`, `division_ids[]`, `pic_ids[]`) | `month`, `queue_group`, `pic_metric` | Memakai `deadline_from` & `deadline_to` persis dari response `SAV-23` sebagai pengganti periode aktif. Untuk `overdue` (`SAV-56`), `deadline_from` bernilai `null` dan `deadline_to` adalah kemarin (`H-1` WIB), sehingga hanya `date_to` yang dikirim. Jika `deadline_from` dan `deadline_to` keduanya `null` (tidak ada irisan periode), drilldown **tidak tersedia** (`null`).<br>Contoh Upcoming: `/creative-desk/create-konten?deadline=upcoming&date_from=2026-12-02&date_to=2026-12-04&platform_ids[]=1&types[]=Video`<br>Contoh Overdue: `/creative-desk/create-konten?deadline=overdue&date_to=2026-11-30&platform_ids[]=1` |
 | **Production Queue** (`script`, `editing`, `qc`, `revision`, `upload`) | `SAV-7` (`SAV-26`) | `queue_group`, periode aktif (`date_from` + `date_to`, atau `month`), serta seluruh filter dimensi global aktif (`platform_ids[]`, `types[]`, `statuses[]`, `division_ids[]`, `pic_ids[]`) | `deadline`, `pic_metric` | Memakai `group.key` persis dari response `SAV-26` (`script`, `editing`, `qc`, `revision`, `upload`) tanpa menerjemahkan ulang ke `production_status` di frontend. Basis tanggal mengikuti `SAV-26` (`upload_date` dengan fallback `created_date`, belum `Posted`, tanpa arsip).<br>Contoh: `/creative-desk/create-konten?queue_group=revision&date_from=2026-12-01&date_to=2026-12-31&types[]=Video` |
-| **Kontribusi PIC Produksi - Jumlah Penugasan** | `SAV-8` (`SAV-29`, #212) | `pic_ids[]` (`account_id` baris yang diklik), `division_ids[]` (`division.id` baris yang sama), `pic_metric=assigned`, periode aktif (`date_from` + `date_to`, atau `month`), serta `platform_ids[]` dan `types[]` aktif | `deadline`, `queue_group`, `statuses[]`, serta filter PIC dan divisi global (digantikan baris yang diklik) | Satu baris adalah satu PIC Produksi pada satu divisi konten, dan satu PIC bisa muncul di lebih dari satu baris. Klik harus membuka konten pada baris itu saja, bukan seluruh konten PIC. Contoh: Ayu muncul di baris Creative (3) dan Marketing (2); klik angka 3 membuka tiga konten Creative, bukan lima konten Ayu. Divisi berasal dari `contents.pic_division_id`, **bukan divisi akun**; untuk `assigned`, divisi yang dipakai adalah divisi konten saat laporan dibuka, bukan divisi historis saat penugasan (event belum menyimpannya). Backend Worksheet sudah menerapkan aturan `pic_metric`, tautan di panel tinggal diaktifkan.<br>Contoh: `/creative-desk/create-konten?pic_ids[]=7&pic_metric=assigned&date_from=2026-12-01&date_to=2026-12-31&platform_ids[]=1&division_ids[]=1` |
+| **Kontribusi PIC Produksi - Jumlah Penugasan** | `SAV-8` (`SAV-29`, #212) | `pic_ids[]` (`account_id` baris yang diklik), `division_ids[]` (`division.id` baris yang sama), `pic_metric=assigned`, periode aktif (`date_from` + `date_to`, atau `month`), serta `platform_ids[]` dan `types[]` aktif | `deadline`, `queue_group`, `statuses[]`, serta filter PIC dan divisi global (digantikan baris yang diklik) | Satu baris adalah satu PIC Produksi pada satu divisi konten, dan satu PIC bisa muncul di lebih dari satu baris. Klik harus membuka konten pada baris itu saja, bukan seluruh konten PIC. Contoh: Ayu muncul di baris Creative (3) dan Marketing (2); klik angka 3 membuka tiga konten Creative, bukan lima konten Ayu. Divisi berasal dari `contents.pic_division_id`, **bukan divisi akun**; untuk `assigned`, divisi yang dipakai adalah divisi konten saat laporan dibuka, bukan divisi historis saat penugasan (event belum menyimpannya). Backend Worksheet sudah menerapkan aturan `pic_metric`, link di panel tinggal diaktifkan.<br>Contoh: `/creative-desk/create-konten?pic_ids[]=7&pic_metric=assigned&date_from=2026-12-01&date_to=2026-12-31&platform_ids[]=1&division_ids[]=1` |
 | **Kontribusi PIC Produksi - Jumlah Produksi Selesai** | `SAV-8` (`SAV-29`, #212) | Sama dengan Jumlah Penugasan, dengan `pic_metric=completed` | `deadline`, `queue_group`, `statuses[]`, serta filter PIC dan divisi global | Tetap terpisah dari `assigned`. Periode memakai deadline `upload_date` konten yang saat ini Posted, dan konten arsip tetap ikut (lihat parameter `pic_metric`).<br>Contoh: `/creative-desk/create-konten?pic_ids[]=7&pic_metric=completed&month=2026-12&division_ids[]=2` |
 
 ### B. Indikator yang Tidak Mendukung Drilldown
@@ -69,11 +69,11 @@ Setiap fungsi builder mengembalikan objek `{ path, params, query, url }` apabila
 
 ## 5. Catatan Handover ke `SAV-46` & `SAV-34`
 
-- **`SAV-46` (Worksheet FE API):** membaca query parameter di atas dari `window.location.search`, memvalidasi nilai terhadap master/kontrak (kecuali `pic_ids[]`/`division_ids[]` pada tautan `pic_metric`, yang dipercayakan ke validasi backend) tanpa membuat halaman gagal dimuat bila ada parameter tidak valid atau tidak didukung, menerapkannya sebagai filter awal Worksheet, dan tetap mengizinkan pengguna mengubah atau me-reset filter.
-- **`SAV-32` (Dashboard UI):** sudah memakai builder modul ini. Kartu Deadline (`linkOf()` di `deadline.js`) dan baris Production Queue (`linkOf()` di `queue.js`) menjadi tautan biasa (`<a href>`) ke Worksheet hanya bila `count > 0` dan builder mengembalikan URL; selain itu tidak menjadi tautan. Panel target tidak diberi tautan.
+- **`SAV-46` (Worksheet FE API):** membaca query parameter di atas dari `window.location.search`, memvalidasi nilai terhadap master/kontrak (kecuali `pic_ids[]`/`division_ids[]` pada link `pic_metric`, yang dipercayakan ke validasi backend) tanpa membuat halaman belum bisa ditampilkan bila ada parameter tidak valid atau tidak didukung, menerapkannya sebagai filter awal Worksheet, dan tetap mengizinkan pengguna mengubah atau me-reset filter.
+- **`SAV-32` (Dashboard UI):** sudah memakai builder modul ini. Kartu Deadline (`linkOf()` di `deadline.js`) dan baris Production Queue (`linkOf()` di `queue.js`) menjadi link biasa (`<a href>`) ke Worksheet hanya bila `count > 0` dan builder mengembalikan URL; selain itu tidak menjadi link. Panel target tidak diberi link.
 - **Backend Worksheet:** aturan metrik `pic_metric` sudah diterapkan di endpoint Worksheet (lihat parameter `pic_metric`), termasuk pengecualian konten arsip dari daftar Worksheet biasa yang hanya menampilkan konten aktif. `SAV-46` tinggal membaca dan meneruskan parameternya dari URL.
 - **`SAV-29` (BE Kontribusi PIC Produksi, #212):** kontrak di atas sudah mengikuti response `GET /api/creative-desk/dashboard/pic-contributions` (`account_id`, `division.id`, `assigned_count`, `completed_count`). `statuses[]` diabaikan endpoint tersebut.
-- **`SAV-30` / `SAV-31` (panel Kontribusi):** memakai `buildPicContributionDeepLink` dengan `divisionId` dari `division.id` baris. Backend Worksheet sudah mendukung kontrak ini, tautan tinggal diaktifkan.
+- **`SAV-30` / `SAV-31` (panel Kontribusi):** memakai `buildPicContributionDeepLink` dengan `divisionId` dari `division.id` baris. Backend Worksheet sudah mendukung kontrak ini, link tinggal diaktifkan.
 - **`SAV-34` (BE Consistency Tests):** memverifikasi bahwa kombinasi parameter di atas (`platform_ids[]`, `types[]`, `date_from`/`date_to`, `deadline`, `queue_group`, `statuses[]`, `pic_ids[]`, `pic_metric`, `division_ids[]`) menghasilkan himpunan konten yang konsisten dengan jumlah indikator Dashboard tanpa penghitungan ganda. Kasus yang perlu dicakup untuk Kontribusi: reassignment (penugasan lama tetap terhitung), satu PIC dengan beberapa divisi konten, konten arsip, dan periode masing-masing metrik.
 
 ## 6. Penerapan di Worksheet (SAV-46)
@@ -82,7 +82,7 @@ Worksheet membaca query URL saat `/creative-desk/create-konten` dibuka (`resourc
 
 ### Validasi parameter
 
-Parameter yang tidak valid atau tidak didukung **dibuang** dan disebut pada pemberitahuan di atas daftar, sehingga halaman tidak gagal dimuat. Parameter di luar kontrak (misalnya `utm_*`, `editor_ids[]`) tidak dibaca.
+Parameter yang tidak valid atau tidak didukung **dibuang** dan disebut pada pemberitahuan di atas daftar, sehingga halaman tidak belum bisa ditampilkan. Parameter di luar kontrak (misalnya `utm_*`, `editor_ids[]`) tidak dibaca.
 
 | Parameter | Diterima bila | Diterapkan sebagai |
 |---|---|---|
@@ -96,11 +96,11 @@ Parameter yang tidak valid atau tidak didukung **dibuang** dan disebut pada pemb
 | `queue_group` | `script`, `editing`, `qc`, `revision`, `upload` dan tanpa `deadline` | Chip **Dari Dashboard** (tanpa kontrol sendiri) |
 | `pic_metric` | `assigned`, `completed`, dan tanpa `deadline`/`queue_group` | Chip **Dari Dashboard** (diteruskan ke backend, yang menerapkan aturan metrik) |
 
-Aturan tambahan: backend hanya menerima salah satu dari `pic_metric`, `deadline`, `queue_group` (422 bila digabung), sehingga `pic_metric` dibuang bila bersama keduanya dan memilih Deadline di UI menghapus chip kontribusi; `month` bersama `date_from`/`date_to` memakai `month`; `deadline` bersama `queue_group` memakai `deadline` (API menerima salah satu); nilai ganda pada satu filter dipertahankan sebagai daftar dan kontrolnya menampilkan "N dipilih"; id yang tidak dikenal master dibuang agar API tidak menolak seluruh daftar (`422`). Bila master gagal dimuat, pengecekan master dilewati dan hanya format yang divalidasi.
+Aturan tambahan: backend hanya menerima salah satu dari `pic_metric`, `deadline`, `queue_group` (422 bila digabung), sehingga `pic_metric` dibuang bila bersama keduanya dan memilih Deadline di UI menghapus chip kontribusi; `month` bersama `date_from`/`date_to` memakai `month`; `deadline` bersama `queue_group` memakai `deadline` (API menerima salah satu); nilai ganda pada satu filter dipertahankan sebagai daftar dan kontrolnya menampilkan "N dipilih"; id yang tidak dikenal master dibuang agar API tidak menolak seluruh daftar (`422`). Bila master belum bisa ditampilkan, pengecekan master dilewati dan hanya format yang divalidasi.
 
 ### Perilaku
 
-- **Refresh:** URL selalu disamakan dengan filter aktif (`history.replaceState`, tanpa entri riwayat baru), sehingga refresh memulihkan filter. Selama filter Deadline aktif, periode selalu ditulis, termasuk bulan berjalan, karena tautan Deadline tanpa periode berarti "Semua periode". Saat Deadline dikembalikan ke "Semua", periode kembali ke bulan berjalan. Pencarian judul dan `deadline=none` (Belum ditetapkan) bukan bagian kontrak dan tidak masuk URL.
+- **Refresh:** URL selalu disamakan dengan filter aktif (`history.replaceState`, tanpa entri riwayat baru), sehingga refresh memulihkan filter. Selama filter Deadline aktif, periode selalu ditulis, termasuk bulan berjalan, karena link Deadline tanpa periode berarti "Semua periode". Saat Deadline dikembalikan ke "Semua", periode kembali ke bulan berjalan. Pencarian judul dan `deadline=none` (Belum ditetapkan) bukan bagian kontrak dan tidak masuk URL.
 - **Browser back:** kembali ke halaman asal (Dashboard) karena tidak ada entri riwayat tambahan.
 - **Ubah filter:** semua filter tetap bisa diubah. Memilih Deadline menghapus `queue_group` (API menerima salah satu).
 - **Reset filter / chip ×:** Reset mengembalikan default dan URL bersih `/creative-desk/create-konten`; chip × menghapus satu parameter Dashboard.
@@ -108,13 +108,13 @@ Aturan tambahan: backend hanya menerima salah satu dari `pic_metric`, `deadline`
 
 ### Keterbatasan yang dicatat
 
-- `pic_metric` kini diterapkan backend (#219), termasuk konten arsip dan basis tanggal `assignment_date`/`upload_date`; FE tinggal meneruskannya. Panel Kontribusi di Dashboard belum memakai tautan ini (SAV-30/SAV-31).
+- `pic_metric` kini diterapkan backend (#219), termasuk konten arsip dan basis tanggal `assignment_date`/`upload_date`; FE tinggal meneruskannya. Panel Kontribusi di Dashboard belum memakai link ini (SAV-30/SAV-31).
 
 ### Hasil pengujian (2026-12-11)
 
-Otomatis: `npm run test:frontend` 515 lulus (parser, query, URL, chip, reset, periode terbuka, baris Kontribusi dengan PIC di luar master). Manual di browser (Chrome, DB uji dengan migrasi terbaru, login `admin`), tautan asli dari Dashboard `?date_from=2026-12-01&date_to=2026-12-31`:
+Otomatis: `npm run test:frontend` 515 lulus (parser, query, URL, chip, reset, periode terbuka, baris Kontribusi dengan PIC di luar master). Manual di browser (Chrome, DB uji dengan migrasi terbaru, login `admin`), link asli dari Dashboard `?date_from=2026-12-01&date_to=2026-12-31`:
 
-| Tautan Dashboard | Angka kartu | Hasil Worksheet |
+| Link Dashboard | Angka kartu | Hasil Worksheet |
 |---|---|---|
 | Upcoming | 3 | 3 |
 | Due Today | 1 | 1 |

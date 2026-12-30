@@ -20,6 +20,12 @@
             options="scopes.map((item) => ({ value: item.key, label: item.label }))" />
     </div>
 
+    {{-- Daftar aktif atau Arsip (tugas Done yang diarsipkan). Arsip hanya tersedia sebagai Tabel. --}}
+    <div x-show="view === 'board' || view === 'table'" class="inline-flex shrink-0 rounded-lg border border-line bg-white p-0.5" role="group" aria-label="Daftar tugas" data-archive-toggle>
+        <button type="button" class="h-8 rounded-md px-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-primary" :class="!showArchived ? 'bg-primary text-white' : 'text-ink hover:bg-soft'" :aria-pressed="(!showArchived).toString()" @click="showArchived = false">Aktif</button>
+        <button type="button" class="h-8 rounded-md px-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-primary" :class="showArchived ? 'bg-primary text-white' : 'text-ink hover:bg-soft'" :aria-pressed="showArchived.toString()" @click="showArchived = true">Arsip</button>
+    </div>
+
     {{-- Lebar tiap filter mengikuti isinya agar teks tidak terpotong; baris membungkus bila tidak muat. --}}
     <div class="contents">
 

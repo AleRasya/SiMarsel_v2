@@ -6,7 +6,7 @@ use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Validation\Rule;
 
 /**
- * Ekspor Daftar Transaksi: the same filters as the list, as an Excel file. The export has no pages, so
+ * Export Daftar Transaksi: the same filters as the list, as an Excel file. The export has no pages, so
  * page and per_page are accepted but do not change the file.
  */
 class TransactionExportRequest extends TransactionListRequest

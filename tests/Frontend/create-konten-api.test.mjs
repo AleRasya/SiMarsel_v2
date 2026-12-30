@@ -177,7 +177,7 @@ test('mergeWorkflowDeadlineState maps backend deadline_history, keeps non-deadli
     assert.equal(emptyMerged.events[0].field, 'production_status');
 
     assert.equal(formatWibTimestamp('2026-12-03T02:20:00Z'), '2026-12-03 09:20 WIB');
-    assert.equal(mapDeadlineHistoryItem({ id: 1, to_value: '2026-12-10', actor_fullname: null }).actor_name, 'Pengguna tidak diketahui');
+    assert.equal(mapDeadlineHistoryItem({ id: 1, to_value: '2026-12-10', actor_fullname: null }).actor_name, 'Akun tidak diketahui');
 });
 
 test('describeCreateKontenError maps 422 validation/archived, 404, 401/419, and network failures', () => {
@@ -199,12 +199,12 @@ test('describeCreateKontenError maps 422 validation/archived, 404, 401/419, and 
     const archivedErr = describeCreateKontenError({
         status: 422,
         data: {
-            message: 'Konten sudah diarsipkan dan tidak dapat diubah.',
-            errors: { content: ['Konten sudah diarsipkan dan tidak dapat diubah.'] },
+            message: 'Konten sudah diarsipkan dan tidak bisa diubah.',
+            errors: { content: ['Konten sudah diarsipkan dan tidak bisa diubah.'] },
         },
     });
     assert.equal(archivedErr.kind, 'validation');
-    assert.equal(archivedErr.message, 'Konten sudah diarsipkan dan tidak dapat diubah.');
+    assert.equal(archivedErr.message, 'Konten sudah diarsipkan dan tidak bisa diubah.');
 
     assert.equal(describeCreateKontenError({ status: 404, data: {} }).kind, 'not-found');
     assert.equal(describeCreateKontenError({ status: 401, data: {} }).kind, 'session');
@@ -548,7 +548,7 @@ test('fixture contents from INITIAL_CONTENTS cannot mutate backend deadline via 
     await vmState.saveDeadlineChange();
 
     assert.equal(fetchCalls.length, 0);
-    assert.match(vmState.deadlineSubmitError, /Data contoh tidak dapat mengubah deadline di server/);
+    assert.match(vmState.deadlineSubmitError, /Ini data contoh, jadi deadline tidak bisa diubah/);
 
     // 2. openEdit & submitForm with deadline change on fixture ID=1 must not send GET/PATCH to server
     vmState.openEdit(vmState.contents[0]);
@@ -557,7 +557,7 @@ test('fixture contents from INITIAL_CONTENTS cannot mutate backend deadline via 
     await vmState.submitForm();
 
     assert.equal(fetchCalls.length, 0);
-    assert.match(vmState.formSubmitError, /Data contoh tidak dapat mengubah deadline di server/);
+    assert.match(vmState.formSubmitError, /Ini data contoh, jadi deadline tidak bisa diubah/);
 });
 
 test('create flow resets prior History error and invalidates pending History request from previous content', async () => {
@@ -580,7 +580,7 @@ test('create flow resets prior History error and invalidates pending History req
     // Case A: Prior content had an error in History, then user creates a new content
     vmState.selectedId = 1;
     vmState.historyState = 'error';
-    vmState.historyError = 'Gagal memuat riwayat dari konten sebelumnya.';
+    vmState.historyError = 'Riwayat dari konten sebelumnya belum bisa ditampilkan.';
 
     vmState.openCreate();
     vmState.form.platform_id = 1;

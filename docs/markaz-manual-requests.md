@@ -36,6 +36,8 @@ Contoh Transaksi + Downloader untuk 1–7 November membentuk delapan unit: tujuh
 
 ## API dan tampilan
 
+Petunjuk operator untuk backfill besar (tidak lagi ditulis di halaman Integrasi Markaz): jalankan lewat command developer pada 01.00–04.00 WIB, sync rutin tetap prioritas pertama. Di halaman hanya tampil batas 7 hari kalender dan satu permintaan aktif per platform, berlaku untuk semua akun.
+
 | Endpoint | Fungsi |
 |---|---|
 | `POST /api/markaz/resync` | Menyimpan permintaan, unit, lalu mencoba pengantrean; respons 202 mencantumkan `request_id` dan jumlah unit. |

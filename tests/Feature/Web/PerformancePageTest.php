@@ -132,7 +132,8 @@ class PerformancePageTest extends TestCase
             ->assertSee('x-text="!filterPanelOpen ? filterStatus : \'\'"', false)
             ->assertSeeInOrder(['Rentang aktif', 'periodInfo?.provisionalLabel', 'Rentang pembanding', 'Batas lengkap', 'Catatan pembanding', 'Rentang yang dipakai untuk perubahan', 'Durasi'], false)
             ->assertSee('x-show="emptyMessage"', false)
-            ->assertSeeInOrder(['data-dashboard-section="filter"', 'Rentang aktif', 'x-text="emptyMessage"', 'data-dashboard-section="sales-summary"'], false);
+            ->assertSeeInOrder(['data-dashboard-section="filter"', 'Rentang aktif', 'data-dashboard-section="sales-summary"', 'x-text="emptyMessage"'], false)
+            ->assertSee('Pantau penjualan dan transaksi per platform.');
     }
 
     public function test_cards_shimmer_and_tables_show_a_spinner_while_loading(): void
@@ -263,8 +264,8 @@ class PerformancePageTest extends TestCase
             ->get('/dashboard')
             ->assertOk()
             ->assertSee("contributionState === 'loading'", false)
-            ->assertSee("contributionState === 'error'", false)
-            ->assertSee('x-text="contributionError"', false);
+            ->assertSee('contributionState === &#039;error&#039;', false)
+            ->assertSee('? contributionError : ', false);
     }
 
     public function test_transaction_status_chart_shows_bars_with_purchases_and_claims_and_the_subtotal_under_it(): void
@@ -290,8 +291,8 @@ class PerformancePageTest extends TestCase
                 'x-text="statusUnknownNote"',
             ], false)
             ->assertSee("statusState === 'loading'", false)
-            ->assertSee("statusState === 'error'", false)
-            ->assertSee('x-text="statusError"', false);
+            ->assertSee('statusState === &#039;error&#039;', false)
+            ->assertSee('? statusError : ', false);
     }
 
     public function test_composition_bar_details_open_on_focus_and_tap(): void
@@ -334,7 +335,7 @@ class PerformancePageTest extends TestCase
                 'x-text="conversion.detail"',
                 'x-text="conversion.note"',
             ], false)
-            ->assertSee("productTypeState === 'error'", false);
+            ->assertSee('productTypeState === &#039;error&#039;', false);
     }
 
     public function test_payment_method_section_listens_to_the_global_filter_and_comes_after_platform_contribution(): void
@@ -382,10 +383,10 @@ class PerformancePageTest extends TestCase
             ->get('/dashboard')
             ->assertOk()
             ->assertSee("paymentState === 'loading'", false)
-            ->assertSee("paymentState === 'error'", false)
+            ->assertSee('paymentState === &#039;error&#039;', false)
             ->assertSee("x-show=\"paymentState === 'empty'\"", false)
             ->assertSee('x-text="paymentEmptyMessage"', false)
-            ->assertSee('x-text="paymentError"', false)
+            ->assertSee('? paymentError : ', false)
             ->assertDontSee('retryPayment', false)
             ->assertDontSee('closePaymentDetail', false);
     }
@@ -484,7 +485,7 @@ class PerformancePageTest extends TestCase
             ->get('/dashboard')
             ->assertOk()
             ->assertSee('x-data="dashboardShell"', false)
-            ->assertSeeInOrder(['data-dashboard-compact-header', 'x-text="activeRangeLabel || \'Memuat periode…\'"', 'aria-label="Buka panel filter dashboard"'], false)
+            ->assertSeeInOrder(['data-dashboard-compact-header', 'x-text="activeRangeLabel || \'Mengambil periode…\'"', 'aria-label="Buka panel filter dashboard"'], false)
             ->assertSee('aria-controls="dashboard-filter-panel"', false)
             ->assertSee(':aria-expanded="filterPanelOpen.toString()"', false)
             ->assertSeeInOrder(['id="dashboard-filter-panel"', 'x-dialog="filterPanelOpen"', 'aria-modal="true"', '@keydown.escape.stop="closeFilterPanel()"', 'data-dashboard-slot="filter-panel"'], false)
@@ -498,8 +499,8 @@ class PerformancePageTest extends TestCase
             ->get('/dashboard')
             ->assertOk()
             ->assertSeeInOrder(['x-ref="pageHeader"', '</header>', 'data-dashboard-section="filter"', 'data-dashboard-slot="dashboard-export"', 'Export Data', 'data-dashboard-section="sales-summary"'], false)
-            ->assertSeeInOrder(['data-dashboard-section="transactions"', 'data-dashboard-slot="transactions-export"', 'Ekspor Daftar Transaksi'], false)
-            ->assertSeeInOrder(['x-data="transactionExport"', '@click="exportList()"', 'Ekspor Daftar Transaksi', '</main>'], false);
+            ->assertSeeInOrder(['data-dashboard-section="transactions"', 'data-dashboard-slot="transactions-export"', 'Export Daftar Transaksi'], false)
+            ->assertSeeInOrder(['x-data="transactionExport"', '@click="exportList()"', 'Export Daftar Transaksi', '</main>'], false);
 
         $html = $response->getContent();
         $headerStart = strpos($html, 'x-ref="pageHeader"');
@@ -624,7 +625,7 @@ class PerformancePageTest extends TestCase
             ->get('/dashboard')
             ->assertOk()
             ->assertSee("productState === 'loading'", false)
-            ->assertSeeInOrder(["productState === 'error'", 'role="alert"', 'x-text="productError"', '@click="retryProducts()">Coba Lagi'], false)
+            ->assertSeeInOrder(['productState === &#039;error&#039;', 'role="alert"', 'productError', 'retryProducts()'], false)
             ->assertSeeInOrder(["x-show=\"productState === 'empty'\"", 'x-text="productEmptyMessage"'], false)
             ->assertSeeInOrder(["x-show=\"productState === 'no-match'\"", 'x-text="productNoMatchMessage"', 'clearProductSearch(); $refs.productSearch.focus()', 'Hapus Pencarian'], false);
     }

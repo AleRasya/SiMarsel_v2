@@ -13,7 +13,7 @@ const RECORD_BASIS = Object.freeze({
 const COVERAGE_LABELS = Object.freeze({
     complete: 'Lengkap',
     partial: 'Data sebagian',
-    unavailable: 'Belum tersedia',
+    unavailable: '—',
 });
 
 const wibParts = new Intl.DateTimeFormat('en-CA', {

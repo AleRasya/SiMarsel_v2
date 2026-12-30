@@ -80,14 +80,14 @@ class StoreTaskEvidenceRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'required_without' => 'Lampirkan file atau tautan bukti.',
-            'file.prohibits' => 'Kirim file atau tautan saja, tidak keduanya.',
-            'file.file' => 'File bukti gagal diunggah. Coba pilih file kembali.',
-            'file.uploaded' => 'File bukti gagal diunggah. Ukuran file maksimal '.self::maxSizeLabel().'.',
+            'required_without' => 'Lampirkan file atau link bukti.',
+            'file.prohibits' => 'Kirim file atau link saja, tidak keduanya.',
+            'file.file' => 'File bukti gagal di-upload. Coba pilih file kembali.',
+            'file.uploaded' => 'File bukti gagal di-upload. Ukuran file maksimal '.self::maxSizeLabel().'.',
             'file.mimes' => self::TYPE_MESSAGE,
             'file.extensions' => self::TYPE_MESSAGE,
             'file.max' => 'Ukuran file maksimal '.self::maxSizeLabel().'.',
-            'url.url' => 'Tautan harus berupa URL yang valid dan diawali http:// atau https://.',
+            'url.url' => 'Link harus berupa URL yang valid dan diawali http:// atau https://.',
             'string' => ':attribute harus berupa teks.',
             'max' => ':attribute maksimal :max karakter.',
         ];
@@ -102,7 +102,7 @@ class StoreTaskEvidenceRequest extends FormRequest
     {
         return [
             'file' => 'File bukti',
-            'url' => 'Tautan bukti',
+            'url' => 'Link bukti',
             'note' => 'Catatan',
         ];
     }

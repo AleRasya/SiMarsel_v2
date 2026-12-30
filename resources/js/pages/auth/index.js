@@ -71,7 +71,7 @@ function initLoginForm() {
     const setLoading = (loading) => {
         submitting = loading;
         button.classList.toggle('is-loading', loading);
-        button.querySelector('.auth-button-text').textContent = loading ? 'Memproses…' : 'Masuk';
+        button.querySelector('.auth-button-text').textContent = loading ? 'Memproses…' : 'Login';
         username.readOnly = loading;
         password.readOnly = loading;
         updateButtonState();

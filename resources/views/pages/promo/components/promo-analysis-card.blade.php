@@ -23,6 +23,5 @@
     </div>
 
     <p x-show="!loading" x-cloak class="mt-2 break-words leading-tight font-bold tracking-tight text-ink tabular-nums {{ ($metric['primary'] ?? false) ? 'text-3xl sm:text-4xl' : 'text-xl' }}" x-text="value({{ $key }}, {{ $format }})">—</p>
-    <p x-show="!loading" x-cloak class="mt-2 text-xs leading-relaxed text-muted">Sebelumnya: <span class="tabular-nums" x-text="previousValue({{ $key }}, {{ $format }})"></span></p>
-    <p x-show="!loading && !comparison({{ $key }})" x-cloak class="mt-1 text-xs leading-relaxed text-muted" x-text="comparisonDescription({{ $key }})"></p>
+    <p x-show="!loading && hasPrevious({{ $key }})" x-cloak class="mt-2 text-xs leading-relaxed text-muted">Sebelumnya: <span class="tabular-nums" x-text="previousValue({{ $key }}, {{ $format }})"></span></p>
 </article>

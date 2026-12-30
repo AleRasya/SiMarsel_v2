@@ -7,6 +7,6 @@
 >
     <span class="flex flex-col items-center gap-2 text-xs font-semibold text-label">
         <span class="size-8 animate-spin rounded-full border-[3px] border-primary/20 border-t-primary motion-reduce:animate-none" aria-hidden="true"></span>
-        Memuat data…
+        Mengambil data…
     </span>
 </div>

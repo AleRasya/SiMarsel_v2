@@ -51,12 +51,16 @@ class TaskReviewService
 
             if ($locked->status !== TaskStatus::OnReview) {
                 throw ValidationException::withMessages([
-                    'decision' => "Keputusan review hanya dapat diberikan pada tugas berstatus On Review, bukan {$locked->status->label()}.",
+                    'decision' => "Keputusan review hanya bisa diberikan pada tugas berstatus On Review, bukan {$locked->status->label()}.",
                 ]);
             }
 
             if ($decision === TaskReviewDecision::Approve && ! $locked->evidences()->exists()) {
                 throw ValidationException::withMessages(['decision' => 'Tugas ini wajib memiliki evidence sebelum disetujui.']);
+            }
+
+            if ($decision === TaskReviewDecision::Approve && $locked->hasBeenPic($reviewer)) {
+                throw ValidationException::withMessages(['decision' => 'Anda pernah menjadi PIC tugas ini. Persetujuan harus diberikan reviewer lain.']);
             }
 
             $note = $data['note'] ?? null;
@@ -74,6 +78,9 @@ class TaskReviewService
             $locked->completed_at = $status === TaskStatus::Done ? now() : null;
             $locked->version = $baseVersion + 1;
             $locked->save();
+
+            $notifications = app(NotificationService::class);
+            $notifications->send($locked->activeAssignments()->pluck('account_id')->all(), $decision === TaskReviewDecision::Approve ? 'task.approved' : 'task.revision_requested', $notifications->taskPayload($locked, $decision === TaskReviewDecision::Approve ? 'Tugas disetujui' : 'Tugas perlu direvisi', $note), $reviewer);
 
             $locked->activities()->create([
                 'account_id' => $reviewer->id,

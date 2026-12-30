@@ -59,7 +59,7 @@ class UpdateContentPicRequest extends FormRequest
                 }
 
                 if (! $account->is_active) {
-                    $validator->errors()->add('pic_account_id', 'Akun PIC Produksi tidak aktif dan tidak dapat ditugaskan.');
+                    $validator->errors()->add('pic_account_id', 'Akun PIC Produksi tidak aktif dan tidak bisa ditugaskan.');
 
                     return;
                 }

@@ -5,6 +5,8 @@ namespace App\Services\Markaz;
 use App\Jobs\Markaz\SyncMarkazUnit;
 use App\Models\Platform;
 use Carbon\CarbonImmutable;
+use Closure;
+use Illuminate\Bus\UniqueLock;
 use Illuminate\Support\Collection;
 use LogicException;
 
@@ -30,10 +32,26 @@ class MarkazSyncDispatcher
         $cycle = CarbonImmutable::now('Asia/Jakarta')->startOfHour();
         $from = $cycle->subDays($finalize ? 2 : 1)->toDateString();
         $to = $cycle->subDays($finalize ? 1 : 0)->toDateString();
-        foreach ($platforms as $platform) {
-            SyncMarkazUnit::dispatch($platform->id, 'transaction', $from, $to, $cycle->toIso8601String(), publishSnapshots: true);
-            SyncMarkazUnit::dispatch($platform->id, 'downloader', $finalize ? $from : $to, $to, $cycle->toIso8601String(), publishSnapshots: true);
-        }
+        $key = 'scheduler:'.($finalize ? 'finalize' : 'hourly').':'.$cycle->toIso8601String();
+        app(MarkazNotificationService::class)->trackProcess($key, function (Closure $queue) use ($platforms, $from, $to, $cycle, $finalize) {
+            $unique = app(UniqueLock::class);
+            foreach ($platforms as $platform) {
+                foreach ([
+                    new SyncMarkazUnit($platform->id, 'transaction', $from, $to, $cycle->toIso8601String(), publishSnapshots: true),
+                    new SyncMarkazUnit($platform->id, 'downloader', $finalize ? $from : $to, $to, $cycle->toIso8601String(), publishSnapshots: true),
+                ] as $job) {
+                    // Same skip as SyncMarkazUnit::dispatch(): a unit still queued or running is not queued twice.
+                    if ($unique->acquire($job)) {
+                        try {
+                            $queue($job);
+                        } catch (\Throwable $exception) {
+                            $unique->release($job);
+                            throw $exception;
+                        }
+                    }
+                }
+            }
+        });
     }
 
     /** @return Collection<int, Platform> */

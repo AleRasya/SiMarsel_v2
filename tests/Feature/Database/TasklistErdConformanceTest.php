@@ -84,6 +84,7 @@ class TasklistErdConformanceTest extends TestCase
         'accounts' => ['password'],                 // "Kolom autentikasi lain tidak ditampilkan"
         'task_activities' => ['actor_name_snapshot'], // existing before TASK-19: name of a deleted actor
         'calendar_events' => ['is_shared'],         // agenda access of the existing Schedule/Calendar (PR #115 review)
+        'tasks' => ['archived_at', 'archived_by', 'unarchived_at'],  // post-completion management: archiving a Done task, and keeping auto archive off one taken out by hand
     ];
 
     /**

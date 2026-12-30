@@ -18,7 +18,7 @@ export function formatValue(value, format, { compact = false } = {}) {
  * Contribution share with exactly one decimal, e.g. "33,3%". Null means it cannot be computed (N/A).
  */
 export function formatShare(value) {
-    return value === null || value === undefined ? 'N/A' : `${oneDecimal.format(value)}%`;
+    return value === null || value === undefined ? '—' : `${oneDecimal.format(value)}%`;
 }
 
 /**

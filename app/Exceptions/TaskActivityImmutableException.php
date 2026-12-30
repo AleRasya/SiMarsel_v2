@@ -11,6 +11,6 @@ class TaskActivityImmutableException extends LogicException
 {
     public function __construct()
     {
-        parent::__construct('Riwayat aktivitas tugas tidak dapat diubah atau dihapus.');
+        parent::__construct('Riwayat aktivitas tugas tidak bisa diubah atau dihapus.');
     }
 }

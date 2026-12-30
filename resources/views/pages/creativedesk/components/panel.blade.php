@@ -36,7 +36,7 @@
             Bagian ini sedang disiapkan.
         </p>
 
-        <div x-show="state === 'loading'" x-cloak class="space-y-4 p-5" aria-label="Memuat {{ $title }}">
+        <div x-show="state === 'loading'" x-cloak class="space-y-4 p-5" aria-label="Mengambil {{ $title }}">
             @foreach ([['w-2/5', 'w-3/5'], ['w-1/3', 'w-1/2'], ['w-2/5', 'w-2/3']] as [$head, $line])
                 <div class="space-y-2">
                     <span class="block h-3 rounded bg-tile-line {{ $head }}"></span>
@@ -52,17 +52,18 @@
             </div>
         </div>
 
-        <div x-show="state === 'error'" x-cloak class="grid min-h-40 place-items-center px-4 py-8 text-center" role="alert">
+        <div x-failure="{ id: @js($key), error: state === 'error' ? errorMessage : '', retry: () => $dispatch('creativedesk-retry', { panel: @js($key) }) }" x-show="state === 'error' && $store.failures.visible(errorMessage, $el)" x-cloak class="grid min-h-40 place-items-center px-4 py-8 text-center" role="alert">
             <div class="flex flex-col items-center gap-2">
                 <x-icon name="alert" class="size-5" ::class="darkMode ? 'text-[#FF6B8E]' : 'text-[#CF0F47]'" />
-                <p class="text-sm font-bold" :class="darkMode ? 'text-[#E8EDF2]' : 'text-[#17212B]'">{{ $title }} gagal dimuat.</p>
+                {{-- Hanya penyebab gagal; judul kartu tidak diulang. 401 dan 403 tidak bisa dicoba ulang. --}}
                 <p
                     x-show="typeof errorMessage === 'string' && errorMessage"
-                    class="max-w-md text-xs"
-                    :class="darkMode ? 'text-[#9AA6B2]' : 'text-[#556270]'"
+                    class="max-w-md text-sm font-bold"
+                    :class="darkMode ? 'text-[#E8EDF2]' : 'text-[#17212B]'"
                     x-text="typeof errorMessage === 'string' ? errorMessage : ''"
                 ></p>
                 <button
+                    x-show="!['session', 'forbidden'].includes(error?.kind)"
                     type="button"
                     class="mt-1 inline-flex h-9 items-center rounded-lg border border-tile-line px-4 text-sm font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
                     :class="darkMode
@@ -70,8 +71,18 @@
                         : 'bg-white text-[#17212B] hover:bg-[#F0F4F8] focus-visible:outline-[#3D5A80]'"
                     @click="$dispatch('creativedesk-retry', { panel: @js($key) })"
                 >
-                    Muat Ulang
+                    Coba Lagi
                 </button>
+                <a
+                    x-show="error?.kind === 'session'"
+                    href="{{ route('login') }}"
+                    class="mt-1 inline-flex h-9 items-center rounded-lg border border-tile-line px-4 text-sm font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
+                    :class="darkMode
+                        ? 'bg-[#18212B] text-[#E8EDF2] hover:bg-[#1E2A38] focus-visible:outline-[#8FB0D6]'
+                        : 'bg-white text-[#17212B] hover:bg-[#F0F4F8] focus-visible:outline-[#3D5A80]'"
+                >
+                    Login
+                </a>
             </div>
         </div>
 

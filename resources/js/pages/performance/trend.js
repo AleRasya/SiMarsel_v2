@@ -1,4 +1,4 @@
-import { errorMessage } from '../../http';
+import { loadErrorMessage } from '../../http';
 import { fetchSalesTrend } from './api';
 import {
     COMPACT_WIDTH,
@@ -58,7 +58,7 @@ export default function performanceTrend({ resolve = fetchTrendData, render = nu
         },
 
         get trendPlaceholder() {
-            return this.trendError || 'Grafik akan tampil setelah data tersedia.';
+            return this.trendError || 'Data tidak tersedia untuk filter yang dipilih.';
         },
 
         get chartLabel() {
@@ -134,7 +134,7 @@ export default function performanceTrend({ resolve = fetchTrendData, render = nu
                 if (!isCurrent()) return;
 
                 this.buckets = [];
-                this.trendError = errorMessage(error, 'Gagal memuat data tren.');
+                this.trendError = loadErrorMessage(error);
             } finally {
                 if (isCurrent()) {
                     this.trendLoading = false;

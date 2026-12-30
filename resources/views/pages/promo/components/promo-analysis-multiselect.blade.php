@@ -14,7 +14,7 @@
         aria-describedby="promo-analysis-{{ $select['field'] }}-error"
         @click="open = !open"
     >
-        <span id="promo-analysis-{{ $select['field'] }}-value" x-text="optionsLoading ? 'Memuat…' : {{ $select['summary'] }}"></span>
+        <span id="promo-analysis-{{ $select['field'] }}-value" x-text="optionsLoading ? 'Mengambil data…' : {{ $select['summary'] }}"></span>
         <x-icon name="chevron-down" class="{{ $chevron }}" />
     </button>
     <div id="promo-analysis-{{ $select['field'] }}-options" x-show="open" x-cloak class="{{ $menu }}" role="group" aria-labelledby="promo-analysis-{{ $select['field'] }}-label">

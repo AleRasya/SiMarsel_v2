@@ -184,7 +184,7 @@ test('Board drag based on an outdated version keeps the card, explains the confl
         },
         'PATCH /api/tasks/7/status': () => ({
             status: 409,
-            json: { message: 'Tugas telah diubah oleh pengguna lain. Muat ulang detail tugas sebelum menyimpan perubahan.', current_version: 6 },
+            json: { message: 'Tugas telah diubah oleh akun lain. Refresh detail tugas sebelum menyimpan perubahan.', current_version: 6 },
         }),
     });
     await board.load();
@@ -195,7 +195,7 @@ test('Board drag based on an outdated version keeps the card, explains the confl
 
     assert.deepEqual(statusRequests(requests)[0].body, { status: 'in_progress', version: 4 });
     assert.equal(toasts.at(-1).title, 'Gagal');
-    assert.match(toasts.at(-1).text, /sudah diperbarui oleh pengguna lain/);
+    assert.match(toasts.at(-1).text, /sudah diperbarui oleh akun lain/);
     assert.equal(listCalls, 2);
     assert.equal(board.tasksRevision, 0);
     assert.equal(board.tasks[0].version, 6);
@@ -207,7 +207,7 @@ test('Board drag rejected by a backend business rule shows the server reason and
         'GET /api/tasks': () => ({ json: { data: [task({ status: 'in_progress', evidence_count: 1 })], meta: { status_counts: {} } } }),
         'PATCH /api/tasks/7/status': () => ({
             status: 422,
-            json: { message: 'Unggah evidence terlebih dahulu sebelum mengubah status ke Ready Review.', errors: { status: ['Unggah evidence terlebih dahulu sebelum mengubah status ke Ready Review.'] } },
+            json: { message: 'Upload evidence dulu sebelum mengubah status ke Ready Review.', errors: { status: ['Upload evidence dulu sebelum mengubah status ke Ready Review.'] } },
         }),
     });
     await board.load();
@@ -215,7 +215,7 @@ test('Board drag rejected by a backend business rule shows the server reason and
     board.draggingId = 7;
     await board.drop('ready_review');
 
-    assert.equal(toasts.at(-1).text, 'Unggah evidence terlebih dahulu sebelum mengubah status ke Ready Review.');
+    assert.equal(toasts.at(-1).text, 'Upload evidence dulu sebelum mengubah status ke Ready Review.');
     assert.deepEqual(board.tasksIn('in_progress').map(({ id }) => id), [7]);
 });
 
@@ -256,7 +256,7 @@ test('Detail status change based on an outdated version is rejected with a clear
         },
         'PATCH /api/tasks/7/status': () => ({
             status: 409,
-            json: { message: 'Tugas telah diubah oleh pengguna lain. Muat ulang detail tugas sebelum menyimpan perubahan.', current_version: 5 },
+            json: { message: 'Tugas telah diubah oleh akun lain. Refresh detail tugas sebelum menyimpan perubahan.', current_version: 5 },
         }),
     });
     await board.load();
@@ -267,7 +267,7 @@ test('Detail status change based on an outdated version is rejected with a clear
     await detail.runTransition(detail.transitions[0]);
     await new Promise((resolve) => setTimeout(resolve));
 
-    assert.match(toasts.at(-1).text, /sudah diperbarui oleh pengguna lain/);
+    assert.match(toasts.at(-1).text, /sudah diperbarui oleh akun lain/);
     assert.equal(detailCalls, 2);
     assert.equal(listCalls, 2);
     assert.equal(detail.task.version, 5);
@@ -283,7 +283,7 @@ test('Dragging On QA back to On Process opens the revision note form instead of 
     await board.load();
 
     board.draggingId = 7;
-    await board.drop('todo');
+    await board.drop('in_progress');
 
     assert.equal(board.detailId, 7);
     assert.equal(board.detailFocus, 'revision');
@@ -314,7 +314,7 @@ test('QA decisions send { decision, note, version } to the review endpoint, from
         'GET /api/tasks/7': () => ({ json: { data: reviewed } }),
         'GET /api/tasks/7/evidences': () => ({ json: { data: [] } }),
         'GET /api/tasks/7/activities': () => ({ json: { data: [] } }),
-        'POST /api/tasks/7/reviews': (body) => ({ json: { data: task({ ...reviewed, status: body.decision === 'approve' ? 'done' : 'todo', version: body.version + 1 }), message: 'ok' } }),
+        'POST /api/tasks/7/reviews': (body) => ({ json: { data: task({ ...reviewed, status: body.decision === 'approve' ? 'done' : 'in_progress', version: body.version + 1 }), message: 'ok' } }),
     }, ADMIN, 'true');
     await board.load();
 
@@ -487,7 +487,7 @@ test('Assignment conflicts reload both views and a rejected PIC shows the server
         },
         'GET /api/tasks/7/assignment-options': () => ({ json: { data: assignmentOptions } }),
         'PATCH /api/tasks/7/assignment': () => (assignStatus === 409
-            ? { status: 409, json: { message: 'Tugas telah diubah oleh pengguna lain.', current_version: 6 } }
+            ? { status: 409, json: { message: 'Tugas telah diubah oleh akun lain.', current_version: 6 } }
             : { status: 422, json: { message: 'PIC tidak valid.', errors: { 'pic_ids.1': ['PIC harus Staff aktif dari divisi tugas.'] } } }),
     }, MANAGER);
     await board.load();
@@ -499,7 +499,7 @@ test('Assignment conflicts reload both views and a rejected PIC shows the server
     detail.toggleAssignPic(11);
     await detail.saveAssign();
     await new Promise((resolve) => setTimeout(resolve));
-    assert.match(toasts.at(-1).text, /sudah diperbarui oleh pengguna lain/);
+    assert.match(toasts.at(-1).text, /sudah diperbarui oleh akun lain/);
     assert.equal(detail.task.version, 6);
     assert.equal(board.tasks[0].version, 6);
 
@@ -542,7 +542,7 @@ test('A status move rejected in the detail shows the server reason and keeps the
     const { board, detail: createDetail, toasts, requests } = await tasklistPage({
         'GET /api/tasks': () => ({ json: { data: [working], meta: { status_counts: {} } } }),
         'GET /api/tasks/7': () => ({ json: { data: working } }),
-        'PATCH /api/tasks/7/status': () => ({ status: 422, json: { message: 'Data tidak valid.', errors: { status: ['Unggah evidence terlebih dahulu sebelum mengubah status ke Ready Review.'] } } }),
+        'PATCH /api/tasks/7/status': () => ({ status: 422, json: { message: 'Data tidak valid.', errors: { status: ['Upload evidence dulu sebelum mengubah status ke Ready Review.'] } } }),
     });
     await board.load();
     board.detailId = 7;
@@ -554,7 +554,7 @@ test('A status move rejected in the detail shows the server reason and keeps the
 
     assert.deepEqual(statusRequests(requests)[0].body, { status: 'ready_review', version: 4 });
     assert.equal(toasts.at(-1).title, 'Gagal');
-    assert.equal(toasts.at(-1).text, 'Unggah evidence terlebih dahulu sebelum mengubah status ke Ready Review.');
+    assert.equal(toasts.at(-1).text, 'Upload evidence dulu sebelum mengubah status ke Ready Review.');
     assert.equal(detail.task.status, 'in_progress');
     assert.deepEqual(board.tasksIn('in_progress').map(({ id }) => id), [7]);
     assert.equal(detail.acting, null);
@@ -566,7 +566,7 @@ test('With the default config, Approve and Request Revision go to the review end
         const approved = body.decision === 'approve';
         const review = { id: 1, task_id: 7, cycle: 1, decision: body.decision, decision_label: approved ? 'Approve' : 'Request Revision', note: body.note, reviewer: { id: ADMIN.id, fullname: 'Admin' }, created_at: '2026-11-11T03:00:00Z' };
         const history = [{ id: 9, action: approved ? 'approved' : 'revision_requested', action_label: review.decision_label, description: body.note ?? '', changes: {}, actor: null, created_at: review.created_at }];
-        current = { ...current, status: approved ? 'done' : 'todo', version: body.version + 1, can_review: false, last_review: review, history };
+        current = { ...current, status: approved ? 'done' : 'in_progress', version: body.version + 1, can_review: false, last_review: review, history };
         return current;
     };
     const { board, detail: createDetail, requests, toasts } = await tasklistPage({
@@ -579,7 +579,7 @@ test('With the default config, Approve and Request Revision go to the review end
 
     // Board: On QA → On Process opens the revision form in the detail; the card stays until the note is sent.
     board.draggingId = 7;
-    await board.drop('todo');
+    await board.drop('in_progress');
     assert.equal(board.detailId, 7);
     assert.deepEqual(board.tasksIn('on_review').map(({ id }) => id), [7]);
     const detail = createDetail();
@@ -589,13 +589,13 @@ test('With the default config, Approve and Request Revision go to the review end
     await detail.submitReview();
     assert.deepEqual(reviews()[0].body, { decision: 'revision', note: 'Perbaiki ukuran banner.', version: 8 });
     assert.equal(reviews()[0].headers['X-CSRF-TOKEN'], 'csrf-test');
-    assert.equal(detail.task.status, 'todo');
+    assert.equal(detail.task.status, 'in_progress');
     assert.equal(detail.task.last_review.note, 'Perbaiki ukuran banner.');
     assert.deepEqual(detail.activities.map(({ action }) => action), ['revision_requested']);
     assert.equal(detail.reviewMode, null);
     assert.equal(toasts.at(-1).title, 'Revisi diminta');
     assert.equal(toasts.at(-1).text, 'Permintaan revisi berhasil dikirim.');
-    assert.deepEqual(board.tasksIn('todo').map(({ id }) => id), [7]);
+    assert.deepEqual(board.tasksIn('in_progress').map(({ id }) => id), [7]);
     assert.equal(board.tasks[0].version, 9);
 
     // Board: On QA → Done approves through the review endpoint and moves the card with the new version.
@@ -620,7 +620,7 @@ test('With the default config, Approve and Request Revision go to the review end
     assert.deepEqual(board.tasksIn('done').map(({ id }) => id), [7]);
 
     assert.equal(requests.some(({ url }) => url.endsWith('/status')), false);
-    assert.equal(toasts.some(({ title }) => title === 'Menunggu Back End'), false);
+    assert.equal(toasts.some(({ title }) => title === 'Belum tersedia'), false);
 });
 
 test('Review rejections show a clear message: a missing note stays in the form, a decided task or a stale version reloads and the card goes back', async () => {
@@ -655,13 +655,13 @@ test('Review rejections show a clear message: a missing note stays in the form, 
     // 422 on the decision: another reviewer already decided. The reason is shown and both views reload.
     reply = () => {
         current = { ...current, status: 'done', can_review: false, version: 9 };
-        return { status: 422, json: { message: 'Data tidak valid.', errors: { decision: ['Keputusan review hanya dapat diberikan pada tugas berstatus On QA, bukan Done.'] } } };
+        return { status: 422, json: { message: 'Data tidak valid.', errors: { decision: ['Keputusan review hanya bisa diberikan pada tugas berstatus On QA, bukan Done.'] } } };
     };
     detail.startReview('approve');
     await detail.submitReview();
     await new Promise((resolve) => setTimeout(resolve));
     assert.equal(toasts.at(-1).title, 'Gagal');
-    assert.equal(toasts.at(-1).text, 'Keputusan review hanya dapat diberikan pada tugas berstatus On QA, bukan Done.');
+    assert.equal(toasts.at(-1).text, 'Keputusan review hanya bisa diberikan pada tugas berstatus On QA, bukan Done.');
     assert.equal(detail.reviewMode, null);
     assert.equal(detail.task.status, 'done');
     assert.deepEqual(board.tasksIn('done').map(({ id }) => id), [7]);
@@ -672,12 +672,12 @@ test('Review rejections show a clear message: a missing note stays in the form, 
     board.tasks[0].version = 8;
     reply = () => {
         current = { ...current, version: 10 };
-        return { status: 409, json: { message: 'Tugas telah diubah oleh pengguna lain.', current_version: 10 } };
+        return { status: 409, json: { message: 'Tugas telah diubah oleh akun lain.', current_version: 10 } };
     };
     board.draggingId = 7;
     await board.drop('done');
     await new Promise((resolve) => setTimeout(resolve));
-    assert.match(toasts.at(-1).text, /sudah diperbarui oleh pengguna lain/);
+    assert.match(toasts.at(-1).text, /sudah diperbarui oleh akun lain/);
     assert.deepEqual(board.tasksIn('on_review').map(({ id }) => id), [7]);
     assert.equal(board.tasks[0].version, 10);
 
@@ -716,12 +716,12 @@ test('A revision dragged on a list that still allowed it is refused when the fre
     await board.load();
 
     board.draggingId = 7;
-    await board.drop('todo');
+    await board.drop('in_progress');
     const detail = createDetail();
     await detail.open(7);
 
     assert.equal(detail.reviewMode, null);
-    assert.equal(toasts.at(-1).title, 'Revisi tidak dapat diminta');
+    assert.equal(toasts.at(-1).title, 'Revisi tidak bisa diminta');
     assert.equal(requests.some(({ method }) => method !== 'GET'), false);
 });
 
@@ -788,7 +788,7 @@ test('A failed history request shows its own error with a retry and keeps the de
     assert.equal(detail.state, 'ready', 'the rest of the detail stays usable');
     assert.equal(detail.task.title, 'Tetap tampil');
     assert.equal(detail.activityState, 'error');
-    assert.equal(detail.activityError, 'Histori aktivitas gagal dimuat.');
+    assert.equal(detail.activityError, 'Data belum bisa ditampilkan.');
 
     reply = () => ({ status: 403, json: { message: 'This action is unauthorized.' } });
     await detail.loadActivities();
@@ -1251,7 +1251,7 @@ test('Without tasks the summary shows zero, a failed summary shows its own error
     reply = () => ({ status: 500, json: { message: 'Server Error' } });
     await board.load();
     assert.equal(board.summaryState, 'error');
-    assert.equal(board.summaryError, 'Ringkasan tugas gagal dimuat.');
+    assert.equal(board.summaryError, 'Data belum bisa ditampilkan.');
     assert.equal(board.status, 'ready', 'the list stays usable when only the summary fails');
 
     reply = () => ({ status: 422, json: { message: 'Data tidak valid.', errors: { division: ['Divisi tidak ditemukan.'] } } });
@@ -1516,7 +1516,7 @@ test('Choosing a schedule item opens the task detail only when the backend allow
     timeline.select(scheduleItem({ id: 8, title: 'Laporan bulanan', division: { code_division: 'FIN', name: 'Finance' }, can_view_detail: false }));
     assert.equal(board.detailId, null);
     assert.equal(toasts.at(-1).title, 'Laporan bulanan');
-    assert.match(toasts.at(-1).text, /Finance · 17 Nov 2026 – 19 Nov 2026 · Detail hanya untuk pengguna berwenang\./);
+    assert.match(toasts.at(-1).text, /Finance · 17 Nov 2026 – 19 Nov 2026 · Detail hanya untuk akun berwenang\./);
 
     timeline.select(scheduleItem({ id: 4, type: 'event', title: 'Libur bersama', division: null, task_id: null, can_view_detail: false }));
     assert.equal(board.detailId, null);
@@ -1540,7 +1540,7 @@ test('The Timeline shows loading, empty, and error states, and ignores the respo
     reply = () => ({ status: 500, json: { message: 'Server Error' } });
     await timeline.loadPeriod();
     assert.equal(timeline.state, 'error');
-    assert.equal(timeline.message, 'Jadwal gagal dimuat.');
+    assert.equal(timeline.message, 'Data belum bisa ditampilkan.');
 
     // The previous week answers after the next week: the next week stays on screen.
     let releaseOld;
@@ -1773,7 +1773,7 @@ test('The task pop-up shows loading, a retryable error, a deleted task, and igno
     replies[7].shift()({ status: 500, json: { message: 'Server Error' } });
     await failed;
     assert.equal(calendar.taskPreview.state, 'error');
-    assert.equal(calendar.taskPreview.message, 'Ringkasan tugas gagal dimuat.');
+    assert.equal(calendar.taskPreview.message, 'Data belum bisa ditampilkan.');
 
     const retried = calendar.retryPreview();
     await settle();
@@ -1881,7 +1881,7 @@ test('The Calendar shows loading and error states, and ignores the response of a
     reply = () => ({ status: 500, json: { message: 'Server Error' } });
     await calendar.loadPeriod();
     assert.equal(calendar.state, 'error');
-    assert.equal(calendar.message, 'Kalender gagal dimuat.');
+    assert.equal(calendar.message, 'Data belum bisa ditampilkan.');
 
     // November answers after December: December stays on screen.
     let releaseOld;
@@ -2016,14 +2016,14 @@ test('A Manager or Supervisor who sees an On QA task without the review permissi
         assert.equal(board.canDrag({ ...reviewed, can_review: true }), true, `${user.role.code_role}: the review permission allows the drag`);
 
         board.draggingId = 7;
-        for (const status of ['done', 'todo']) {
+        for (const status of ['done', 'in_progress']) {
             assert.equal(board.dropState(status), 'denied');
             assert.equal(board.dropReason(status), 'Anda tidak memiliki izin untuk memberi keputusan QA pada tugas ini.');
         }
 
         await board.drop('done');
         board.draggingId = 7;
-        await board.drop('todo');
+        await board.drop('in_progress');
 
         assert.equal(requests.some(({ url }) => url.includes('/reviews')), false, `${user.role.code_role}: no review request`);
         assert.equal(requests.some(({ method }) => method !== 'GET'), false);
@@ -2066,10 +2066,10 @@ test('Deleting sends the version, removes the card, and a rejected delete keeps 
     const detail = createDetail();
     await detail.open(7);
 
-    reply = () => ({ status: 422, json: { message: 'invalid', errors: { status: ['Tugas yang sudah selesai tidak dapat dihapus.'] } } });
+    reply = () => ({ status: 422, json: { message: 'invalid', errors: { status: ['Tugas yang sudah selesai tidak bisa dihapus.'] } } });
     detail.confirmingDelete = true;
     await detail.removeTask();
-    assert.equal(toasts.at(-1).text, 'Tugas yang sudah selesai tidak dapat dihapus.');
+    assert.equal(toasts.at(-1).text, 'Tugas yang sudah selesai tidak bisa dihapus.');
     assert.equal(detail.confirmingDelete, false);
     assert.equal(board.tasks.length, 1);
     assert.equal(board.tasksRevision, 0, 'a rejected delete must not reload Timeline/Calendar');
@@ -2209,7 +2209,7 @@ test('Evidence uploaded but the next detail request fails: the history shows a c
 });
 
 test('Evidence rejected by the backend shows the reason in the form and keeps the list unchanged', async () => {
-    let reply = { status: 422, json: { message: 'Data tidak valid.', errors: { url: ['Tautan harus berupa URL yang valid dan diawali http:// atau https://.'] } } };
+    let reply = { status: 422, json: { message: 'Data tidak valid.', errors: { url: ['Link harus berupa URL yang valid dan diawali http:// atau https://.'] } } };
     const { board, detail: createDetail, toasts } = await tasklistPage({
         'GET /api/tasks': () => ({ json: { data: [task()], meta: { status_counts: {} } } }),
         'GET /api/tasks/7': () => ({ json: { data: task({ evidence: [], history: [] }) } }),
@@ -2222,11 +2222,11 @@ test('Evidence rejected by the backend shows the reason in the form and keeps th
 
     panel.evidenceForm = { type: 'link', file: null, url: 'https://contoh.test/a', note: '' };
     await panel.sendEvidence();
-    assert.equal(panel.evidenceErrors.url, 'Tautan harus berupa URL yang valid dan diawali http:// atau https://.');
+    assert.equal(panel.evidenceErrors.url, 'Link harus berupa URL yang valid dan diawali http:// atau https://.');
 
-    reply = { status: 422, json: { message: 'Data tidak valid.', errors: { evidence: ['Evidence hanya dapat dikirim saat tugas berstatus To Do atau On Process, bukan Done.'] } } };
+    reply = { status: 422, json: { message: 'Data tidak valid.', errors: { evidence: ['Evidence hanya bisa dikirim saat tugas berstatus To Do atau On Process, bukan Done.'] } } };
     await panel.sendEvidence();
-    assert.equal(panel.evidenceErrors.evidence, 'Evidence hanya dapat dikirim saat tugas berstatus To Do atau On Process, bukan Done.');
+    assert.equal(panel.evidenceErrors.evidence, 'Evidence hanya bisa dikirim saat tugas berstatus To Do atau On Process, bukan Done.');
 
     reply = { status: 403, json: { message: 'This action is unauthorized.' } };
     await panel.sendEvidence();
@@ -2309,10 +2309,10 @@ test('A rejected evidence deletion explains why and reloads the evidence with th
     await panel.open(7);
 
     // The task was handed to QA meanwhile: the reason shows outside the hidden upload form and the flag is refreshed.
-    reply = { status: 422, json: { message: 'Data tidak valid.', errors: { evidence: ['Evidence hanya dapat dihapus saat tugas berstatus To Do atau On Process, bukan Ready Review.'] } } };
+    reply = { status: 422, json: { message: 'Data tidak valid.', errors: { evidence: ['Evidence hanya bisa dihapus saat tugas berstatus To Do atau On Process, bukan Ready Review.'] } } };
     evidence = [ownEvidence(2, 'banner-v2.png', { can_delete: false })];
     await panel.removeEvidence(panel.evidences[0]);
-    assert.equal(panel.evidenceErrors.evidence, 'Evidence hanya dapat dihapus saat tugas berstatus To Do atau On Process, bukan Ready Review.');
+    assert.equal(panel.evidenceErrors.evidence, 'Evidence hanya bisa dihapus saat tugas berstatus To Do atau On Process, bukan Ready Review.');
     assert.equal(panel.evidences[0].can_delete, false);
     assert.equal(board.tasks[0].evidence_count, 1);
     panel.reset();
@@ -2387,7 +2387,7 @@ test('A rejected evidence deletion that returns after another task was opened sh
         'GET /api/tasks/8/activities': () => ({ json: { data: [] } }),
         'DELETE /api/tasks/7/evidences/2': async () => {
             await new Promise((resolve) => (release = resolve));
-            return { status: 422, json: { message: 'Data tidak valid.', errors: { evidence: ['Evidence hanya dapat dihapus saat tugas berstatus To Do atau On Process, bukan Ready Review.'] } } };
+            return { status: 422, json: { message: 'Data tidak valid.', errors: { evidence: ['Evidence hanya bisa dihapus saat tugas berstatus To Do atau On Process, bukan Ready Review.'] } } };
         },
     });
     await board.load();
@@ -2510,14 +2510,14 @@ test('A comment is sent with its content, a new client_request_id, and the paren
 test('A failed send keeps the text and retries with the same client_request_id, so it cannot be saved twice; a changed text is a new send', async () => {
     const replies = [
         { status: 500, json: { message: 'Server Error' } },
-        { status: 200, json: { data: commentOf(5, 'Revisi sudah diunggah.', PIC_AUTHOR), message: 'Komentar berhasil dikirim.' } },
+        { status: 200, json: { data: commentOf(5, 'Revisi sudah di-upload.', PIC_AUTHOR), message: 'Komentar berhasil dikirim.' } },
     ];
     const { view, requests } = await discussionPage({ post: () => replies.shift() ?? { status: 500, json: {} } });
 
-    view.commentForm.content = 'Revisi sudah diunggah.';
+    view.commentForm.content = 'Revisi sudah di-upload.';
     await view.sendComment();
     assert.equal(view.commentFormError, 'Komentar gagal dikirim. Periksa koneksi Anda, lalu kirim lagi.');
-    assert.equal(view.commentForm.content, 'Revisi sudah diunggah.', 'the text is kept for the retry');
+    assert.equal(view.commentForm.content, 'Revisi sudah di-upload.', 'the text is kept for the retry');
     assert.equal(view.comments.length, 0);
 
     await view.sendComment();
@@ -2526,9 +2526,9 @@ test('A failed send keeps the text and retries with the same client_request_id, 
     assert.deepEqual([...view.comments].map(({ id }) => id), [5]);
 
     // The backend answering the same send again (200) does not add it twice.
-    replies.push({ status: 200, json: { data: commentOf(5, 'Revisi sudah diunggah.', PIC_AUTHOR) } });
-    view.commentForm.content = 'Revisi sudah diunggah.';
-    view.commentSend = { key: JSON.stringify([7, null, 'Revisi sudah diunggah.']), id: failed.body.client_request_id };
+    replies.push({ status: 200, json: { data: commentOf(5, 'Revisi sudah di-upload.', PIC_AUTHOR) } });
+    view.commentForm.content = 'Revisi sudah di-upload.';
+    view.commentSend = { key: JSON.stringify([7, null, 'Revisi sudah di-upload.']), id: failed.body.client_request_id };
     await view.sendComment();
     assert.deepEqual([...view.comments].map(({ id }) => id), [5]);
 
@@ -2557,15 +2557,15 @@ test('An empty comment is not sent, and a task without can_comment or already Do
     await view.sendComment();
     assert.equal(commentPosts(requests).length, 0, 'read access only: nothing is sent');
     assert.equal(view.canComment, false);
-    assert.match(view.commentReadOnlyNote, /hanya dapat dikirim oleh Admin, Manajer, Supervisor divisi tugas, dan PIC aktif/);
+    assert.match(view.commentReadOnlyNote, /hanya bisa dikirim oleh Admin, Manajer, Supervisor divisi tugas, dan PIC aktif/);
 
     view.task = { ...view.task, can_comment: false, status: 'done' };
-    assert.equal(view.commentReadOnlyNote, 'Tugas sudah selesai. Diskusi tetap dapat dibaca, tetapi komentar baru tidak dapat ditambahkan.');
+    assert.equal(view.commentReadOnlyNote, 'Tugas sudah selesai. Diskusi tetap bisa dibaca, tetapi komentar baru tidak bisa ditambahkan.');
 });
 
 test('Rejections show the backend reason: a task that became Done or a released PIC refreshes can_comment, and a reply outside the task drops its target', async () => {
     const replies = [
-        { status: 422, json: { message: 'x', errors: { content: ['Tugas yang sudah selesai tidak dapat dikomentari.'] } } },
+        { status: 422, json: { message: 'x', errors: { content: ['Tugas yang sudah selesai tidak bisa dikomentari.'] } } },
         { status: 403, json: { message: 'This action is unauthorized.' } },
         { status: 422, json: { message: 'x', errors: { parent_comment_id: ['Komentar yang dibalas tidak ditemukan pada tugas ini.'] } } },
     ];
@@ -2580,7 +2580,7 @@ test('Rejections show the backend reason: a task that became Done or a released 
     view.commentForm.content = 'Sudah saya perbaiki.';
     await view.sendComment();
     await settle();
-    assert.equal(view.commentFormError, 'Tugas yang sudah selesai tidak dapat dikomentari.');
+    assert.equal(view.commentFormError, 'Tugas yang sudah selesai tidak bisa dikomentari.');
     assert.equal(view.task.status, 'done', 'the detail is read again');
     assert.equal(view.canComment, false, 'the form is replaced by the read-only note');
     assert.equal(view.commentForm.content, 'Sudah saya perbaiki.');
@@ -2589,7 +2589,7 @@ test('Rejections show the backend reason: a task that became Done or a released 
     refreshedStatus = 'in_progress';
     await view.sendComment();
     await settle();
-    assert.equal(view.commentFormError, 'Anda tidak lagi dapat mengirim komentar pada tugas ini.');
+    assert.equal(view.commentFormError, 'Anda tidak lagi bisa mengirim komentar pada tugas ini.');
     assert.equal(view.canComment, false);
 
     view.task = { ...view.task, can_comment: true };
@@ -2696,7 +2696,7 @@ test('The evidence form explains why it is hidden: not a PIC, or a status that n
     await panel.open(7);
 
     assert.equal(panel.canSubmitEvidence, false);
-    assert.match(panel.evidenceLock, /tidak dapat ditambahkan saat tugas berstatus/);
+    assert.match(panel.evidenceLock, /tidak bisa ditambahkan saat tugas berstatus/);
 
     current = task({ status: 'backlog', can_submit_evidence: true, evidence: [] });
     await panel.open(7);
@@ -2765,6 +2765,191 @@ test('A multi-file drop submits each file and only retries a file rejected by th
     assert.deepEqual(attempted, ['laporan.pdf', 'foto.png', 'foto.png']);
     assert.deepEqual([...panel.evidences].map(({ file_name }) => file_name), ['foto.png', 'laporan.pdf']);
     assert.equal(panel.evidenceFiles.length, 0);
+});
+
+// --- Post-Completion Management: Reopen, Archive, Unarchive, bulk archive, Delete with a reason ---
+
+const doneTask = (overrides = {}) => task({ status: 'done', can_reopen: true, can_archive: true, can_unarchive: false, can_delete: true, archived_at: null, ...overrides });
+
+async function doneTaskPage(extraRoutes = {}) {
+    const page = await tasklistPage({
+        'GET /api/tasks': () => ({ json: { data: [doneTask()], meta: { status_counts: {} } } }),
+        'GET /api/tasks/7': () => ({ json: { data: doneTask() } }),
+        'GET /api/tasks/7/activities': () => ({ json: { data: [] } }),
+        'GET /api/tasks/monitoring': () => ({ json: { data: monitoringOf({}) } }),
+        ...extraRoutes,
+    }, ADMIN);
+    await page.board.load();
+    page.board.detailId = 7;
+    page.panel = page.detail();
+    await page.panel.open(7);
+
+    return page;
+}
+
+test('Reopen needs a reason, sends { version, reason }, and shows the task as On Process again', async () => {
+    const { board, panel, requests, toasts } = await doneTaskPage({
+        'POST /api/tasks/7/reopen': (body) => ({ json: { data: task({ status: 'in_progress', version: body.version + 1, can_reopen: false, archived_at: null }), message: 'Tugas berhasil dibuka kembali.' } }),
+    });
+    const reopens = () => requests.filter(({ url }) => url === '/api/tasks/7/reopen');
+
+    panel.startReopen();
+    await panel.submitReopen();
+    assert.equal(reopens().length, 0, 'an empty reason is not sent');
+    assert.match(panel.reopenError, /wajib diisi/);
+
+    panel.reopenReason = '  Hasil perlu direvisi.  ';
+    await panel.submitReopen();
+    assert.deepEqual(reopens()[0].body, { version: 4, reason: 'Hasil perlu direvisi.' });
+    assert.equal(panel.task.status, 'in_progress');
+    assert.equal(panel.reopening, false);
+    assert.equal(toasts.at(-1).title, 'Tugas dibuka kembali');
+    assert.equal(board.tasksRevision, 1);
+});
+
+test('a reopened task without an active PIC says why no status button exists', async () => {
+    const { panel } = await doneTaskPage({
+        'POST /api/tasks/7/reopen': (body) => ({ json: { data: task({ status: 'in_progress', version: body.version + 1, can_reopen: false, pics: [] }) } }),
+    });
+    const generic = 'Tidak ada perubahan status yang dapat Anda lakukan pada tahap ini.';
+
+    panel.startReopen();
+    panel.reopenReason = 'Perlu tambahan.';
+    await panel.submitReopen();
+    assert.equal(panel.task.status, 'in_progress');
+    assert.match(panel.noTransitionHint, /belum memiliki PIC aktif/);
+    assert.match(panel.noTransitionHint, /Tetapkan PIC/);
+
+    panel.task = { ...panel.task, pics: [{ id: 4, fullname: 'Bagas Wijaya' }] };
+    assert.equal(panel.noTransitionHint, generic, 'with a PIC the generic text stays');
+
+    panel.task = { ...panel.task, status: 'backlog', pics: [] };
+    assert.equal(panel.noTransitionHint, generic, 'Back Log has its own PIC hint, so the generic text stays');
+});
+
+test('Reopen keeps the form open on a reason error and reloads on a version conflict', async () => {
+    let reply = () => ({ status: 422, json: { message: 'invalid', errors: { reason: ['Alasan wajib diisi.'] } } });
+    const { panel, requests, toasts } = await doneTaskPage({ 'POST /api/tasks/7/reopen': () => reply() });
+
+    panel.startReopen();
+    panel.reopenReason = 'x';
+    await panel.submitReopen();
+    assert.equal(panel.reopenError, 'Alasan wajib diisi.');
+    assert.equal(panel.reopening, true);
+
+    reply = () => ({ status: 409, json: { message: 'old', current_version: 6 } });
+    await panel.submitReopen();
+    assert.match(toasts.at(-1).text, /sudah diperbarui oleh akun lain/);
+    assert.ok(requests.filter(({ url }) => url === '/api/tasks/7').length >= 2, 'the detail is reloaded after the conflict');
+});
+
+test('Archive and Unarchive send only the version and update the open task', async () => {
+    const { panel, requests } = await doneTaskPage({
+        'POST /api/tasks/7/archive': (body) => ({ json: { data: doneTask({ version: body.version + 1, archived_at: '2026-12-01T00:00:00Z', can_archive: false, can_unarchive: true }), message: 'ok' } }),
+        'POST /api/tasks/7/unarchive': (body) => ({ json: { data: doneTask({ version: body.version + 1, archived_at: null }), message: 'ok' } }),
+    });
+
+    await panel.archiveThis();
+    assert.deepEqual(requests.find(({ url }) => url === '/api/tasks/7/archive').body, { version: 4 });
+    assert.equal(panel.task.can_unarchive, true);
+
+    await panel.unarchiveThis();
+    assert.deepEqual(requests.find(({ url }) => url === '/api/tasks/7/unarchive').body, { version: 5 });
+    assert.equal(panel.task.archived_at, null);
+});
+
+test('Deleting a Done task needs a reason and sends { version, reason }', async () => {
+    const { board, panel, requests } = await doneTaskPage({ 'DELETE /api/tasks/7': () => ({ json: { message: 'Tugas berhasil dihapus.' } }) });
+    const deletes = () => requests.filter(({ method }) => method === 'DELETE');
+
+    panel.confirmingDelete = true;
+    await panel.removeTask();
+    assert.equal(deletes().length, 0);
+    assert.match(panel.deleteError, /wajib diisi/);
+
+    panel.deleteReason = ' Tugas ganda ';
+    await panel.removeTask();
+    assert.deepEqual(deletes()[0].body, { version: 4, reason: 'Tugas ganda' });
+    assert.equal(board.tasks.length, 0);
+});
+
+test('The Arsip list asks for archived=1 and only selectable Done tasks can be bulk archived, all or nothing', async () => {
+    let reply = () => ({ status: 422, json: { message: 'invalid', errors: { 'tasks.1.id': ['Tugas Finance tidak dapat Anda arsipkan.'] } } });
+    const { board, requests, toasts } = await tasklistPage({
+        'GET /api/tasks': () => ({ json: { data: [doneTask(), doneTask({ id: 8, version: 2 }), doneTask({ id: 9, can_archive: false })], meta: { status_counts: {} } } }),
+        'GET /api/tasks/monitoring': () => ({ json: { data: monitoringOf({}) } }),
+        'POST /api/tasks/bulk-archive': () => reply(),
+    }, ADMIN);
+    await board.load();
+
+    assert.equal(board.selectable(board.tasks[2]), false, 'a task without can_archive cannot be picked');
+    board.togglePageSelection();
+    assert.deepEqual([...board.selectedIds], [7, 8]);
+
+    await board.archiveSelected();
+    assert.deepEqual(requests.find(({ url }) => url === '/api/tasks/bulk-archive').body, { tasks: [{ id: 7, version: 4 }, { id: 8, version: 2 }] });
+    assert.match(board.bulkError, /Tugas Finance tidak dapat Anda arsipkan\. Tidak ada tugas yang diarsipkan\./);
+    assert.deepEqual([...board.selectedIds], [7, 8], 'the choice stays so the user can fix it');
+
+    reply = () => ({ json: { message: '2 tugas berhasil diarsipkan.', archived: 2 } });
+    await board.archiveSelected();
+    assert.equal(toasts.at(-1).title, 'Tugas diarsipkan');
+    assert.equal(board.bulkError, '');
+
+    board.showArchived = true;
+    await board.load();
+    assert.match(requests.filter(({ url }) => url.startsWith('/api/tasks?')).at(-1).url, /archived=1/);
+    assert.equal(board.selectable(board.tasks[0]), false, 'the archive list has no bulk selection');
+});
+
+test('Switching between the Aktif and Arsip tabs clears every filter and returns to page 1, in both directions', async () => {
+    const { board, requests } = await tasklistPage({
+        'GET /api/tasks': () => ({ json: { data: [], meta: { status_counts: {} } } }),
+        'GET /api/tasks/monitoring': () => ({ json: { data: monitoringOf({}) } }),
+    }, ADMIN);
+    await board.load();
+    const lastListUrl = () => requests.filter(({ url }) => url.startsWith('/api/tasks?')).at(-1).url;
+    const dirty = () => {
+        Object.assign(board.filters, { search: 'poster', priority: 'high', status: 'backlog', pic: '5' });
+        board.sort = { key: 'title', dir: 'desc' };
+        board.page = 3;
+    };
+
+    for (const archived of [true, false]) {
+        dirty();
+        board.showArchived = archived;
+        await board.switchArchiveTab(archived);
+
+        assert.deepEqual({ ...board.filters, division: '' }, { search: '', division: '', priority: '', status: '', pic: '' });
+        assert.deepEqual({ ...board.sort }, { key: 'deadline', dir: 'asc' });
+        assert.equal(board.page, 1);
+        assert.doesNotMatch(lastListUrl(), /status=|priority=|search=|pic_id=/, `no old filter is sent when archived=${archived}`);
+        assert.equal(/archived=1/.test(lastListUrl()), archived);
+    }
+});
+
+test('One tab switch sends exactly one list request, and a later filter change still reloads', async () => {
+    const { board, requests } = await tasklistPage({
+        'GET /api/tasks': () => ({ json: { data: [], meta: { status_counts: {} } } }),
+        'GET /api/tasks/monitoring': () => ({ json: { data: monitoringOf({}) } }),
+    }, ADMIN);
+    await board.load();
+    const listRequests = () => requests.filter(({ url }) => url.startsWith('/api/tasks?')).length;
+
+    for (const archived of [true, false]) {
+        const before = listRequests();
+        board.showArchived = archived;
+        // Alpine runs the showArchived watcher, then the filters watcher that the reset triggers.
+        const loading = board.switchArchiveTab(archived);
+        await board.onFiltersChanged();
+        await loading;
+        assert.equal(listRequests() - before, 1, `Aktif/Arsip switch (archived=${archived}) sends one list request`);
+    }
+
+    const before = listRequests();
+    board.filters.status = 'backlog';
+    await board.onFiltersChanged();
+    assert.equal(listRequests() - before, 1, 'a normal filter change after a tab switch is not swallowed');
 });
 
 test('Create Task needs a category, and a description for Lainnya, before anything is sent', async () => {
@@ -2945,4 +3130,130 @@ test('showToast renders error type with toast-error class, alert role, and error
     assert.equal(errorToast.className, 'toast toast-error');
     assert.equal(errorToast.getAttribute('role'), 'alert');
     assert.notEqual(errorToast.children[0].innerHTML, successToast.children[0].innerHTML);
+});
+
+test('A reviewer who was a PIC can request revision but not approve, and a summary row shows no PIC state', async () => {
+    const reviewed = task({ status: 'on_review', can_review: true, can_approve: false });
+    const { board } = await tasklistPage({
+        'GET /api/tasks': () => ({ json: { data: [reviewed], meta: { status_counts: {} } } }),
+    }, MANAGER);
+    await board.load();
+
+    board.draggingId = 7;
+    assert.equal(board.dropState('done'), 'denied');
+    assert.equal(board.dropState('in_progress'), 'allowed');
+    assert.equal(board.picNames({ is_summary: true }), '-');
+});
+
+test('Withdrawing another account\'s evidence sends nothing without a reason, then sends the reason', async () => {
+    const evidence = [ownEvidence(2, 'banner.png', { needs_reason: true })];
+    const { board, detail: createDetail, requests } = await tasklistPage({
+        'GET /api/tasks': () => ({ json: { data: [task({ status: 'in_progress', evidence_count: 1 })], meta: { status_counts: {} } } }),
+        'GET /api/tasks/7': () => ({ json: { data: task({ status: 'in_progress', evidence, evidence_count: 1, history: [] }) } }),
+        'GET /api/tasks/7/activities': () => ({ json: { data: [] } }),
+        'DELETE /api/tasks/7/evidences/2': () => ({ json: { message: 'Evidence berhasil dihapus.' } }),
+    }, MANAGER);
+    await board.load();
+    board.detailId = 7;
+    const panel = createDetail();
+    await panel.open(7);
+
+    await panel.removeEvidence(panel.evidences[0]);
+    assert.equal(panel.evidenceErrors.reason, 'Alasan penarikan evidence wajib diisi.');
+    assert.equal(requests.some(({ method }) => method === 'DELETE'), false);
+
+    panel.evidenceReason = ' Salah file ';
+    await panel.removeEvidence(panel.evidences[0]);
+    assert.deepEqual(requests.find(({ method }) => method === 'DELETE').body, { reason: 'Salah file' });
+});
+
+test('A cross-division request sends the chosen target and a decision goes to that request', async () => {
+    const pending = { id: 5, summary: 'Forward kepemilikan ke Creative', status: 'pending', status_label: 'Menunggu persetujuan', can_decide: true };
+    const { board, detail: createDetail, requests } = await tasklistPage({
+        'GET /api/tasks': () => ({ json: { data: [task()], meta: { status_counts: {} } } }),
+        'GET /api/tasks/7': () => ({ json: { data: task({ can_request: true, requests: [], history: [] }) } }),
+        'GET /api/tasks/7/activities': () => ({ json: { data: [] } }),
+        'GET /api/tasks/7/assignment-options': () => ({ json: { data: { request_divisions: [{ id: 4, name: 'Creative' }] } } }),
+        'POST /api/tasks/7/requests': () => ({ json: { data: task({ can_request: true, requests: [pending] }), message: 'Pengajuan dikirim.' } }),
+        'PATCH /api/tasks/7/requests/5': () => ({ json: { data: task({ requests: [{ ...pending, status: 'approved', can_decide: false }] }), message: 'Pengajuan disetujui.' } }),
+    }, MANAGER);
+    await board.load();
+    board.detailId = 7;
+    const panel = createDetail();
+    await panel.open(7);
+
+    await panel.openRequest('forward');
+    panel.requestForm.target = '4';
+    await panel.sendRequest();
+    assert.deepEqual(requests.find(({ method }) => method === 'POST').body, { type: 'forward', division_id: 4, note: null });
+
+    await panel.decideRequest(panel.task.requests[0], 'approve');
+    assert.deepEqual(requests.find(({ url }) => url === '/api/tasks/7/requests/5').body, { decision: 'approve' });
+    assert.equal(panel.task.requests[0].status, 'approved');
+});
+
+test('A late answer of a cancelled request form never fills the next one, and the priority filter hides summaries', async () => {
+    let answer = 0;
+    let release;
+    const slow = new Promise((resolve) => { release = resolve; });
+    const { board, detail: createDetail } = await tasklistPage({
+        'GET /api/tasks': () => ({ json: { data: [task()], meta: { status_counts: {} } } }),
+        'GET /api/tasks/7': () => ({ json: { data: task({ can_request: true, requests: [], history: [] }) } }),
+        'GET /api/tasks/7/activities': () => ({ json: { data: [] } }),
+        'GET /api/tasks/7/assignment-options': async () => {
+            if (++answer === 1) {
+                await slow;
+                return { json: { data: { request_pics: [{ id: 9, fullname: 'Orang' }] } } };
+            }
+            return { json: { data: { request_divisions: [{ id: 4, name: 'Creative' }] } } };
+        },
+    }, MANAGER);
+    await board.load();
+    board.detailId = 7;
+    const panel = createDetail();
+    await panel.open(7);
+
+    const first = panel.openRequest('pic');
+    await panel.openRequest('forward');
+    release();
+    await first;
+    assert.deepEqual([...panel.requestOptions].map(({ id }) => id), [4]);
+
+    board.filters.priority = 'urgent';
+    assert.equal(board.matchesFilters({ title: 'Ringkasan', is_summary: true }), false);
+});
+
+test('deeplink_forbidden_403_and_deleted_404_friendly_message handles 403 for unassigned Freelance and 404 for deleted task', async () => {
+    const FRL = { id: 88, role: { code_role: 'FRL' }, division: { code_division: 'SEO' } };
+    const { board, detail: createDetail } = await tasklistPage({
+        'GET /api/tasks': () => ({ json: { data: [], meta: { status_counts: {} } } }),
+        'GET /api/tasks/55': () => ({ status: 403, json: { message: 'This action is unauthorized.' } }),
+        'GET /api/tasks/99': () => ({ status: 404, json: { message: 'No query results for model [App\\Models\\Task] 99' } }),
+    }, FRL);
+
+    board.focusTask({ id: 55 });
+    const panel403 = createDetail();
+    await panel403.open(55);
+    assert.equal(panel403.state, 'forbidden');
+    assert.equal(panel403.message, 'Anda tidak memiliki akses untuk tindakan ini.');
+
+    board.focusTask({ id: 99 });
+    const panel404 = createDetail();
+    await panel404.open(99);
+    assert.equal(panel404.state, 'not_found');
+    assert.equal(panel404.message, 'Tugas tidak ditemukan atau sudah dihapus.');
+});
+
+test('A direct link to a task the account only sees as a summary shows no detail panel content', async () => {
+    const { board, detail: createDetail, requests } = await tasklistPage({
+        'GET /api/tasks': () => ({ json: { data: [], meta: { status_counts: {} } } }),
+        'GET /api/tasks/55': () => ({ json: { data: { id: 55, title: 'Ringkasan', is_summary: true, can_view_detail: false } } }),
+    });
+    board.focusTask({ id: 55 });
+    const panel = createDetail();
+    await panel.open(55);
+
+    assert.equal(panel.state, 'forbidden');
+    assert.equal(panel.task, null);
+    assert.equal(requests.some(({ url }) => url.includes('/55/')), false);
 });

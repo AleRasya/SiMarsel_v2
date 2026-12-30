@@ -1,6 +1,6 @@
 import Alpine from 'alpinejs';
 import { showToast } from '../../components/toast';
-import { errorMessage, http, validationErrors } from '../../http';
+import { errorMessage, loadErrorMessage, http, validationErrors } from '../../http';
 
 const URL_BASE = '/api/task-categories';
 
@@ -31,7 +31,7 @@ Alpine.data('taskCategories', () => ({
             this.state = 'ready';
         } catch (error) {
             this.state = 'error';
-            this.message = errorMessage(error, 'Gagal memuat master kategori.');
+            this.message = loadErrorMessage(error);
         }
     },
 

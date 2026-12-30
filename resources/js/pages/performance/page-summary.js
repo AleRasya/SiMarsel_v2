@@ -1,5 +1,4 @@
-import { errorMessage } from '../../http';
-import { formatDateTime } from '../../format';
+import { loadErrorMessage } from '../../http';
 import { fetchSummary } from './api';
 import { PERIOD_EVENT } from './global-filter';
 
@@ -16,7 +15,6 @@ export default function performanceSummary() {
         summary: null,
         loading: true,
         loadError: '',
-        loadedAt: null,
         requestId: 0,
 
         get isEmpty() {
@@ -27,10 +25,6 @@ export default function performanceSummary() {
             if (this.loading || !this.isEmpty) return '';
 
             return this.summary.message || 'Data tidak ditemukan untuk filter yang dipilih.';
-        },
-
-        get loadedLabel() {
-            return this.loadedAt ? formatDateTime(this.loadedAt) : '';
         },
 
         loadSummary(query) {
@@ -49,15 +43,13 @@ export default function performanceSummary() {
                 if (requestId !== this.requestId) return;
 
                 this.summary = data;
-                this.loadedAt = new Date();
                 this.$dispatch(PERIOD_EVENT, { query: this.query, period: data?.filter?.period ?? null });
             } catch (error) {
                 if (requestId !== this.requestId) return;
 
                 // Drop the previous filter's result so the loaded time does not show it as this one.
                 this.summary = null;
-                this.loadedAt = null;
-                this.loadError = errorMessage(error, 'Gagal memuat ringkasan performa.');
+                this.loadError = loadErrorMessage(error);
                 this.$dispatch(PERIOD_EVENT, { query: this.query, error });
             } finally {
                 if (requestId === this.requestId) this.loading = false;

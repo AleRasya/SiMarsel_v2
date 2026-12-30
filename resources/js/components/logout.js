@@ -11,6 +11,7 @@ export function initLogout(selector = '[data-logout]') {
 
             leaving = true;
             link.setAttribute('aria-disabled', 'true');
+            globalThis.Alpine?.store?.('notifications')?.stopPolling?.();
 
             try {
                 await http('/api/logout', { method: 'POST' });
@@ -19,12 +20,12 @@ export function initLogout(selector = '[data-logout]') {
                 if (error.status !== 401) {
                     leaving = false;
                     link.removeAttribute('aria-disabled');
-                    showToast({ title: 'Gagal Keluar', text: errorMessage(error) });
+                    showToast({ title: 'Gagal Logout', text: errorMessage(error) });
                     return;
                 }
             }
 
-            showToast({ title: 'Berhasil Keluar', text: 'Mengalihkan ke halaman masuk…', duration: 0 });
+            showToast({ title: 'Berhasil Logout', text: 'Mengalihkan ke halaman masuk…', duration: 0 });
 
             setTimeout(() => {
                 window.location.href = link.href;

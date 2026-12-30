@@ -37,10 +37,7 @@
     </div>
 
     {{-- Error --}}
-    <div x-show="contributionState === 'error'" x-cloak class="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3" role="alert">
-        <p class="text-sm text-red-700" x-text="contributionError"></p>
-        <button type="button" class="{{ $button }} mt-3" @click="loadContribution()">Muat Ulang</button>
-    </div>
+    <x-failure-notice id="contribution" error="contributionState === 'error' ? contributionError : ''" retry="loadContribution()" show="contributionState === 'error'" class="mt-4" />
 
     <p x-show="contributionState === 'empty'" x-cloak class="mt-4 text-sm text-muted" role="status">
         Tidak ada data kontribusi platform untuk filter yang dipilih.

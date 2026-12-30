@@ -9,7 +9,7 @@ async function topCodesModule(fetchAnalysisTopCodes) {
     const format = new vm.SourceTextModule(await source('format.js'), { context });
     const mocks = {
         '../../http': {
-            errorMessage: (error, fallback) => (error.status >= 500 ? fallback : error.data?.message ?? fallback),
+            LOAD_FAILED: 'Data belum bisa ditampilkan.', loadErrorMessage: (error) => ((error, fallback) => (error.status >= 500 ? fallback : error.data?.message ?? fallback))(error, 'Data belum bisa ditampilkan.'), errorMessage: (error, fallback) => (error.status >= 500 ? fallback : error.data?.message ?? fallback),
             validationErrors: ({ data }) => Object.fromEntries(Object.entries(data.errors).map(([key, messages]) => [key, messages[0]])),
         },
         './api': { fetchAnalysisTopCodes },
@@ -111,7 +111,7 @@ test('top codes hide server details, retry, and hand 422 errors back to the filt
     widget.$dispatch = (name, detail) => dispatched.push({ name, detail });
 
     await widget.load('q=1');
-    assert.equal(widget.loadError, 'Gagal memuat 5 kode promo teratas.');
+    assert.equal(widget.loadError, 'Data belum bisa ditampilkan.');
     assert.equal(widget.codes.length, 0);
 
     await widget.retry();

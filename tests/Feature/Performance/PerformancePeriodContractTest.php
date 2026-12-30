@@ -195,7 +195,7 @@ class PerformancePeriodContractTest extends TestCase
         $this->getJson(self::SUMMARY.'?preset=today&comparison=auto&comparison_from=2026-11-01&comparison_to=2026-11-02')
             ->assertJsonValidationErrors(['comparison_from' => 'Tanggal mulai pembanding hanya dipakai untuk rentang pembanding khusus.']);
         $this->getJson(self::SUMMARY.'?preset=today&date_from=2026-11-01&date_to=2026-11-02')
-            ->assertJsonValidationErrors(['filter' => 'Preset periode tidak dapat digabung dengan filter periode lain.']);
+            ->assertJsonValidationErrors(['filter' => 'Preset periode tidak bisa digabung dengan filter periode lain.']);
         $this->getJson(self::SUMMARY.'?preset=today&year=2026&month=11')->assertJsonValidationErrors(['filter']);
         $this->getJson(self::SUMMARY.'?preset=today&dataset=unknown')->assertJsonValidationErrors(['dataset' => 'Dataset tidak valid.']);
         $this->getJson('/api/performance/export?format=xlsx&preset=today&dataset=unknown')->assertJsonValidationErrors(['dataset' => 'Dataset tidak valid.']);

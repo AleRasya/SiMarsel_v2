@@ -133,22 +133,21 @@ class TaskRoleCompatibilityTest extends TestCase
         $this->assertDatabaseMissing('task_reviews', ['task_id' => $task->id]);
     }
 
-    public function test_a_supervisor_who_is_pic_approves_their_own_work_in_their_division(): void
+    public function test_a_supervisor_who_is_pic_cannot_approve_their_own_work(): void
     {
         $task = $this->task(['status' => TaskStatus::ReadyReview], ['supervisor']);
 
         $this->move($task, 'supervisor', 'on_review')->assertOk();
-        $this->actingAs($this->accounts['supervisor'])->getJson("/api/tasks/{$task->id}")->assertJsonPath('data.can_review', true);
+        $this->actingAs($this->accounts['supervisor'])->getJson("/api/tasks/{$task->id}")->assertJsonPath('data.can_approve', false);
         $this->actingAs($this->accounts['supervisor'])
             ->postJson("/api/tasks/{$task->id}/reviews", ['decision' => 'approve', 'version' => $task->fresh()->version])
-            ->assertOk()
-            ->assertJsonPath('data.status', 'done')
-            ->assertJsonPath('data.reviews.0.reviewer.id', $this->accounts['supervisor']->id);
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('decision');
 
-        $this->assertDatabaseHas('task_activities', ['task_id' => $task->id, 'account_id' => $this->accounts['supervisor']->id, 'action' => 'approved']);
+        $this->assertDatabaseMissing('task_reviews', ['task_id' => $task->id]);
     }
 
-    public function test_a_manager_who_is_pic_approves_their_own_work_in_any_division(): void
+    public function test_a_manager_who_is_pic_cannot_approve_their_own_work(): void
     {
         $manager = $this->accounts['manager'];
         $task = $this->task(['status' => TaskStatus::OnReview, 'division_id' => $this->finance->id]);
@@ -156,8 +155,8 @@ class TaskRoleCompatibilityTest extends TestCase
 
         $this->actingAs($manager)
             ->postJson("/api/tasks/{$task->id}/reviews", ['decision' => 'approve', 'version' => $task->fresh()->version])
-            ->assertOk()
-            ->assertJsonPath('data.status', 'done');
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('decision');
     }
 
     public function test_a_supervisor_manages_only_tasks_of_their_division(): void
@@ -212,10 +211,11 @@ class TaskRoleCompatibilityTest extends TestCase
         $this->actingAs($this->accounts['freelance'])
             ->getJson('/api/tasks?scope=all_tasks')
             ->assertOk()
-            ->assertJsonCount(0, 'data');
+            ->assertJsonCount(1, 'data');
         $this->actingAs($this->accounts['freelance'])
             ->getJson("/api/tasks/{$financeTask->id}")
-            ->assertForbidden();
+            ->assertOk()
+            ->assertJsonPath('data.is_summary', true);
 
         // The PIC may only start the work; staff and freelance accounts that are not its PIC get 403.
         $this->move($financeTask, 'freelance', 'in_progress')->assertForbidden();
@@ -252,7 +252,7 @@ class TaskRoleCompatibilityTest extends TestCase
         // A Supervisor adds PICs only from their own division; the freelancer has none.
         $this->actingAs($this->accounts['supervisor'])->patchJson("/api/tasks/{$task->id}/assignment", $payload($task, [$this->accounts['staff']->id, $this->accounts['freelance']->id]))
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['pic_ids.1' => 'Supervisor hanya dapat menugaskan PIC dari divisinya sendiri.']);
+            ->assertJsonValidationErrors(['pic_ids.1' => 'Supervisor hanya bisa menugaskan PIC dari divisinya sendiri.']);
         $this->actingAs($this->accounts['supervisor'])->patchJson("/api/tasks/{$task->id}/assignment", $payload($task, [$this->accounts['staff']->id, $this->accounts['supervisor']->id]))->assertOk();
         $this->actingAs($this->accounts['manager'])->patchJson("/api/tasks/{$financeTask->id}/assignment", $payload($financeTask, [$this->accounts['supervisor']->id]))->assertOk();
         $this->actingAs($this->accounts['admin'])->patchJson("/api/tasks/{$task->id}/assignment", $payload($task, [$this->accounts['freelance']->id]))->assertOk();
@@ -267,7 +267,7 @@ class TaskRoleCompatibilityTest extends TestCase
         $this->move($task, 'staff', 'ready_review')->assertOk();
         $this->move($task, 'freelance', 'on_review')
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['status' => 'Hanya Admin, Manajer, atau Supervisor divisi yang dapat mengubah status dari Ready Review ke On Review.']);
+            ->assertJsonValidationErrors(['status' => 'Hanya Admin, Manajer, atau Supervisor divisi yang bisa mengubah status dari Ready Review ke On Review.']);
 
         $this->assertSame(TaskStatus::ReadyReview, $task->fresh()->status);
     }
@@ -281,13 +281,12 @@ class TaskRoleCompatibilityTest extends TestCase
         $this->move($task, 'manager', 'on_review')->assertOk();
         $this->actingAs($this->accounts['manager'])->postJson("/api/tasks/{$task->id}/reviews", ['decision' => 'revision', 'note' => 'Perbaiki.', 'version' => $task->fresh()->version])->assertOk();
         $this->actingAs($this->accounts['manager'])->patchJson("/api/tasks/{$task->id}/assignment", ['version' => $task->fresh()->version, 'pic_ids' => [$this->accounts['staff']->id, $this->accounts['freelance']->id]])->assertOk();
-        $this->move($task, 'staff', 'in_progress')->assertOk();
         $this->move($task, 'freelance', 'ready_review')->assertOk();
         $this->move($task, 'manager', 'on_review')->assertOk();
         $this->actingAs($this->accounts['manager'])->postJson("/api/tasks/{$task->id}/reviews", ['decision' => 'approve', 'version' => $task->fresh()->version])->assertOk();
 
         $this->assertSame([
-            TaskActivity::APPROVED, TaskActivity::STATUS_CHANGED, TaskActivity::RESUBMITTED, TaskActivity::STATUS_CHANGED, TaskActivity::ASSIGNED,
+            TaskActivity::APPROVED, TaskActivity::STATUS_CHANGED, TaskActivity::RESUBMITTED, TaskActivity::ASSIGNED,
             TaskActivity::REVISION_REQUESTED, TaskActivity::STATUS_CHANGED, TaskActivity::STATUS_CHANGED, TaskActivity::STATUS_CHANGED,
         ], $task->activities()->pluck('action')->all());
         $this->assertSame(['approve', 'revision'], $task->reviews()->get()->map(fn ($review) => $review->decision->value)->all());

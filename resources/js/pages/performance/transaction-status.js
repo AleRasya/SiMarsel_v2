@@ -1,7 +1,7 @@
-import { errorMessage } from '../../http';
+import { loadErrorMessage } from '../../http';
 import { fetchTransactionStatuses } from './api';
 import { createRequestTracker } from './filter';
-import { COMPARISON_UNAVAILABLE } from './formatters';
+import { COMPARISON_TOGGLE_NOTICE } from './formatters';
 import { comparisonCutoffNote } from './period';
 import {
     isStatusComparisonAvailable,
@@ -69,7 +69,7 @@ export default function performanceTransactionStatus({ resolve = fetchTransactio
         },
 
         get statusComparisonMessage() {
-            return this.statusComparisonShown && !this.statusComparisonVisible ? COMPARISON_UNAVAILABLE : '';
+            return this.statusComparisonShown && !this.statusComparisonVisible ? COMPARISON_TOGGLE_NOTICE : '';
         },
 
         toggleStatusComparison() {
@@ -112,7 +112,7 @@ export default function performanceTransactionStatus({ resolve = fetchTransactio
 
                 // Drop the previous filter's bars so they are not read as this filter's result.
                 this.transactionStatus = null;
-                this.statusError = errorMessage(error, 'Gagal memuat status transaksi.');
+                this.statusError = loadErrorMessage(error);
             } finally {
                 if (isCurrent()) this.statusLoading = false;
             }

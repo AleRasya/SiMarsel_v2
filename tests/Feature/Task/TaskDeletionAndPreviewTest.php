@@ -89,15 +89,15 @@ class TaskDeletionAndPreviewTest extends TestCase
         $this->assertNotSoftDeleted($task);
     }
 
-    public function test_a_done_task_cannot_be_deleted(): void
+    public function test_a_done_task_is_deleted_only_with_a_reason(): void
     {
         $task = $this->task(['status' => TaskStatus::Done, 'completed_at' => now()], ['staff']);
 
-        $this->actingAs($this->accounts['admin'])->getJson("/api/tasks/{$task->id}")->assertJsonPath('data.can_delete', false);
+        $this->actingAs($this->accounts['admin'])->getJson("/api/tasks/{$task->id}")->assertJsonPath('data.can_delete', true);
         $this->actingAs($this->accounts['admin'])
             ->deleteJson("/api/tasks/{$task->id}", ['version' => 1])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['status' => 'Tugas yang sudah selesai tidak dapat dihapus.']);
+            ->assertJsonValidationErrors(['reason' => 'Alasan penghapusan wajib diisi untuk tugas yang sudah selesai.']);
 
         $this->assertNotSoftDeleted($task);
     }
@@ -213,7 +213,7 @@ class TaskDeletionAndPreviewTest extends TestCase
 
         $this->actingAs($this->accounts['freelance'])
             ->getJson("/api/tasks/{$task->id}/preview")
-            ->assertForbidden();
+            ->assertOk()->assertJsonPath('data.is_summary', true);
     }
 
     public function test_the_preview_reads_the_latest_data(): void
@@ -239,7 +239,7 @@ class TaskDeletionAndPreviewTest extends TestCase
 
         $this->actingAs($this->accounts['freelance'])
             ->getJson("/api/tasks/{$task->id}/preview")
-            ->assertForbidden();
+            ->assertOk()->assertJsonPath('data.is_summary', true);
 
         $this->actingAs($this->accounts['staff'])
             ->getJson("/api/tasks/{$task->id}/preview")
@@ -284,7 +284,7 @@ class TaskDeletionAndPreviewTest extends TestCase
         foreach (['admin', 'staff'] as $role) {
             $this->actingAs($this->accounts[$role])->getJson("/api/tasks/{$task->id}/preview")->assertOk();
         }
-        $this->actingAs($this->accounts['freelance'])->getJson("/api/tasks/{$task->id}/preview")->assertForbidden();
+        $this->actingAs($this->accounts['freelance'])->getJson("/api/tasks/{$task->id}/preview")->assertOk()->assertJsonPath('data.is_summary', true);
 
         $this->assertSame($before, $task->fresh()->getAttributes());
         $this->assertSame(0, $task->activities()->count());

@@ -65,16 +65,13 @@
         <span class="inline-flex items-center gap-1.5"><span class="size-2.5 rounded-sm bg-red-600"></span> Ada deadline terlewat (masih aktif)</span>
     </div>
 
-    <div x-show="state === 'loading'" class="mt-4 h-24 animate-pulse rounded-lg bg-soft" aria-label="Memuat kalender"></div>
+    <div x-show="state === 'loading'" class="mt-4 h-24 animate-pulse rounded-lg bg-soft" aria-label="Mengambil kalender"></div>
 
     <div x-show="state === 'unavailable'" x-cloak class="mt-4">
-        @include('pages.tasks.components.pending', ['text' => 'Agenda bersama dan deadline tugas akan tampil setelah API Calendar tersedia.'])
+        @include('pages.tasks.components.pending', ['text' => 'Agenda bersama dan deadline tugas akan tampil setelah fitur Calendar aktif.'])
     </div>
 
-    <div x-show="state === 'error'" x-cloak class="mt-4 flex flex-col items-center gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-8 text-center" role="alert">
-        <p class="text-sm text-red-700" x-text="message"></p>
-        <button type="button" class="{{ $button }}" @click="loadPeriod()">Coba Lagi</button>
-    </div>
+    <x-failure-notice id="schedule" error="state === 'error' ? message : ''" retry="loadPeriod()" show="state === 'error'" class="mt-4" />
 
     <div x-show="state === 'ready'" x-cloak class="mt-5 grid gap-4 lg:grid-cols-2">
         <div>
@@ -139,7 +136,7 @@
 
                 <dl class="mt-3 flex flex-col gap-1.5">
                     <div class="{{ $summaryRow }}"><dt class="{{ $summaryLabel }}">Divisi</dt><dd class="text-ink" x-text="picked.item.division?.name ?? 'Lintas divisi'"></dd></div>
-                    <div class="{{ $summaryRow }}"><dt class="{{ $summaryLabel }}">Tanggal Mulai</dt><dd class="text-ink" x-text="formatDate(picked.item.start_date ?? picked.item.date)"></dd></div>
+                    <div class="{{ $summaryRow }}" x-show="!taskPreview.task.is_summary"><dt class="{{ $summaryLabel }}">Tanggal Mulai</dt><dd class="text-ink" x-text="formatDate(picked.item.start_date ?? picked.item.date)"></dd></div>
                     <div class="{{ $summaryRow }}"><dt class="{{ $summaryLabel }}">Tanggal Akhir</dt><dd class="text-ink" x-text="formatDate(picked.item.end_date ?? picked.item.start_date ?? picked.item.date)"></dd></div>
                     <div class="{{ $summaryRow }}" x-show="picked.item.description">
                         <dt class="{{ $summaryLabel }}">Keterangan</dt><dd class="line-clamp-3 text-ink" x-text="picked.item.description"></dd>
@@ -149,7 +146,7 @@
                 <div class="mt-4" x-show="canOpenEventTask(picked.item)">
                     <button type="button" class="{{ $primaryButton }}" @click="focusTask({ id: picked.item.task_id, can_view_detail: true })">Lihat Detail Tugas Terkait</button>
                 </div>
-                <p x-show="picked.item.task_id && !canOpenEventTask(picked.item)" class="mt-3 text-xs text-muted">Agenda ini terkait tugas yang detailnya hanya dapat dibuka oleh pengguna yang berwenang.</p>
+                <p x-show="picked.item.task_id && !canOpenEventTask(picked.item)" class="mt-3 text-xs text-muted">Agenda ini terkait tugas yang detailnya hanya bisa dibuka oleh akun yang berwenang.</p>
                 <p x-show="!picked.item.task_id" class="mt-3 text-xs text-muted">Agenda ini tidak terhubung ke tugas, sehingga tidak dibuka di Papan.</p>
             </div>
         </template>
@@ -175,7 +172,7 @@
                 </div>
 
                 <div x-show="taskPreview.state === 'loading'" class="mt-4 flex flex-col gap-2" role="status">
-                    <span class="sr-only">Memuat ringkasan tugas…</span>
+                    <span class="sr-only">Mengambil ringkasan tugas…</span>
                     <div class="h-4 w-2/3 animate-pulse rounded bg-soft"></div>
                     <div class="h-4 w-1/2 animate-pulse rounded bg-soft"></div>
                     <div class="h-4 w-3/4 animate-pulse rounded bg-soft"></div>
@@ -203,7 +200,7 @@
                                 <span x-show="taskPreview.task.is_overdue" class="ml-1 rounded bg-red-50 px-1.5 py-0.5 text-[10px] font-bold text-red-700 uppercase">Terlambat</span>
                             </dd>
                         </div>
-                        <div class="{{ $summaryRow }}">
+                        <div class="{{ $summaryRow }}" x-show="!taskPreview.task.is_summary">
                             <dt class="{{ $summaryLabel }}">PIC</dt>
                             <dd class="min-w-0">
                                 <ul x-show="taskPreview.task.pics?.length" class="flex flex-col gap-0.5 text-ink" data-preview-pics>
@@ -213,7 +210,7 @@
                             </dd>
                         </div>
                         <div class="{{ $summaryRow }}"><dt class="{{ $summaryLabel }}">Divisi</dt><dd class="text-ink" x-text="taskPreview.task.division?.name ?? '-'"></dd></div>
-                        <div class="{{ $summaryRow }}">
+                        <div class="{{ $summaryRow }}" x-show="!taskPreview.task.is_summary">
                             <dt class="{{ $summaryLabel }}">Prioritas</dt>
                             <dd><span class="{{ $badge }}" :class="priorityOf(taskPreview.task.priority).badge" x-text="priorityOf(taskPreview.task.priority).label"></span></dd>
                         </div>
@@ -224,7 +221,7 @@
                 </template>
 
                 <div class="mt-5 flex flex-wrap items-center justify-end gap-2">
-                    <p x-show="taskPreview.state === 'ready' && !canOpen(taskPreview.task)" class="mr-auto text-xs text-muted">Detail tugas ini hanya dapat dibuka oleh pengguna yang berwenang.</p>
+                    <p x-show="taskPreview.state === 'ready' && !canOpen(taskPreview.task)" class="mr-auto text-xs text-muted">Detail tugas ini hanya bisa dibuka oleh akun yang berwenang.</p>
                     <button type="button" class="{{ $button }}" @click="closePreview()">Tutup</button>
                     <button x-show="taskPreview.state === 'ready' && canOpen(taskPreview.task)" type="button" class="{{ $primaryButton }}" @click="openPreviewDetail()">Lihat Detail</button>
                 </div>

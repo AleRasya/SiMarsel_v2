@@ -46,10 +46,21 @@ class TaskCategoryController extends Controller
 
     public function status(Request $request, TaskCategory $category): TaskCategoryResource
     {
-        $category->update($request->validate(
+        $data = $request->validate(
             ['is_active' => ['required', 'boolean']],
             ['is_active.*' => 'Status kategori tidak valid.'],
-        ));
+        );
+
+        DB::transaction(function () use (&$category, $data) {
+            // Locked so a task cannot take the category between the "already used" check and deactivating it.
+            $category = TaskCategory::query()->lockForUpdate()->findOrFail($category->id);
+
+            if (! filter_var($data['is_active'], FILTER_VALIDATE_BOOLEAN)) {
+                Gate::authorize('deactivate', $category);
+            }
+
+            $category->update($data);
+        });
 
         return TaskCategoryResource::make($category)
             ->additional(['message' => $category->is_active ? 'Kategori diaktifkan.' : 'Kategori dinonaktifkan.']);

@@ -112,7 +112,7 @@
 
                     <button type="submit" id="login-button" class="auth-button" disabled>
                         <span class="auth-spinner" aria-hidden="true"></span>
-                        <span class="auth-button-text">Masuk</span>
+                        <span class="auth-button-text">Login</span>
                     </button>
                 </form>
 

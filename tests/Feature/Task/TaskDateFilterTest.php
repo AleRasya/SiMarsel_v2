@@ -259,7 +259,7 @@ class TaskDateFilterTest extends TestCase
         $this->tasks['multi']->activeAssignments()->where('account_id', $this->accounts['freelance']->id)->update(['unassigned_at' => now()]);
 
         $this->assertSame([], $this->titles([...$period, 'scope' => 'my_tasks'], 'freelance'));
-        $this->assertSame([], $this->titles([...$period, 'scope' => 'all_tasks'], 'freelance'));
+        $this->assertSame(['multi', 'no_start', 'october'], $this->titles([...$period, 'scope' => 'all_tasks'], 'freelance'));
     }
 
     public function test_every_role_reads_the_same_tasks_for_the_same_period(): void
@@ -267,8 +267,7 @@ class TaskDateFilterTest extends TestCase
         $period = ['filter_mode' => 'year', 'date_field' => 'deadline', 'year' => 2026];
 
         foreach (array_keys($this->accounts) as $role) {
-            $expected = $role === 'freelance' ? ['multi'] : ['multi', 'no_start', 'october'];
-            $this->assertSame($expected, $this->titles($period, $role), $role);
+            $this->assertSame(['multi', 'no_start', 'october'], $this->titles($period, $role), $role);
         }
     }
 
@@ -344,7 +343,7 @@ class TaskDateFilterTest extends TestCase
     {
         $this->monitoring(['filter_mode' => 'year', 'date_field' => 'deadline', 'year' => 2026, 'date_basis' => 'deadline'])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['filter_mode' => 'Filter periode tidak dapat digabung dengan date_basis, date_from, atau date_to.']);
+            ->assertJsonValidationErrors(['filter_mode' => 'Filter periode tidak bisa digabung dengan date_basis, date_from, atau date_to.']);
 
         $this->actingAs($this->accounts['admin'])
             ->getJson('/api/tasks/monitoring?task_scope=my_tasks')

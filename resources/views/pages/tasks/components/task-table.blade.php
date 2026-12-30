@@ -3,7 +3,7 @@
     // Urutan kolom sesuai review: Judul | Status | Prioritas | PIC | Deadline | Divisi | Aksi.
     // Lebar kolom tetap (table-fixed) agar sorting/pagination tidak menggeser layout.
     $columns = [
-        ['key' => 'title', 'label' => 'Judul Tugas', 'width' => 'w-[30%]'],
+        ['key' => 'title', 'label' => 'Judul Tugas', 'width' => 'w-[24%]'],
         ['key' => 'status', 'label' => 'Status', 'width' => 'w-[13%]'],
         ['key' => 'priority', 'label' => 'Prioritas', 'width' => 'w-[11%]'],
         ['key' => 'pic', 'label' => 'PIC', 'width' => 'w-[14%]'],
@@ -12,16 +12,37 @@
     ];
     $pageButton = 'grid h-8 min-w-8 place-items-center rounded-lg border px-2 text-xs font-semibold tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-40';
     $pageIdle = 'border-line bg-white text-ink hover:bg-soft';
+    $errorClass = 'mt-1.5 text-xs text-red-600';
 @endphp
 
 <section class="{{ $card }} min-w-0 p-4 sm:p-5" aria-label="Tabel tugas">
     <div class="relative" :aria-busy="loading.toString()">
         <div x-show="status === 'ready' && !emptyKind" x-cloak>
+            <p x-show="showArchived" class="mb-3 rounded-lg border border-line bg-soft px-3 py-2 text-xs text-muted" role="status" data-archive-notice>
+                <span class="font-semibold text-ink">Arsip.</span> Tugas Done yang sudah diarsipkan. Tugas ini tidak tampil di Papan, Linimasa, Kalender, dan ringkasan.
+            </p>
+
+            {{-- Arsip massal: hanya tugas Done aktif yang boleh diarsipkan akun ini (can_archive); semua atau tidak sama sekali. --}}
+            <div x-show="selectedIds.length || bulkError" x-cloak class="mb-3 rounded-lg border border-primary/30 bg-primary-soft px-3 py-2" data-bulk-bar>
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <p class="text-sm font-semibold text-ink" aria-live="polite"><span x-text="selectedIds.length"></span> tugas dipilih</p>
+                    <div class="flex gap-2">
+                        <button type="button" class="{{ $button }}" :disabled="bulkArchiving" @click="selectedIds = []; bulkError = ''">Batal Pilih</button>
+                        <button type="button" class="{{ $primaryButton }}" :disabled="bulkArchiving || !selectedIds.length" @click="archiveSelected()" x-text="bulkArchiving ? 'Mengarsipkan…' : 'Arsipkan Terpilih'"></button>
+                    </div>
+                </div>
+                <p x-show="bulkError" x-text="bulkError" class="{{ $errorClass }}" role="alert"></p>
+            </div>
+
             <div class="overflow-hidden rounded-lg border border-line">
                 <div class="overflow-x-auto">
                     <table class="w-full min-w-[900px] table-fixed text-left text-sm">
                         <thead class="bg-soft text-xs font-semibold text-label">
                             <tr>
+                                <th scope="col" class="w-[4%] px-3 py-3" x-show="!showArchived">
+                                    <input type="checkbox" class="size-4 rounded border-line accent-primary disabled:opacity-40" aria-label="Pilih semua tugas Done di halaman ini"
+                                        :checked="allPageSelected" :disabled="!selectableRows.length" @change="togglePageSelection()">
+                                </th>
                                 @foreach ($columns as $column)
                                     <th scope="col" class="{{ $column['width'] }} px-4 py-3" :aria-sort="ariaSort('{{ $column['key'] }}')">
                                         <button type="button" class="inline-flex items-center gap-1 whitespace-nowrap hover:text-ink focus-visible:outline-2 focus-visible:outline-primary" @click="sortBy('{{ $column['key'] }}')">
@@ -31,14 +52,21 @@
                                         </button>
                                     </th>
                                 @endforeach
-                                <th scope="col" class="w-[8%] px-4 py-3 text-right">Aksi</th>
+                                <th scope="col" class="w-[10%] px-4 py-3 text-right">Aksi</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-line">
                             <template x-for="task in pageRows" :key="task.id">
-                                <tr class="align-top hover:bg-soft/60">
+                                <tr class="align-top hover:bg-soft/60" :class="selectedIds.includes(task.id) && 'bg-primary-soft/50'">
+                                    <td class="px-3 py-3" x-show="!showArchived">
+                                        <input x-show="selectable(task)" type="checkbox" class="size-4 rounded border-line accent-primary" :aria-label="`Pilih tugas ${task.title}`"
+                                            :checked="selectedIds.includes(task.id)" @change="toggleSelect(task)">
+                                    </td>
                                     <td class="px-4 py-3">
-                                        <span class="line-clamp-2 font-semibold break-words text-ink" x-text="task.title" :title="task.title"></span>
+                                        {{-- Judul = jalan ke Detail yang selalu terlihat (tombol Aksi bisa tergeser keluar layar di HP). --}}
+                                        <button x-show="canOpen(task)" type="button" class="line-clamp-2 text-left font-semibold break-words text-ink hover:underline focus-visible:outline-2 focus-visible:outline-primary" @click="openTask(task)" :title="task.title" :aria-label="`Buka detail tugas ${task.title}`" x-text="task.title"></button>
+                                        <span x-show="!canOpen(task)" class="line-clamp-2 font-semibold break-words text-ink" x-text="task.title" :title="task.title"></span>
+                                        <span x-show="task.archived_at" class="mt-1 inline-block rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-700" x-text="`Diarsipkan ${formatDate(task.archived_at)}`"></span>
                                         <span x-show="isReadOnly(task)" class="mt-1 inline-block rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-700" data-read-only>Hanya lihat</span>
                                     </td>
                                     <td class="px-4 py-3"><span class="{{ $badge }}" :class="statusOf(task.status).badge" x-text="statusOf(task.status).label"></span></td>
@@ -51,7 +79,7 @@
                                     <td class="truncate px-4 py-3 text-ink" x-text="task.division?.name ?? '-'" :title="task.division?.name"></td>
                                     <td class="px-4 py-3 text-right whitespace-nowrap">
                                         <button x-show="canOpen(task)" type="button" class="text-xs font-semibold text-primary hover:underline" @click="openTask(task)">Detail</button>
-                                        <button x-show="canEdit(task)" type="button" class="ml-3 text-xs font-semibold text-ink hover:underline" @click="openTask(task, { focus: 'edit' })">Ubah</button>
+                                        <button x-show="canEdit(task)" type="button" class="ml-3 text-xs font-semibold text-ink hover:underline" @click="openTask(task, { focus: 'edit' })">Edit</button>
                                         <span x-show="!canOpen(task)" class="text-xs text-label">Terbatas</span>
                                     </td>
                                 </tr>
@@ -87,7 +115,7 @@
         </div>
 
         <div x-show="loading && status === 'ready'" x-cloak class="absolute inset-0 grid place-items-center rounded-lg bg-surface/70">
-            <span class="rounded-lg border border-line bg-white px-3 py-1.5 text-xs font-semibold text-muted shadow-sm">Memuat tugas…</span>
+            <span class="rounded-lg border border-line bg-white px-3 py-1.5 text-xs font-semibold text-muted shadow-sm">Mengambil tugas…</span>
         </div>
 
         @include('pages.tasks.components.list-states', ['skeleton' => 'table'])

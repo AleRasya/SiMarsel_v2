@@ -107,6 +107,9 @@ class ContentWorkflowService
                 }
 
                 $this->recordChange($locked, 'pic_division_id', $previousDivisionId ?: null, $picDivisionId, $actor);
+                if ($previousPicId !== $picAccountId) {
+                    app(NotificationService::class)->send([$picAccountId], 'content.assigned', $this->notificationPayload($locked, 'Konten ditugaskan'), $actor);
+                }
             }
 
             return $this->loadWorkflowRelations($locked->fresh());
@@ -135,6 +138,7 @@ class ContentWorkflowService
                 $locked->forceFill(['marketing_user_id' => $marketingUserId])->save();
 
                 $this->recordChange($locked, 'marketing_user_id', $previousId, $marketingUserId, $actor);
+                app(NotificationService::class)->send([$marketingUserId], 'content.assigned', $this->notificationPayload($locked, 'Konten ditugaskan'), $actor);
             }
 
             return $this->loadWorkflowRelations($locked->fresh());
@@ -197,7 +201,7 @@ class ContentWorkflowService
             $field = $previousPicId !== $picAccountId ? 'pic_account_id' : 'pic_division_id';
 
             throw ValidationException::withMessages([
-                $field => ['PIC Produksi dan divisi PIC tidak dapat diubah saat konten berstatus Posted. Ubah status ke Revision terlebih dahulu.'],
+                $field => ['PIC Produksi dan divisi PIC tidak bisa diubah saat konten berstatus Posted. Ubah status ke Revision terlebih dahulu.'],
             ]);
         }
     }
@@ -256,9 +260,9 @@ class ContentWorkflowService
         });
     }
 
-    public function updateDeadline(Content $content, string $uploadDate, ?string $reason, Account $actor): Content
+    public function updateDeadline(Content $content, string $uploadDate, ?string $reason, Account $actor, bool $notify = true): Content
     {
-        return DB::transaction(function () use ($content, $uploadDate, $reason, $actor): Content {
+        return DB::transaction(function () use ($content, $uploadDate, $reason, $actor, $notify): Content {
             $locked = Content::query()->lockForUpdate()->findOrFail($content->id);
             $this->assertNotArchived($locked);
 
@@ -295,6 +299,10 @@ class ContentWorkflowService
                 'reason' => $storedReason,
                 'at' => now(),
             ]);
+
+            if ($notify) {
+                app(NotificationService::class)->send(array_filter([$locked->pic_account_id, $locked->marketing_user_id]), 'content.deadline_changed', $this->notificationPayload($locked, 'Deadline konten berubah', $uploadDate.($storedReason ? ': '.$storedReason : '')), $actor);
+            }
 
             return $this->loadWorkflowRelations($locked->fresh());
         });
@@ -365,6 +373,25 @@ class ContentWorkflowService
                         'reason' => null,
                         'at' => $now,
                     ]);
+
+                    $recipientIds = match ($semantic) {
+                        'QC' => $this->qcNotificationRecipients($locked),
+                        'Revision' => [$locked->pic_account_id, $locked->marketing_user_id],
+                        'Ready' => [$locked->marketing_user_id],
+                        default => [],
+                    };
+                    $event = match ($semantic) {
+                        'QC' => 'content.qc_requested', 'Revision' => 'content.revision_requested', 'Ready' => 'content.ready_to_post', default => null
+                    };
+                    if ($event !== null) {
+                        [$title, $body] = match ($semantic) {
+                            'QC' => ['Konten masuk QC: '.$locked->title, 'PIC: '.($locked->pic?->fullname ?? 'Belum ditugaskan')],
+                            'Revision' => ['Revisi diminta: '.$locked->title, 'PIC: '.($locked->pic?->fullname ?? 'Belum ditugaskan')],
+                            'Ready' => ['Siap diposting: '.$locked->title, 'PIC Marketing: '.($locked->marketingUser?->fullname ?? 'Belum ditugaskan')],
+                            default => ['', null],
+                        };
+                        app(NotificationService::class)->send(array_filter($recipientIds), $event, $this->notificationPayload($locked, $title, $body), $actor);
+                    }
                 }
 
                 if ($publishedDateChanged) {
@@ -384,6 +411,23 @@ class ContentWorkflowService
         });
     }
 
+    private function notificationPayload(Content $content, string $title, ?string $body = null): array
+    {
+        return ['title' => $title, 'body' => $body, 'action_url' => '/creative-desk/create-konten?content='.$content->id,
+            'subject' => ['type' => 'content', 'id' => $content->id, 'label' => $content->title, 'platform_name' => $content->platform?->name]];
+    }
+
+    /** @return array<int, int> */
+    private function qcNotificationRecipients(Content $content): array
+    {
+        $marketingDivisionId = (int) Account::query()->whereKey($content->marketing_user_id)->value('division_id');
+
+        return array_values(array_unique(array_merge(
+            [(int) $content->marketing_user_id],
+            app(NotificationService::class)->activeSupervisorIds(array_values(array_unique(array_filter([$marketingDivisionId, (int) $content->pic_division_id])))),
+        )));
+    }
+
     public function updateTalentStatus(Content $content, ?string $talentStatusOptionId, Account $actor): Content
     {
         return DB::transaction(function () use ($content, $talentStatusOptionId, $actor): Content {
@@ -394,7 +438,7 @@ class ContentWorkflowService
             // Checked on the locked row: a Talent cleared meanwhile must not leave a status behind.
             if ($talentStatusOptionId !== null && $locked->talent_name === null) {
                 throw ValidationException::withMessages([
-                    'talent_status' => ['Status Talent hanya dapat diisi bila konten sudah memiliki Talent.'],
+                    'talent_status' => ['Status Talent hanya bisa diisi bila konten sudah memiliki Talent.'],
                 ]);
             }
 
@@ -462,7 +506,7 @@ class ContentWorkflowService
     {
         if ($content->archived) {
             throw ValidationException::withMessages([
-                'content' => ['Konten sudah diarsipkan dan tidak dapat diubah.'],
+                'content' => ['Konten sudah diarsipkan dan tidak bisa diubah.'],
             ]);
         }
     }

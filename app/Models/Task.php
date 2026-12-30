@@ -12,12 +12,14 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 /** PIC assignments live exclusively in task_assignments. */
 #[Fillable([
     'title', 'description', 'category_id', 'category_other_description', 'division_id', 'platform_id', 'creator_id', 'priority', 'status',
-    'start_date', 'deadline', 'requires_review', 'evidence_required', 'completed_at', 'deleted_by',
+    'start_date', 'deadline', 'requires_review', 'evidence_required', 'completed_at', 'archived_at', 'archived_by', 'unarchived_at',
+    'deleted_by',
 ])]
 class Task extends Model
 {
@@ -40,6 +42,17 @@ class Task extends Model
         'version' => 1,
     ];
 
+    protected static function booted(): void
+    {
+        // A pending request was filed for the owner the task had then, whichever way the task moved since.
+        static::updated(function (Task $task) {
+            if ($task->wasChanged('division_id')) {
+                $task->taskRequests()->where('status', TaskRequest::PENDING)
+                    ->update(['status' => TaskRequest::CANCELLED, 'decided_at' => now()]);
+            }
+        });
+    }
+
     /**
      * Get the attributes that should be cast.
      *
@@ -55,6 +68,8 @@ class Task extends Model
             'requires_review' => 'boolean',
             'evidence_required' => 'boolean',
             'completed_at' => 'datetime',
+            'archived_at' => 'datetime',
+            'unarchived_at' => 'datetime',
             'version' => 'integer',
         ];
     }
@@ -159,29 +174,51 @@ class Task extends Model
     }
 
     /**
-     * Limit tasks to what the account may see. Active accounts whose role grants task.view_all see the tasks
-     * of every division; accounts without task.view_all (such as Freelance) only see tasks where they are an
-     * active PIC. Seeing a task never grants changing it. An inactive account sees nothing.
+     * Every active account sees every task, at least as a summary; detailVisibleTo() decides how much of it.
+     * Seeing a task never grants changing it. An inactive account sees nothing.
      */
     public function scopeVisibleTo(Builder $query, Account $account): void
     {
         if (! $account->is_active) {
             $query->whereRaw('1 = 0');
-
-            return;
-        }
-
-        if (! $account->hasPermission(Permission::TASK_VIEW_ALL)) {
-            $query->assignedTo($account);
         }
     }
 
     /**
-     * Same rule as scopeVisibleTo(), checked against a loaded task.
+     * Whether the account may open the task's detail, discussion, history, reviews, and evidence.
      */
-    public function isVisibleTo(Account $account): bool
+    public function detailVisibleTo(Account $account): bool
     {
-        return $account->is_active && ($account->hasPermission(Permission::TASK_VIEW_ALL) || $this->assignedTo($account));
+        return $account->is_active && ($account->seesAllTaskDetails() || $this->assignedTo($account));
+    }
+
+    /**
+     * Whether the account was one of the task's PICs in the current cycle, released or not. Such a reviewer may not
+     * approve it. A cycle starts when the task is created or reopened, like in resubmitsTo().
+     */
+    public function hasBeenPic(Account $account): bool
+    {
+        // Lists eager load both relations so this does not query once per task.
+        $reopenedAt = $this->latestReopening?->created_at;
+
+        return $this->assignments->where('account_id', $account->id)->contains(
+            fn (TaskAssignment $assignment) => $reopenedAt === null
+                || $assignment->unassigned_at === null
+                || $assignment->unassigned_at >= $reopenedAt,
+        );
+    }
+
+    public function latestReopening(): HasOne
+    {
+        return $this->hasOne(TaskActivity::class)->ofMany(
+            ['id' => 'max'],
+            fn (Builder $query) => $query->where('action', TaskActivity::REOPENED),
+        );
+    }
+
+    public function taskRequests(): HasMany
+    {
+        return $this->hasMany(TaskRequest::class);
     }
 
     /**
@@ -245,6 +282,17 @@ class Task extends Model
     }
 
     /**
+     * Why a task without an active PIC cannot change status, worded for the status it leaves. A reopened task can sit
+     * in On Process with no PIC, so the Back Log wording would be wrong there.
+     */
+    public static function missingPicMessage(TaskStatus $from): string
+    {
+        return $from === TaskStatus::Backlog
+            ? 'Tetapkan PIC sebelum memindahkan tugas dari Back Log.'
+            : "Tugas ini belum memiliki PIC aktif. Tetapkan PIC sebelum memindahkan tugas dari {$from->label()}.";
+    }
+
+    /**
      * Seeing a task is not editing it: Admin, Managers, and the division's Supervisor may edit it until it is Done,
      * its PIC only while there is a status step for them to take. Otherwise the task is read-only.
      */
@@ -275,8 +323,7 @@ class Task extends Model
 
     /**
      * Whether the account may review this task: Admin and Managers for every division, a Supervisor for their own.
-     * Being one of its active PICs does not take that away, so a Manager
-     * or Supervisor may approve their own work (self-approval). Staff and Freelance never review.
+     * A reviewer who was ever its PIC may request a revision but not approve. Staff and Freelance never review.
      */
     public function reviewableBy(Account $account): bool
     {
@@ -316,17 +363,17 @@ class Task extends Model
         $from = $this->status;
 
         if (! $from->canMoveTo($status)) {
-            $reason = "Status tidak dapat diubah dari {$from->label()} ke {$status->label()}.";
+            $reason = "Status tidak bisa diubah dari {$from->label()} ke {$status->label()}.";
 
             return $status === TaskStatus::Done
-                ? $reason.' Tugas wajib melalui Ready Review dan On Review sebelum Done.'
+                ? $reason.' Tugas ini wajib melalui Ready Review dan On Review sebelum Done.'
                 : $reason;
         }
 
         if (! $this->movesStatusFor($account, $status)) {
             return $status->reachedByReviewer()
-                ? "Hanya Admin, Manajer, atau Supervisor divisi yang dapat mengubah status dari {$from->label()} ke {$status->label()}."
-                : "Hanya PIC aktif, Admin, Manajer, atau Supervisor divisi yang dapat mengubah status dari {$from->label()} ke {$status->label()}.";
+                ? "Hanya Admin, Manajer, atau Supervisor divisi yang bisa mengubah status dari {$from->label()} ke {$status->label()}."
+                : "Hanya PIC aktif, Admin, Manajer, atau Supervisor divisi yang bisa mengubah status dari {$from->label()} ke {$status->label()}.";
         }
 
         if ($from->decidedByReview()) {
@@ -334,18 +381,29 @@ class Task extends Model
         }
 
         if ($from === TaskStatus::InProgress && ! $this->evidences()->exists()) {
-            return "Unggah evidence terlebih dahulu sebelum mengubah status ke {$status->label()}.";
+            return "Upload evidence dulu sebelum mengubah status ke {$status->label()}.";
         }
 
         return null;
     }
 
     /**
-     * A task that already has a review got there through a revision, so handing it to review again is a resubmission.
+     * Whether handing the task to review now is a resubmission: a revision was requested in the current cycle. The
+     * cycle starts when the task is created or reopened, so the first submission after a Reopen is a normal one even
+     * though the task has older reviews. Both events are read from the history, in id order.
      */
     public function resubmitsTo(TaskStatus $status): bool
     {
-        return $status === TaskStatus::ReadyReview && $this->reviews()->exists();
+        if ($status !== TaskStatus::ReadyReview) {
+            return false;
+        }
+
+        $latest = $this->activities()
+            ->whereIn('action', [TaskActivity::REOPENED, TaskActivity::REVISION_REQUESTED])
+            ->latest('id')
+            ->value('action');
+
+        return $latest === TaskActivity::REVISION_REQUESTED;
     }
 
     /**
@@ -374,32 +432,80 @@ class Task extends Model
         if (! $this->managedBy($account, Permission::TASK_UPDATE)) {
             return collect(self::EDITABLE_FIELDS)
                 ->reject(fn (string $field) => $field === 'status')
-                ->mapWithKeys(fn (string $field) => [$field => 'PIC hanya dapat mengubah status tugas.'])
+                ->mapWithKeys(fn (string $field) => [$field => 'PIC hanya bisa mengubah status tugas.'])
                 ->all();
         }
 
         if ($this->status === TaskStatus::Done) {
             return collect(self::EDITABLE_FIELDS)
-                ->mapWithKeys(fn (string $field) => [$field => 'Tugas yang sudah selesai tidak dapat diubah.'])
+                ->mapWithKeys(fn (string $field) => [$field => 'Tugas yang sudah selesai tidak bisa diubah.'])
                 ->all();
         }
 
         $locked = [];
 
         if (! $this->forwardableBy($account)) {
-            $locked['division_id'] = 'Hanya Admin dan Manajer yang dapat memindahkan tugas ke divisi lain.';
+            $locked['division_id'] = 'Hanya Admin dan Manajer yang bisa memindahkan tugas ke divisi lain.';
         }
 
         return $locked;
     }
 
     /**
-     * Whether the account may delete the task right now: it manages the task with task.delete, and the task is not
-     * Done (a finished task stays as the record of the work).
+     * Tasks that are not archived: what the Board and the active lists show.
+     */
+    public function scopeActive(Builder $query): void
+    {
+        $query->whereNull('tasks.archived_at');
+    }
+
+    /**
+     * Archived tasks, which only the Archive list shows.
+     */
+    public function scopeArchived(Builder $query): void
+    {
+        $query->whereNotNull('tasks.archived_at');
+    }
+
+    public function isArchived(): bool
+    {
+        return $this->archived_at !== null;
+    }
+
+    /**
+     * Whether the account may delete the task right now: it manages the task with task.delete. A Done task, archived
+     * or not, may be deleted too, but only with a reason (checked by DeleteTaskRequest).
      */
     public function deletableBy(Account $account): bool
     {
-        return $this->status !== TaskStatus::Done && $this->managedBy($account, Permission::TASK_DELETE);
+        return $this->managedBy($account, Permission::TASK_DELETE);
+    }
+
+    /**
+     * Whether the account may reopen the task: it is Done and the account manages it. Admin, Managers, and the
+     * division's Supervisor only; Staff and Freelance never, not even as its PIC.
+     */
+    public function reopenableBy(Account $account): bool
+    {
+        return $this->status === TaskStatus::Done && $this->managedBy($account, Permission::TASK_UPDATE);
+    }
+
+    /**
+     * Whether the account may archive the task: it is Done, not archived yet, and the account manages it.
+     */
+    public function archivableBy(Account $account): bool
+    {
+        return $this->status === TaskStatus::Done
+            && ! $this->isArchived()
+            && $this->managedBy($account, Permission::TASK_UPDATE);
+    }
+
+    /**
+     * Whether the account may bring the task back from the archive.
+     */
+    public function unarchivableBy(Account $account): bool
+    {
+        return $this->isArchived() && $this->managedBy($account, Permission::TASK_UPDATE);
     }
 
     /**
@@ -409,8 +515,8 @@ class Task extends Model
     {
         return match (true) {
             ! $this->assignableBy($account) => 'Anda tidak berwenang mengatur PIC tugas ini.',
-            $this->status === TaskStatus::Done => 'Tugas yang sudah selesai tidak dapat diubah.',
-            $this->status->inReview() => 'PIC tidak dapat diganti selama tugas dalam tahap review.',
+            $this->status === TaskStatus::Done => 'Tugas yang sudah selesai tidak bisa diubah.',
+            $this->status->inReview() => 'PIC tidak bisa diganti selama tugas dalam tahap review.',
             default => null,
         };
     }

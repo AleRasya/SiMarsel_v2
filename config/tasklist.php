@@ -17,6 +17,18 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Auto-archive of Done tasks
+    |--------------------------------------------------------------------------
+    |
+    | The daily scheduler (tasks:auto-archive) archives Done tasks that finished more than this many days ago, counted
+    | from completed_at. Leave it empty or set it to 0 to switch auto-archive off.
+    |
+    */
+
+    'auto_archive_days' => (int) env('TASKLIST_AUTO_ARCHIVE_DAYS', 30),
+
+    /*
+    |--------------------------------------------------------------------------
     | Task evidence uploads
     |--------------------------------------------------------------------------
     |

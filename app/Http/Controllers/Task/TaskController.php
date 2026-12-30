@@ -4,11 +4,16 @@ namespace App\Http\Controllers\Task;
 
 use App\Enums\TaskReviewDecision;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Task\ArchiveTaskRequest;
 use App\Http\Requests\Task\AssignTaskRequest;
+use App\Http\Requests\Task\BulkArchiveTasksRequest;
 use App\Http\Requests\Task\ChangeTaskStatusRequest;
+use App\Http\Requests\Task\DecideTaskDivisionRequest;
 use App\Http\Requests\Task\DeleteTaskRequest;
+use App\Http\Requests\Task\ReopenTaskRequest;
 use App\Http\Requests\Task\ReviewTaskRequest;
 use App\Http\Requests\Task\StoreTaskCommentRequest;
+use App\Http\Requests\Task\StoreTaskDivisionRequest;
 use App\Http\Requests\Task\StoreTaskEvidenceRequest;
 use App\Http\Requests\Task\StoreTaskRequest;
 use App\Http\Requests\Task\TaskCalendarRequest;
@@ -27,10 +32,12 @@ use App\Http\Resources\TaskResource;
 use App\Http\Resources\TaskReviewResource;
 use App\Models\Task;
 use App\Models\TaskEvidence;
+use App\Models\TaskRequest;
 use App\Services\TaskActivityService;
 use App\Services\TaskCalendarService;
 use App\Services\TaskCommentService;
 use App\Services\TaskEvidenceService;
+use App\Services\TaskRequestService;
 use App\Services\TaskReviewService;
 use App\Services\TaskScheduleService;
 use App\Services\TaskService;
@@ -115,9 +122,42 @@ class TaskController extends Controller
         return response()->json(['message' => 'Tugas berhasil dihapus.']);
     }
 
+    public function reopen(ReopenTaskRequest $request, Task $task): TaskDetailResource
+    {
+        $task = $this->taskService->reopen($request->user(), $task, $request->validated());
+
+        return TaskDetailResource::make($task)->additional(['message' => 'Tugas berhasil dibuka kembali.']);
+    }
+
+    public function archive(ArchiveTaskRequest $request, Task $task): TaskDetailResource
+    {
+        $task = $this->taskService->archive($request->user(), $task, $request->validated());
+
+        return TaskDetailResource::make($task)->additional(['message' => 'Tugas berhasil diarsipkan.']);
+    }
+
+    public function unarchive(ArchiveTaskRequest $request, Task $task): TaskDetailResource
+    {
+        $task = $this->taskService->unarchive($request->user(), $task, $request->validated());
+
+        return TaskDetailResource::make($task)->additional(['message' => 'Tugas berhasil dikeluarkan dari arsip.']);
+    }
+
+    public function bulkArchive(BulkArchiveTasksRequest $request): JsonResponse
+    {
+        $count = $this->taskService->bulkArchive($request->user(), $request->validated());
+
+        return response()->json(['message' => "{$count} tugas berhasil diarsipkan.", 'archived' => $count]);
+    }
+
     public function destroyEvidence(Request $request, Task $task, TaskEvidence $evidence, TaskEvidenceService $service): JsonResponse
     {
-        $service->delete($task, $evidence, $request->user());
+        $data = $request->validate(
+            ['reason' => ['nullable', 'string', 'max:1000']],
+            ['reason.*' => 'Alasan maksimal 1000 karakter.'],
+        );
+
+        $service->delete($task, $evidence, $request->user(), $data['reason'] ?? null);
 
         return response()->json(['message' => 'Evidence berhasil dihapus.']);
     }
@@ -199,6 +239,27 @@ class TaskController extends Controller
             : 'Permintaan revisi berhasil dikirim.';
 
         return TaskDetailResource::make($task)->additional(['message' => $message]);
+    }
+
+    public function storeRequest(StoreTaskDivisionRequest $request, Task $task, TaskRequestService $requests): JsonResponse
+    {
+        $requests->submit($request->user(), $task, $request->validated());
+
+        return TaskDetailResource::make($this->taskService->detail($task->refresh()))
+            ->additional(['message' => 'Pengajuan dikirim.'])
+            ->response()
+            ->setStatusCode(201);
+    }
+
+    public function decideRequest(DecideTaskDivisionRequest $request, Task $task, TaskRequest $taskRequest, TaskRequestService $requests): TaskDetailResource
+    {
+        abort_unless($taskRequest->decidableBy($request->user()), 403);
+
+        $approve = $request->validated('decision') === 'approve';
+        $requests->decide($request->user(), $taskRequest, $approve, $request->validated('note'));
+
+        return TaskDetailResource::make($this->taskService->detail($task->refresh()))
+            ->additional(['message' => $approve ? 'Pengajuan disetujui.' : 'Pengajuan ditolak.']);
     }
 
     public function assignmentOptions(Request $request, Task $task): JsonResponse

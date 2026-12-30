@@ -9,10 +9,12 @@ use App\Exceptions\TaskVersionConflictException;
 use App\Http\Requests\Task\StoreTaskEvidenceRequest;
 use App\Models\Account;
 use App\Models\Division;
+use App\Models\Permission;
 use App\Models\Platform;
 use App\Models\Task;
 use App\Models\TaskActivity;
 use App\Models\TaskCategory;
+use App\Models\TaskRequest;
 use App\Repositories\TaskRepository;
 use App\Support\TaskPeriod;
 use BackedEnum;
@@ -47,7 +49,12 @@ class TaskService
         $query = $this->tasks->visible($account, $filters);
         $statusCounts = $this->tasks->countByStatus($query);
 
-        $query = $this->tasks->sort($query, $sort, $direction)->with(['division', 'pics'])->withCount('evidences');
+        // Sorting by a field a task summary does not show would reveal its order.
+        if (! $account->seesAllTaskDetails() && in_array($sort, ['priority', 'pic', 'start_date'], true)) {
+            $sort = 'created_at';
+        }
+
+        $query = $this->tasks->sort($query, $sort, $direction)->with(['division', 'pics', 'assignments', 'latestReopening'])->withCount('evidences');
 
         return [
             'tasks' => $perPage ? $query->paginate($perPage)->withQueryString() : $query->get(),
@@ -117,6 +124,8 @@ class TaskService
                 foreach ($picIds as $picId) {
                     $task->assignments()->create(['account_id' => $picId, 'assigned_by' => $creator->id, 'assigned_at' => $now]);
                 }
+
+                app(NotificationService::class)->send($picIds->all(), 'task.assigned', app(NotificationService::class)->taskPayload($task, 'Tugas baru ditugaskan'), $creator);
 
                 $task->activities()->create(['account_id' => $creator->id, 'action' => TaskActivity::CREATED]);
 
@@ -189,6 +198,12 @@ class TaskService
             $locked->version = $baseVersion + 1;
             $locked->save();
 
+            if ($locked->status === TaskStatus::ReadyReview && $locked->wasChanged('status')) {
+                $notifications = app(NotificationService::class);
+                $title = $resubmitted ? 'Hasil revisi diajukan ulang' : 'Tugas siap direview';
+                $notifications->send($notifications->taskSupervisors($locked), 'task.ready_review', [...$notifications->taskPayload($locked, $title), 'resubmitted' => $resubmitted], $editor);
+            }
+
             if ($divisionMoved) {
                 $this->dropOwnerFromCollaborators($locked);
             }
@@ -204,41 +219,288 @@ class TaskService
     }
 
     /**
-     * Delete the task (soft delete): it leaves every list, board, calendar, timeline, and count, while its history,
-     * evidence, reviews, and assignments stay stored. Who deleted it is kept in deleted_by and in the history. A Done
-     * task cannot be deleted.
+     * Delete the task (soft delete): it leaves every list, board, calendar, timeline, archive, and count, while its
+     * history, evidence, reviews, and assignments stay stored. Who deleted it is kept in deleted_by and in the history.
+     * A Done task, archived or not, is deleted with a reason, which is kept in the history too.
      *
-     * @param  array{version: int|string}  $data
+     * @param  array{version: int|string, reason?: ?string}  $data
      *
      * @throws TaskVersionConflictException When the task was saved by someone else after the actor loaded it.
-     * @throws ValidationException When the task is already Done.
+     * @throws ValidationException When a Done task is deleted without a reason.
      */
     public function delete(Account $actor, Task $task, array $data): void
     {
         $baseVersion = (int) $data['version'];
+        $reason = $this->reason($data);
 
-        DB::transaction(function () use ($actor, $task, $baseVersion) {
+        DB::transaction(function () use ($actor, $task, $baseVersion, $reason) {
             $locked = Task::query()->whereKey($task->id)->lockForUpdate()->firstOrFail();
 
             if ($locked->version !== $baseVersion) {
                 throw new TaskVersionConflictException($locked->version);
             }
 
-            if ($locked->status === TaskStatus::Done) {
-                throw ValidationException::withMessages(['status' => 'Tugas yang sudah selesai tidak dapat dihapus.']);
+            if ($locked->status === TaskStatus::Done && $reason === null) {
+                throw ValidationException::withMessages(['reason' => 'Alasan penghapusan wajib diisi untuk tugas yang sudah selesai.']);
             }
 
             $locked->deleted_by = $actor->id;
             $locked->version = $baseVersion + 1;
             $locked->save();
+
             $locked->delete();
 
             $locked->activities()->create([
                 'account_id' => $actor->id,
                 'action' => TaskActivity::DELETED,
-                'changes' => null,
+                'changes' => $reason === null ? null : ['reason' => ['old' => null, 'new' => $reason]],
             ]);
         });
+    }
+
+    /**
+     * Reopen a Done task: it goes back to On Process (in progress) with completed_at cleared, and leaves the archive if it was archived.
+     * Its PICs, evidence, comments, reviews, and history stay as they are. It must go through work, evidence, and
+     * review again before it can be Done. The reason is kept in the history.
+     *
+     * @param  array{version: int|string, reason: string}  $data
+     *
+     * @throws TaskVersionConflictException When the task was saved by someone else after the actor loaded it.
+     * @throws ValidationException When the task is not Done.
+     */
+    public function reopen(Account $actor, Task $task, array $data): Task
+    {
+        $baseVersion = (int) $data['version'];
+        $reason = $this->reason($data);
+
+        DB::transaction(function () use ($actor, $task, $baseVersion, $reason) {
+            $locked = $this->lockedForPostCompletion($task, $baseVersion);
+
+            if ($locked->status !== TaskStatus::Done) {
+                throw ValidationException::withMessages(['status' => 'Hanya tugas yang sudah selesai yang dapat dibuka kembali.']);
+            }
+
+            if ($reason === null) {
+                throw ValidationException::withMessages(['reason' => 'Alasan membuka kembali tugas wajib diisi.']);
+            }
+
+            $changes = ['status' => ['old' => $locked->status->value, 'new' => TaskStatus::InProgress->value]];
+
+            if ($locked->isArchived()) {
+                $changes['archived_at'] = ['old' => $locked->archived_at->toIso8601ZuluString(), 'new' => null];
+            }
+
+            $locked->status = TaskStatus::InProgress;
+            $locked->completed_at = null;
+            $locked->archived_at = null;
+            $locked->archived_by = null;
+            $locked->unarchived_at = null;
+            $locked->version = $baseVersion + 1;
+            $locked->save();
+
+            // Requests filed in the finished cycle must be filed again if they are still wanted.
+            $locked->taskRequests()->where('status', TaskRequest::PENDING)
+                ->update(['status' => TaskRequest::CANCELLED, 'decided_at' => now()]);
+
+            $locked->activities()->create([
+                'account_id' => $actor->id,
+                'action' => TaskActivity::REOPENED,
+                'changes' => [...$changes, 'reason' => ['old' => null, 'new' => $reason]],
+            ]);
+        });
+
+        return $this->detail($task->refresh());
+    }
+
+    /**
+     * Archive a Done task: it leaves the Board and the active lists and only the Archive list shows it, read-only.
+     *
+     * @param  array{version: int|string}  $data
+     *
+     * @throws TaskVersionConflictException When the task was saved by someone else after the actor loaded it.
+     * @throws ValidationException When the task is not Done or already archived.
+     */
+    public function archive(Account $actor, Task $task, array $data): Task
+    {
+        DB::transaction(function () use ($actor, $task, $data) {
+            $this->archiveLocked($this->lockedForPostCompletion($task, (int) $data['version']), $actor);
+        });
+
+        return $this->detail($task->refresh());
+    }
+
+    /**
+     * Archive several Done tasks in one action. All or nothing: when one of them cannot be archived, none is and the
+     * error names it.
+     *
+     * @param  array{tasks: array<int, array{id: int|string, version: int|string}>}  $data
+     * @return int How many tasks were archived.
+     *
+     * @throws TaskVersionConflictException When one of the tasks was saved by someone else after the actor loaded it.
+     * @throws ValidationException When one of the tasks is missing, not Done, already archived, or not the actor's to manage.
+     */
+    public function bulkArchive(Account $actor, array $data): int
+    {
+        return DB::transaction(function () use ($actor, $data) {
+            // Locked in id order, so two bulk actions over the same tasks cannot wait on each other.
+            $entries = collect($data['tasks'])->sortBy(fn (array $entry) => (int) $entry['id'])->values();
+
+            foreach ($entries as $index => $entry) {
+                $locked = Task::query()->whereKey((int) $entry['id'])->lockForUpdate()->first();
+
+                if ($locked === null || ! $locked->detailVisibleTo($actor)) {
+                    throw ValidationException::withMessages(["tasks.{$index}.id" => 'Tugas tidak ditemukan.']);
+                }
+
+                if (! $locked->managedBy($actor, Permission::TASK_UPDATE)) {
+                    throw ValidationException::withMessages(["tasks.{$index}.id" => "Anda tidak berwenang mengarsipkan tugas \"{$locked->title}\"."]);
+                }
+
+                if ($locked->version !== (int) $entry['version']) {
+                    throw new TaskVersionConflictException($locked->version);
+                }
+
+                $this->archiveLocked($locked, $actor, "tasks.{$index}.id");
+            }
+
+            return $entries->count();
+        });
+    }
+
+    /**
+     * Bring an archived task back to the active Done list.
+     *
+     * @param  array{version: int|string}  $data
+     *
+     * @throws TaskVersionConflictException When the task was saved by someone else after the actor loaded it.
+     * @throws ValidationException When the task is not archived.
+     */
+    public function unarchive(Account $actor, Task $task, array $data): Task
+    {
+        DB::transaction(function () use ($actor, $task, $data) {
+            $baseVersion = (int) $data['version'];
+            $locked = $this->lockedForPostCompletion($task, $baseVersion);
+
+            if (! $locked->isArchived()) {
+                throw ValidationException::withMessages(['archived_at' => 'Tugas ini tidak berada di arsip.']);
+            }
+
+            $changes = ['archived_at' => ['old' => $locked->archived_at->toIso8601ZuluString(), 'new' => null]];
+
+            $locked->archived_at = null;
+            $locked->archived_by = null;
+            $locked->unarchived_at = now();
+            $locked->version = $baseVersion + 1;
+            $locked->save();
+
+            $locked->activities()->create([
+                'account_id' => $actor->id,
+                'action' => TaskActivity::UNARCHIVED,
+                'changes' => $changes,
+            ]);
+        });
+
+        return $this->detail($task->refresh());
+    }
+
+    /**
+     * Archive the Done tasks that finished more than the given number of days ago, as the system: there is no actor,
+     * and the history says so. Run daily by the scheduler (tasks:auto-archive). A task someone took out of the archive by
+     * hand (unarchived_at) is skipped while it stays Done; reopening it clears that, so the rule applies again from its
+     * next completion.
+     *
+     * @return int How many tasks were archived.
+     */
+    public function autoArchive(int $days): int
+    {
+        $cutoff = now()->subDays($days);
+        $archived = 0;
+
+        Task::query()
+            ->active()
+            ->where('status', TaskStatus::Done->value)
+            ->whereNull('unarchived_at')
+            ->where('completed_at', '<=', $cutoff)
+            ->orderBy('id')
+            ->pluck('id')
+            ->chunk(100)
+            ->each(function ($ids) use ($cutoff, &$archived) {
+                foreach ($ids as $id) {
+                    DB::transaction(function () use ($id, $cutoff, &$archived) {
+                        $locked = Task::query()->whereKey($id)->lockForUpdate()->first();
+
+                        // Reopened, archived, or deleted by someone since the list was read.
+                        if ($locked === null
+                            || $locked->status !== TaskStatus::Done
+                            || $locked->isArchived()
+                            || $locked->unarchived_at !== null
+                            || $locked->completed_at === null
+                            || $locked->completed_at->gt($cutoff)) {
+                            return;
+                        }
+
+                        $this->archiveLocked($locked, null);
+                        $archived++;
+                    });
+                }
+            });
+
+        return $archived;
+    }
+
+    /**
+     * The task row locked for a post-completion action, after checking the version the action was based on.
+     *
+     * @throws TaskVersionConflictException When the task was saved by someone else after the actor loaded it.
+     */
+    private function lockedForPostCompletion(Task $task, int $baseVersion): Task
+    {
+        $locked = Task::query()->whereKey($task->id)->lockForUpdate()->firstOrFail();
+
+        if ($locked->version !== $baseVersion) {
+            throw new TaskVersionConflictException($locked->version);
+        }
+
+        return $locked;
+    }
+
+    /**
+     * Archive a locked task, by the actor or, without one, by the system.
+     *
+     * @throws ValidationException When the task is not Done or already archived.
+     */
+    private function archiveLocked(Task $locked, ?Account $actor, string $errorKey = 'status'): void
+    {
+        if ($locked->status !== TaskStatus::Done) {
+            throw ValidationException::withMessages([$errorKey => "Hanya tugas yang sudah selesai yang dapat diarsipkan: \"{$locked->title}\" berstatus {$locked->status->label()}."]);
+        }
+
+        if ($locked->isArchived()) {
+            throw ValidationException::withMessages([$errorKey => "Tugas \"{$locked->title}\" sudah berada di arsip."]);
+        }
+
+        $locked->archived_at = now();
+        $locked->archived_by = $actor?->id;
+        $locked->version = $locked->version + 1;
+        $locked->save();
+
+        $locked->activities()->create([
+            'account_id' => $actor?->id,
+            'action' => $actor === null ? TaskActivity::AUTO_ARCHIVED : TaskActivity::ARCHIVED,
+            'changes' => ['archived_at' => ['old' => null, 'new' => $locked->archived_at->toIso8601ZuluString()]],
+        ]);
+    }
+
+    /**
+     * The reason the actor typed, trimmed, or null when there is none.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function reason(array $data): ?string
+    {
+        $reason = trim((string) ($data['reason'] ?? ''));
+
+        return $reason === '' ? null : $reason;
     }
 
     /**
@@ -275,7 +537,7 @@ class TaskService
             }
 
             if (! $locked->hasActivePic()) {
-                throw ValidationException::withMessages(['pic_ids' => 'Tetapkan PIC sebelum memindahkan tugas dari Back Log.']);
+                throw ValidationException::withMessages(['pic_ids' => Task::missingPicMessage($locked->status)]);
             }
 
             $resubmitted = $locked->resubmitsTo($status);
@@ -287,6 +549,12 @@ class TaskService
 
             $locked->version = $baseVersion + 1;
             $locked->save();
+
+            if ($status === TaskStatus::ReadyReview) {
+                $notifications = app(NotificationService::class);
+                $title = $resubmitted ? 'Hasil revisi diajukan ulang' : 'Tugas siap direview';
+                $notifications->send($notifications->taskSupervisors($locked), 'task.ready_review', [...$notifications->taskPayload($locked, $title), 'resubmitted' => $resubmitted], $actor);
+            }
 
             $locked->activities()->create([
                 'account_id' => $actor->id,
@@ -335,7 +603,7 @@ class TaskService
             $forwarded = $divisionId !== $locked->division_id;
 
             if ($forwarded && ! $locked->forwardableBy($actor)) {
-                throw ValidationException::withMessages(['division_id' => 'Hanya Admin dan Manajer yang dapat memindahkan tugas ke divisi lain.']);
+                throw ValidationException::withMessages(['division_id' => 'Hanya Admin dan Manajer yang bisa memindahkan tugas ke divisi lain.']);
             }
 
             if (! $forwarded && $added->isEmpty() && $released->isEmpty()) {
@@ -372,6 +640,14 @@ class TaskService
 
             $locked->version = $baseVersion + 1;
             $locked->save();
+
+            $notifications = app(NotificationService::class);
+            if ($added->isNotEmpty()) {
+                $notifications->send($added->all(), 'task.assigned', $notifications->taskPayload($locked, 'Tugas baru ditugaskan'), $actor);
+            }
+            if ($released->isNotEmpty()) {
+                $notifications->send($released->all(), 'task.unassigned', $notifications->taskPayload($locked, 'Penugasan tugas dilepas', null, ''), $actor);
+            }
 
             if ($forwarded) {
                 $this->dropOwnerFromCollaborators($locked);
@@ -415,6 +691,19 @@ class TaskService
                 ->map(fn (Division $division) => $division->only(['id', 'code_division', 'name']))
                 ->all(),
             'pics' => $this->picOptions($actor),
+            // Targets a Supervisor may only propose: PICs of other divisions and divisions to forward to.
+            ...($actor->can('requestDivision', $task) ? [
+                'request_pics' => Account::query()->assignableAsPic()
+                    ->where(fn (Builder $query) => $query->whereNull('division_id')->orWhere('division_id', '!=', $task->division_id))
+                    ->whereNotIn('id', $task->pics->modelKeys())
+                    ->orderBy('fullname')
+                    ->get(['id', 'fullname'])
+                    ->map(fn (Account $pic) => $pic->only(['id', 'fullname']))
+                    ->all(),
+                'request_divisions' => Division::query()->whereKeyNot($task->division_id)->orderBy('name')->get(['id', 'name'])
+                    ->map(fn (Division $division) => $division->only(['id', 'name']))
+                    ->all(),
+            ] : []),
         ];
     }
 
@@ -592,7 +881,7 @@ class TaskService
         }
 
         if ($task->isDirty('status') && $task->status !== TaskStatus::Backlog && ! $task->hasActivePic()) {
-            throw ValidationException::withMessages(['pic_ids' => 'Tetapkan PIC sebelum memindahkan tugas dari Back Log.']);
+            throw ValidationException::withMessages(['pic_ids' => Task::missingPicMessage($task->getOriginal('status'))]);
         }
     }
 
@@ -701,7 +990,10 @@ class TaskService
         return Account::query()
             ->whereHas('taskAssignments', fn (Builder $query) => $query
                 ->whereNull('unassigned_at')
-                ->whereHas('task', fn (Builder $query) => $query->visibleTo($account)))
+                ->whereHas('task', fn (Builder $query) => $query
+                    ->visibleTo($account)
+                    // PICs are not part of a task summary.
+                    ->unless($account->seesAllTaskDetails(), fn (Builder $query) => $query->assignedTo($account))))
             ->orderBy('fullname')
             ->orderBy('id')
             ->get(['id', 'fullname'])

@@ -13,7 +13,7 @@ class CommentReplyOutsideTaskException extends Exception
 {
     public function __construct()
     {
-        parent::__construct('Balasan hanya dapat ditujukan ke komentar pada tugas yang sama.');
+        parent::__construct('Balasan hanya bisa ditujukan ke komentar pada tugas yang sama.');
     }
 
     public function render(Request $request): JsonResponse|false

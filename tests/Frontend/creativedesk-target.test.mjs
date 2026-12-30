@@ -125,12 +125,14 @@ test('values are formatted, never recalculated', () => {
 });
 
 test('target 0, target unavailable, realization 0 and realization missing read differently', () => {
-    assert.equal(headline(calendar({ target: 0, target_status: 'zero', realization: 12, achievement: null })), 'N/A');
+    assert.equal(headline(calendar({ target: 0, target_status: 'zero', realization: 12, achievement: null })), '—');
     assert.match(caption(calendar({ target: 0, target_status: 'zero', achievement: null })), /Target bernilai 0/);
 
-    assert.equal(headline(calendar({ target: null, target_status: 'unavailable', achievement: null })), 'Belum diatur');
+    assert.equal(headline(calendar({ target: null, target_status: 'unavailable', achievement: null })), '—');
+    assert.match(caption(calendar({ target: null, target_status: 'unavailable', achievement: null })), /belum diatur/);
     assert.equal(headline(calendar({ realization: 0, achievement: 0 })), '0,0%');
-    assert.equal(headline(calendar({ realization: null, achievement: null })), 'Data realisasi belum tersedia');
+    assert.equal(headline(calendar({ realization: null, achievement: null })), '—');
+    assert.match(caption(calendar({ realization: null, achievement: null })), /menunggu data realisasi/);
     assert.equal(caption(calendar()), 'Realisasi 48 dari 60 konten pada periode terpilih.');
 });
 

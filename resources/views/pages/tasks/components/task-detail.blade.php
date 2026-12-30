@@ -24,19 +24,19 @@
 
         <div class="flex-1 overflow-y-auto px-5 py-5">
             {{-- Kondisi selain data siap --}}
-            <div x-show="state === 'loading'" class="flex animate-pulse flex-col gap-3" aria-label="Memuat detail">
+            <div x-show="state === 'loading'" class="flex animate-pulse flex-col gap-3" aria-label="Mengambil detail">
                 <div class="h-6 w-2/3 rounded bg-soft"></div>
                 <div class="h-4 w-1/3 rounded bg-soft"></div>
                 <div class="mt-4 h-40 rounded-lg bg-soft"></div>
             </div>
 
             <div x-show="state === 'unavailable'" x-cloak>
-                @include('pages.tasks.components.pending', ['text' => 'Detail tugas diambil dari API detail tugas yang belum tersedia.'])
+                @include('pages.tasks.components.pending', ['text' => 'Detail tugas akan tampil setelah fitur ini aktif.'])
             </div>
 
             <div x-show="['not_found', 'forbidden', 'error'].includes(state)" x-cloak class="flex flex-col items-center gap-2 rounded-lg border border-line bg-soft px-4 py-12 text-center" role="alert">
                 <x-icon name="alert" class="size-6 text-label" />
-                <p class="text-sm font-semibold text-ink" x-text="{ not_found: 'Tugas tidak ditemukan', forbidden: 'Akses ditolak', error: 'Detail gagal dimuat' }[state]"></p>
+                <p class="text-sm font-semibold text-ink" x-text="{ not_found: 'Tugas tidak ditemukan', forbidden: 'Akses ditolak', error: 'Detail belum bisa ditampilkan' }[state]"></p>
                 <p class="text-sm text-muted" x-text="message"></p>
                 <button x-show="state === 'error'" type="button" class="{{ $button }} mt-2" @click="reload()">Coba Lagi</button>
             </div>
@@ -46,7 +46,8 @@
                     {{-- Informasi utama dan aksi: judul, status, prioritas, deadline, PIC, tombol workflow --}}
                     <header class="flex flex-col gap-4">
                         <div>
-                            <div class="flex flex-wrap items-center gap-1.5" x-show="isOverdue(task)">
+                            <div class="flex flex-wrap items-center gap-1.5" x-show="isOverdue(task) || task.archived_at">
+                                <span x-show="task.archived_at" class="{{ $badge }} bg-slate-100 text-slate-700" data-archived-badge>Diarsipkan</span>
                                 <span x-show="isOverdue(task)" class="{{ $badge }} bg-red-50 text-red-700">Terlambat</span>
                             </div>
                             <h2 id="task-detail-title" class="mt-1.5 text-xl font-bold break-words text-ink" x-text="task.title"></h2>
@@ -82,20 +83,46 @@
                                     <span x-text="acting === transition.to ? 'Menyimpan…' : transition.label"></span>
                                 </button>
                             </template>
-                            <button x-show="canEditThis && !editing" type="button" class="{{ $button }}" @click="startEdit()">Ubah Tugas</button>
-                            <button x-show="task.can_delete === true && !confirmingDelete" type="button" class="{{ $button }} border-red-200! text-red-700!" @click="confirmingDelete = true">Hapus Tugas</button>
-                            <p x-show="!transitions.length && task.status !== 'done' && !isReadOnlyThis" class="self-center text-xs text-muted">
-                                Tidak ada perubahan status yang dapat Anda lakukan pada tahap ini.
-                            </p>
+                            <button x-show="canEditThis && !editing" type="button" class="{{ $button }}" @click="startEdit()">Edit Tugas</button>
+                            <button x-show="task.can_reopen === true && !reopening" type="button" class="{{ $button }}" :disabled="postActing !== null" @click="startReopen()" data-action="reopen">Buka Kembali</button>
+                            <button x-show="task.can_archive === true" type="button" class="{{ $button }}" :disabled="postActing !== null" @click="archiveThis()" data-action="archive" x-text="postActing === 'archive' ? 'Mengarsipkan…' : 'Arsipkan'"></button>
+                            <button x-show="task.can_unarchive === true" type="button" class="{{ $button }}" :disabled="postActing !== null" @click="unarchiveThis()" data-action="unarchive" x-text="postActing === 'unarchive' ? 'Memproses…' : 'Keluarkan dari Arsip'"></button>
+                            <button x-show="task.can_delete === true && !confirmingDelete" type="button" class="{{ $button }} border-red-200! text-red-700!" @click="confirmingDelete = true; deleteReason = ''; deleteError = ''">Hapus Tugas</button>
+                            <p x-show="!transitions.length && task.status !== 'done' && !isReadOnlyThis" class="self-center text-xs text-muted" x-text="noTransitionHint"></p>
                         </div>
 
                         <p x-show="isReadOnlyThis" class="rounded-lg border border-line bg-soft px-3 py-2 text-xs text-muted" role="status" data-read-only-notice>
-                            <span class="font-semibold text-ink">Hanya lihat.</span> Anda dapat melihat tugas ini, tetapi tidak memiliki kewenangan untuk mengubahnya.
+                            <span class="font-semibold text-ink">Hanya lihat.</span> Anda bisa melihat tugas ini, tetapi tidak memiliki kewenangan untuk mengubahnya.
                         </p>
+
+                        {{-- Tugas Done (aktif maupun arsip) hanya dapat diubah lewat Buka Kembali, Arsip, atau Hapus. --}}
+                        <p x-show="task.status === 'done' && !reopening" class="rounded-lg border border-line bg-soft px-3 py-2 text-xs text-muted" role="status" data-done-notice>
+                            <span class="font-semibold text-ink">Tugas selesai.</span> Data tugas hanya-baca.
+                            <span x-show="task.can_reopen === true" class="mt-1 block" data-reopen-hint><span class="font-semibold text-ink">Buka Kembali</span> memindahkan tugas ke On Process; tugas tetap harus melewati Ready Review dan On Review sebelum Done lagi.</span>
+                            <span x-show="task.can_unarchive === true" class="mt-1 block" data-unarchive-hint><span class="font-semibold text-ink">Keluarkan dari Arsip</span> mengembalikan tugas ke daftar Aktif dengan status tetap Done.</span>
+                        </p>
+
+                        {{-- Buka Kembali (Done → On Process): alasan wajib untuk semua role; data tugas tetap, histori mencatat alasannya. --}}
+                        <div x-show="reopening" x-cloak class="rounded-lg border border-line bg-soft p-3" role="group" aria-label="Buka kembali tugas" data-reopen-form>
+                            <p class="text-sm font-semibold text-ink">Buka kembali tugas ini?</p>
+                            <p class="mt-0.5 text-xs text-muted">Status kembali ke On Process dan keluar dari Arsip; tugas harus melewati Ready Review dan On Review lagi sebelum Done. PIC, evidence, komentar, dan histori tetap tersimpan.</p>
+                            <label for="reopen-reason" class="{{ $labelClass }} mt-3">Alasan <span class="text-red-500">*</span></label>
+                            <textarea id="reopen-reason" x-ref="reopenReason" x-model="reopenReason" rows="3" :maxlength="reasonMax" class="{{ $textareaClass }}" @input="reopenError = ''" placeholder="Contoh: hasil desain perlu direvisi sesuai arahan terbaru."></textarea>
+                            <p x-show="reopenError" x-text="reopenError" class="{{ $errorClass }}"></p>
+                            <div class="mt-3 flex justify-end gap-2">
+                                <button type="button" class="{{ $button }}" :disabled="postActing !== null" @click="reopening = false">Batal</button>
+                                <button type="button" class="{{ $primaryButton }}" :disabled="postActing !== null" @click="submitReopen()" x-text="postActing === 'reopen' ? 'Memproses…' : 'Buka Kembali'"></button>
+                            </div>
+                        </div>
 
                         <div x-show="confirmingDelete" x-cloak class="rounded-lg border border-red-200 bg-red-50 p-3" role="alertdialog" aria-label="Konfirmasi hapus tugas">
                             <p class="text-sm font-semibold text-red-800">Hapus tugas ini?</p>
                             <p class="mt-0.5 text-xs text-red-700">Tugas hilang dari Tasklist, sedangkan histori tetap tersimpan.</p>
+                            <div x-show="isDoneTask" class="mt-3">
+                                <label for="delete-reason" class="{{ $labelClass }}">Alasan hapus <span class="text-red-500">*</span></label>
+                                <textarea id="delete-reason" x-model="deleteReason" rows="3" :maxlength="reasonMax" class="{{ $textareaClass }}" @input="deleteError = ''" placeholder="Contoh: tugas dibuat ganda."></textarea>
+                                <p x-show="deleteError" x-text="deleteError" class="{{ $errorClass }}"></p>
+                            </div>
                             <div class="mt-3 flex justify-end gap-2">
                                 <button type="button" class="{{ $button }}" :disabled="deleting" @click="confirmingDelete = false">Batal</button>
                                 <button type="button" class="{{ $button }} border-red-600! bg-red-600! text-white! hover:bg-red-700!" :disabled="deleting" @click="removeTask()" x-text="deleting ? 'Menghapus…' : 'Ya, Hapus'"></button>
@@ -106,7 +133,7 @@
                     {{-- Keputusan review (TASK-07) --}}
                     <section x-show="reviewMode" x-cloak class="rounded-lg border p-4" :class="reviewMode === 'revision' ? 'border-amber-200 bg-amber-50/60' : 'border-primary/30 bg-primary-soft'">
                         <h3 class="{{ $sectionTitle }}" x-text="reviewMode === 'revision' ? 'Minta Revisi' : 'Setujui Tugas'"></h3>
-                        <p class="mt-1 text-xs text-muted" x-text="reviewMode === 'revision' ? 'Tugas kembali ke To Do. Jelaskan apa yang perlu diperbaiki PIC.' : 'Tugas akan ditandai Done dan waktu penyelesaian dicatat.'"></p>
+                        <p class="mt-1 text-xs text-muted" x-text="reviewMode === 'revision' ? 'Tugas kembali ke On Process. Jelaskan apa yang perlu diperbaiki PIC.' : 'Tugas akan ditandai Done dan waktu penyelesaian dicatat.'"></p>
                         <label for="review-note" class="{{ $labelClass }} mt-3">Catatan <span x-show="reviewMode === 'revision'" class="text-red-500">*</span><span x-show="reviewMode !== 'revision'">(opsional)</span></label>
                         <textarea id="review-note" x-ref="reviewNote" x-model="reviewNote" rows="3" class="{{ $textareaClass }}" @input="reviewError = ''" maxlength="2000"
                             :placeholder="reviewMode === 'revision' ? 'Contoh: lampirkan versi final desain dan perbaiki ukuran banner.' : 'Catatan untuk PIC'"></textarea>
@@ -141,10 +168,11 @@
                             <div><dt class="{{ $dt }}">Tanggal Mulai</dt><dd class="{{ $dd }}" :class="!task.start_date && @js($empty)" x-text="task.start_date ? formatDate(task.start_date) : 'Belum ditentukan'"></dd></div>
                             <div><dt class="{{ $dt }}">Dibuat oleh</dt><dd class="{{ $dd }}"><span x-text="task.creator?.fullname ?? '-'"></span> <span class="text-muted" x-show="task.created_at" x-text="`· ${formatDateTime(task.created_at)}`"></span></dd></div>
                             <div x-show="task.completed_at"><dt class="{{ $dt }}">Selesai</dt><dd class="{{ $dd }}" x-text="formatDateTime(task.completed_at)"></dd></div>
+                            <div x-show="task.archived_at"><dt class="{{ $dt }}">Diarsipkan</dt><dd class="{{ $dd }}" x-text="formatDateTime(task.archived_at)"></dd></div>
                         </dl>
 
                         <form x-show="editing" x-cloak class="mt-3 grid gap-4 sm:grid-cols-2" novalidate @submit.prevent="saveEdit()">
-                            <div x-show="editOptionsState === 'loading'" class="h-9 animate-pulse rounded-lg bg-soft sm:col-span-2" aria-label="Memuat pilihan edit"></div>
+                            <div x-show="editOptionsState === 'loading'" class="h-9 animate-pulse rounded-lg bg-soft sm:col-span-2" aria-label="Mengambil pilihan edit"></div>
                             <div x-show="editOptionsState === 'error'" class="flex items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 sm:col-span-2" role="alert">
                                 <span x-text="editOptionsError"></span>
                                 <button type="button" class="shrink-0 font-semibold underline" @click="startEdit()">Coba lagi</button>
@@ -251,7 +279,7 @@
                                                     </label>
                                                 </template>
                                             </div>
-                                            <p x-show="!assignmentPics.length" class="mt-1.5 text-xs text-muted">Belum ada akun yang dapat menjadi PIC.</p>
+                                            <p x-show="!assignmentPics.length" class="mt-1.5 text-xs text-muted">Belum ada akun yang bisa menjadi PIC.</p>
                                             <p x-show="!assignForm.pic_ids.length && task.status !== 'backlog'" class="mt-1.5 text-xs text-red-600">Tugas pada status ini wajib memiliki PIC.</p>
                                         </div>
                                         <p class="text-xs text-muted">Mengatur PIC tidak mengubah status tugas. PIC yang ditambah dan dilepas tercatat di histori.</p>
@@ -270,6 +298,8 @@
                         </div>
                     </section>
 
+                    @include('pages.tasks.components.task-requests')
+
                     @include('pages.tasks.components.task-evidence')
 
                     {{-- Diskusi (TASK-16): komentar dan balasan dua arah; tidak mengubah status, review, atau PIC. Isi selalu teks (x-text). --}}
@@ -281,7 +311,7 @@
                         <p class="mt-0.5 text-xs text-muted">Untuk koordinasi dan masukan. Mengirim komentar tidak mengubah status, PIC, atau keputusan review.</p>
 
                         <div class="mt-3" :aria-busy="commentState === 'loading'">
-                            <div x-show="commentState === 'loading'" class="flex animate-pulse flex-col gap-3" aria-label="Memuat diskusi">
+                            <div x-show="commentState === 'loading'" class="flex animate-pulse flex-col gap-3" aria-label="Mengambil diskusi">
                                 <div class="h-14 rounded-lg bg-soft"></div>
                                 <div class="h-14 rounded-lg bg-soft"></div>
                             </div>
@@ -296,7 +326,7 @@
                                         <template x-for="comment in [thread.root, ...thread.replies]" :key="comment.id">
                                             <article :data-comment="comment.id" :class="comment.id === thread.root.id ? '' : 'mt-3 ml-3 border-l-2 border-line pl-3 sm:ml-5'">
                                                 <p class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
-                                                    <span class="font-semibold text-ink" x-text="comment.author?.fullname ?? 'Pengguna tidak dikenal'"></span>
+                                                    <span class="font-semibold text-ink" x-text="comment.author?.fullname ?? 'Akun tidak dikenal'"></span>
                                                     <span x-show="comment.author?.role?.name" class="rounded bg-soft px-1.5 py-0.5 text-[10px] font-semibold text-label" x-text="comment.author?.role?.name"></span>
                                                     <time class="text-muted" :datetime="comment.created_at" x-text="formatDateTime(comment.created_at)"></time>
                                                 </p>
@@ -340,7 +370,7 @@
                     <section>
                         <h3 class="{{ $sectionTitle }}">Histori Aktivitas</h3>
                         <div class="mt-3" :aria-busy="activityState === 'loading'">
-                            <div x-show="activityState === 'loading'" class="flex animate-pulse flex-col gap-3" aria-label="Memuat histori aktivitas">
+                            <div x-show="activityState === 'loading'" class="flex animate-pulse flex-col gap-3" aria-label="Mengambil histori aktivitas">
                                 <div class="h-10 rounded-lg bg-soft"></div>
                                 <div class="h-10 rounded-lg bg-soft"></div>
                                 <div class="h-10 rounded-lg bg-soft"></div>

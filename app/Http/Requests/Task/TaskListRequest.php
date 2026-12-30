@@ -44,6 +44,7 @@ class TaskListRequest extends FormRequest
             'division' => ['nullable', 'string', Rule::exists('divisions', 'code_division')],
             'priority' => ['nullable', Rule::enum(TaskPriority::class)],
             'status' => ['nullable', Rule::enum(TaskStatus::class)],
+            'archived' => ['nullable', 'boolean'],
             'sort' => ['nullable', Rule::in(self::SORTS)],
             'direction' => ['nullable', Rule::in(['asc', 'desc'])],
             'per_page' => ['nullable', 'integer', 'between:1,'.self::MAX_PER_PAGE],
@@ -86,6 +87,7 @@ class TaskListRequest extends FormRequest
             'division' => 'Divisi',
             'priority' => 'Prioritas',
             'status' => 'Status',
+            'archived' => 'Arsip',
             'sort' => 'Urutan',
             'direction' => 'Arah urutan',
             'per_page' => 'Jumlah per halaman',
@@ -94,7 +96,7 @@ class TaskListRequest extends FormRequest
     }
 
     /**
-     * @return array{scope: string, search: ?string, division: ?string, priority: ?string, status: ?string, pic_id: ?int, period: ?TaskPeriod}
+     * @return array{scope: string, search: ?string, division: ?string, priority: ?string, status: ?string, archived: bool, pic_id: ?int, period: ?TaskPeriod}
      */
     public function filters(): array
     {
@@ -104,6 +106,7 @@ class TaskListRequest extends FormRequest
             'division' => $this->validated('division'),
             'priority' => $this->validated('priority'),
             'status' => $this->validated('status'),
+            'archived' => $this->boolean('archived'),
             'pic_id' => $this->picId(),
             'period' => $this->period(),
         ];

@@ -20,15 +20,15 @@
         @include('pages.promo.components.promo-tabs', ['id' => 'promo', 'label' => 'Manajemen Promo', 'tabs' => $tabs])
 
         {{-- x-show keeps every panel mounted, so switching tabs keeps inputs, filters and loaded data. --}}
-        <div id="panel-promo-analysis" role="tabpanel" aria-labelledby="tab-promo-analysis" tabindex="0" x-show="tab === 'analysis'" x-cloak class="rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary">
+        <div data-failure-group="analysis" id="panel-promo-analysis" role="tabpanel" aria-labelledby="tab-promo-analysis" tabindex="0" x-show="tab === 'analysis'" x-cloak class="rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary">
             @include('pages.promo.components.promo-analysis-panel')
         </div>
 
-        <div id="panel-promo-promo-codes" role="tabpanel" aria-labelledby="tab-promo-promo-codes" tabindex="0" x-show="tab === 'promo-codes'" x-cloak class="rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary">
+        <div data-failure-group="codes" id="panel-promo-promo-codes" role="tabpanel" aria-labelledby="tab-promo-promo-codes" tabindex="0" x-show="tab === 'promo-codes'" x-cloak class="rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary">
             @include('pages.promo.components.promo-code-panel')
         </div>
 
-        <div id="panel-promo-master-data" role="tabpanel" aria-labelledby="tab-promo-master-data" tabindex="0" x-show="tab === 'master-data'" x-cloak class="rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary">
+        <div data-failure-group="master" id="panel-promo-master-data" role="tabpanel" aria-labelledby="tab-promo-master-data" tabindex="0" x-show="tab === 'master-data'" x-cloak class="rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary">
             @include('pages.promo.components.master-data-panel')
         </div>
     </div>

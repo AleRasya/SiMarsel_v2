@@ -10,7 +10,7 @@ async function loadModule(path, api) {
     const format = new vm.SourceTextModule(await source('format.js'), { context });
     const mocks = {
         '../../http': {
-            errorMessage: (error, fallback) => (error.status >= 500 ? fallback : error.data?.message ?? fallback),
+            LOAD_FAILED: 'Data belum bisa ditampilkan.', loadErrorMessage: (error) => ((error, fallback) => (error.status >= 500 ? fallback : error.data?.message ?? fallback))(error, 'Data belum bisa ditampilkan.'), errorMessage: (error, fallback) => (error.status >= 500 ? fallback : error.data?.message ?? fallback),
             validationErrors: ({ data }) => Object.fromEntries(Object.entries(data.errors).map(([key, messages]) => [key, messages[0]])),
         },
         './api': api,
@@ -166,7 +166,7 @@ test('recap shows the empty message, hides server details, and hands 422 errors 
     assert.equal(table.emptyMessage, 'Data tidak tersedia untuk filter yang dipilih.');
 
     await table.load('q=2');
-    assert.equal(table.loadError, 'Gagal memuat rekap kode promo.');
+    assert.equal(table.loadError, 'Data belum bisa ditampilkan.');
     assert.equal(table.rows.length, 0);
 
     await table.retry();
@@ -277,7 +277,7 @@ test('detail handles empty, 422, and server errors, and ignores responses after 
     assert.equal(detail.loadError, 'Grup klasifikasi tidak valid. Buka detail dari baris rekap kode promo.');
 
     await detail.retry();
-    assert.equal(detail.loadError, 'Gagal memuat detail penggunaan kode promo.');
+    assert.equal(detail.loadError, 'Data belum bisa ditampilkan.');
 
     const pending = detail.retry();
     detail.close();

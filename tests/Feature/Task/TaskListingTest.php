@@ -220,8 +220,13 @@ class TaskListingTest extends TestCase
                 'can_edit' => true,
                 'can_change_status' => true,
                 'can_review' => false,
+                'can_approve' => false,
                 'can_assign' => false,
                 'can_delete' => false,
+                'can_reopen' => false,
+                'can_archive' => false,
+                'can_unarchive' => false,
+                'archived_at' => null,
                 'version' => 1,
                 'updated_at' => $this->staffTask->updated_at->toIso8601ZuluString(),
             ]);
@@ -418,7 +423,7 @@ class TaskListingTest extends TestCase
     public function test_meta_reports_the_role_code_and_permissions_of_every_role(): void
     {
         $expected = [
-            Role::SUPERVISOR => ['SPV', ['task.assign', 'task.change_status', 'task.create', 'task.delete', 'task.review', 'task.update', 'task.view_all', 'task_category.manage']],
+            Role::SUPERVISOR => ['SPV', ['task.assign', 'task.change_status', 'task.create', 'task.delete', 'task.review', 'task.update', 'task.view_all']],
             Role::FREELANCE => ['FRL', ['task.change_status', 'task.update']],
             Role::EMPLOYEE => ['EMP', ['task.change_status', 'task.update', 'task.view_all']],
         ];
@@ -441,6 +446,7 @@ class TaskListingTest extends TestCase
 
             $this->assertSame($code !== Role::FREELANCE, $account->hasPermission('task.view_all'));
             $this->assertSame($code === Role::SUPERVISOR, $account->hasPermission('task.assign'));
+            $this->assertFalse($account->hasPermission('task_category.manage'));
         }
     }
 

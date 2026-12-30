@@ -53,9 +53,7 @@
     </div>
 
     {{-- Error --}}
-    <div x-show="productTypeState === 'error'" x-cloak class="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3" role="alert">
-        <p class="text-sm text-red-700" x-text="productTypeError"></p>
-    </div>
+    <x-failure-notice id="product-type" error="productTypeState === 'error' ? productTypeError : ''" retry="loadProductType()" show="productTypeState === 'error'" class="mt-4" />
 
     {{-- Chart --}}
     <div x-show="productTypeState === 'ready'" x-cloak class="relative mt-4">
@@ -81,8 +79,8 @@
                             <span class="font-semibold text-ink" x-text="bar.name"></span>
                             <span class="performance-value text-ink">
                                 <span class="font-semibold" x-text="bar.value"></span>
-                                <span x-show="bar.share" class="text-muted" aria-hidden="true">·</span>
-                                <span class="text-muted" x-text="bar.share"></span>
+                                <span x-show="bar.share && bar.value !== '—'" class="text-muted" aria-hidden="true">·</span>
+                                <span class="text-muted" x-show="bar.value !== '—'" x-text="bar.share"></span>
                             </span>
                         </span>
                         <span class="mt-1.5 block h-3 overflow-hidden rounded-full bg-soft" aria-hidden="true">

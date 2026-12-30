@@ -1,6 +1,6 @@
 // CreativeDesk Dashboard API client (SAV-17). Uses the shared http() client (session auth, CSRF, JSON errors)
 // and the shared filter contract, so every panel sends the same parameters.
-import { errorMessage, http, validationErrors } from '../../http';
+import { errorMessage, http, loadErrorMessage, SESSION_EXPIRED, validationErrors } from '../../http';
 import { INVALID_FILTER_CODE, mapFilterOptions, toQueryString } from './filter-contract';
 
 const BASE = '/api/creative-desk/dashboard';
@@ -20,14 +20,14 @@ export async function fetchFilterOptions() {
 }
 
 // One shape for every failure a panel can show: filter (invalid client filter), validation (422),
-// session (401/419), network or server.
+// session (401/419), forbidden (403), network or server.
 export function describeError(error) {
     if (error?.code === INVALID_FILTER_CODE) {
         return { kind: 'filter', message: error.message || 'Filter tidak valid.', fields: {} };
     }
 
     if (!('status' in Object(error))) {
-        return { kind: 'network', message: 'Tidak dapat terhubung ke server. Periksa koneksi lalu coba lagi.', fields: {} };
+        return { kind: 'network', message: 'Tidak bisa terhubung ke server. Periksa koneksi lalu coba lagi.', fields: {} };
     }
 
     if (error.status === 422) {
@@ -38,8 +38,13 @@ export function describeError(error) {
     }
 
     if (error.status === 401 || error.status === 419) {
-        return { kind: 'session', message: error.status === 401 ? 'Sesi berakhir. Silakan login kembali.' : errorMessage(error), fields: {} };
+        return { kind: 'session', message: error.status === 401 ? SESSION_EXPIRED : errorMessage(error), fields: {} };
     }
 
-    return { kind: 'server', message: errorMessage(error, 'Data gagal dimuat. Coba muat ulang.'), fields: {} };
+    // No access is not retryable: the panel says so without Coba Lagi.
+    if (error.status === 403) {
+        return { kind: 'forbidden', message: 'Anda tidak punya akses ke data ini.', fields: {} };
+    }
+
+    return { kind: 'server', message: loadErrorMessage(error), fields: {} };
 }

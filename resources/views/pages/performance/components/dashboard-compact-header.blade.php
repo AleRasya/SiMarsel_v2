@@ -11,7 +11,7 @@
             <p class="text-sm font-bold text-ink">Dashboard</p>
             <p class="truncate text-xs text-muted">
                 <span class="sr-only">Periode aktif:</span>
-                <span x-text="activeRangeLabel || 'Memuat periode…'">Memuat periode…</span>
+                <span x-text="activeRangeLabel || 'Mengambil periode…'">Mengambil periode…</span>
             </p>
         </div>
 

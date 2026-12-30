@@ -1,4 +1,5 @@
 import { showToast } from '../../components/toast';
+import { LOAD_FAILED, SESSION_EXPIRED } from '../../http';
 import {
     createWorksheetContent,
     describeCreateKontenError,
@@ -47,6 +48,13 @@ import {
     validateResultLink,
 } from './state';
 
+const POSITIVE_CONTENT_ID = /^[1-9]\d{0,17}$/;
+
+function parseContentQueryId(search) {
+    const raw = new URLSearchParams(search ?? '').get('content');
+    return raw && POSITIVE_CONTENT_ID.test(raw) ? Number(raw) : null;
+}
+
 // `initial.contents` seeds the list without calling the API (used by tests); the page itself loads from the backend.
 export function createKonten(initial = {}) {
     const seeded = Array.isArray(initial.contents);
@@ -56,6 +64,9 @@ export function createKonten(initial = {}) {
         // Apps, divisions, PIC accounts and Talent lists come from the backend only; the sample lists must never be offered.
         options: { ...structuredClone(INITIAL_OPTIONS), apps: [], divisions: [], editors: [], editorCandidates: [], talentNames: [], talentStatuses: [] },
         optionsError: false,
+        optionsErrorMessage: '',
+        // Request pilihan yang gagal; Coba Lagi hanya mengulang yang gagal.
+        optionsFailed: { filters: false, platforms: false },
         summaryData: null,
         summaryError: false,
         summaryRequestToken: 0,
@@ -69,6 +80,8 @@ export function createKonten(initial = {}) {
         view: 'worksheet',
         uiState: seeded ? 'success' : 'loading',
         listError: '',
+        // Jenis penyebab gagal daftar (server, network, forbidden, session, not-found); menentukan tindakan yang ditawarkan.
+        listErrorKind: '',
         // Dashboard drilldown parameters without a Worksheet control of their own (SAV-46); removable from the chips.
         queueGroup: null,
         picMetric: null,
@@ -110,6 +123,7 @@ export function createKonten(initial = {}) {
         historyState: 'success',
         historyError: '',
         historyRequestToken: 0,
+        detailRequestToken: 0,
         workflowVersions: {},
         recentRowId: null,
         removingRowId: null,
@@ -167,17 +181,26 @@ export function createKonten(initial = {}) {
         // A URL with deep-link parameters waits for the master options so unknown ids can be dropped before the first request.
         async start() {
             const search = window.location?.search ?? '';
+            const requestedContentId = parseContentQueryId(search);
             if (!parseWorksheetDeepLink(search).recognized) {
-                this.loadFilterOptions();
-                this.loadContents();
+                const optionsPromise = this.loadFilterOptions();
+                const listPromise = this.loadContents();
                 this.syncUrlEnabled = true;
+                if (requestedContentId !== null) {
+                    await Promise.all([optionsPromise, listPromise]);
+                    await this.openDetail(requestedContentId);
+                }
                 return;
             }
             const optionsLoaded = await this.loadFilterOptions();
             this.applyDeepLink(parseWorksheetDeepLink(search, optionsLoaded ? this.deepLinkMaster() : null));
-            this.loadContents();
+            const listPromise = this.loadContents();
             this.syncUrl();
             this.syncUrlEnabled = true;
+            if (requestedContentId !== null) {
+                await listPromise;
+                await this.openDetail(requestedContentId);
+            }
         },
 
         deepLinkMaster() {
@@ -512,14 +535,16 @@ export function createKonten(initial = {}) {
         async loadSummary() {
             const token = ++this.summaryRequestToken;
             let data = null;
+            let expired = false;
             try {
                 data = await fetchWorksheetSummary(this.worksheetQuery);
-            } catch {
+            } catch (error) {
                 // The list stays usable; the strip says the details could not be loaded.
+                expired = error?.status === 401;
             }
             if (token === this.summaryRequestToken) {
                 this.summaryData = data;
-                this.summaryError = !data;
+                this.summaryError = data ? false : expired ? SESSION_EXPIRED : true;
             }
         },
 
@@ -566,6 +591,11 @@ export function createKonten(initial = {}) {
             this.loadContents();
         },
 
+        // Hanya kegagalan umum yang bisa dicoba ulang; akses ditolak, sesi berakhir, dan data tidak ada punya tindakan sendiri.
+        get listRetryable() {
+            return this.listErrorKind === 'server' || this.listErrorKind === 'network';
+        },
+
         get worksheetQuery() {
             const { month, dateFrom, dateTo } = this.activePeriod;
             return {
@@ -605,46 +635,59 @@ export function createKonten(initial = {}) {
                 this.lastPage = result.meta.lastPage;
                 this.canManage = result.meta.canManage;
                 this.listError = '';
+                this.listErrorKind = '';
                 this.uiState = 'success';
                 this.loadSummary();
             } catch (error) {
                 if (token !== this.contentsRequestToken) {
                     return;
                 }
-                this.listError = describeCreateKontenError(error, 'Daftar konten gagal dimuat.').message;
+                const info = describeCreateKontenError(error, LOAD_FAILED);
+                this.listError = info.message;
+                this.listErrorKind = info.kind;
                 // A reload after a save that failed must not keep showing rows that may no longer match the filters.
                 this.uiState = 'error';
             }
         },
 
-        async loadFilterOptions() {
+        // `retry` meminta ulang hanya pilihan yang gagal; yang sudah berhasil dipertahankan.
+        async loadFilterOptions({ retry = false } = {}) {
+            const failed = this.optionsFailed;
+            const wantFilters = !retry || failed.filters;
+            const wantPlatforms = !retry || failed.platforms;
             const [filterResult, platformsResult] = await Promise.allSettled([
-                fetchWorksheetFilterOptions(),
-                fetchPlatforms(),
+                wantFilters ? fetchWorksheetFilterOptions() : Promise.resolve(null),
+                wantPlatforms ? fetchPlatforms() : Promise.resolve(null),
             ]);
-            let hasError = false;
 
-            if (platformsResult.status === 'fulfilled') {
-                this.options.apps = platformsResult.value;
-            } else {
-                hasError = true;
-            }
-
-            if (filterResult.status === 'fulfilled') {
-                const mapped = mapWorksheetFilterOptions(filterResult.value);
-                if (mapped.productionStatuses.length > 0) {
-                    this.options.productionStatuses = mapped.productionStatuses;
+            if (wantPlatforms) {
+                failed.platforms = platformsResult.status !== 'fulfilled';
+                if (!failed.platforms) {
+                    this.options.apps = platformsResult.value;
                 }
-                this.options.divisions = mapped.divisions;
-                this.options.talentNames = mapped.talentNames;
-                this.options.talentStatuses = mapped.talentStatuses;
-                this.upsertEditorOptions(mapped.editors);
-                this.archivedLabels = mapped.labels;
-            } else {
-                hasError = true;
             }
+
+            if (wantFilters) {
+                failed.filters = filterResult.status !== 'fulfilled';
+                if (!failed.filters) {
+                    const mapped = mapWorksheetFilterOptions(filterResult.value);
+                    if (mapped.productionStatuses.length > 0) {
+                        this.options.productionStatuses = mapped.productionStatuses;
+                    }
+                    this.options.divisions = mapped.divisions;
+                    this.options.talentNames = mapped.talentNames;
+                    this.options.talentStatuses = mapped.talentStatuses;
+                    this.upsertEditorOptions(mapped.editors);
+                    this.archivedLabels = mapped.labels;
+                }
+            }
+
+            const hasError = failed.filters || failed.platforms;
+
+            const expired = [filterResult, platformsResult].some((result) => result.status === 'rejected' && result.reason?.status === 401);
 
             this.optionsError = hasError;
+            this.optionsErrorMessage = hasError ? (expired ? SESSION_EXPIRED : LOAD_FAILED) : '';
             return !hasError;
         },
 
@@ -782,7 +825,7 @@ export function createKonten(initial = {}) {
                 this.options.editorCandidates = candidates;
                 this.upsertEditorOptions(candidates);
             } catch (error) {
-                const info = describeCreateKontenError(error, 'Gagal memuat daftar kandidat Editor.');
+                const info = describeCreateKontenError(error, LOAD_FAILED);
                 this.editorCandidatesError = info.message;
             } finally {
                 this.editorCandidatesLoading = false;
@@ -889,10 +932,13 @@ export function createKonten(initial = {}) {
         openDetail(id) {
             const exists = this.contents.some((item) => item.id === id);
             if (!exists) {
-                this.selectedId = null;
-                this.uiState = 'not-found';
-                this.view = 'worksheet';
-                return;
+                if (seeded) {
+                    this.selectedId = null;
+                    this.uiState = 'not-found';
+                    this.view = 'worksheet';
+                    return;
+                }
+                return this.openDetailFromBackend(id);
             }
             this.selectedId = id;
             this.uiState = 'success';
@@ -904,6 +950,52 @@ export function createKonten(initial = {}) {
             this.openMenu = null;
             this.view = 'detail';
             this.loadDeadlineHistory(id);
+        },
+
+        async openDetailFromBackend(id) {
+            const token = ++this.detailRequestToken;
+            this.uiState = 'loading';
+            try {
+                const detail = await fetchWorksheetContent(id);
+                if (token !== this.detailRequestToken) {
+                    return;
+                }
+                if (!detail) {
+                    this.selectedId = null;
+                    this.uiState = 'not-found';
+                    this.view = 'worksheet';
+                    return;
+                }
+                const mapped = this.mergeWorkflowInto(mapWorksheetContent(detail), detail);
+                if (!this.contents.some((item) => item.id === mapped.id)) {
+                    this.contents = [...this.contents, mapped];
+                }
+                this.selectedId = mapped.id;
+                this.uiState = 'success';
+                this.workflowState = 'idle';
+                this.workflowError = '';
+                this.linkEditorOpen = false;
+                this.linkDraft = '';
+                this.linkError = '';
+                this.openMenu = null;
+                this.view = 'detail';
+                this.historyState = 'success';
+                this.historyError = '';
+            } catch (error) {
+                if (token !== this.detailRequestToken) {
+                    return;
+                }
+                this.selectedId = null;
+                this.view = 'worksheet';
+                if (error?.status === 404) {
+                    this.uiState = 'not-found';
+                    return;
+                }
+                const info = describeCreateKontenError(error, LOAD_FAILED);
+                this.listError = info.message;
+                this.listErrorKind = info.kind;
+                this.uiState = 'error';
+            }
         },
 
         async loadDeadlineHistory(contentId) {
@@ -941,7 +1033,7 @@ export function createKonten(initial = {}) {
                     this.view = 'worksheet';
                     return;
                 }
-                const info = describeCreateKontenError(error, 'Gagal memuat riwayat deadline dari server.');
+                const info = describeCreateKontenError(error, LOAD_FAILED);
                 this.historyState = 'error';
                 this.historyError = info.message;
             }
@@ -976,7 +1068,7 @@ export function createKonten(initial = {}) {
             }
             if (!this.isBackendContent(this.selectedContent)) {
                 this.workflowState = 'error';
-                this.workflowError = 'Data contoh tidak dapat mengubah PIC Produksi di server. Gunakan konten dari backend.';
+                this.workflowError = 'Ini data contoh, jadi PIC Produksi tidak bisa diubah.';
                 this.openMenu = null;
                 return;
             }
@@ -1082,7 +1174,7 @@ export function createKonten(initial = {}) {
             if (!this.isBackendContent(this.selectedContent)) {
                 if (talentChanged) {
                     this.workflowState = 'error';
-                    this.workflowError = 'Data contoh tidak dapat mengubah Talent di server. Gunakan konten dari backend.';
+                    this.workflowError = 'Ini data contoh, jadi Talent tidak bisa diubah.';
                     this.openMenu = null;
                     return;
                 }
@@ -1143,7 +1235,7 @@ export function createKonten(initial = {}) {
                 return;
             }
             if (!this.isBackendContent(this.selectedContent)) {
-                this.linkError = 'Data contoh tidak dapat mengubah Link Hasil di server. Gunakan konten dari backend.';
+                this.linkError = 'Ini data contoh, jadi Link Hasil tidak bisa diubah.';
                 return;
             }
             const targetId = this.selectedId;
@@ -1162,7 +1254,7 @@ export function createKonten(initial = {}) {
                 this.workflowState = 'idle';
                 showToast({
                     title: 'Link Hasil disimpan',
-                    text: 'Tautan hasil produksi berhasil diperbarui.',
+                    text: 'Link hasil produksi berhasil diperbarui.',
                 });
             } catch (err) {
                 const info = describeCreateKontenError(err, 'Gagal menyimpan Link Hasil.');
@@ -1242,7 +1334,7 @@ export function createKonten(initial = {}) {
             }
             if (!this.isBackendContent(this.selectedContent)) {
                 this.deadlineErrors = {};
-                this.deadlineSubmitError = 'Data contoh tidak dapat mengubah deadline di server. Gunakan konten dari backend.';
+                this.deadlineSubmitError = 'Ini data contoh, jadi deadline tidak bisa diubah.';
                 return;
             }
             const validation = validateDeadlineChange(
@@ -1292,7 +1384,7 @@ export function createKonten(initial = {}) {
                             : `Deadline diubah menjadi ${formatReadableDate(validation.nextDate)} dan dicatat di Riwayat Konten.`,
                 });
             } catch (error) {
-                const info = describeCreateKontenError(error, 'Gagal menyimpan perubahan deadline. Silakan coba lagi.');
+                const info = describeCreateKontenError(error, 'Perubahan deadline gagal disimpan. Coba lagi.');
                 this.deadlineSaving = false;
                 this.deadlineErrors = {
                     ...(info.fields.upload_date ? { date: info.fields.upload_date } : {}),
@@ -1525,7 +1617,7 @@ export function createKonten(initial = {}) {
                 const target = this.contents.find((item) => item.id === this.form.id);
                 if (!target || target.archived) {
                     this.formErrors = {};
-                    this.formSubmitError = 'Konten sudah diarsipkan dan tidak dapat diubah.';
+                    this.formSubmitError = 'Konten sudah diarsipkan dan tidak bisa diubah.';
                     this.saving = false;
                     return;
                 }
@@ -1546,7 +1638,7 @@ export function createKonten(initial = {}) {
                 const previous = idx !== -1 ? this.contents[idx] : null;
                 if (!previous || previous.archived) {
                     this.saving = false;
-                    this.formSubmitError = 'Konten sudah diarsipkan dan tidak dapat diubah.';
+                    this.formSubmitError = 'Konten sudah diarsipkan dan tidak bisa diubah.';
                     return;
                 }
 
@@ -1610,7 +1702,7 @@ export function createKonten(initial = {}) {
                             workflowData = await statusRequest();
                         }
                     } catch (error) {
-                        const info = describeCreateKontenError(error, 'Gagal menyimpan perubahan kontrol produksi. Silakan coba lagi.');
+                        const info = describeCreateKontenError(error, 'Perubahan kontrol produksi gagal disimpan. Coba lagi.');
                         this.saving = false;
                         const fieldKeys = ['editor_account_id', 'marketing_user_id', 'talent_name', 'talent_status', 'link', 'production_status', 'published_date', 'title', 'platform_id', 'priority', 'notes', 'sheet'];
                         this.formErrors = {
@@ -1633,7 +1725,7 @@ export function createKonten(initial = {}) {
                 if (deadlineChanged) {
                     if (!this.isBackendContent(previous)) {
                         this.saving = false;
-                        this.formSubmitError = 'Data contoh tidak dapat mengubah deadline di server. Gunakan konten dari backend.';
+                        this.formSubmitError = 'Ini data contoh, jadi deadline tidak bisa diubah.';
                         return;
                     }
                     try {
@@ -1644,7 +1736,7 @@ export function createKonten(initial = {}) {
                         });
                         workflowData = response.data ?? workflowData;
                     } catch (error) {
-                        const info = describeCreateKontenError(error, 'Gagal menyimpan perubahan deadline. Silakan coba lagi.');
+                        const info = describeCreateKontenError(error, 'Perubahan deadline gagal disimpan. Coba lagi.');
                         this.saving = false;
                         this.formErrors = {
                             ...this.formErrors,
@@ -1668,13 +1760,13 @@ export function createKonten(initial = {}) {
                         { ...this.form, upload_date: previous.upload_date ?? '', deadline_reason: '' },
                         this.options,
                         this.editorCandidates,
-                        { name: 'Pengguna Contoh', active: true },
+                        { name: 'Akun Contoh', active: true },
                         'Baru saja',
                     );
                     if (!editResult.saved) {
                         this.saving = false;
                         this.formErrors = editResult.errors ?? {};
-                        this.formSubmitError = editResult.error || 'Konten sudah diarsipkan dan tidak dapat diubah.';
+                        this.formSubmitError = editResult.error || 'Konten sudah diarsipkan dan tidak bisa diubah.';
                         return;
                     }
                     nextContent = editResult.content;
@@ -1719,7 +1811,7 @@ export function createKonten(initial = {}) {
             try {
                 created = await createWorksheetContent(buildCreatePayload(this.form, divisionId));
             } catch (error) {
-                const info = describeCreateKontenError(error, 'Konten gagal disimpan. Silakan coba lagi.');
+                const info = describeCreateKontenError(error, 'Konten gagal disimpan. Coba lagi.');
                 this.saving = false;
                 this.formErrors = { ...this.formErrors, ...info.fields };
                 await this.refreshRejectedPics(info.fields);

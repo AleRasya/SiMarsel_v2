@@ -116,7 +116,7 @@ test('parent AC-06 / FE AC-03: Total 3, Berhasil 1, Pending 1, Klaim 1, Konversi
     assert.ok(qris.cells.every(({ comparison }) => comparison !== ''), 'comparison under every value');
 
     const coupon = rowNamed(component, 'Coupon Activation');
-    assert.deepEqual(values(coupon), ['1', '0', '0', '0', 'Belum dapat dihitung', 'Rp 0']);
+    assert.deepEqual(values(coupon), ['1', '0', '0', '0', 'Belum bisa dihitung', 'Rp 0']);
     assert.deepEqual(cell(coupon, 'conversion').change, { text: '', symbol: '', label: '' });
     assert.deepEqual(detail(coupon, 'total'), { Klaim: '1', 'Pembelian Success': '0', 'Seluruh Percobaan Pembelian': '0' });
 });
@@ -136,7 +136,7 @@ test('only the comparison is missing: active values stay and the comparison plac
 
     assert.equal(component.paymentState, 'ready');
     assert.deepEqual(values(qris), ['105', '60', '20', '20', '60%', 'Rp 10.800.000']);
-    assert.ok(qris.cells.every(({ comparison, hasComparison, change }) => comparison === 'Data periode pembanding belum tersedia.' && !hasComparison && change.text === ''));
+    assert.ok(qris.cells.every(({ comparison, hasComparison, change }) => comparison === '' && !hasComparison && change.text === ''));
 });
 
 test('an empty filter result shows the empty table state with the backend message', async () => {
@@ -154,7 +154,7 @@ test('a failed load shows the error message without rows', async () => {
     const { component } = await mount({ resolve: () => Promise.reject({ status: 500, data: {} }) });
 
     assert.equal(component.paymentState, 'error');
-    assert.equal(component.paymentError, 'Gagal memuat metode pembayaran.');
+    assert.equal(component.paymentError, 'Data belum bisa ditampilkan.');
     assert.equal(component.paymentRows.length, 0);
 });
 

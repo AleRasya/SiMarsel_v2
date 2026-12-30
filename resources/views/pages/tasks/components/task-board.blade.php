@@ -53,7 +53,7 @@
                                     </p>
 
                                     <div class="mt-2.5 flex items-center justify-between gap-2 text-xs">
-                                        <span class="{{ $badge }}" :class="priorityOf(task.priority).badge" x-text="priorityOf(task.priority).label"></span>
+                                        <span x-show="!task.is_summary" class="{{ $badge }}" :class="priorityOf(task.priority).badge" x-text="priorityOf(task.priority).label"></span>
                                         <span x-show="task.deadline" class="inline-flex shrink-0 items-center gap-1" :class="isOverdue(task) ? 'font-semibold text-red-700' : 'text-muted'">
                                             <x-icon name="clock" class="size-3.5" />
                                             <span x-text="formatDate(task.deadline)"></span>
@@ -76,11 +76,11 @@
                     </div>
                 </template>
             </div>
-            <p class="mt-1 text-[11px] text-label">Seret kartu ke kolom lain untuk mengubah status. Hanya kolom dengan perpindahan yang sah yang dapat menerima kartu.</p>
+            <p class="mt-1 text-[11px] text-label">Seret kartu ke kolom lain untuk mengubah status. Hanya kolom dengan perpindahan yang sah yang bisa menerima kartu.</p>
         </div>
 
         <div x-show="loading && status === 'ready'" x-cloak class="absolute inset-0 grid place-items-center rounded-lg bg-surface/70">
-            <span class="rounded-lg border border-line bg-white px-3 py-1.5 text-xs font-semibold text-muted shadow-sm">Memuat tugas…</span>
+            <span class="rounded-lg border border-line bg-white px-3 py-1.5 text-xs font-semibold text-muted shadow-sm">Mengambil tugas…</span>
         </div>
 
         @include('pages.tasks.components.list-states', ['skeleton' => 'board'])

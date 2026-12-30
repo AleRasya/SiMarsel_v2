@@ -10,10 +10,7 @@
         </div>
 
         <p x-show="state === 'loading'" class="mt-4 text-sm text-muted" role="status">Memuat kategori…</p>
-        <div x-show="state === 'error'" class="mt-4 flex items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">
-            <span x-text="message"></span>
-            <button type="button" class="font-semibold underline" @click="load()">Coba lagi</button>
-        </div>
+        <x-failure-notice id="categories" error="state === 'error' ? message : ''" retry="load()" show="state === 'error'" class="mt-4" />
         <p x-show="state === 'ready' && !categories.length" class="mt-4 text-sm text-muted">Belum ada kategori pekerjaan.</p>
 
         <ul x-show="state === 'ready'" class="mt-4 divide-y divide-line rounded-lg border border-line">

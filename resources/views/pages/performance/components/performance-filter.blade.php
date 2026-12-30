@@ -36,13 +36,17 @@
     ];
 @endphp
 
-<div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+@php $bar = $bar ?? false; @endphp
+{{-- Di HP (hanya $bar): Periode dan rentang aktif tetap terlihat; Platform dan Pembanding ada di panel lipat "Platform dan pembanding". --}}
+<div x-data="{ more: false }" @class(['flex flex-col gap-3 lg:flex-row lg:items-end' => $bar])>
+<div @class(['grid gap-4 sm:grid-cols-2 xl:grid-cols-3' => ! $bar, 'grid min-w-0 flex-1 gap-3 sm:grid-cols-3' => $bar])>
     {{-- Platform: one, several, or all. Tab moves through the checkboxes, Space toggles, Escape closes. --}}
     <div
         x-data="{ open: false }"
         @click.outside="open = false"
         @keydown.escape="if (open) { open = false; $event.stopPropagation(); $refs.platformButton.focus(); }"
-        class="relative"
+        @class(['relative', 'max-sm:order-3' => $bar])
+        @if ($bar) :class="more ? '' : 'max-sm:hidden'" @endif
     >
         <span id="{{ $id('platforms-label') }}" class="{{ $label }}">Platform</span>
         <button
@@ -77,7 +81,7 @@
     </div>
 
     {{-- Period preset --}}
-    <div>
+    <div @class(['max-sm:order-1' => $bar])>
         <label for="{{ $id('preset') }}" class="{{ $label }}">Periode</label>
         <div class="relative">
             <select
@@ -98,8 +102,21 @@
         <p id="{{ $id('preset-error') }}" x-show="filterErrors.preset" x-cloak x-text="filterErrors.preset" class="{{ $error }}"></p>
     </div>
 
+    @if ($bar)
+        <button
+            type="button"
+            class="inline-flex h-9 items-center justify-between gap-2 rounded-lg px-1 text-sm font-semibold text-primary hover:text-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary max-sm:order-2 sm:hidden"
+            aria-controls="{{ $id('platforms-label') }} {{ $id('comparison') }}"
+            :aria-expanded="more.toString()"
+            @click="more = !more"
+        >
+            Platform dan pembanding
+            <x-icon name="chevron-down" class="size-4 transition-transform duration-150" ::class="more && 'rotate-180'" />
+        </button>
+    @endif
+
     {{-- Comparison: changes only the comparison period --}}
-    <div>
+    <div @class(['max-sm:order-4' => $bar]) @if ($bar) :class="more ? '' : 'max-sm:hidden'" @endif>
         <label for="{{ $id('comparison') }}" class="{{ $label }}">Pembanding</label>
         <div class="relative">
             <select
@@ -119,6 +136,10 @@
         </div>
         <p id="{{ $id('comparison-error') }}" x-show="filterErrors.comparison" x-cloak x-text="filterErrors.comparison" class="{{ $error }}"></p>
     </div>
+</div>
+@if ($bar && isset($actions))
+    <div class="flex shrink-0 flex-wrap items-center gap-2">{!! $actions !!}</div>
+@endif
 </div>
 
 {{-- Custom ranges: shown only for Rentang Tanggal and Rentang Pembanding Khusus. Typed values are never cleared. --}}
@@ -153,60 +174,73 @@
     role="status"
     aria-live="polite"
     x-text="{{ $statusShown }} ? filterStatus : ''"
-    class="mt-4 text-xs empty:mt-0"
-    :class="filterFailed ? 'text-red-600' : 'text-muted'"
+    class="text-xs"
+    :class="filterFailed ? 'mt-4 text-red-600 empty:mt-0' : 'sr-only'"
 ></p>
 
-{{-- Resolved period: every date, hour and boundary comes from the resolver response. --}}
-<dl class="mt-4 grid gap-x-6 gap-y-3 border-t border-line pt-4 text-xs sm:grid-cols-2" :aria-busy="periodLoading.toString()">
-    <div>
-        <dt class="font-semibold text-label">Rentang aktif</dt>
-        <dd class="mt-0.5 flex flex-wrap items-center gap-2 text-ink">
-            <span x-text="periodInfo?.active ?? 'Memuat periode…'">Memuat periode…</span>
+{{-- Resolved period: every date, hour and boundary comes from the resolver response. The two ranges stay visible, the rest folds into "Detail periode". --}}
+<div x-data="{ detail: false }" class="mt-3 border-t border-line pt-3 text-xs" :aria-busy="periodLoading.toString()">
+    <div class="flex flex-wrap items-center gap-x-6 gap-y-1.5">
+        <p class="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span class="font-semibold text-label">Rentang aktif</span>
+            <span class="text-ink" x-text="periodInfo?.active ?? 'Mengambil periode…'">Mengambil periode…</span>
             <span
                 x-show="periodInfo?.provisional"
                 x-cloak
                 x-text="periodInfo?.provisionalLabel"
                 class="rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 font-semibold text-amber-800"
             ></span>
-        </dd>
+        </p>
+        <p class="flex flex-wrap items-center gap-x-2">
+            <span class="font-semibold text-label">Rentang pembanding</span>
+            <span class="text-ink" x-text="periodInfo?.comparison ?? 'Mengambil periode…'">Mengambil periode…</span>
+        </p>
+        <button
+            type="button"
+            class="inline-flex items-center gap-1 font-semibold text-primary hover:text-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:ml-auto"
+            aria-controls="{{ $id('period-detail') }}"
+            :aria-expanded="detail.toString()"
+            @click="detail = !detail"
+        >
+            Detail periode
+            <x-icon name="chevron-down" class="size-3.5 transition-transform duration-150" ::class="detail && 'rotate-180'" />
+        </button>
     </div>
-    <div>
-        <dt class="font-semibold text-label">Rentang pembanding</dt>
-        <dd class="mt-0.5 text-ink" x-text="periodInfo?.comparison ?? 'Memuat periode…'">Memuat periode…</dd>
-    </div>
-    <div>
-        <dt class="font-semibold text-label">Batas lengkap</dt>
-        <dd class="mt-0.5 text-ink" x-text="periodInfo?.completeUntil ?? 'Memuat periode…'">Memuat periode…</dd>
-    </div>
-    <div>
-        <dt class="font-semibold text-label">Status cakupan</dt>
-        <dd class="mt-0.5 text-ink">
-            <span x-text="periodInfo?.coverage ?? 'Memuat periode…'">Memuat periode…</span>
-            <span class="text-muted" x-text="periodInfo?.coverageNote"></span>
-        </dd>
-    </div>
-    <div>
-        <dt class="font-semibold text-label">Catatan pembanding</dt>
-        <dd class="mt-0.5 text-ink" x-text="periodInfo?.snapshot ?? 'Memuat periode…'">Memuat periode…</dd>
-    </div>
-    <template x-if="periodInfo?.change">
-        <div class="sm:col-span-2">
-            <dt class="font-semibold text-label">Rentang yang dipakai untuk perubahan</dt>
+
+    <dl id="{{ $id('period-detail') }}" x-show="detail" x-cloak class="mt-3 grid gap-x-6 gap-y-3 sm:grid-cols-2">
+        <div>
+            <dt class="font-semibold text-label">Batas lengkap</dt>
+            <dd class="mt-0.5 text-ink" x-text="periodInfo?.completeUntil ?? 'Mengambil periode…'">Mengambil periode…</dd>
+        </div>
+        <div>
+            <dt class="font-semibold text-label">Status cakupan</dt>
             <dd class="mt-0.5 text-ink">
-                <span x-text="periodInfo.change.active"></span>
-                <span class="text-muted">dibanding</span>
-                <span x-text="periodInfo.change.comparison"></span>
+                <span x-text="periodInfo?.coverage ?? 'Mengambil periode…'">Mengambil periode…</span>
+                <span class="text-muted" x-text="periodInfo?.coverageNote"></span>
             </dd>
         </div>
-    </template>
-    <template x-if="periodInfo?.durations">
-        <div class="sm:col-span-2">
-            <dt class="font-semibold text-label">Durasi</dt>
-            <dd class="mt-0.5 text-ink">
-                Aktif <span x-text="periodInfo.durations.active"></span>
-                · Pembanding <span x-text="periodInfo.durations.comparison"></span>
-            </dd>
+        <div>
+            <dt class="font-semibold text-label">Catatan pembanding</dt>
+            <dd class="mt-0.5 text-ink" x-text="periodInfo?.snapshot ?? 'Mengambil periode…'">Mengambil periode…</dd>
         </div>
-    </template>
-</dl>
+        <template x-if="periodInfo?.change">
+            <div class="sm:col-span-2">
+                <dt class="font-semibold text-label">Rentang yang dipakai untuk perubahan</dt>
+                <dd class="mt-0.5 text-ink">
+                    <span x-text="periodInfo.change.active"></span>
+                    <span class="text-muted">dibanding</span>
+                    <span x-text="periodInfo.change.comparison"></span>
+                </dd>
+            </div>
+        </template>
+        <template x-if="periodInfo?.durations">
+            <div class="sm:col-span-2">
+                <dt class="font-semibold text-label">Durasi</dt>
+                <dd class="mt-0.5 text-ink">
+                    Aktif <span x-text="periodInfo.durations.active"></span>
+                    · Pembanding <span x-text="periodInfo.durations.comparison"></span>
+                </dd>
+            </div>
+        </template>
+    </dl>
+</div>

@@ -13,6 +13,7 @@ use App\Http\Controllers\CreativeDesk\TalentController;
 use App\Http\Controllers\CreativeDesk\WorksheetContentController;
 use App\Http\Controllers\Division\DivisionController;
 use App\Http\Controllers\Markaz\MarkazIntegrationController;
+use App\Http\Controllers\Notification\NotificationController;
 use App\Http\Controllers\Performance\DashboardReportController;
 use App\Http\Controllers\Performance\DownloaderTrendController;
 use App\Http\Controllers\Performance\PaymentMethodDistributionController;
@@ -56,6 +57,12 @@ Route::post('/login', [AuthController::class, 'login'])
     ->name('api.login');
 
 Route::middleware('auth')->group(function () {
+    Route::prefix('notifications')->name('api.notifications.')->group(function () {
+        Route::get('/unread-count', [NotificationController::class, 'unreadCount'])->middleware('throttle:notifications-poll')->name('unread-count');
+        Route::get('/', [NotificationController::class, 'index'])->middleware('throttle:notifications-poll')->name('index');
+        Route::patch('/{notification}/read', [NotificationController::class, 'markRead'])->whereUuid('notification')->middleware('throttle:notifications-write')->name('read');
+        Route::post('/read-all', [NotificationController::class, 'readAll'])->middleware('throttle:notifications-write')->name('read-all');
+    });
     Route::prefix('markaz')->name('api.markaz.')->middleware('can:manage-markaz-integration')->group(function () {
         Route::get('/', [MarkazIntegrationController::class, 'index'])->name('index');
         Route::post('/token', [MarkazIntegrationController::class, 'token'])
@@ -347,6 +354,22 @@ Route::middleware('auth')->group(function () {
             ->whereNumber('task')
             ->can('delete', 'task')
             ->name('destroy');
+        Route::post('/bulk-archive', [TaskController::class, 'bulkArchive'])
+            ->can('viewAny', Task::class)
+            ->name('bulk-archive');
+        Route::post('/{task}/reopen', [TaskController::class, 'reopen'])
+            ->whereNumber('task')
+            ->can('reopen', 'task')
+            ->name('reopen');
+        Route::post('/{task}/archive', [TaskController::class, 'archive'])
+            ->whereNumber('task')
+            ->can('archive', 'task')
+            ->name('archive');
+        Route::post('/{task}/unarchive', [TaskController::class, 'unarchive'])
+            ->whereNumber('task')
+            ->can('archive', 'task')
+            ->name('unarchive');
+
         Route::get('/{task}/preview', [TaskController::class, 'preview'])
             ->whereNumber('task')
             ->can('view', 'task')
@@ -357,11 +380,11 @@ Route::middleware('auth')->group(function () {
             ->name('change-status');
         Route::get('/{task}/activities', [TaskController::class, 'activities'])
             ->whereNumber('task')
-            ->can('view', 'task')
+            ->can('viewDetail', 'task')
             ->name('activities');
         Route::get('/{task}/evidences', [TaskController::class, 'evidences'])
             ->whereNumber('task')
-            ->can('view', 'task')
+            ->can('viewDetail', 'task')
             ->name('evidences.index');
         Route::post('/{task}/evidences', [TaskController::class, 'storeEvidence'])
             ->whereNumber('task')
@@ -374,15 +397,15 @@ Route::middleware('auth')->group(function () {
             ->name('evidences.destroy');
         Route::get('/{task}/evidences/{evidence}/download', [TaskController::class, 'downloadEvidence'])
             ->whereNumber(['task', 'evidence'])
-            ->can('view', 'task')
+            ->can('viewDetail', 'task')
             ->name('evidences.download');
         Route::get('/{task}/evidences/{evidence}/preview', [TaskController::class, 'previewEvidence'])
             ->whereNumber(['task', 'evidence'])
-            ->can('view', 'task')
+            ->can('viewDetail', 'task')
             ->name('evidences.preview');
         Route::get('/{task}/comments', [TaskController::class, 'comments'])
             ->whereNumber('task')
-            ->can('view', 'task')
+            ->can('viewDetail', 'task')
             ->name('comments.index');
         Route::post('/{task}/comments', [TaskController::class, 'storeComment'])
             ->whereNumber('task')
@@ -390,12 +413,18 @@ Route::middleware('auth')->group(function () {
             ->name('comments.store');
         Route::get('/{task}/reviews', [TaskController::class, 'reviews'])
             ->whereNumber('task')
-            ->can('view', 'task')
+            ->can('viewDetail', 'task')
             ->name('reviews.index');
         Route::post('/{task}/reviews', [TaskController::class, 'review'])
             ->whereNumber('task')
             ->can('review', 'task')
             ->name('reviews.store');
+        Route::post('/{task}/requests', [TaskController::class, 'storeRequest'])
+            ->can('requestDivision', 'task')
+            ->name('requests.store');
+        Route::patch('/{task}/requests/{taskRequest}', [TaskController::class, 'decideRequest'])
+            ->scopeBindings()
+            ->name('requests.decide');
         Route::get('/{task}/assignment-options', [TaskController::class, 'assignmentOptions'])
             ->whereNumber('task')
             ->can('assign', 'task')

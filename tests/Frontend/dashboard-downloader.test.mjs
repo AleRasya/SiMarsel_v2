@@ -132,7 +132,7 @@ test('FIX-08 AC-03: without the 14.00 comparison record the comparison line brea
     assert.equal(comparison.spanGaps, false);
     assert.equal(active.data[HOUR_14], 88);
     assert.equal(row.downloader, '88');
-    assert.equal(row.comparisonDownloader, 'Pembanding belum tersedia');
+    assert.equal(row.comparisonDownloader, '—');
     assert.equal(row.change, '', 'no change percentage');
 });
 
@@ -142,16 +142,16 @@ test('FE AC-02: a missing comparison point breaks the line, a real comparison of
 
     assert.equal(comparison.data[10], null, '11.00 is not drawn');
     assert.deepEqual([comparison.data[9], comparison.data[11]], [47, 60]);
-    assert.equal(component.downloaderRows[10].comparisonDownloader, 'Pembanding belum tersedia');
+    assert.equal(component.downloaderRows[10].comparisonDownloader, '—');
     assert.equal(component.downloaderRows[10].downloader, '58');
     assert.equal(component.downloaderRows[10].change, '');
 
     assert.equal(comparison.data[0], 0, 'a real 0 is drawn as 0');
     assert.equal(component.downloaderRows[0].comparisonDownloader, '0');
-    assert.equal(component.downloaderRows[0].change, 'Belum dapat dihitung');
+    assert.equal(component.downloaderRows[0].change, 'Belum bisa dihitung');
 
     assert.equal(active.data[14], null, 'hours after the boundary are gaps, not 0');
-    assert.equal(component.downloaderRows[14].downloader, 'Belum tersedia');
+    assert.equal(component.downloaderRows[14].downloader, '—');
 });
 
 test('FE AC-03: the full period shows the latest total 99 while the 14.00 record stays 80', async () => {
@@ -188,7 +188,7 @@ test('FIX-08 AC-04: the Downloader rows add up to the period total and the platf
 test('only daily totals on the comparison day: the hourly comparison stays empty and only the full day is compared', async () => {
     const { component } = await mount({ default: fixtures.yesterdayHourlyDownloaders }, 'preset=yesterday');
 
-    assert.ok(component.downloaderRows.slice(0, 23).every(({ comparisonDownloader }) => comparisonDownloader === 'Pembanding belum tersedia'));
+    assert.ok(component.downloaderRows.slice(0, 23).every(({ comparisonDownloader }) => comparisonDownloader === '—'));
     assert.equal(component.downloaderRows[23].comparisonDownloader, '90');
     assert.equal(component.downloaderRows[23].change, '+10%');
 });

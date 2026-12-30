@@ -178,10 +178,10 @@ test('FIX-12 AC-04: hours outside the cutoff are Belum Tersedia, a complete hour
     component.showSlot(11);
     assert.deepEqual(plain([component.detail.rows[0].payments, component.detail.rows[0].revenue]), ['0 pembayaran', 'Rp 0']);
     component.showSlot(14);
-    assert.deepEqual(plain([component.detail.rows[0].payments, component.detail.rows[0].revenue]), ['Belum Tersedia', 'Belum Tersedia']);
+    assert.deepEqual(plain([component.detail.rows[0].payments, component.detail.rows[0].revenue]), ['—', '—']);
 
-    assert.equal(component.unavailableNote, 'Belum Tersedia: 14.00–23.59 WIB');
-    assert.match(component.chartLabel, /Belum Tersedia: 14\.00–23\.59\./);
+    assert.equal(component.unavailableNote, 'Tanpa data: 14.00–23.59 WIB');
+    assert.match(component.chartLabel, /Tanpa data: 14\.00–23\.59\./);
     assert.equal(plain(component.rows)[14].rows[0].known, false);
 });
 

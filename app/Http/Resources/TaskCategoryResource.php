@@ -28,7 +28,7 @@ class TaskCategoryResource extends JsonResource
             'can_edit' => $canUpdate,
             'can_delete' => $request->user()->can('delete', $this->resource),
             'can_activate' => $canUpdate && ! $this->is_active,
-            'can_deactivate' => $canUpdate && $this->is_active,
+            'can_deactivate' => $this->is_active && $request->user()->can('deactivate', $this->resource),
             'created_at' => $this->created_at?->toIso8601ZuluString(),
             'updated_at' => $this->updated_at?->toIso8601ZuluString(),
         ];

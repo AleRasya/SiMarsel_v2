@@ -1,4 +1,4 @@
-import { errorMessage, validationErrors } from '../../http';
+import { loadErrorMessage, validationErrors } from '../../http';
 import { formatDateRange, formatValue, trendBadge } from '../../format';
 import { fetchAnalysisSummary } from './api';
 
@@ -38,17 +38,22 @@ export default function promoAnalysisSummary() {
         },
 
         periodLabel(period) {
-            if (!period) return 'Tidak tersedia';
+            if (!period) return '';
             const ranges = period.ranges ?? [period];
-            return ranges.filter(({ date_from, date_to }) => date_from && date_to).map(formatDateRange).join(', ') || 'Tidak tersedia';
+            return ranges.filter(({ date_from, date_to }) => date_from && date_to).map(formatDateRange).join(', ');
         },
 
         get currentPeriod() {
-            return this.periodLabel(this.summary?.filter);
+            return this.periodLabel(this.summary?.filter) || '—';
         },
 
         get previousPeriod() {
             return this.periodLabel(this.summary?.previous_period);
+        },
+
+        hasPrevious(key) {
+            const value = this.kpis[key]?.previous_value;
+            return value !== null && value !== undefined;
         },
 
         previousValue(key, format) {
@@ -91,7 +96,7 @@ export default function promoAnalysisSummary() {
                 if (error.status === 422 && error.data?.errors) {
                     this.$dispatch('promo-analysis-errors', validationErrors(error));
                 } else {
-                    this.loadError = errorMessage(error, 'Gagal memuat ringkasan promo.');
+                    this.loadError = loadErrorMessage(error);
                 }
             } finally {
                 if (requestId === this.requestId) this.loading = false;

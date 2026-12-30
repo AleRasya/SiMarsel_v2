@@ -4,10 +4,7 @@
 @endphp
 
 <div x-data="promoUnregisteredCodes" @promo-codes-changed.window="refresh()" x-show="visible || totalError || reviewOpen" x-cloak class="min-w-0">
-    <p x-show="totalError && !reviewOpen" x-cloak class="mb-3 flex flex-wrap items-center gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-700" role="alert">
-        <span x-text="totalError"></span>
-        <button type="button" class="font-semibold underline hover:no-underline" @click="refresh()">Coba Lagi</button>
-    </p>
+    <x-failure-notice id="unregistered" error="totalError" retry="refresh()" show="totalError && !reviewOpen" class="mb-3" />
 
     <section x-show="visible" x-cloak class="{{ $card }} min-w-0" aria-labelledby="unregistered-title">
         <div class="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
@@ -18,7 +15,7 @@
                         <h2 id="unregistered-title" class="text-base font-semibold text-ink">Kode transaksi belum terdaftar</h2>
                         <span class="rounded-md bg-amber-100 px-2 py-0.5 text-xs font-semibold tabular-nums text-amber-900" x-text="pendingTotal + ' perlu ditinjau'" aria-live="polite"></span>
                     </div>
-                    <p class="mt-1 text-sm text-muted">Ada kode pada transaksi yang belum terdaftar pada sistem.@if ($canManage) Silakan daftarkan kode tersebut agar dapat dianalisis.@endif</p>
+                    <p class="mt-1 text-sm text-muted">Ada kode pada transaksi yang belum terdaftar pada sistem.@if ($canManage) Daftarkan kode tersebut supaya bisa dianalisis.@endif</p>
                 </div>
             </div>
 
@@ -122,7 +119,7 @@
                 <p x-show="!loading && !loadError && !items.length && !hasFilter" x-cloak class="py-8 text-center text-sm text-muted" role="status">Semua kode transaksi sudah terdaftar.</p>
                 <details class="mt-5 text-sm text-muted">
                     <summary class="w-fit cursor-pointer rounded-sm font-semibold text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">Tentang pemetaan transaksi</summary>
-                    <p class="mt-2 max-w-prose text-xs leading-relaxed">Transaksi dengan kode ini tetap tersimpan dan tetap dihitung dalam analisis. Mendaftarkan kode dari alert juga dapat melengkapi
+                    <p class="mt-2 max-w-prose text-xs leading-relaxed">Transaksi dengan kode ini tetap tersimpan dan tetap dihitung dalam analisis. Mendaftarkan kode dari alert juga bisa melengkapi
                     penggunaan historis yang sebelumnya belum terpetakan dengan funnel/source yang didaftarkan.
                     Hanya penggunaan yang belum terhubung ke kode promo yang diproses; penggunaan yang sudah terhubung tidak diproses ulang meskipun funnel/source-nya kosong. Klasifikasi Funnel/Source yang sudah ada tidak akan ditimpa.</p>
                 </details>

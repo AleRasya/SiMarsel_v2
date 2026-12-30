@@ -9,12 +9,15 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Notifications\HasDatabaseNotifications;
 use Illuminate\Support\Facades\DB;
 
 #[Fillable(['role_id', 'division_id', 'fullname', 'username', 'password', 'is_active'])]
 #[Hidden(['password'])]
 class Account extends Authenticatable
 {
+    use HasDatabaseNotifications;
+
     public const USERNAME_FORMAT = '/^[a-zA-Z0-9._]{4,25}$/';
 
     /**
@@ -148,6 +151,14 @@ class Account extends Authenticatable
     public function isFreelance(): bool
     {
         return $this->role?->code_role === Role::FREELANCE;
+    }
+
+    /**
+     * Accounts without task.view_all (Freelance) only get the summary of a task they are not an active PIC of.
+     */
+    public function seesAllTaskDetails(): bool
+    {
+        return $this->hasPermission(Permission::TASK_VIEW_ALL);
     }
 
     public function canManagePromo(): bool

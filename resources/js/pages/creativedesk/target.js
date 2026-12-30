@@ -66,18 +66,18 @@ export function lateNote(metrics) {
 // Headline for calendar or individual card, keeping null, zero, unavailable, and numeric values distinct.
 export function headline(metrics) {
     if (!metrics || metrics.target === null || metrics.target_status === 'unavailable') {
-        return 'Belum diatur';
+        return '—';
     }
 
     if (metrics.realization === null) {
-        return 'Data realisasi belum tersedia';
+        return '—';
     }
 
     if (metrics.target === 0 || metrics.target_status === 'zero') {
-        return formatPercent(metrics.achievement) ?? 'N/A';
+        return formatPercent(metrics.achievement) ?? '—';
     }
 
-    return formatPercent(metrics.achievement) ?? 'Belum tersedia';
+    return formatPercent(metrics.achievement) ?? '—';
 }
 
 export function caption(metrics) {
@@ -90,7 +90,7 @@ export function caption(metrics) {
     }
 
     if (metrics.target === 0 || metrics.target_status === 'zero') {
-        return 'Target bernilai 0 sehingga persentase capaian tidak dapat dihitung.';
+        return 'Target bernilai 0 sehingga persentase capaian tidak bisa dihitung.';
     }
 
     if (typeof metrics.achievement !== 'number') {

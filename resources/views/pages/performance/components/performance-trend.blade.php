@@ -12,7 +12,7 @@
         <h2 id="performance-trend-title" class="text-base font-semibold text-ink">Analisis Tren &amp; Performa</h2>
 
         {{-- Grouping; only those in the response `granularities` can be picked. The one shown is sent to the Dashboard export (FIX-14). --}}
-        <div class="{{ $group }} self-start" role="radiogroup" aria-label="Pengelompokan">
+        <div x-show="!trendError || hasPoints" class="{{ $group }} self-start" role="radiogroup" aria-label="Pengelompokan">
             <template x-for="option in granularities" :key="option.value">
                 <button
                     type="button"
@@ -29,7 +29,7 @@
     </div>
 
     {{-- Legend: keyboard-operable toggles; the line pattern and label tell the active and comparison lines apart. --}}
-    <div class="mt-4 flex flex-wrap gap-2" role="group" aria-label="Legenda grafik tren">
+    <div x-show="!trendError || hasPoints" class="mt-4 flex flex-wrap gap-2" role="group" aria-label="Legenda grafik tren">
         <template x-for="item in series" :key="item.key">
             <button
                 type="button"
@@ -48,6 +48,7 @@
     <div class="relative mt-4">
         <div
             class="relative h-80 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary sm:h-[26rem]"
+            :class="!trendLoading && !hasPoints && 'h-auto! sm:h-auto!'"
             :tabindex="hasPoints ? 0 : -1"
             role="group"
             :aria-label="chartLabel"
@@ -59,13 +60,12 @@
             @keydown.end.prevent="lastPoint()"
             @keydown.escape="closePoint()"
         >
-            <canvas x-ref="canvas" aria-hidden="true" :class="trendLoading && hasPoints && 'opacity-50'"></canvas>
+            <canvas x-ref="canvas" x-show="trendLoading || hasPoints" aria-hidden="true" :class="trendLoading && hasPoints && 'opacity-50'"></canvas>
 
             <div x-show="trendLoading && !hasPoints" class="absolute inset-0 animate-pulse rounded-lg bg-soft" aria-hidden="true"></div>
 
-            <div x-show="!trendLoading && !hasPoints" x-cloak class="absolute inset-0 grid place-items-center text-center">
-                <p class="text-sm text-label" :role="trendError ? 'alert' : null" x-text="trendPlaceholder">Grafik akan tampil setelah data tersedia.</p>
-            </div>
+            <x-failure-notice id="trend" error="trendError" retry="load()" show="!trendLoading && !hasPoints" />
+            <x-state-notice tone="empty" show="!trendLoading && !hasPoints && !trendError" message="trendPlaceholder" />
 
             {{-- Point detail --}}
             <div

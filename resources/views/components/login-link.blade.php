@@ -1,0 +1,2 @@
+{{-- Tombol Login untuk bagian halaman yang gagal karena sesi berakhir (401); pasang x-show dari pemanggil. --}}
+<a href="{{ route('login') }}" {{ $attributes->merge(['class' => 'inline-flex h-9 shrink-0 items-center justify-center rounded-lg border border-line bg-white px-3 text-sm font-semibold text-ink hover:bg-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary']) }}>Login</a>

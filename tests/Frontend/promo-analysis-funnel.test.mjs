@@ -9,7 +9,7 @@ async function funnelModule(fetchAnalysisFunnels) {
     const format = new vm.SourceTextModule(await source('format.js'), { context });
     const mocks = {
         '../../http': {
-            errorMessage: (error, fallback) => (error.status >= 500 ? fallback : error.data?.message ?? fallback),
+            LOAD_FAILED: 'Data belum bisa ditampilkan.', loadErrorMessage: (error) => ((error, fallback) => (error.status >= 500 ? fallback : error.data?.message ?? fallback))(error, 'Data belum bisa ditampilkan.'), errorMessage: (error, fallback) => (error.status >= 500 ? fallback : error.data?.message ?? fallback),
             validationErrors: ({ data }) => Object.fromEntries(Object.entries(data.errors).map(([key, messages]) => [key, messages[0]])),
         },
         './api': { fetchAnalysisFunnels },
@@ -102,7 +102,7 @@ test('funnel table hides server details, retries, and hands 422 errors back to t
     table.$dispatch = (name, detail) => dispatched.push({ name, detail });
 
     await table.load('q=1');
-    assert.equal(table.loadError, 'Gagal memuat rekap funnel.');
+    assert.equal(table.loadError, 'Data belum bisa ditampilkan.');
     assert.equal(table.rows.length, 0);
 
     await table.retry();
