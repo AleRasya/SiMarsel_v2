@@ -1,4 +1,4 @@
-{{-- Main tabs of the promo page. Variables: $id (id prefix), $label (accessible name), $tabs (key => label). Used inside promoTabs. --}}
+{{-- Main tabs of the promo and Manajemen Konten pages. Variables: $id (id prefix), $label (accessible name), $tabs (key => label). Used inside promoTabs. --}}
 <div class="mt-6 border-b border-line">
     <div
         role="tablist"
@@ -6,6 +6,8 @@
         class="-mb-px flex gap-6 overflow-x-auto"
         @keydown.arrow-right.prevent="move(1)"
         @keydown.arrow-left.prevent="move(-1)"
+        @keydown.home.prevent="first()"
+        @keydown.end.prevent="last()"
     >
         @foreach ($tabs as $key => $tabLabel)
             <button

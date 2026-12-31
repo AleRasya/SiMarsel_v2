@@ -16,18 +16,51 @@
 @section('page')
     <div
         x-data="createKonten"
-        @keydown.escape.window="closeMenus()"
+        data-default-scope="{{ auth()->user()->isAdmin() || auth()->user()->isManager() || auth()->user()->isSupervisor() ? 'all' : 'mine' }}"
+        @keydown.escape.window="escapeMenus()"
         :data-ck-theme="darkMode ? 'dark' : 'light'"
-        class="min-w-0 transition-colors duration-200"
-        :class="darkMode ? 'text-[#E8EDF2]' : 'text-[#17212B]'"
+        class="min-w-0 text-ink transition-colors duration-200"
     >
         <div
             x-show="view === 'worksheet'"
+            x-data="kontenTabs"
             x-transition:enter="transition ease-[cubic-bezier(0.16,1,0.3,1)] duration-200"
             x-transition:enter-start="opacity-0 translate-y-1"
             x-transition:enter-end="opacity-100 translate-y-0"
         >
-            @include('pages.create-konten.components.worksheet')
+            {{-- Page Header --}}
+            <header data-early-session-notice class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1">
+                <h1 class="min-w-0 text-xl font-bold tracking-tight text-ink sm:text-2xl">
+                    Manajemen Konten
+                </h1>
+
+                @can('manage', \App\Models\Content::class)
+                    <button
+                        type="button"
+                        x-show="tab === 'konten' && canManage && !$store.failures.sessionMerged($el)"
+                        @click="openCreate('Video')"
+                        class="col-start-2 row-start-1 inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-white transition-all duration-150 hover:bg-primary-hover active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:row-span-2"
+                    >
+                        <x-icon name="plus" class="size-4" />
+                        <span class="sm:hidden" aria-hidden="true">Buat</span>
+                        <span class="max-sm:sr-only">Buat Konten</span>
+                    </button>
+                @endcan
+
+                <p class="col-span-2 text-sm text-muted sm:col-span-1 sm:col-start-1">Kelola konten dan data talent.</p>
+            </header>
+
+            @include('pages.promo.components.promo-tabs', ['id' => 'konten', 'label' => 'Manajemen Konten', 'tabs' => ['konten' => 'Daftar Konten', 'talent' => 'Data Talent']])
+
+            {{-- x-show keeps both panels mounted, so switching tabs keeps filters and loaded data. --}}
+            <div data-early-session-notice id="panel-konten-konten" role="tabpanel" aria-labelledby="tab-konten-konten" tabindex="0" x-show="tab === 'konten'" x-cloak class="mt-6 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary">
+                @include('pages.create-konten.components.worksheet')
+            </div>
+
+            {{-- A changed talent list reloads the Nama Talent options of the form. --}}
+            <div data-failure-group="talent" id="panel-konten-talent" role="tabpanel" aria-labelledby="tab-konten-talent" tabindex="0" x-show="tab === 'talent'" x-cloak @talents-changed="loadFilterOptions()" class="mt-6 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary">
+                @include('pages.create-konten.components.data-talent')
+            </div>
         </div>
 
         <div

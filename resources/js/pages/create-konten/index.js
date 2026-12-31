@@ -23,6 +23,8 @@ import {
     updateWorksheetContent,
 } from './api';
 import { toWorksheetQuery } from '../creativedesk/worksheet-deeplink';
+import promoTabs from '../promo/tabs';
+import dataTalent from './data-talent';
 import { PIC_METRIC_LABELS, QUEUE_GROUP_LABELS, parseWorksheetDeepLink } from './deeplink';
 import { INITIAL_OPTIONS } from './fixtures';
 import {
@@ -38,6 +40,7 @@ import {
     createEmptyForm,
     defaultFilters,
     formatReadableDate,
+    formatShortDate,
     getTodayWibDate,
     hasActiveFilters,
     isInitialDeadlineEvent,
@@ -75,6 +78,10 @@ export function createKonten(initial = {}) {
         filters: defaultFilters(),
         // 'mine' lists only contents where the account is PIC Marketing or PIC Produksi.
         scope: 'all',
+        // Scope the account opens on without a URL; a different one is written to the URL.
+        defaultScope: 'all',
+        // Button that opened the current menu, so Escape can give focus back.
+        menuTrigger: null,
         // Create content and assign PICs (GET /contents meta.can_manage); seeded test data has no backend to ask.
         canManage: seeded,
         view: 'worksheet',
@@ -89,6 +96,8 @@ export function createKonten(initial = {}) {
         // A Deadline deep-link without a period uses the category range alone (no assumed month), as the API defines it.
         periodOpen: false,
         syncUrlEnabled: false,
+        // Opened from a Dashboard link: phones show the filters it carried.
+        fromDashboard: false,
         contentsRequestToken: 0,
         totalContents: seeded ? initial.contents.length : 0,
         lastPage: 1,
@@ -182,7 +191,12 @@ export function createKonten(initial = {}) {
         async start() {
             const search = window.location?.search ?? '';
             const requestedContentId = parseContentQueryId(search);
+            this.defaultScope = this.$el?.dataset.defaultScope === 'mine' ? 'mine' : 'all';
+            const urlScope = new URLSearchParams(search).get('scope');
+            const savedScope = ['all', 'mine'].includes(urlScope) ? urlScope : null;
             if (!parseWorksheetDeepLink(search).recognized) {
+                // Staff and Freelance open on their own tasks; a Dashboard drilldown keeps every content so its numbers match.
+                this.scope = savedScope ?? this.defaultScope;
                 const optionsPromise = this.loadFilterOptions();
                 const listPromise = this.loadContents();
                 this.syncUrlEnabled = true;
@@ -192,6 +206,9 @@ export function createKonten(initial = {}) {
                 }
                 return;
             }
+            // A Dashboard link has no scope and shows every content; a URL written by this page keeps its own.
+            this.scope = savedScope ?? 'all';
+            this.fromDashboard = savedScope === null;
             const optionsLoaded = await this.loadFilterOptions();
             this.applyDeepLink(parseWorksheetDeepLink(search, optionsLoaded ? this.deepLinkMaster() : null));
             const listPromise = this.loadContents();
@@ -256,7 +273,10 @@ export function createKonten(initial = {}) {
                 const { month, dateFrom, dateTo } = this.activePeriod;
                 Object.assign(params, month ? { month } : { date_from: dateFrom, date_to: dateTo });
             }
-            const query = toWorksheetQuery(params);
+            const tab = new URLSearchParams(window.location.search ?? '').get('tab');
+            const filterQuery = toWorksheetQuery(params);
+            const scope = filterQuery || this.scope !== this.defaultScope ? `scope=${this.scope}` : null;
+            const query = [tab && `tab=${encodeURIComponent(tab)}`, filterQuery, scope].filter(Boolean).join('&');
             window.history.replaceState(window.history.state, '', `${window.location.pathname}${query ? `?${query}` : ''}`);
         },
 
@@ -290,6 +310,7 @@ export function createKonten(initial = {}) {
 
         toggleMenu(name) {
             this.closeTableStatusMenu();
+            this.menuTrigger = globalThis.document?.activeElement ?? null;
             this.openMenu = this.openMenu === name ? null : name;
         },
 
@@ -299,6 +320,7 @@ export function createKonten(initial = {}) {
                 return;
             }
             this.openMenu = null;
+            this.menuTrigger = triggerEl;
             const rect = triggerEl.getBoundingClientRect();
             const menuWidth = 224;
             const estimatedHeight = 276;
@@ -318,6 +340,7 @@ export function createKonten(initial = {}) {
                 left,
                 placeAbove,
             };
+            this.$nextTick?.(() => this.focusSelectedOption(document.querySelector('[data-table-status-popover]')));
         },
 
         closeTableStatusMenu() {
@@ -329,6 +352,28 @@ export function createKonten(initial = {}) {
         closeMenus() {
             this.openMenu = null;
             this.closeTableStatusMenu();
+        },
+
+        escapeMenus() {
+            if (this.openMenu === null && !this.tableStatusMenu.open) {
+                return;
+            }
+            this.closeMenus();
+            this.menuTrigger?.focus({ preventScroll: true });
+        },
+
+        // Waits a frame: the menu is still hidden while its enter transition starts.
+        focusSelectedOption(menu) {
+            globalThis.requestAnimationFrame?.(() => {
+                const option = menu?.querySelector('[role="option"][aria-selected="true"]') ?? menu?.querySelector('[role="option"]');
+                option?.focus({ preventScroll: true });
+            });
+        },
+
+        moveOption(event, step) {
+            const options = [...event.currentTarget.querySelectorAll('[role="option"]')];
+            const current = options.indexOf(event.target);
+            options[(current + step + options.length) % options.length]?.focus();
         },
 
         // Searching reloads the first page from the backend; the input waits for the user to stop typing.
@@ -443,7 +488,7 @@ export function createKonten(initial = {}) {
         },
 
         get moreFilterCount() {
-            const selects = [this.filters.app, this.filters.productionStatus, this.filters.editorId, this.filters.divisionId, this.filters.deadline];
+            const selects = [this.filters.app, this.filters.type, this.filters.productionStatus, this.filters.editorId, this.filters.divisionId, this.filters.deadline];
             return selects.filter((value) => value !== 'all').length + (this.periodOpen || this.periodPreset !== 'this_month' ? 1 : 0);
         },
 
@@ -451,6 +496,11 @@ export function createKonten(initial = {}) {
         get appFilterLabel() {
             if (Array.isArray(this.filters.app)) return `${this.filters.app.length} dipilih`;
             return this.filters.app === 'all' ? 'Semua' : this.optionLabel('apps', this.filters.app);
+        },
+
+        get typeFilterLabel() {
+            if (Array.isArray(this.filters.type)) return `${this.filters.type.length} dipilih`;
+            return this.filters.type === 'all' ? 'Semua' : this.filters.type;
         },
 
         get statusFilterLabel() {
@@ -470,16 +520,6 @@ export function createKonten(initial = {}) {
             if (this.filters.divisionId === 'all') return 'Semua';
             if (this.filters.divisionId === 'none') return 'Tanpa Divisi';
             return this.options.divisions.find((d) => String(d.id) === String(this.filters.divisionId))?.name ?? 'Semua';
-        },
-
-        // Dasar tanggal periode, sama dengan WorksheetContentService::dateBasis().
-        get dateBasisLabel() {
-            if (this.picMetric === 'assigned') return 'tanggal penugasan';
-            const byDeadline = ['overdue', 'today', 'upcoming'].includes(this.filters.deadline)
-                || Boolean(this.queueGroup)
-                || this.picMetric === 'completed';
-
-            return byDeadline ? 'tanggal deadline' : 'tanggal dibuat';
         },
 
         get deadlineFilterLabel() {
@@ -1930,6 +1970,10 @@ export function createKonten(initial = {}) {
             return this.options.editors.find((ed) => ed.id === id) ?? null;
         },
 
+        shortDate(iso) {
+            return formatShortDate(iso);
+        },
+
         readableDate(iso) {
             return formatReadableDate(iso);
         },
@@ -1939,6 +1983,8 @@ export function createKonten(initial = {}) {
 if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
     document.addEventListener('alpine:init', () => {
         window.Alpine.data('createKonten', createKonten);
+        window.Alpine.data('kontenTabs', () => promoTabs('konten', ['konten', 'talent'], 'tab'));
+        window.Alpine.data('dataTalent', dataTalent);
     });
 }
 

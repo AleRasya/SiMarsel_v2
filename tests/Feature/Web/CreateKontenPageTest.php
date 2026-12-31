@@ -38,6 +38,31 @@ class CreateKontenPageTest extends TestCase
         $this->get('/creative-desk/create-konten')->assertRedirect(route('login'));
     }
 
+    public function test_only_staff_and_freelance_open_on_their_own_tasks(): void
+    {
+        $expected = [
+            Role::ADMIN => 'all',
+            Role::MANAGER => 'all',
+            Role::SUPERVISOR => 'all',
+            Role::EMPLOYEE => 'mine',
+            Role::FREELANCE => 'mine',
+        ];
+
+        foreach ($expected as $code => $scope) {
+            $account = Account::create([
+                'role_id' => Role::where('code_role', $code)->value('id'),
+                'fullname' => "Scope {$code}",
+                'username' => 'scope-'.strtolower($code),
+                'password' => 'Scope123!',
+            ]);
+
+            $this->actingAs($account)
+                ->get('/creative-desk/create-konten')
+                ->assertOk()
+                ->assertSee('data-default-scope="'.$scope.'"', false);
+        }
+    }
+
     public function test_authenticated_roles_can_open_create_konten_with_worksheet_form_and_detail_views(): void
     {
         foreach ([$this->manager, $this->employee] as $account) {
@@ -89,6 +114,26 @@ class CreateKontenPageTest extends TestCase
                 preg_match_all('/<template\s+x-if="!item\.archived && canEditAny\(item\)">[\s\S]*?@click="openEdit\(item\)"[\s\S]*?<\/template>/', $html),
                 'Worksheet Edit buttons on desktop and mobile must be hidden for archived content and accounts without edit rights.',
             );
+        }
+    }
+
+    public function test_every_account_gets_the_data_talent_tab_and_the_old_page_is_gone(): void
+    {
+        foreach ([$this->manager, $this->employee] as $account) {
+            $html = $this->actingAs($account)
+                ->get('/creative-desk/create-konten?tab=talent')
+                ->assertOk()
+                ->assertSeeInOrder(['id="tab-konten-konten"', 'Daftar Konten', 'id="tab-konten-talent"', 'Data Talent'], false)
+                ->assertSeeInOrder(['id="panel-konten-konten"', 'id="panel-konten-talent"', 'x-data="dataTalent"', 'Daftar Talent'], false)
+                // Tambah, Edit, and Hapus show only when GET /talents says meta.can_manage.
+                ->assertSeeInOrder(['x-show="canManage"', 'Tambah Talent', 'Belum ada data talent.', 'Hapus Talent?'], false)
+                ->getContent();
+
+            $creativeDesk = (string) str($html)->between('aria-label="CreativeDesk"', '</nav>');
+            $this->assertStringContainsString('Manajemen Konten', $creativeDesk);
+            $this->assertStringNotContainsString('Data Talent', $creativeDesk);
+
+            $this->actingAs($account)->get('/creative-desk/data-talent')->assertNotFound();
         }
     }
 

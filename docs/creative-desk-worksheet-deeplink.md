@@ -100,10 +100,10 @@ Aturan tambahan: backend hanya menerima salah satu dari `pic_metric`, `deadline`
 
 ### Perilaku
 
-- **Refresh:** URL selalu disamakan dengan filter aktif (`history.replaceState`, tanpa entri riwayat baru), sehingga refresh memulihkan filter. Selama filter Deadline aktif, periode selalu ditulis, termasuk bulan berjalan, karena link Deadline tanpa periode berarti "Semua periode". Saat Deadline dikembalikan ke "Semua", periode kembali ke bulan berjalan. Pencarian judul dan `deadline=none` (Belum ditetapkan) bukan bagian kontrak dan tidak masuk URL.
+- **Refresh:** URL selalu disamakan dengan filter aktif (`history.replaceState`, tanpa entri riwayat baru), sehingga refresh memulihkan filter. Selama filter Deadline aktif, periode selalu ditulis, termasuk bulan berjalan, karena link Deadline tanpa periode berarti "Semua periode". Saat Deadline dikembalikan ke "Semua", periode kembali ke bulan berjalan. Pencarian judul dan `deadline=none` (Belum ditetapkan) bukan bagian kontrak dan tidak masuk URL. Halaman juga menulis `scope=all|mine` (di luar kontrak Dashboard) agar refresh mempertahankan cakupan Semua konten / Tugas Saya; URL tanpa `scope` yang membawa parameter kontrak dibuka dengan Semua konten.
 - **Browser back:** kembali ke halaman asal (Dashboard) karena tidak ada entri riwayat tambahan.
 - **Ubah filter:** semua filter tetap bisa diubah. Memilih Deadline menghapus `queue_group` (API menerima salah satu).
-- **Reset filter / chip ×:** Reset mengembalikan default dan URL bersih `/creative-desk/create-konten`; chip × menghapus satu parameter Dashboard.
+- **Reset filter / chip ×:** Reset mengembalikan filter ke default; URL bersih `/creative-desk/create-konten` bila cakupan juga default, selain itu hanya `scope`; chip × menghapus satu parameter Dashboard.
 - **Konsistensi dengan Dashboard:** Upcoming, Due Today, Overdue, dan semua kelompok Antrean produksi menghasilkan jumlah konten yang sama dengan angka indikatornya (diuji langsung di browser).
 
 ### Keterbatasan yang dicatat
