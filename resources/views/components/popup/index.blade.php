@@ -65,7 +65,7 @@
         <div class="relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-5 sm:p-6">
             <button
                 type="button"
-                class="absolute top-3 right-3 z-10 inline-flex size-8 items-center justify-center rounded-md text-muted hover:bg-soft hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50"
+                class="absolute top-3 right-3 z-10 inline-flex size-8 max-sm:size-11 items-center justify-center rounded-md text-muted hover:bg-soft hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50"
                 aria-label="Tutup"
                 :disabled="{!! $busy !!}"
                 @click="{!! $close !!}"
@@ -80,7 +80,7 @@
                     <div id="{{ $id }}-desc" class="mt-6 text-sm text-ink">{{ $description }}</div>
                 @endisset
             @else
-                <h2 id="{{ $id }}-title" class="pr-8 text-xl font-semibold text-navy wrap-anywhere">{{ $title }}</h2>
+                <h2 id="{{ $id }}-title" class="pr-8 max-sm:pr-10 text-xl font-semibold text-navy wrap-anywhere">{{ $title }}</h2>
                 @isset($description)
                     <div id="{{ $id }}-desc" class="mt-1 text-sm text-muted">{{ $description }}</div>
                 @endisset

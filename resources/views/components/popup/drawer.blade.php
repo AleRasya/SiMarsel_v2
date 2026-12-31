@@ -56,7 +56,7 @@
             </div>
             <button
                 type="button"
-                class="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted hover:bg-soft hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50"
+                class="inline-flex size-8 max-sm:size-11 shrink-0 items-center justify-center rounded-md text-muted hover:bg-soft hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50"
                 aria-label="{{ $closeLabel }}"
                 @if ($initialFocus) data-dialog-initial @endif
                 :disabled="{!! $busy !!}"

@@ -84,6 +84,7 @@ Atribut lain (`x-data`, `@event.window`, `data-*`) diteruskan ke elemen terluar.
 - Teks tombol: kata kerja jelas ("Hapus akun", "Simpan Perubahan"), bukan "OK" / "Ya".
 - Saat proses berjalan, kunci tombol dan ganti teks ("Menghapus…", "Menyimpan…").
 - Pop up bukan untuk panel samping (drawer) atau dropdown. Keduanya punya pola sendiri.
+- Area sentuh HP: tombol X dan tombol aksi otomatis 44 px di bawah 640 px (di desktop 32 px dan 40 px). Jangan membuat tombol pop up sendiri dengan tinggi lebih kecil.
 
 ## Daftar pop up yang sudah memakai komponen ini
 

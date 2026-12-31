@@ -1753,104 +1753,24 @@
     </div>
 
     {{-- Dialog: Konfirmasi Tutup Tanpa Menyimpan --}}
-    <div
-        x-show="confirmLeaveOpen"
-        x-cloak
-        x-transition:enter="transition ease-out duration-150"
-        x-transition:enter-start="opacity-0"
-        x-transition:enter-end="opacity-100"
-        x-transition:leave="transition ease-in duration-100"
-        x-transition:leave-start="opacity-100"
-        x-transition:leave-end="opacity-0"
-        @click.self="confirmLeaveOpen = false"
-        @keydown.escape.window="confirmLeaveOpen = false"
-        class="fixed inset-0 z-50 flex items-center justify-center bg-[#0F172A]/45 p-4 backdrop-blur-[2px]"
-        role="dialog"
-        aria-modal="true"
-    >
-        <div
-            x-show="confirmLeaveOpen"
-            x-transition:enter="transition ease-[cubic-bezier(0.16,1,0.3,1)] duration-200"
-            x-transition:enter-start="opacity-0 scale-95 translate-y-2"
-            x-transition:enter-end="opacity-100 scale-100 translate-y-0"
-            x-transition:leave="transition ease-in duration-100"
-            x-transition:leave-start="opacity-100 scale-100 translate-y-0"
-            x-transition:leave-end="opacity-0 scale-95 translate-y-1"
-            class="w-full max-w-sm rounded-2xl border p-5 shadow-[0_20px_50px_rgba(15,23,42,0.22)]"
-            :class="darkMode ? 'border-tile-line bg-[#141B23] text-[#E8EDF2]' : 'border-tile-line bg-white text-[#17212B]'"
-        >
-            <h3 class="text-base font-semibold">Tutup tanpa menyimpan?</h3>
-            <p class="mt-1.5 text-xs leading-relaxed" :class="darkMode ? 'text-[#94A3B8]' : 'text-[#64748B]'">
-                Perubahan pada form ini belum disimpan dan akan hilang jika Anda kembali ke Daftar Konten.
-            </p>
-            <div class="mt-5 flex items-center justify-end gap-2">
-                <button
-                    type="button"
-                    @click="confirmLeaveOpen = false"
-                    class="inline-flex h-9 items-center rounded-lg border px-3.5 text-xs font-medium transition-all duration-150 active:scale-[0.98]"
-                    :class="darkMode ? 'border-field-line bg-[#161E27] text-[#CBD5E1] hover:bg-[#1E293B]' : 'border-field-line bg-white text-[#334155] hover:bg-[#F8FAFC]'"
-                >
-                    Lanjutkan edit
-                </button>
-                <button
-                    type="button"
-                    @click="openWorksheet(true)"
-                    class="inline-flex h-9 items-center rounded-lg bg-[#DC2626] px-3.5 text-xs font-medium text-white transition-all duration-150 hover:bg-[#B91C1C] active:scale-[0.98]"
-                >
-                    Buang perubahan
-                </button>
-            </div>
-        </div>
-    </div>
+    <x-popup id="ck-leave-confirm" show="confirmLeaveOpen" close="confirmLeaveOpen = false" variant="warning" alert size="sm">
+        <x-slot:title>Tutup tanpa menyimpan?</x-slot:title>
+        <x-slot:description>Perubahan pada form ini belum disimpan dan akan hilang jika Anda kembali ke Daftar Konten.</x-slot:description>
+
+        <x-popup.footer>
+            <x-popup.button data-dialog-initial @click="confirmLeaveOpen = false">Lanjutkan edit</x-popup.button>
+            <x-popup.button variant="danger" @click="openWorksheet(true)">Buang perubahan</x-popup.button>
+        </x-popup.footer>
+    </x-popup>
 
     {{-- Dialog: Konfirmasi Hapus Baris --}}
-    <div
-        x-show="pendingRowDelete !== null"
-        x-cloak
-        x-transition:enter="transition ease-out duration-150"
-        x-transition:enter-start="opacity-0"
-        x-transition:enter-end="opacity-100"
-        x-transition:leave="transition ease-in duration-100"
-        x-transition:leave-start="opacity-100"
-        x-transition:leave-end="opacity-0"
-        @click.self="pendingRowDelete = null"
-        @keydown.escape.window="pendingRowDelete = null"
-        class="fixed inset-0 z-50 flex items-center justify-center bg-[#0F172A]/45 p-4 backdrop-blur-[2px]"
-        role="dialog"
-        aria-modal="true"
-    >
-        <div
-            x-show="pendingRowDelete !== null"
-            x-transition:enter="transition ease-[cubic-bezier(0.16,1,0.3,1)] duration-200"
-            x-transition:enter-start="opacity-0 scale-95 translate-y-2"
-            x-transition:enter-end="opacity-100 scale-100 translate-y-0"
-            x-transition:leave="transition ease-in duration-100"
-            x-transition:leave-start="opacity-100 scale-100 translate-y-0"
-            x-transition:leave-end="opacity-0 scale-95 translate-y-1"
-            class="w-full max-w-sm rounded-2xl border p-5 shadow-[0_20px_50px_rgba(15,23,42,0.22)]"
-            :class="darkMode ? 'border-tile-line bg-[#141B23] text-[#E8EDF2]' : 'border-tile-line bg-white text-[#17212B]'"
-        >
-            <h3 class="text-base font-semibold">Hapus baris?</h3>
-            <p class="mt-1.5 text-xs leading-relaxed" :class="darkMode ? 'text-[#94A3B8]' : 'text-[#64748B]'">
-                Baris <strong x-text="pendingRowDelete?.label"></strong> sudah berisi teks atau lampiran. Hapus baris ini dari daftar?
-            </p>
-            <div class="mt-5 flex items-center justify-end gap-2">
-                <button
-                    type="button"
-                    @click="pendingRowDelete = null"
-                    class="inline-flex h-9 items-center rounded-lg border px-3.5 text-xs font-medium transition-all duration-150 active:scale-[0.98]"
-                    :class="darkMode ? 'border-field-line bg-[#161E27] text-[#CBD5E1] hover:bg-[#1E293B]' : 'border-field-line bg-white text-[#334155] hover:bg-[#F8FAFC]'"
-                >
-                    Batal
-                </button>
-                <button
-                    type="button"
-                    @click="confirmDeleteRow()"
-                    class="inline-flex h-9 items-center rounded-lg bg-[#DC2626] px-3.5 text-xs font-medium text-white transition-all duration-150 hover:bg-[#B91C1C] active:scale-[0.98]"
-                >
-                    Hapus baris
-                </button>
-            </div>
-        </div>
-    </div>
+    <x-popup id="ck-row-delete" show="pendingRowDelete !== null" close="pendingRowDelete = null" variant="danger" alert size="sm">
+        <x-slot:title>Hapus baris?</x-slot:title>
+        <x-slot:description>Baris <strong x-text="pendingRowDelete?.label"></strong> sudah berisi teks atau lampiran. Hapus baris ini dari daftar?</x-slot:description>
+
+        <x-popup.footer>
+            <x-popup.button data-dialog-initial @click="pendingRowDelete = null">Batal</x-popup.button>
+            <x-popup.button variant="danger" @click="confirmDeleteRow()">Hapus baris</x-popup.button>
+        </x-popup.footer>
+    </x-popup>
 </div>

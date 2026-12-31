@@ -84,92 +84,57 @@
     </div>
 
     {{-- Tambah and Edit share one form. --}}
-    <div
-        x-dialog="modal === 'form'"
-        x-show="modal === 'form'"
-        x-cloak
-        class="fixed inset-0 z-50 flex items-center justify-center p-4"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="talent-form-title"
-        @keydown.escape.window="modal === 'form' && closeModal()"
-    >
-        <div x-show="modal === 'form'" x-transition.opacity class="absolute inset-0 bg-slate-900/50" @click="closeModal()"></div>
+    <x-popup id="talent-form" show="modal === 'form'" busy="saving" size="md">
+        <x-slot:title><span x-text="editing ? 'Edit Talent' : 'Tambah Talent'">Tambah Talent</span></x-slot:title>
+        <x-slot:description><span x-show="editing">Nama baru juga tampil di konten yang sudah memakai talent ini.</span></x-slot:description>
 
-        <div
-            x-show="modal === 'form'"
-            x-transition
-            class="relative max-h-[calc(100vh-2rem)] w-full max-w-md overflow-y-auto rounded-panel border border-line bg-surface p-5 shadow-lg"
-        >
-            <h2 id="talent-form-title" class="text-base font-semibold text-ink" x-text="editing ? 'Edit Talent' : 'Tambah Talent'">Tambah Talent</h2>
-            <p x-show="editing" class="mt-1 text-sm text-muted">Nama baru juga tampil di konten yang sudah memakai talent ini.</p>
-
-            <form class="mt-5 flex flex-col gap-4" novalidate @submit.prevent="submit()">
-                <div>
-                    <label for="talent-label" class="mb-1.5 block text-xs font-semibold text-label">
-                        Nama Talent
-                    </label>
-                    <input
-                        id="talent-label"
-                        data-dialog-initial
-                        aria-required="true"
-                        type="text"
-                        x-model="label"
-                        @input="errors.label = null"
-                        class="h-11 w-full rounded-lg border border-line bg-white px-3 text-sm text-ink placeholder:text-label focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none"
-                        :class="errors.label && 'border-red-500!'"
-                        :aria-invalid="Boolean(errors.label)"
-                        aria-describedby="talent-label-error talent-label-hint"
-                        placeholder="Contoh: Rina"
-                        autocomplete="off"
-                        maxlength="255"
-                    >
-                    <p id="talent-label-hint" x-show="!errors.label" class="mt-2.5 text-xs text-muted">Wajib diisi, maksimal 255 karakter.</p>
-                    <p id="talent-label-error" x-show="errors.label" x-text="errors.label" class="mt-2.5 text-xs text-red-600" role="alert"></p>
-                </div>
-
-                <p x-show="formError" x-text="formError" class="text-xs text-red-600" role="alert"></p>
-
-                <div class="flex flex-col-reverse gap-2 border-t border-line pt-4 sm:flex-row sm:justify-end">
-                    <button type="button" class="inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-line bg-white px-3 text-sm font-semibold text-ink hover:bg-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50" :disabled="saving" @click="closeModal()">Batal</button>
-                    <button type="submit" :disabled="saving" class="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-white hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50">
-                        <span x-text="saving ? 'Menyimpan…' : (editing ? 'Simpan Perubahan' : 'Simpan Talent')">Simpan Talent</span>
-                    </button>
-                </div>
-            </form>
-        </div>
-    </div>
-
-    <div
-        x-dialog="modal === 'delete'"
-        x-show="modal === 'delete'"
-        x-cloak
-        class="fixed inset-0 z-50 flex items-center justify-center p-4"
-        role="alertdialog"
-        aria-modal="true"
-        aria-labelledby="talent-delete-title"
-        aria-describedby="talent-delete-desc"
-        @keydown.escape.window="modal === 'delete' && closeModal()"
-    >
-        <div x-show="modal === 'delete'" x-transition.opacity class="absolute inset-0 bg-slate-900/50" @click="closeModal()"></div>
-
-        <div
-            x-show="modal === 'delete'"
-            x-transition
-            class="relative w-full max-w-sm rounded-panel border border-line bg-surface p-5 shadow-lg"
-        >
-            <h2 id="talent-delete-title" class="text-base font-semibold text-ink">Hapus Talent?</h2>
-            <p id="talent-delete-desc" class="mt-1 text-sm text-muted">
-                Talent <strong class="font-semibold break-all text-ink" x-text="deleting?.label"></strong> tidak bisa dipilih lagi untuk konten.
-                Konten yang sudah memakai talent ini tetap menampilkan namanya.
-            </p>
-
-            <p x-show="formError" x-text="formError" class="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700" role="alert"></p>
-
-            <div class="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-                <button type="button" data-dialog-initial class="inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-line bg-white px-3 text-sm font-semibold text-ink hover:bg-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50" :disabled="saving" @click="closeModal()">Batal</button>
-                <button type="button" class="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-red-600 px-4 text-sm font-semibold text-white hover:bg-red-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 disabled:cursor-not-allowed disabled:opacity-50" :disabled="saving" @click="confirmDelete()" x-text="saving ? 'Menghapus…' : 'Ya, Hapus'">Ya, Hapus</button>
+        <form class="mt-5 flex flex-col gap-4" novalidate @submit.prevent="submit()">
+            <div>
+                <label for="talent-label" class="mb-1.5 block text-xs font-semibold text-label">
+                    Nama Talent
+                </label>
+                <input
+                    id="talent-label"
+                    data-dialog-initial
+                    aria-required="true"
+                    type="text"
+                    x-model="label"
+                    @input="errors.label = null"
+                    class="h-11 w-full rounded-lg border border-line bg-white px-3 text-sm text-ink placeholder:text-label focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none"
+                    :class="errors.label && 'border-red-500!'"
+                    :aria-invalid="Boolean(errors.label)"
+                    aria-describedby="talent-label-error talent-label-hint"
+                    placeholder="Contoh: Rina"
+                    autocomplete="off"
+                    maxlength="255"
+                >
+                <p id="talent-label-hint" x-show="!errors.label" class="mt-2.5 text-xs text-muted">Wajib diisi, maksimal 255 karakter.</p>
+                <p id="talent-label-error" x-show="errors.label" x-text="errors.label" class="mt-2.5 text-xs text-red-600" role="alert"></p>
             </div>
-        </div>
-    </div>
+
+            <p x-show="formError" x-text="formError" class="text-xs text-red-600" role="alert"></p>
+
+            <x-popup.footer class="border-t border-line pt-4">
+                <x-popup.button x-bind:disabled="saving" @click="closeModal()">Batal</x-popup.button>
+                <x-popup.button variant="primary" type="submit" x-bind:disabled="saving"
+                    x-text="saving ? 'Menyimpan…' : (editing ? 'Simpan Perubahan' : 'Simpan Talent')">Simpan Talent</x-popup.button>
+            </x-popup.footer>
+        </form>
+    </x-popup>
+
+    <x-popup id="talent-delete" show="modal === 'delete'" busy="saving" variant="danger" alert size="sm">
+        <x-slot:title>Hapus Talent?</x-slot:title>
+        <x-slot:description>
+            Talent <strong class="font-semibold break-all text-ink" x-text="deleting?.label"></strong> tidak bisa dipilih lagi untuk konten.
+            Konten yang sudah memakai talent ini tetap menampilkan namanya.
+        </x-slot:description>
+
+        <p x-show="formError" x-text="formError" class="mt-4 text-xs text-[#B91C1C]" role="alert"></p>
+
+        <x-popup.footer>
+            <x-popup.button data-dialog-initial x-bind:disabled="saving" @click="closeModal()">Batal</x-popup.button>
+            <x-popup.button variant="danger" x-bind:disabled="saving" @click="confirmDelete()"
+                x-text="saving ? 'Menghapus…' : 'Ya, Hapus'">Ya, Hapus</x-popup.button>
+        </x-popup.footer>
+    </x-popup>
 </div>
