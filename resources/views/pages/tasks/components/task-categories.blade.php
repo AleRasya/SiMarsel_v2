@@ -8,7 +8,6 @@
         <div class="flex flex-wrap items-start justify-between gap-3 p-4 sm:p-5">
             <div class="min-w-0">
                 <h2 id="category-master-title" class="text-sm font-semibold text-ink">Kategori Pekerjaan</h2>
-                <p class="mt-1 text-sm text-muted">Berlaku untuk seluruh divisi. Kategori nonaktif tetap tampil pada tugas lama.</p>
             </div>
             <button type="button" class="{{ $primaryButton }}" x-ref="addCategory" @click="openForm()"><x-icon name="plus" class="size-4" /> Tambah Kategori</button>
         </div>
@@ -22,13 +21,18 @@
                 <span role="columnheader">Kategori</span>
                 <span role="columnheader">Diperbarui</span>
                 <span role="columnheader">Status</span>
-                <span role="columnheader" class="text-right">Aksi</span>
+                <span role="columnheader" class="text-right sm:pr-2">Aksi</span>
             </div>
 
             <template x-for="category in categories" :key="category.id">
                 <div role="row" class="grid items-center gap-x-4 gap-y-2 border-t border-line px-4 py-3.5 first:border-t-0 sm:px-5 sm:first:border-t {{ $cols }}" :data-category="category.id">
                     <div role="cell" class="order-1 min-w-0 sm:order-none">
                         <p class="text-sm font-semibold break-words" :class="category.is_active ? 'text-ink' : 'text-muted'" x-text="category.name"></p>
+                        {{-- Peringatan muncul saat tombol terkunci ditekan (mouse, sentuhan, atau keyboard), bukan selalu tampil. --}}
+                        <p :id="`category-lock-${category.id}`" x-show="lockedId === category.id && lockReason(category)" x-cloak class="mt-1 flex items-start gap-1.5 text-xs font-medium text-amber-800" role="note">
+                            <x-icon name="alert" class="mt-px size-3.5 shrink-0" />
+                            <span x-text="lockReason(category)"></span>
+                        </p>
                     </div>
 
                     <div class="order-3 col-span-2 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm sm:order-none sm:contents">
@@ -47,9 +51,9 @@
                         </div>
                     </div>
 
-                    <div role="cell" class="order-2 flex items-center justify-end gap-1 sm:order-none" :title="lockReason(category)">
-                        <button type="button" class="{{ $linkAction }} text-primary hover:bg-soft disabled:cursor-not-allowed disabled:text-label disabled:opacity-60 disabled:hover:bg-transparent" :disabled="!category.can_edit" @click="openForm(category)" :aria-label="`Edit kategori ${category.name}`">Edit</button>
-                        <button type="button" class="{{ $linkAction }} text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:text-label disabled:opacity-60 disabled:hover:bg-transparent" :disabled="!category.can_delete" @click="deleting = category" :aria-label="`Hapus kategori ${category.name}`">Hapus</button>
+                    <div role="cell" class="order-2 flex items-center justify-end gap-1 sm:order-none">
+                        <button type="button" class="{{ $linkAction }} text-primary hover:bg-soft aria-disabled:cursor-not-allowed aria-disabled:text-label aria-disabled:opacity-60 aria-disabled:hover:bg-transparent" :aria-disabled="(!category.can_edit).toString()" :aria-describedby="!category.can_edit ? `category-lock-${category.id}` : null" @click="category.can_edit ? openForm(category) : explain(category)" :aria-label="`Edit kategori ${category.name}`">Edit</button>
+                        <button type="button" class="{{ $linkAction }} text-ink hover:bg-red-50 hover:text-red-700 aria-disabled:cursor-not-allowed aria-disabled:text-label aria-disabled:opacity-60 aria-disabled:hover:bg-transparent" :aria-disabled="(!category.can_delete).toString()" :aria-describedby="!category.can_delete ? `category-lock-${category.id}` : null" @click="category.can_delete ? (deleting = category) : explain(category)" :aria-label="`Hapus kategori ${category.name}`">Hapus</button>
                     </div>
                 </div>
             </template>

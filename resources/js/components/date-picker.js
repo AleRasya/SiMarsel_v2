@@ -43,11 +43,13 @@ export const yearPageStart = (year) => Math.min(Math.max(Math.floor(year / YEAR_
 export const yearsOfPage = (start) => Array.from({ length: YEAR_PAGE }, (_, index) => start + index);
 
 const PANEL_WIDTH = 280;
+// Di HP sel tanggal 40px (area sentuh), jadi panel sedikit lebih lebar.
+const PANEL_WIDTH_TOUCH = 320;
 const PANEL_HEIGHT = 340;
 
 /** Pemilih tanggal (YYYY-MM-DD), bulan (YYYY-MM), atau tahun (YYYY) sesuai `mode`. `get`/`set` membaca dan menulis nilainya di komponen induk. */
 export default function registerDatePicker(Alpine) {
-    Alpine.data('datePicker', ({ get, set, change = () => {}, mode = 'day', mobileUp = false }) => ({
+    Alpine.data('datePicker', ({ get, set, change = () => {}, mode = 'day', mobileUp = false, inline = false }) => ({
         mode,
         view: mode,
         pageStart: 0,
@@ -59,6 +61,8 @@ export default function registerDatePicker(Alpine) {
         year: 0,
         month: 0,
 
+        // Panel `inline` (dalam popover filter) ikut mengalir di bawah field di layar lebar, jadi tidak menutupi tombol aksi di bawahnya.
+        get flow() { return inline && window.innerWidth >= 640; },
         get value() { return get() || ''; },
         get label() {
             if (this.mode === 'month') return formatMonth(this.value);
@@ -109,7 +113,7 @@ export default function registerDatePicker(Alpine) {
             // Di HP panel turun (dialog digulir) kecuali `mobileUp`, untuk field yang berada di lembar bawah layar.
             this.up = window.innerWidth < 640 ? mobileUp : below < PANEL_HEIGHT && trigger.top - scroller.top > below;
             // Panel dijepit ke dalam area scroll (selisih dari kiri kolom), jadi tidak pernah memicu scroll horizontal di HP.
-            this.panelWidth = Math.min(PANEL_WIDTH, scroller.right - scroller.left - 24);
+            this.panelWidth = Math.min(window.innerWidth < 640 ? PANEL_WIDTH_TOUCH : PANEL_WIDTH, scroller.right - scroller.left - 24);
             const left = Math.min(Math.max(trigger.left, scroller.left + 12), scroller.right - 12 - this.panelWidth);
             this.offset = Math.round(left - trigger.left);
         },

@@ -871,6 +871,42 @@ test('With the default config, the summary comes from the monitoring API with th
     assert.equal(monitoringRequests(requests).at(-1).url, '/api/tasks/monitoring?scope=tasklist&division=MKT');
 });
 
+test('The summary follows the active view: no hidden PIC or period outside Papan and Tabel, and all tasks outside them', async () => {
+    const { board, requests } = await timelinePage([], MANAGER, { 'GET /api/tasks/monitoring': () => ({ json: { data: monitoringOf({}) } }) });
+    board.taskScope = 'my_tasks';
+    board.filters = { search: ' promo ', division: 'MKT', priority: 'urgent', status: '', pic: '4' };
+    const lastUrl = () => monitoringRequests(requests).at(-1).url;
+
+    board.view = 'calendar';
+    await board.loadSummary();
+    assert.equal(board.summaryMine, false, 'Tugas Saya only exists in Papan and Tabel');
+    assert.equal(lastUrl(), '/api/tasks/monitoring?scope=tasklist&search=promo&division=MKT&priority=urgent', 'the Calendar uses the Tasklist division; PIC is not sent');
+
+    board.view = 'table';
+    assert.equal(board.summaryMine, true, 'Papan and Tabel keep Tugas Saya');
+    board.taskScope = 'all_tasks';
+    await board.loadSummary();
+    assert.equal(lastUrl(), '/api/tasks/monitoring?scope=tasklist&search=promo&division=MKT&priority=urgent&pic_id=4', 'Papan and Tabel send every filter');
+});
+
+test('The Timeline summary counts exactly the tasks drawn in the active week and division', async () => {
+    const { board, timeline } = await timelinePage([
+        scheduleItem({ id: 1, status: 'todo', start_date: '2026-11-17', end_date: '2026-11-18' }),
+        scheduleItem({ id: 2, status: 'done', start_date: '2026-11-16', end_date: '2026-11-17' }),
+        scheduleItem({ id: 3, status: 'in_progress', start_date: '2026-11-16', end_date: '2026-11-17' }),
+        scheduleItem({ id: 4, status: 'todo', start_date: '2026-12-01', end_date: '2026-12-02' }),
+        scheduleItem({ id: 5, type: 'event', title: 'Rapat', status: null, priority: null, task_id: null, start_date: '2026-11-16', end_date: '2026-11-16' }),
+    ], MANAGER);
+    await timeline.loadPeriod();
+    timeline.syncSummary();
+
+    assert.equal(board.summaryState, 'ready');
+    assert.equal(board.metric('total_tasks'), 3, 'a task outside the week and the agenda are not counted');
+    assert.equal(board.metric('on_process'), 1);
+    assert.equal(board.metric('completed'), 1);
+    assert.equal(board.completionRateText, '33,33%');
+});
+
 const periodPage = (data = [], user = ADMIN) => tasklistPage({
     'GET /api/tasks': () => ({ json: { data, meta: { status_counts: {} } } }),
     'GET /api/tasks/monitoring': () => ({ json: { data: monitoringOf({}) } }),
@@ -1354,7 +1390,8 @@ test('The count of every status is in the summary in every view, zero included',
     await board.load();
 
     const expected = [['Back Log', 0], ['To Do', 2], ['On Process', 3], ['Ready Review', 0], ['On Review', 1], ['Done', 3]];
-    for (const view of ['board', 'table', 'timeline', 'calendar']) {
+    // Linimasa menghitung tugas yang tergambar (tes tersendiri), jadi tidak memakai monitoring.
+    for (const view of ['board', 'table', 'calendar']) {
         board.view = view;
         assert.deepEqual([...board.statusSummary].map(({ label, value }) => [label, value]), expected, `status counts in the ${view} view`);
     }
@@ -2812,8 +2849,6 @@ test('a reopened task without an active PIC says why no status button exists', a
     const { panel } = await doneTaskPage({
         'POST /api/tasks/7/reopen': (body) => ({ json: { data: task({ status: 'in_progress', version: body.version + 1, can_reopen: false, pics: [] }) } }),
     });
-    const generic = 'Tidak ada perubahan status yang dapat Anda lakukan pada tahap ini.';
-
     panel.startReopen();
     panel.reopenReason = 'Perlu tambahan.';
     await panel.submitReopen();
@@ -2822,10 +2857,10 @@ test('a reopened task without an active PIC says why no status button exists', a
     assert.match(panel.noTransitionHint, /Tetapkan PIC/);
 
     panel.task = { ...panel.task, pics: [{ id: 4, fullname: 'Bagas Wijaya' }] };
-    assert.equal(panel.noTransitionHint, generic, 'with a PIC the generic text stays');
+    assert.equal(panel.noTransitionHint, '', 'with a PIC there is no next step to explain, so no generic message');
 
     panel.task = { ...panel.task, status: 'backlog', pics: [] };
-    assert.equal(panel.noTransitionHint, generic, 'Back Log has its own PIC hint, so the generic text stays');
+    assert.equal(panel.noTransitionHint, '', 'Back Log has its own PIC hint, so there is no generic message');
 });
 
 test('Reopen keeps the form open on a reason error and reloads on a version conflict', async () => {

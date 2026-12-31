@@ -8,7 +8,7 @@
     $panel = 'task-panel rounded-2xl border border-line p-5 shadow-xs';
     $dt = 'text-xs font-semibold text-label';
     $dd = 'mt-0.5 text-sm text-ink';
-    $empty = 'italic text-muted';
+    $empty = 'text-muted';
     $action = 'inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-line bg-white px-4 text-sm font-semibold text-ink hover:bg-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-60';
     $actionBlue = 'inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-white hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-60';
     $actionPrimary = 'border-primary! bg-primary! text-white! hover:bg-primary-hover!';
@@ -40,17 +40,16 @@
             <div class="flex flex-col gap-6 bg-white px-5 pt-5 sm:px-6">
             {{-- Informasi utama dan aksi: judul, status, prioritas, deadline, PIC, tombol workflow --}}
             <header class="flex flex-col gap-4">
-                <div>
-                    <h3 class="text-2xl font-semibold break-words text-ink" x-text="task.title"></h3>
-                    <p class="mt-1 text-sm font-semibold" :class="isOverdue(task) ? 'text-red-700' : 'text-ink'">
-                        <span class="inline-flex items-center gap-2"><span class="size-2 rounded-full" :class="statusOf(task.status).dot" aria-hidden="true"></span><span :class="statusOf(task.status).text" x-text="statusOf(task.status).label"></span></span><span x-show="isOverdue(task)"> · Terlambat</span><span x-show="task.archived_at" data-archived-badge> · Diarsipkan</span>
-                    </p>
-                </div>
+                <h3 class="text-2xl leading-snug font-semibold break-words text-ink" x-text="task.title"></h3>
 
-                <dl class="flex flex-wrap gap-x-6 gap-y-1 text-sm" data-testid="detail-key-facts">
-                    <div class="flex items-center gap-1.5"><dt class="text-muted">Prioritas</dt><dd class="font-semibold" :class="priorityOf(task.priority).text" x-text="priorityOf(task.priority).label"></dd></div>
-                    <div class="flex gap-1.5"><dt class="text-muted">Deadline</dt><dd :class="!task.deadline ? @js($empty) : (isOverdue(task) ? 'font-semibold text-red-700' : 'font-semibold text-ink')" x-text="task.deadline ? formatDate(task.deadline) : 'Tanpa deadline'"></dd></div>
-                    <div class="flex min-w-0 gap-1.5"><dt class="text-muted">PIC</dt><dd class="truncate" :class="task.pics?.length ? 'font-semibold text-ink' : @js($empty)" x-text="picNames(task) || '-'" :title="picNames(task)"></dd></div>
+                {{-- Status, prioritas, deadline, dan PIC sebagai kolom berlabel yang rata kiri, sama untuk judul satu maupun dua baris. --}}
+                <dl class="grid grid-cols-2 gap-x-6 gap-y-3 text-sm sm:grid-cols-4" data-testid="detail-key-facts">
+                    <div class="min-w-0"><dt class="text-xs text-muted">Status</dt><dd class="mt-0.5 font-semibold" :class="isOverdue(task) ? 'text-red-700' : 'text-ink'">
+                        <span class="inline-flex items-center gap-2"><span class="size-2 shrink-0 rounded-full" :class="statusOf(task.status).dot" aria-hidden="true"></span><span :class="statusOf(task.status).text" x-text="statusOf(task.status).label"></span></span><span x-show="isOverdue(task)"> · Terlambat</span><span x-show="task.archived_at" data-archived-badge> · Diarsipkan</span>
+                    </dd></div>
+                    <div class="min-w-0"><dt class="text-xs text-muted">Prioritas</dt><dd class="mt-0.5 font-semibold" :class="priorityOf(task.priority).text" x-text="priorityOf(task.priority).label"></dd></div>
+                    <div class="min-w-0"><dt class="text-xs text-muted">Deadline</dt><dd class="mt-0.5" :class="!task.deadline ? 'text-muted' : (isOverdue(task) ? 'font-semibold text-red-700' : 'font-semibold text-ink')" x-text="task.deadline ? formatDate(task.deadline) : '-'"></dd></div>
+                    <div class="min-w-0"><dt class="text-xs text-muted">PIC</dt><dd class="mt-0.5 truncate" :class="task.pics?.length ? 'font-semibold text-ink' : 'text-muted'" x-text="picNames(task) || '-'" :title="picNames(task)"></dd></div>
                 </dl>
 
                 <div class="flex flex-wrap gap-2">
@@ -68,7 +67,7 @@
                     <button x-show="task.can_archive === true" type="button" class="{{ $action }}" :disabled="postActing !== null" @click="archiveThis()" data-action="archive" x-text="postActing === 'archive' ? 'Mengarsipkan…' : 'Arsipkan'"></button>
                     <button x-show="task.can_unarchive === true" type="button" class="{{ $action }}" :disabled="postActing !== null" @click="unarchiveThis()" data-action="unarchive" x-text="postActing === 'unarchive' ? 'Memproses…' : 'Keluarkan dari Arsip'"></button>
                     <button x-show="task.can_delete === true" type="button" class="{{ $action }} hover:border-red-300! hover:bg-red-50! hover:text-red-700!" :disabled="confirmingDelete" @click="confirmingDelete = true; deleteReason = ''; deleteError = ''">Hapus Tugas</button>
-                    <p x-show="!transitions.length && task.status !== 'done' && !isReadOnlyThis" class="self-center text-xs text-muted" x-text="noTransitionHint"></p>
+                    <p x-show="noTransitionHint && !transitions.length && task.status !== 'done' && !isReadOnlyThis" class="self-center text-xs text-muted" x-text="noTransitionHint"></p>
                 </div>
 
                 <p x-show="isReadOnlyThis" class="rounded-lg border border-line bg-soft px-3 py-2 text-xs text-muted" role="status" data-read-only-notice>
@@ -162,13 +161,13 @@
                 <dl class="grid gap-3 sm:grid-cols-2">
                     <div class="task-tile rounded-xl border border-line bg-surface p-3 sm:col-span-2">
                         <dt class="text-xs text-muted">Deskripsi</dt>
-                        <dd class="mt-0.5 text-base font-medium text-ink whitespace-pre-line" :class="!task.description && @js($empty)" x-text="task.description || 'Belum ada deskripsi.'"></dd>
+                        <dd class="mt-0.5 text-base font-medium text-ink whitespace-pre-line" :class="!task.description && @js($empty)" x-text="task.description || '-'"></dd>
                     </div>
-                    <div class="task-tile rounded-xl border border-line bg-surface p-3"><dt class="text-xs text-muted">Kategori Pekerjaan</dt><dd class="mt-0.5 text-base font-medium text-ink" :class="!task.category && @js($empty)" x-text="task.category?.name ?? 'Belum ditentukan'"></dd></div>
+                    <div class="task-tile rounded-xl border border-line bg-surface p-3"><dt class="text-xs text-muted">Kategori Pekerjaan</dt><dd class="mt-0.5 text-base font-medium text-ink" :class="!task.category && @js($empty)" x-text="task.category?.name ?? '-'"></dd></div>
                     <div x-show="task.category_other_description" class="task-tile rounded-xl border border-line bg-surface p-3"><dt class="text-xs text-muted">Keterangan Jenis Pekerjaan</dt><dd class="mt-0.5 text-base font-medium text-ink break-words" x-text="task.category_other_description"></dd></div>
                     <div class="task-tile rounded-xl border border-line bg-surface p-3"><dt class="text-xs text-muted">Divisi</dt><dd class="mt-0.5 text-base font-medium text-ink" x-text="task.division?.name ?? '-'"></dd></div>
-                    <div class="task-tile rounded-xl border border-line bg-surface p-3"><dt class="text-xs text-muted">Platform</dt><dd class="mt-0.5 text-base font-medium text-ink" :class="!task.platform && @js($empty)" x-text="task.platform?.name ?? 'Tidak terkait platform'"></dd></div>
-                    <div class="task-tile rounded-xl border border-line bg-surface p-3"><dt class="text-xs text-muted">Tanggal Mulai</dt><dd class="mt-0.5 text-base font-medium text-ink" :class="!task.start_date && @js($empty)" x-text="task.start_date ? formatDate(task.start_date) : 'Belum ditentukan'"></dd></div>
+                    <div class="task-tile rounded-xl border border-line bg-surface p-3"><dt class="text-xs text-muted">Platform</dt><dd class="mt-0.5 text-base font-medium text-ink" :class="!task.platform && @js($empty)" x-text="task.platform?.name ?? '-'"></dd></div>
+                    <div class="task-tile rounded-xl border border-line bg-surface p-3"><dt class="text-xs text-muted">Tanggal Mulai</dt><dd class="mt-0.5 text-base font-medium text-ink" :class="!task.start_date && @js($empty)" x-text="task.start_date ? formatDate(task.start_date) : '-'"></dd></div>
                     <div x-show="task.completed_at" class="task-tile rounded-xl border border-line bg-surface p-3"><dt class="text-xs text-muted">Selesai</dt><dd class="mt-0.5 text-base font-medium text-ink" x-text="formatDateTime(task.completed_at)"></dd></div>
                     <div x-show="task.archived_at" class="task-tile rounded-xl border border-line bg-surface p-3"><dt class="text-xs text-muted">Diarsipkan</dt><dd class="mt-0.5 text-base font-medium text-ink" x-text="formatDateTime(task.archived_at)"></dd></div>
                 </dl>

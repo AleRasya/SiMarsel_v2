@@ -54,11 +54,12 @@
 
                                     <div class="mt-2 flex items-center justify-between gap-2 text-xs">
                                         <span x-show="!task.is_summary" class="text-xs font-semibold" :class="priorityOf(task.priority).text" x-text="priorityOf(task.priority).label"></span>
-                                        <span x-show="task.deadline" class="shrink-0" :class="isOverdue(task) ? 'font-semibold text-red-700' : 'text-muted'">
+                                        <span x-show="task.deadline" class="inline-flex shrink-0 items-center gap-1" :class="isOverdue(task) ? 'font-semibold text-red-700' : 'text-muted'">
+                                            <x-icon name="clock" class="size-3.5" />
                                             <span x-text="formatDate(task.deadline)"></span>
                                             <span x-show="isOverdue(task)" class="sr-only">(terlambat)</span>
                                         </span>
-                                        <span x-show="!task.deadline" class="text-[11px] text-label">Tanpa deadline</span>
+                                        <span x-show="!task.deadline" class="text-muted">-</span>
                                     </div>
 
                                     <div class="mt-2 flex min-w-0 items-center justify-between gap-2 text-xs">

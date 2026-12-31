@@ -16,6 +16,8 @@ Alpine.data('taskCategories', () => ({
     errors: {},
     deleting: null,
     busy: false,
+    // Kategori yang peringatan tombol terkunci-nya sedang tampil di bawah namanya.
+    lockedId: null,
 
     init() {
         this.$watch('section', (section) => {
@@ -45,10 +47,15 @@ Alpine.data('taskCategories', () => ({
     /** Kenapa Edit, Hapus, atau toggle tidak tersedia; kosong bila semuanya boleh. */
     lockReason(category) {
         if (!category.can_edit) return 'Hanya Admin yang bisa mengelola kategori ini.';
-        if (category.is_used && category.is_active && !category.can_deactivate) return 'Sudah dipakai tugas, tidak bisa dihapus. Hanya Admin yang bisa menonaktifkannya.';
-        if (category.is_used) return 'Sudah dipakai tugas, tidak bisa dihapus. Nonaktifkan bila tidak dipakai lagi.';
+        if (category.is_used && category.is_active && !category.can_deactivate) return 'Dipakai tugas, tidak bisa dihapus. Hanya Admin yang bisa menonaktifkan.';
+        if (category.is_used) return 'Dipakai tugas, tidak bisa dihapus. Nonaktifkan saja.';
 
         return '';
+    },
+
+    /** Tombol terkunci memakai aria-disabled agar tetap bisa difokus, disentuh, dan ditekan Enter/Spasi; peringatannya tampil di bawah nama. */
+    explain(category) {
+        this.lockedId = this.lockedId === category.id ? null : category.id;
     },
 
     openForm(category = {}) {

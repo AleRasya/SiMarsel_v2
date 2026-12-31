@@ -1,9 +1,9 @@
 {{-- Baris 1: navigasi (tampilan dan cakupan, segmented). Baris 2: pencarian dan filter. Filter berlaku di semua tampilan. --}}
 @php
     $seg = 'inline-flex rounded-lg border border-line bg-soft p-1';
-    $segItem = 'h-7 max-sm:h-9 rounded-md px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-primary';
+    $segItem = 'h-7 max-sm:h-9 rounded-md px-3 xl:max-[1439px]:px-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-primary';
 @endphp
-<div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+<div class="flex flex-wrap items-center gap-x-3 gap-y-2 xl:max-[1439px]:gap-x-2">
     <div class="{{ $seg }} order-1 max-sm:w-full max-sm:*:flex-1" role="group" aria-label="Pilih tampilan" id="task-view">
         <template x-for="item in views" :key="item.key">
             <button type="button" class="{{ $segItem }}" :class="view === item.key ? 'bg-primary font-semibold text-white' : 'text-label hover:text-ink'" :aria-pressed="(view === item.key).toString()" @click="view = item.key" x-text="item.label"></button>
@@ -32,14 +32,17 @@
         <button type="button" class="{{ $segItem }}" :class="showArchived ? 'bg-primary font-semibold text-white' : 'text-label hover:text-ink'" :aria-pressed="showArchived.toString()" @click="showArchived = true">Arsip</button>
     </div>
 
-    {{-- Filter Periode: tertutup secara default; saat aktif tampil sebagai satu chip dengan tombol hapus. --}}
-    <div x-show="view === 'board' || view === 'table'" x-data="{ periodOpen: false }" class="animate-none relative ml-auto flex items-center gap-2 max-sm:order-4 max-sm:ml-0 max-sm:min-w-0 max-sm:flex-1 sm:order-2 xl:order-5" @click.outside="periodOpen = false" @keydown.escape="if (periodOpen) { $event.stopPropagation(); periodOpen = false }">
-        <span x-show="appliedPeriod" x-cloak class="inline-flex h-9 items-center gap-1 rounded-lg border border-line bg-soft pr-1 pl-3 text-sm text-ink">
-            <span data-applied-period x-text="appliedPeriodLabel"></span>
-            <button type="button" class="inline-grid size-7 place-items-center rounded-md text-muted hover:bg-white hover:text-ink focus-visible:outline-2 focus-visible:outline-primary" aria-label="Hapus filter periode" @click="clearPeriod(); page = 1; load()">
-                <x-icon name="close" class="size-3.5" />
-            </button>
-        </span>
+    {{-- Periode aktif: chip tersendiri supaya label panjang tidak memecah pilihan tampilan, cakupan, dan Aktif/Arsip.
+         Dari 1280 px chip dan tombol tetap sebaris dengan pilihan tampilan (chip menyusut, teksnya dipotong); di bawah itu chip mengalir ke baris berikutnya. --}}
+    <span x-show="appliedPeriod && (view === 'board' || view === 'table')" x-cloak class="animate-none inline-flex h-9 max-w-full min-w-0 items-center gap-1 rounded-lg border border-line bg-soft pr-1 pl-3 text-sm text-ink max-sm:order-5 max-sm:h-11 max-sm:basis-full sm:max-xl:order-6 xl:order-4 xl:ml-auto xl:max-w-72 xl:min-w-24 xl:flex-1 xl:basis-0">
+        <span data-applied-period class="min-w-0 truncate max-sm:flex-1" :title="appliedPeriodLabel" x-text="appliedPeriodLabel"></span>
+        <button type="button" class="inline-grid size-7 shrink-0 place-items-center rounded-md text-muted hover:bg-white hover:text-ink focus-visible:outline-2 focus-visible:outline-primary max-sm:size-9" aria-label="Hapus filter periode" @click="clearPeriod(); page = 1; load()">
+            <x-icon name="close" class="size-3.5" />
+        </button>
+    </span>
+
+    {{-- Filter Periode: tertutup secara default. --}}
+    <div x-show="view === 'board' || view === 'table'" x-data="{ periodOpen: false }" class="animate-none relative ml-auto flex items-center gap-2 max-sm:order-4 max-sm:ml-0 max-sm:min-w-0 max-sm:flex-1 sm:order-2 xl:order-5" :class="appliedPeriod && 'xl:ml-0!'" @click.outside="periodOpen = false" @keydown.escape="if (periodOpen) { $event.stopPropagation(); periodOpen = false }">
         <button type="button" class="{{ $button }} max-sm:flex-1" aria-haspopup="dialog" aria-controls="task-period-popover" :aria-expanded="periodOpen.toString()" @click="periodOpen = !periodOpen">
             <x-icon name="calendar" class="size-4" />
             Filter Periode
@@ -49,10 +52,7 @@
             {{-- Validasi periode ada di confirmPeriodFilter; validasi bawaan browser akan memblokir submit karena input mode lain yang tersembunyi. --}}
             <form x-show="view === 'board' || view === 'table'" x-cloak novalidate @submit.prevent="confirmPeriodFilter(); periodOpen = false" aria-labelledby="task-period-filter-title">
                 <div class="mb-3 flex items-start justify-between gap-3">
-                    <div>
-                        <h2 id="task-period-filter-title" class="text-sm font-semibold text-ink">Filter Periode</h2>
-                        <p class="mt-0.5 text-xs text-muted">Pilih tanggal mulai atau deadline. Rentang mencakup tanggal awal dan akhir. Tugas tanpa tanggal tersebut tidak ditampilkan.</p>
-                    </div>
+                    <h2 id="task-period-filter-title" class="text-sm font-semibold text-ink">Filter Periode</h2>
                     <button type="button" class="inline-grid size-11 shrink-0 place-items-center rounded-md text-muted hover:bg-soft hover:text-ink focus-visible:outline-2 focus-visible:outline-primary sm:hidden" aria-label="Tutup filter periode" @click="periodOpen = false">
                         <x-icon name="close" class="size-4" />
                     </button>
@@ -60,43 +60,43 @@
 
                 <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div class="block min-w-0">
-                        <span class="mb-1 block text-xs font-medium text-label">Dasar tanggal</span>
+                        <label for="task-period-basis" class="mb-1 block text-xs font-medium text-label">Dasar tanggal</label>
                         <x-dropdown id="task-period-basis" mobile-up model="periodFilter.basis" label="Dasar tanggal"
                             options="[{ value: 'start_date', label: 'Tanggal mulai' }, { value: 'deadline', label: 'Deadline' }]" />
                     </div>
 
                     <div class="block min-w-0">
-                        <span class="mb-1 block text-xs font-medium text-label">Jenis periode</span>
+                        <label for="task-period-mode" class="mb-1 block text-xs font-medium text-label">Jenis periode</label>
                         <x-dropdown id="task-period-mode" mobile-up model="periodFilter.mode" label="Jenis periode"
                             options="[{ value: '', label: 'Tanpa filter periode' }, { value: 'date', label: 'Tanggal tertentu' }, { value: 'month', label: 'Bulan tertentu' }, { value: 'year', label: 'Tahun tertentu' }, { value: 'range', label: 'Rentang tanggal' }]" />
                     </div>
 
                     <div x-show="periodFilter.mode === 'date'" x-cloak class="block min-w-0">
-                        <span class="mb-1 block text-xs font-medium text-label">Tanggal</span>
-                        <x-date-field id="task-period-date" mobile-up model="periodFilter.date" :clearable="false" />
+                        <label for="task-period-date" class="mb-1 block text-xs font-medium text-label">Tanggal</label>
+                        <x-date-field id="task-period-date" inline mobile-up model="periodFilter.date" :clearable="false" />
                     </div>
 
                     <div x-show="periodFilter.mode === 'month'" x-cloak class="block min-w-0">
-                        <span class="mb-1 block text-xs font-medium text-label">Bulan dan tahun</span>
-                        <x-date-field id="task-period-month" mobile-up model="periodFilter.month" mode="month" placeholder="Pilih bulan" :clearable="false" />
+                        <label for="task-period-month" class="mb-1 block text-xs font-medium text-label">Bulan dan tahun</label>
+                        <x-date-field id="task-period-month" inline mobile-up model="periodFilter.month" mode="month" placeholder="Pilih bulan" :clearable="false" />
                         <p id="task-period-month-error" x-show="periodYearError" x-cloak class="mt-1 text-xs text-red-600" role="alert" x-text="periodYearError"></p>
                     </div>
 
                     <div x-show="periodFilter.mode === 'year'" x-cloak class="block min-w-0">
-                        <span class="mb-1 block text-xs font-medium text-label">Tahun</span>
-                        <x-date-field id="task-period-year" mobile-up model="periodFilter.year" mode="year" placeholder="Pilih tahun" :clearable="false" />
+                        <label for="task-period-year" class="mb-1 block text-xs font-medium text-label">Tahun</label>
+                        <x-date-field id="task-period-year" inline mobile-up model="periodFilter.year" mode="year" placeholder="Pilih tahun" :clearable="false" />
                         <p id="task-period-year-error" x-show="periodYearError" x-cloak class="mt-1 text-xs text-red-600" role="alert" x-text="periodYearError"></p>
                     </div>
 
                     <template x-if="periodFilter.mode === 'range'">
                         <div class="grid min-w-0 grid-cols-1 gap-3 sm:col-span-2 sm:grid-cols-2">
                             <div class="block min-w-0">
-                                <span class="mb-1 block text-xs font-medium text-label">Dari tanggal</span>
-                                <x-date-field id="task-period-start" mobile-up model="periodFilter.startDate" :clearable="false" />
+                                <label for="task-period-start" class="mb-1 block text-xs font-medium text-label">Dari tanggal</label>
+                                <x-date-field id="task-period-start" inline mobile-up model="periodFilter.startDate" :clearable="false" />
                             </div>
                             <div class="block min-w-0">
-                                <span class="mb-1 block text-xs font-medium text-label">Sampai tanggal</span>
-                                <x-date-field id="task-period-end" mobile-up model="periodFilter.endDate" :clearable="false" />
+                                <label for="task-period-end" class="mb-1 block text-xs font-medium text-label">Sampai tanggal</label>
+                                <x-date-field id="task-period-end" inline mobile-up model="periodFilter.endDate" :clearable="false" />
                             </div>
                         </div>
                     </template>
@@ -113,8 +113,8 @@
     </div>
 </div>
 
-<div class="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4 min-[1360px]:flex min-[1360px]:flex-wrap min-[1360px]:items-center">
-    <label class="relative col-span-2 block min-w-0 sm:col-span-4 min-[1360px]:min-w-48 min-[1360px]:max-w-sm min-[1360px]:flex-1 min-[1360px]:basis-48">
+<div class="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4 xl:flex xl:flex-wrap xl:items-center">
+    <label class="relative col-span-2 block min-w-0 sm:col-span-4 xl:max-[1439px]:basis-full min-[1440px]:min-w-48 min-[1440px]:max-w-sm min-[1440px]:flex-1 min-[1440px]:basis-48">
         <span class="sr-only">Cari judul tugas</span>
         <x-icon name="search" class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-label" />
         <input id="task-search" type="search" x-model.debounce.200ms="filters.search" maxlength="150" placeholder="Cari judul tugas…"
@@ -122,22 +122,22 @@
     </label>
 
     {{-- Linimasa punya divisi sendiri (lihat jadwal lintas divisi), tapi tetap di bar filter yang sama. --}}
-    <x-dropdown id="timeline-division" model="timelineDivision" label="Divisi linimasa" x-show="view === 'timeline'" x-cloak class="animate-none min-w-0 min-[1360px]:w-44"
+    <x-dropdown id="timeline-division" model="timelineDivision" label="Divisi linimasa" x-show="view === 'timeline'" x-cloak class="animate-none min-w-0 xl:max-[1439px]:flex-1 min-[1440px]:w-44"
         options="[{ value: '', label: 'Semua Divisi' }, ...timelineDivisionOptions.map((item) => ({ value: item.code_division, label: item.name }))]" />
 
-    <x-dropdown id="task-division" model="filters.division" label="Divisi" x-show="view !== 'timeline'" class="animate-none min-w-0 min-[1360px]:w-44"
+    <x-dropdown id="task-division" model="filters.division" label="Divisi" x-show="view !== 'timeline'" class="animate-none min-w-0 xl:max-[1439px]:flex-1 min-[1440px]:w-44"
         options="[{ value: '', label: 'Semua Divisi' }, ...divisionOptions.map((item) => ({ value: item.code_division, label: item.name }))]" />
 
     {{-- PIC aktif dari tugas yang boleh dilihat akun ini; berlaku untuk Papan, Tabel, dan KPI. --}}
-    <x-dropdown id="task-pic" model="filters.pic" label="PIC" x-show="view === 'board' || view === 'table'" class="animate-none min-w-0 min-[1360px]:w-44"
+    <x-dropdown id="task-pic" model="filters.pic" label="PIC" x-show="view === 'board' || view === 'table'" class="animate-none min-w-0 xl:max-[1439px]:flex-1 min-[1440px]:w-44"
         options="[{ value: '', label: 'Semua PIC' }, ...picOptions.map((item) => ({ value: String(item.id), label: item.fullname }))]" />
 
-    <x-dropdown id="task-priority" model="filters.priority" label="Prioritas" class="min-w-0 min-[1360px]:w-44"
+    <x-dropdown id="task-priority" model="filters.priority" label="Prioritas" class="min-w-0 xl:max-[1439px]:flex-1 min-[1440px]:w-44"
         options="[{ value: '', label: 'Semua Prioritas' }, ...priorities.map((item) => ({ value: item.key, label: item.label }))]" />
 
-    <x-dropdown id="task-status" model="filters.status" label="Status" class="min-w-0 min-[1360px]:w-44"
+    <x-dropdown id="task-status" model="filters.status" label="Status" class="min-w-0 xl:max-[1439px]:flex-1 min-[1440px]:w-44"
         options="[{ value: '', label: 'Semua Status' }, ...statuses.map((item) => ({ value: item.key, label: item.label }))]" />
 
-    {{-- Hanya tampil saat ada filter yang bisa diatur ulang, supaya tidak memakan baris sendiri. --}}
-    <button type="button" x-show="hasActiveFilter || hasPeriodConfiguration" x-cloak class="{{ $button }} col-span-2 sm:col-span-1" @click="resetFilters()">Atur Ulang Filter</button>
+    {{-- Satu-satunya tombol Atur Ulang Filter (kotak hasil kosong tidak punya tombol sendiri). Hanya tampil bila ada filter yang bisa diatur ulang. --}}
+    <button type="button" x-show="hasActiveFilter || hasPeriodConfiguration" x-cloak class="{{ $button }} col-span-2 sm:col-span-1 xl:flex-none" @click="resetFilters()">Atur Ulang Filter</button>
 </div>

@@ -517,3 +517,10 @@ html[data-ck-theme="dark"] .notif-shimmer {
 html[data-ck-theme="dark"] .task-panel { background-color: var(--color-surface); }
 html[data-ck-theme="dark"] [data-task-body] { background-color: var(--color-soft); }
 html[data-ck-theme="dark"] .task-tile { background-color: var(--color-soft); }
+/* HP: Informasi tugas berupa daftar rata dengan garis pemisah, bukan satu kartu berbingkai per field. */
+@media (max-width: 639.98px) {
+    [data-task-info] dl { gap: 0; }
+    [data-task-info] .task-tile,
+    html[data-ck-theme="dark"] [data-task-info] .task-tile { background-color: transparent; border-width: 0 0 1px; border-radius: 0; padding: 0.625rem 0; }
+    [data-task-info] .task-tile:last-child { border-bottom-width: 0; }
+}

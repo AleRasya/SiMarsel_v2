@@ -262,6 +262,8 @@ Alpine.data('tasklist', () => ({
     loadSequence: 0,
 
     monitoring: null,
+    // Tugas yang tergambar di Linimasa (divisi, filter, dan rentang minggu aktif); diisi oleh komponen Linimasa.
+    timelineTasks: [],
     summaryState: 'loading',
     summaryError: '',
     summarySequence: 0,
@@ -319,6 +321,8 @@ Alpine.data('tasklist', () => ({
         this.filters.division = this.defaultDivision();
         this.$watch('filters', () => this.onFiltersChanged());
         this.$watch('showArchived', (archived) => this.switchArchiveTab(archived));
+        // Ringkasan ikut berganti saat pindah tampilan, atau saat divisi Linimasa diubah (tidak lewat filters).
+        this.$watch('view', () => this.loadSummary());
         // Papan, Linimasa, dan Kalender hanya menampilkan tugas aktif: keluar dari mode Arsip bila pindah tampilan.
         this.$watch('view', (view) => {
             if (view !== 'table' && this.showArchived) this.showArchived = false;
@@ -535,6 +539,24 @@ Alpine.data('tasklist', () => ({
         };
     },
 
+    // Ringkasan mengikuti filter yang tampil di tampilan aktif. Papan dan Tabel memakai semua filter; Kalender memakai divisi
+    // Tasklist; Linimasa menghitung tugas yang tergambar (lihat syncSummary). Periode dan PIC hanya ada di Papan/Tabel.
+    get summaryFilters() {
+        if (this.view === 'board' || this.view === 'table') return this.requestFilters;
+
+        return {
+            search: this.filters.search.trim(),
+            division: this.filters.division,
+            priority: this.filters.priority,
+            status: this.filters.status,
+        };
+    },
+
+    // Cakupan Tugas Saya hanya ada di Papan/Tabel; di Linimasa dan Kalender ringkasan menghitung seluruh tugas dalam filter.
+    get summaryMine() {
+        return this.taskScope === 'my_tasks' && (this.view === 'board' || this.view === 'table');
+    },
+
     // PIC aktif dari tugas yang boleh dilihat akun ini (meta); kosong bila meta gagal dimuat.
     get picOptions() {
         return this.meta?.pics ?? [];
@@ -584,7 +606,7 @@ Alpine.data('tasklist', () => ({
         } finally {
             if (sequence === this.loadSequence) {
                 this.loading = false;
-                if (this.taskScope === 'my_tasks') this.loadSummary();
+                if (this.summaryMine) this.loadSummary();
                 if (this.highlightId) this.$nextTick(() => this.revealHighlight());
             }
         }
@@ -598,8 +620,11 @@ Alpine.data('tasklist', () => ({
         const sequence = ++this.summarySequence;
         this.summaryError = '';
 
+        // Linimasa: angkanya dihitung dari tugas yang tergambar, diisi komponen Linimasa.
+        if (this.view === 'timeline') return;
+
         // Tugas Saya: angka mengikuti daftar my_tasks yang sedang dimuat.
-        if (this.taskScope === 'my_tasks') {
+        if (this.summaryMine) {
             this.summaryState = this.loading ? 'loading' : (this.status === 'ready' ? 'ready' : 'error');
             this.summaryError = this.summaryState === 'error' ? this.error : '';
             return;
@@ -608,7 +633,7 @@ Alpine.data('tasklist', () => ({
         this.summaryState = 'loading';
 
         try {
-            const { data } = await fetchTaskMonitoring(this.requestFilters);
+            const { data } = await fetchTaskMonitoring(this.summaryFilters);
             if (sequence !== this.summarySequence) return;
             this.monitoring = data;
             this.summaryState = 'ready';
@@ -652,7 +677,8 @@ Alpine.data('tasklist', () => ({
 
     // Tanpa tugas dalam cakupan, backend mengirim semua angka 0.
     get summary() {
-        if (this.taskScope === 'my_tasks') return myTaskMetrics(this.filteredTasks, this.monitoring?.as_of ?? today());
+        if (this.view === 'timeline') return myTaskMetrics(this.timelineTasks, this.monitoring?.as_of ?? today());
+        if (this.summaryMine) return myTaskMetrics(this.filteredTasks, this.monitoring?.as_of ?? today());
 
         return this.monitoring?.metrics ?? {};
     },
@@ -1950,14 +1976,14 @@ Alpine.data('taskDetail', () => ({
 
     // --- Workflow status (TASK-05) ------------------------------------------------------------
 
-    // Penjelasan saat tidak ada tombol status. Tugas hasil Buka Kembali bisa berada di On Process tanpa PIC aktif,
-    // dan backend menolak perpindahan status sampai PIC ditetapkan, jadi sebutkan penyebabnya.
+    // Penjelasan saat tidak ada tombol status, hanya bila ada tindakan lanjutan yang bisa dilakukan. Tugas hasil Buka Kembali
+    // bisa berada di On Process tanpa PIC aktif, dan backend menolak perpindahan status sampai PIC ditetapkan.
     get noTransitionHint() {
         if (this.task && this.task.status !== 'backlog' && !this.task.pics?.length) {
             return 'Tugas ini belum memiliki PIC aktif, jadi belum ada perubahan status yang dapat dilakukan. Tetapkan PIC lebih dulu.';
         }
 
-        return 'Tidak ada perubahan status yang dapat Anda lakukan pada tahap ini.';
+        return '';
     },
 
     // Status tujuan mengikuti next_statuses dari backend. Approve/Revisi tidak pernah lewat endpoint status:
@@ -2205,7 +2231,23 @@ Alpine.data('taskTimeline', () => ({
         this.$watch('division', () => this.view === 'timeline' && this.loadPeriod());
         this.$watch('mode', () => this.view === 'timeline' && this.loadPeriod());
         this.$watch('tasksRevision', () => this.view === 'timeline' && this.loadPeriod());
+        for (const key of ['view', 'state', 'rows']) this.$watch(key, () => this.syncSummary());
         if (this.view === 'timeline') this.loadPeriod();
+    },
+
+    // Ringkasan di Linimasa = tugas yang tergambar pada divisi, filter, dan rentang minggu yang aktif, sehingga angkanya
+    // sama dengan yang terlihat. Agenda bukan tugas dan tidak dihitung.
+    syncSummary() {
+        if (this.view !== 'timeline') return;
+
+        if (this.state === 'ready') {
+            this.timelineTasks = this.rows.filter((item) => item.type === 'task').map((item) => ({ ...item, deadline: item.end_date }));
+            this.summaryError = '';
+            this.summaryState = 'ready';
+        } else {
+            this.summaryState = this.state === 'error' || this.state === 'unavailable' ? 'error' : 'loading';
+            this.summaryError = this.summaryState === 'error' ? this.message : '';
+        }
     },
 
     get length() {

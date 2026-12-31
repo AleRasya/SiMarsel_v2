@@ -1,9 +1,9 @@
 {{-- Pemilih tanggal, bulan, atau tahun bergaya dropdown. `model` = ekspresi Alpine di komponen induk: YYYY-MM-DD (mode day), YYYY-MM (month), YYYY (year). --}}
-@props(['id', 'model', 'disabled' => 'false', 'invalid' => 'false', 'change' => '', 'placeholder' => 'Pilih tanggal', 'clearable' => true, 'buttonClass' => '', 'iconEnd' => false, 'mode' => 'day', 'mobileUp' => false])
+@props(['id', 'model', 'disabled' => 'false', 'invalid' => 'false', 'change' => '', 'placeholder' => 'Pilih tanggal', 'clearable' => true, 'buttonClass' => '', 'iconEnd' => false, 'mode' => 'day', 'mobileUp' => false, 'inline' => false])
 
 <div
     class="relative"
-    x-data="datePicker({ get: () => {!! $model !!}, set: (value) => { {!! $model !!} = value; }, change: () => { {!! $change ?: 'null' !!}; }, mode: @js($mode), mobileUp: @js((bool) $mobileUp) })"
+    x-data="datePicker({ get: () => {!! $model !!}, set: (value) => { {!! $model !!} = value; }, change: () => { {!! $change ?: 'null' !!}; }, mode: @js($mode), mobileUp: @js((bool) $mobileUp), inline: @js((bool) $inline) })"
     @keydown.escape="if (open) { $event.stopPropagation(); close(); $refs.trigger.focus(); }"
     @click.outside="close()"
 >
@@ -29,17 +29,17 @@
         x-ref="panel"
         role="dialog"
         aria-label="{{ ['day' => 'Pilih tanggal', 'month' => 'Pilih bulan', 'year' => 'Pilih tahun'][$mode] ?? 'Pilih tanggal' }}"
-        class="absolute z-40 overflow-hidden rounded-[10px] border border-line bg-surface shadow-lg"
-        :class="up ? 'bottom-full mb-1.5' : 'top-full mt-1.5'"
-        :style="`left: ${offset}px; width: ${panelWidth}px`"
+        class="z-40 overflow-hidden rounded-[10px] border border-line bg-surface shadow-lg"
+        :class="flow ? 'relative mt-1.5' : ['absolute', up ? 'bottom-full mb-1.5' : 'top-full mt-1.5']"
+        :style="flow ? `width: ${panelWidth}px` : `left: ${offset}px; width: ${panelWidth}px`"
     >
         <div class="p-3">
             <div class="mb-2.5 flex items-center justify-between">
-                <button type="button" class="inline-grid size-7 place-items-center rounded-md text-muted hover:bg-soft hover:text-ink focus-visible:outline-2 focus-visible:outline-primary" :aria-label="prevLabel" @click="shift(-1)">
+                <button type="button" class="inline-grid size-8 place-items-center rounded-md text-muted hover:bg-soft hover:text-ink focus-visible:outline-2 focus-visible:outline-primary max-sm:size-11" :aria-label="prevLabel" @click="shift(-1)">
                     <x-icon name="chevron-left" class="size-4" aria-hidden="true" />
                 </button>
-                <button type="button" class="rounded-md px-2 py-1 text-xs font-semibold text-ink hover:bg-soft focus-visible:outline-2 focus-visible:outline-primary disabled:pointer-events-none" aria-live="polite" :disabled="view === 'year'" @click="zoomOut()" x-text="title"></button>
-                <button type="button" class="inline-grid size-7 place-items-center rounded-md text-muted hover:bg-soft hover:text-ink focus-visible:outline-2 focus-visible:outline-primary" :aria-label="nextLabel" @click="shift(1)">
+                <button type="button" class="min-h-8 rounded-md px-3 text-xs font-semibold text-ink hover:bg-soft focus-visible:outline-2 focus-visible:outline-primary disabled:pointer-events-none max-sm:min-h-11 max-sm:text-sm" aria-live="polite" :disabled="view === 'year'" @click="zoomOut()" x-text="title"></button>
+                <button type="button" class="inline-grid size-8 place-items-center rounded-md text-muted hover:bg-soft hover:text-ink focus-visible:outline-2 focus-visible:outline-primary max-sm:size-11" :aria-label="nextLabel" @click="shift(1)">
                     <x-icon name="chevron-right" class="size-4" aria-hidden="true" />
                 </button>
             </div>
@@ -54,8 +54,8 @@
                     <template x-for="day in grid.days" :key="day">
                         <button
                             type="button"
-                            class="inline-grid size-8 place-items-center rounded-md focus-visible:outline-2 focus-visible:outline-primary"
-                            :class="isSelected(day) ? 'bg-primary font-semibold text-white' : (isToday(day) ? 'font-semibold text-primary ring-1 ring-primary hover:bg-soft' : 'text-ink hover:bg-soft')"
+                            class="relative inline-grid size-8 place-items-center rounded-md focus-visible:outline-2 focus-visible:outline-primary max-sm:size-10"
+                            :class="isSelected(day) ? 'bg-primary font-semibold text-white' : (isToday(day) ? 'relative font-semibold text-primary after:absolute after:bottom-[3px] after:left-1/2 after:size-1 after:-translate-x-1/2 after:rounded-full after:bg-current hover:bg-soft' : 'text-ink hover:bg-soft')"
                             :aria-pressed="isSelected(day).toString()"
                             @click="pick(day)"
                             x-text="day"
@@ -68,8 +68,8 @@
                 <template x-for="(name, index) in monthsShort" :key="name">
                     <button
                         type="button"
-                        class="h-9 rounded-md focus-visible:outline-2 focus-visible:outline-primary"
-                        :class="isMonthSelected(index) ? 'bg-primary font-semibold text-white' : (isThisMonth(index) ? 'font-semibold text-primary ring-1 ring-primary hover:bg-soft' : 'text-ink hover:bg-soft')"
+                        class="relative h-9 rounded-md focus-visible:outline-2 focus-visible:outline-primary max-sm:h-11"
+                        :class="isMonthSelected(index) ? 'bg-primary font-semibold text-white' : (isThisMonth(index) ? 'relative font-semibold text-primary after:absolute after:bottom-[3px] after:left-1/2 after:size-1 after:-translate-x-1/2 after:rounded-full after:bg-current hover:bg-soft' : 'text-ink hover:bg-soft')"
                         :aria-pressed="isMonthSelected(index).toString()"
                         @click="pickMonth(index)"
                         x-text="name"
@@ -81,8 +81,8 @@
                 <template x-for="item in years" :key="item">
                     <button
                         type="button"
-                        class="h-9 rounded-md focus-visible:outline-2 focus-visible:outline-primary"
-                        :class="isYearSelected(item) ? 'bg-primary font-semibold text-white' : (isThisYear(item) ? 'font-semibold text-primary ring-1 ring-primary hover:bg-soft' : 'text-ink hover:bg-soft')"
+                        class="relative h-9 rounded-md focus-visible:outline-2 focus-visible:outline-primary max-sm:h-11"
+                        :class="isYearSelected(item) ? 'bg-primary font-semibold text-white' : (isThisYear(item) ? 'relative font-semibold text-primary after:absolute after:bottom-[3px] after:left-1/2 after:size-1 after:-translate-x-1/2 after:rounded-full after:bg-current hover:bg-soft' : 'text-ink hover:bg-soft')"
                         :aria-pressed="isYearSelected(item).toString()"
                         @click="pickYear(item)"
                         x-text="item"
@@ -91,13 +91,13 @@
             </div>
         </div>
 
-        <div class="flex items-center justify-between border-t border-line px-3 py-2 text-xs font-semibold">
+        <div class="flex items-center justify-between border-t border-line px-3 py-1 text-xs font-semibold max-sm:text-sm">
             @if ($clearable)
-                <button type="button" class="text-muted hover:text-ink disabled:opacity-0" :disabled="!value" @click="clear()" x-text="clearLabel"></button>
+                <button type="button" class="min-h-9 rounded-md px-2 text-muted hover:text-ink disabled:opacity-0 max-sm:min-h-11" :disabled="!value" @click="clear()" x-text="clearLabel"></button>
             @else
                 <span></span>
             @endif
-            <button type="button" class="text-primary hover:text-primary-hover" @click="today()" x-text="todayLabel"></button>
+            <button type="button" class="min-h-9 rounded-md px-2 text-primary hover:text-primary-hover max-sm:min-h-11" @click="today()" x-text="todayLabel"></button>
         </div>
     </div>
 </div>
