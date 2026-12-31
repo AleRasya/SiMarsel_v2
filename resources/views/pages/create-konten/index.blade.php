@@ -42,7 +42,8 @@
                         class="col-start-2 row-start-1 inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-white transition-all duration-150 hover:bg-primary-hover active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:row-span-2"
                     >
                         <x-icon name="plus" class="size-4" />
-                        Buat Konten
+                        <span class="sm:hidden" aria-hidden="true">Buat</span>
+                        <span class="max-sm:sr-only">Buat Konten</span>
                     </button>
                 @endcan
 

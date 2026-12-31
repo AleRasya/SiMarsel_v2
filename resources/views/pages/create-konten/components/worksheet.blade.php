@@ -633,20 +633,20 @@
             class="hidden overflow-hidden rounded-xl border xl:block border-tile-line bg-canvas"
         >
             <div class="overflow-x-auto">
-                <table class="grid w-full grid-cols-[minmax(160px,1.1fr)_auto_auto_auto_auto_minmax(130px,1fr)_minmax(150px,1fr)_auto_auto_auto] text-left text-xs">
+                <table class="grid w-full grid-cols-[minmax(200px,2fr)_auto_auto_auto_auto_minmax(120px,1fr)_minmax(120px,1fr)_auto_auto_auto] text-left text-xs">
                     <thead class="col-span-full grid grid-cols-subgrid">
                         <tr
                             class="col-span-full grid grid-cols-subgrid items-center border-b text-[11px] font-semibold border-line bg-soft text-muted"
                         >
                             <th class="py-3 pr-2 pl-4 whitespace-nowrap">Judul Konten</th>
-                            <th class="px-2 py-3 whitespace-nowrap">Apps</th>
-                            <th class="px-2 py-3 whitespace-nowrap">Tipe</th>
-                            <th class="px-2 py-3 whitespace-nowrap">Status Produksi</th>
-                            <th class="px-2 py-3 whitespace-nowrap">Deadline</th>
-                            <th class="px-2 py-3 whitespace-nowrap">PIC Marketing</th>
-                            <th class="px-2 py-3 whitespace-nowrap">PIC Produksi</th>
-                            <th class="px-2 py-3 whitespace-nowrap">Talent</th>
-                            <th class="px-2 py-3 text-center whitespace-nowrap">Link Hasil</th>
+                            <th class="px-1.5 py-3 whitespace-nowrap">Apps</th>
+                            <th class="px-1.5 py-3 whitespace-nowrap">Tipe</th>
+                            <th class="px-1.5 py-3">Status Produksi</th>
+                            <th class="px-1.5 py-3 whitespace-nowrap">Deadline</th>
+                            <th class="px-1.5 py-3 whitespace-nowrap">PIC Marketing</th>
+                            <th class="px-1.5 py-3 whitespace-nowrap">PIC Produksi</th>
+                            <th class="px-1.5 py-3 whitespace-nowrap">Talent</th>
+                            <th class="px-1.5 py-3 text-center">Link Hasil</th>
                             <th class="px-4 py-3 text-center whitespace-nowrap">Aksi</th>
                         </tr>
                     </thead>
@@ -668,12 +668,12 @@
                                     </div>
                                 </td>
 
-                                <td class="px-2 py-3 whitespace-nowrap" x-text="contentAppLabel(item)"></td>
+                                <td class="px-1.5 py-3 whitespace-nowrap" x-text="contentAppLabel(item)"></td>
 
-                                <td class="px-2 py-3 whitespace-nowrap" x-text="item.type"></td>
+                                <td class="px-1.5 py-3 whitespace-nowrap" x-text="item.type"></td>
 
                                 <td
-                                    class="px-2 py-3 whitespace-nowrap"
+                                    class="px-1.5 py-3 whitespace-nowrap"
                                     @click.stop
                                 >
                                     <template x-if="!item.archived && can(item, 'change_production_status')">
@@ -697,18 +697,6 @@
                                                     ></span>
                                                     <x-icon name="chevron-down" class="size-3 text-tile-sub transition-transform duration-150" ::class="tableStatusMenu.open && tableStatusMenu.contentId === item.id ? 'rotate-180' : ''" />
                                                 </span>
-                                                <span class="mt-1 flex items-center gap-1" aria-hidden="true">
-                                                    <template x-for="dot in 7" :key="dot">
-                                                        <span
-                                                            class="size-1.5 rounded-full"
-                                                            :class="dot <= productionStatusObj(item.production_status).stage
-                                                                ? (productionStatusObj(item.production_status).semantic === 'danger'
-                                                                    ? 'bg-urgent'
-                                                                    : ('bg-primary'))
-                                                                : ('bg-soft')"
-                                                        ></span>
-                                                    </template>
-                                                </span>
                                             </button>
                                         </div>
                                     </template>
@@ -723,23 +711,11 @@
                                                 }"
                                                 x-text="productionStatusObj(item.production_status).label"
                                             ></p>
-                                            <div class="mt-1 flex items-center gap-1" aria-hidden="true">
-                                                <template x-for="dot in 7" :key="dot">
-                                                    <span
-                                                        class="size-1.5 rounded-full"
-                                                        :class="dot <= productionStatusObj(item.production_status).stage
-                                                            ? (productionStatusObj(item.production_status).semantic === 'danger'
-                                                                ? 'bg-urgent'
-                                                                : ('bg-primary'))
-                                                            : ('bg-soft')"
-                                                    ></span>
-                                                </template>
-                                            </div>
                                         </div>
                                     </template>
                                 </td>
 
-                                <td class="px-2 py-3 whitespace-nowrap tabular-nums">
+                                <td class="px-1.5 py-3 whitespace-nowrap tabular-nums">
                                     <p class="font-medium" x-text="shortDate(item.upload_date)"></p>
                                     <p
                                         class="text-[11px]"
@@ -750,21 +726,21 @@
                                     ></p>
                                 </td>
 
-                                <td class="min-w-0 px-2 py-3 font-medium" :class="item.marketing_user_id ? '' : 'text-tile-sub'">
-                                    <span class="block truncate" :title="item.marketing_user_id ? item.marketing_label : null" x-text="item.marketing_user_id ? item.marketing_label : '-'"></span>
+                                <td class="min-w-0 px-1.5 py-3 font-medium" :class="item.marketing_user_id ? '' : 'text-tile-sub'">
+                                    <span class="block break-words" :title="item.marketing_user_id ? item.marketing_label : null" x-text="item.marketing_user_id ? item.marketing_label : '-'"></span>
                                 </td>
 
-                                <td class="min-w-0 px-2 py-3 font-medium" :class="!editorObj(item.editor_account_id) || editorObj(item.editor_account_id)?.active === false ? 'text-tile-sub' : ''">
+                                <td class="min-w-0 px-1.5 py-3 font-medium" :class="!editorObj(item.editor_account_id) || editorObj(item.editor_account_id)?.active === false ? 'text-tile-sub' : ''">
                                     <span
-                                        class="block truncate"
+                                        class="block break-words"
                                         :title="editorObj(item.editor_account_id) ? `${editorObj(item.editor_account_id).fullname}${editorObj(item.editor_account_id).active === false ? ' (Nonaktif)' : ''}` : null"
                                         x-text="editorObj(item.editor_account_id)?.fullname ?? 'Belum ditugaskan'"
                                     ></span>
                                 </td>
 
-                                <td class="px-2 py-3 whitespace-nowrap" x-text="talentLabel(item.talent_name)"></td>
+                                <td class="px-1.5 py-3 whitespace-nowrap" x-text="talentLabel(item.talent_name)"></td>
 
-                                <td class="px-2 py-3 text-center whitespace-nowrap" @click.stop>
+                                <td class="px-1.5 py-3 text-center whitespace-nowrap" @click.stop>
                                     <template x-if="item.link">
                                         <a
                                             :href="item.link"
@@ -884,16 +860,17 @@
             <template x-for="item in paginatedContents" :key="`m-${item.id}`">
                 <article
                     @click="openDetail(item.id)"
-                    class="grid cursor-pointer grid-cols-[minmax(0,1fr)_auto] content-start gap-3 rounded-xl border p-4 transition-colors border-tile-line bg-canvas sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:gap-x-6"
+                    class="grid cursor-pointer content-start gap-3 rounded-xl border p-4 transition-colors border-tile-line bg-canvas sm:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] sm:gap-x-6"
                 >
-                    <div class="col-start-1 row-start-1 min-w-0 sm:row-span-2">
+                    <div class="min-w-0 sm:col-start-1 sm:row-start-1">
                         <h2 class="text-sm font-bold break-words"><button type="button" @click.stop="openDetail(item.id)" :aria-label="`Detail ${item.title}`" class="rounded-sm text-left font-bold underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" x-text="item.title"></button></h2>
                         <p class="mt-0.5 text-[11px] text-muted" x-text="`${item.code} · ${contentAppLabel(item)} · ${item.type}${item.archived ? ' · Diarsipkan' : ''}`"></p>
                         <p x-show="item.talent_name" class="mt-1 text-xs text-muted" x-text="`Talent: ${talentLabel(item.talent_name)}`"></p>
                     </div>
 
+                    <div class="flex items-center justify-between gap-3 sm:col-start-1 sm:row-start-2 sm:self-end">
                         <div
-                            class="relative col-start-2 row-start-1 self-start justify-self-end text-xs sm:col-start-3"
+                            class="relative text-xs"
                             @click.stop
                             @click.outside="if (openMenu === 'ws-m-status-' + item.id) openMenu = null"
                         >
@@ -928,7 +905,7 @@
                                         x-transition:leave-end="opacity-0 scale-[0.96] -translate-y-1"
                                         @keydown.down.prevent="moveOption($event, 1)"
                                         @keydown.up.prevent="moveOption($event, -1)"
-                                        class="absolute right-0 z-40 mt-1.5 w-52 rounded-[10px] border border-tile-line p-[6px] shadow-[0_12px_32px_rgba(23,33,43,0.16)] bg-canvas"
+                                        class="absolute left-0 z-40 mt-1.5 w-52 rounded-[10px] border border-tile-line p-[6px] shadow-[0_12px_32px_rgba(23,33,43,0.16)] bg-canvas"
                                         role="listbox"
                                         aria-label="Pilih Status Produksi"
                                     >
@@ -976,25 +953,8 @@
                             </template>
                         </div>
 
-                    <dl class="col-span-2 grid grid-cols-[auto_minmax(0,1fr)] content-start gap-x-3 gap-y-1 text-xs sm:col-span-1 sm:col-start-2 sm:row-span-2 sm:row-start-1">
-                        <dt class="text-muted">Deadline</dt>
-                        <dd class="font-semibold tabular-nums">
-                            <span x-text="shortDate(item.upload_date)"></span>
-                            <span
-                                x-show="item.upload_date && item.deadline_note && item.deadline_state !== 'done'"
-                                :class="item.deadline_state === 'overdue' ? 'text-urgent' : 'text-muted'"
-                                x-text="`· ${item.deadline_note}`"
-                            ></span>
-                        </dd>
-                        <dt x-show="item.marketing_user_id" class="text-muted">PIC Marketing</dt>
-                        <dd x-show="item.marketing_user_id" class="font-semibold break-words" x-text="item.marketing_label"></dd>
-                        <dt class="text-muted">PIC Produksi</dt>
-                        <dd class="font-semibold break-words" :title="editorObj(item.editor_account_id)?.active === false ? 'Nonaktif' : null" x-text="editorObj(item.editor_account_id)?.fullname ?? 'Belum ditugaskan'"></dd>
-                    </dl>
-
                     <div
-                        x-show="item.link || (!item.archived && canEditAny(item))"
-                        class="col-span-2 flex items-center justify-between gap-3 border-t border-tile-line pt-3 text-xs sm:col-span-1 sm:col-start-3 sm:row-start-2 sm:justify-end sm:self-end sm:border-t-0 sm:pt-0"
+                        class="ml-auto flex items-center gap-3 text-xs"
                         @click.stop
                     >
                         <template x-if="item.link">
@@ -1004,11 +964,29 @@
                             </a>
                         </template>
                         <template x-if="!item.archived && canEditAny(item)">
-                            <button type="button" @click="openEdit(item)" class="ml-auto inline-flex min-h-11 items-center rounded-lg border border-field-line px-5 font-semibold text-ink hover:bg-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+                            <button type="button" @click="openEdit(item)" class="inline-flex min-h-11 items-center rounded-lg border border-field-line px-5 font-semibold text-ink hover:bg-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
                                 Edit
                             </button>
                         </template>
                     </div>
+                    </div>
+
+                    <dl class="grid grid-cols-[auto_minmax(0,1fr)] content-start gap-x-3 gap-y-1 text-xs sm:col-start-2 sm:row-span-2 sm:row-start-1">
+                        <dt class="text-muted">Deadline</dt>
+                        <dd class="font-semibold tabular-nums">
+                            <span x-text="shortDate(item.upload_date)"></span>
+                            <span
+                                x-show="item.upload_date && item.deadline_note && item.deadline_state !== 'done'"
+                                class="whitespace-nowrap"
+                                :class="item.deadline_state === 'overdue' ? 'text-urgent' : 'text-muted'"
+                                x-text="`· ${item.deadline_note}`"
+                            ></span>
+                        </dd>
+                        <dt x-show="item.marketing_user_id" class="text-muted">PIC Marketing</dt>
+                        <dd x-show="item.marketing_user_id" class="font-semibold break-words" x-text="item.marketing_label"></dd>
+                        <dt class="text-muted">PIC Produksi</dt>
+                        <dd class="font-semibold break-words" :title="editorObj(item.editor_account_id)?.active === false ? 'Nonaktif' : null" x-text="editorObj(item.editor_account_id)?.fullname ?? 'Belum ditugaskan'"></dd>
+                    </dl>
                 </article>
             </template>
         </div>

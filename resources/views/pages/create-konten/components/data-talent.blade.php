@@ -3,11 +3,6 @@
     {{-- Kontrol dan tabel jadi dua kartu berjarak, sama dengan Daftar Konten. --}}
     <div class="space-y-4">
     <section class="flex flex-col gap-3 rounded-panel border border-line bg-surface p-3.5 sm:flex-row sm:items-center" aria-label="Pencarian talent">
-        <p class="shrink-0 text-sm font-bold tabular-nums text-ink sm:pr-3" aria-live="polite">
-            <span x-show="!loading && !loadError" x-cloak><span x-text="filteredItems.length"></span><span x-show="search.trim()"> dari <span x-text="items.length"></span></span> talent</span>
-            <span x-show="loading || loadError">-</span>
-        </p>
-
         <div class="relative min-w-0 flex-1">
             <x-icon name="search" class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-label" />
             <input
@@ -38,7 +33,11 @@
                     <caption class="sr-only">Daftar nama talent untuk pilihan Nama Talent di Manajemen Konten</caption>
                     <thead class="bg-soft text-xs font-semibold text-label">
                         <tr>
-                            <th scope="col" class="px-4 py-3">Nama Talent</th>
+                            <th scope="col" class="px-4 py-3">
+                                Nama Talent
+                                {{-- Hidden while loading or failed, so no lone dash shows above the failure notice. --}}
+                                <span x-show="!loading && !loadError" x-cloak aria-live="polite" class="ml-2 inline-flex rounded-full bg-white/20 px-2 py-0.5 tabular-nums" x-text="search.trim() ? `${filteredItems.length} dari ${items.length}` : items.length"></span>
+                            </th>
                             <th x-show="canManage" x-cloak scope="col" class="w-px px-2 py-3 text-center sm:px-4">Aksi</th>
                         </tr>
                     </thead>
