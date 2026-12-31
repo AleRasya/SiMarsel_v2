@@ -34,6 +34,8 @@ class TaskResource extends JsonResource
             'requires_review' => $this->requires_review,
             'evidence_required' => $this->evidence_required,
             'evidence_count' => $this->whenCounted('evidences'),
+            'comment_count' => $this->whenCounted('comments'),
+            'activity_count' => $this->whenCounted('activities'),
             'can_view_detail' => $request->user()->can('viewDetail', $this->resource),
             'can_edit' => $request->user()->can('update', $this->resource),
             'can_change_status' => $this->resource->nextStatusesFor($request->user()) !== [],

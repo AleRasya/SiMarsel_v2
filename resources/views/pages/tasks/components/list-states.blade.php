@@ -60,5 +60,4 @@
 
 <div x-show="emptyKind === 'filtered'" x-cloak class="flex flex-col items-center gap-3 rounded-lg border border-dashed border-line bg-soft px-4 py-12 text-center">
     <p class="text-sm font-semibold text-ink">Tidak ada tugas yang sesuai dengan filter.</p>
-    <button type="button" class="{{ $button }}" @click="resetFilters()">Atur Ulang Filter</button>
 </div>

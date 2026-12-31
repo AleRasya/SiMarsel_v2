@@ -871,6 +871,43 @@ test('With the default config, the summary comes from the monitoring API with th
     assert.equal(monitoringRequests(requests).at(-1).url, '/api/tasks/monitoring?scope=tasklist&division=MKT');
 });
 
+test('The summary follows the active view: no hidden PIC or period outside Papan and Tabel, and all tasks outside them', async () => {
+    const { board, requests } = await timelinePage([], MANAGER, { 'GET /api/tasks/monitoring': () => ({ json: { data: monitoringOf({}) } }) });
+    board.taskScope = 'my_tasks';
+    board.filters = { search: ' promo ', division: 'MKT', priority: 'urgent', status: '', pic: '4' };
+    const lastUrl = () => monitoringRequests(requests).at(-1).url;
+
+    board.view = 'calendar';
+    const before = monitoringRequests(requests).length;
+    await board.loadSummary();
+    assert.equal(board.summaryMine, false, 'Tugas Saya only exists in Papan and Tabel');
+    assert.equal(monitoringRequests(requests).length, before, 'the Calendar counts the tasks of the open month itself, not the backend monitoring');
+
+    board.view = 'table';
+    assert.equal(board.summaryMine, true, 'Papan and Tabel keep Tugas Saya');
+    board.taskScope = 'all_tasks';
+    await board.loadSummary();
+    assert.equal(lastUrl(), '/api/tasks/monitoring?scope=tasklist&search=promo&division=MKT&priority=urgent&pic_id=4', 'Papan and Tabel send every filter');
+});
+
+test('The Timeline summary counts exactly the tasks drawn in the active week and division', async () => {
+    const { board, timeline } = await timelinePage([
+        scheduleItem({ id: 1, status: 'todo', start_date: '2026-11-17', end_date: '2026-11-18' }),
+        scheduleItem({ id: 2, status: 'done', start_date: '2026-11-16', end_date: '2026-11-17' }),
+        scheduleItem({ id: 3, status: 'in_progress', start_date: '2026-11-16', end_date: '2026-11-17' }),
+        scheduleItem({ id: 4, status: 'todo', start_date: '2026-12-01', end_date: '2026-12-02' }),
+        scheduleItem({ id: 5, type: 'event', title: 'Rapat', status: null, priority: null, task_id: null, start_date: '2026-11-16', end_date: '2026-11-16' }),
+    ], MANAGER);
+    await timeline.loadPeriod();
+    timeline.syncSummary();
+
+    assert.equal(board.summaryState, 'ready');
+    assert.equal(board.metric('total_tasks'), 3, 'a task outside the week and the agenda are not counted');
+    assert.equal(board.metric('on_process'), 1);
+    assert.equal(board.metric('completed'), 1);
+    assert.equal(board.completionRateText, '33,33%');
+});
+
 const periodPage = (data = [], user = ADMIN) => tasklistPage({
     'GET /api/tasks': () => ({ json: { data, meta: { status_counts: {} } } }),
     'GET /api/tasks/monitoring': () => ({ json: { data: monitoringOf({}) } }),
@@ -1354,13 +1391,14 @@ test('The count of every status is in the summary in every view, zero included',
     await board.load();
 
     const expected = [['Back Log', 0], ['To Do', 2], ['On Process', 3], ['Ready Review', 0], ['On Review', 1], ['Done', 3]];
-    for (const view of ['board', 'table', 'timeline', 'calendar']) {
+    // Linimasa dan Kalender menghitung tugas yang tergambar (tes tersendiri), jadi tidak memakai monitoring.
+    for (const view of ['board', 'table']) {
         board.view = view;
         assert.deepEqual([...board.statusSummary].map(({ label, value }) => [label, value]), expected, `status counts in the ${view} view`);
     }
 });
 
-test('While a new filter is loading the summary shows — instead of the previous filter numbers, then the new numbers', async () => {
+test('While a new filter is loading the summary shows - instead of the previous filter numbers, then the new numbers', async () => {
     const pending = [];
     const { board } = await tasklistPage({
         'GET /api/tasks': () => ({ json: { data: [task()], meta: { status_counts: {} } } }),
@@ -1379,14 +1417,14 @@ test('While a new filter is loading the summary shows — instead of the previou
     assert.equal(board.scopeLabel, 'Divisi Sales');
     assert.equal(board.summaryState, 'loading');
     for (const key of ['total_tasks', 'on_process', 'overdue', 'due_today', 'completed', 'unfinished', 'urgent']) {
-        assert.equal(board.metric(key), '—', `${key} hides the number of the previous filter`);
+        assert.equal(board.metric(key), '-', `${key} hides the number of the previous filter`);
     }
-    assert.equal(board.completionRateText, '—');
-    assert.ok(board.statusSummary.every(({ value }) => value === '—'));
+    assert.equal(board.completionRateText, '-');
+    assert.ok(board.statusSummary.every(({ value }) => value === '-'));
 
     // Switching the view while it loads keeps the summary hidden too.
     board.view = 'table';
-    assert.equal(board.metric('total_tasks'), '—');
+    assert.equal(board.metric('total_tasks'), '-');
 
     pending[0]({ json: { data: monitoringOf({ total_tasks: 7, todo: 4, on_process: 3, unfinished: 7, completion_rate: 0 }) } });
     await loading;
@@ -1452,7 +1490,8 @@ test('With the default config, the Timeline loads the shared schedule of the wee
     assert.equal(timeline.undatedCount, 1);
 
     // Two-week mode and the next period ask the backend for the new range.
-    timeline.setMode('biweek');
+    timeline.mode = 'biweek';
+    timeline.loadPeriod();
     await new Promise((resolve) => setTimeout(resolve));
     assert.equal(scheduleRequests(requests).at(-1).url, '/api/tasks/schedule?from=2026-11-16&to=2026-11-29');
     timeline.shift(1);
@@ -1586,6 +1625,31 @@ async function calendarPage(reply, user = ADMIN, extraRoutes = {}) {
 
     return { ...page, calendar };
 }
+
+test('The Calendar summary counts only the deadlines of the open month and follows the filters and the month shown', async () => {
+    const dl = (overrides) => ({ ...task(overrides), description: null, is_overdue: false });
+    const { board, calendar } = await calendarPage(() => ({ json: { data: {
+        events: [],
+        deadlines: [
+            dl({ id: 1, deadline: '2026-11-17', status: 'todo' }),
+            dl({ id: 2, deadline: '2026-11-20', status: 'done' }),
+            dl({ id: 3, deadline: '2026-12-02', status: 'todo' }),
+            dl({ id: 4, deadline: null, status: 'todo' }),
+            dl({ id: 1, deadline: '2026-11-17', status: 'todo' }),
+        ],
+    } } }));
+    await calendar.loadPeriod();
+    calendar.syncSummary();
+
+    assert.equal(board.summaryState, 'ready');
+    assert.equal(board.metric('total_tasks'), 2, 'other months, tasks without a deadline, and duplicates are not counted');
+    assert.equal(board.metric('completed'), 1);
+    assert.equal(board.metric('todo'), 1);
+
+    board.filters.status = 'todo';
+    calendar.syncSummary();
+    assert.equal(board.metric('total_tasks'), 1, 'the status filter applies');
+});
 
 test('With the default config, the Calendar loads agendas and deadlines of the month as two lists and marks the chosen date', async () => {
     const { calendar, requests } = await calendarPage({
@@ -1791,7 +1855,7 @@ test('The task pop-up shows loading, a retryable error, a deleted task, and igno
     assert.deepEqual([...calendar.deadlines].map(({ id }) => id), [7], 'a deleted task leaves the Calendar');
 });
 
-test('A task deleted after the Calendar loaded also leaves the Board, and the KPIs are reloaded', async () => {
+test('A task deleted after the Calendar loaded also leaves the Board and the Calendar summary', async () => {
     const { board, calendar, requests } = await calendarPage(
         { events: [], deadlines: [deadlineItem()] },
         ADMIN,
@@ -1806,10 +1870,12 @@ test('A task deleted after the Calendar loaded also leaves the Board, and the KP
 
     await calendar.openPreview(calendar.deadlines[0]);
     await new Promise((resolve) => setTimeout(resolve));
+    calendar.syncSummary();
 
     assert.deepEqual([...board.tasks].map(({ id }) => id), [8]);
     assert.equal(calendar.deadlines.length, 0);
-    assert.equal(monitoringRequests(requests).length, before + 1);
+    assert.equal(board.metric('total_tasks'), 0, 'the Calendar counts its own tasks');
+    assert.equal(monitoringRequests(requests).length, before, 'no monitoring request while the Calendar is open');
 });
 
 test('Lihat Detail opens the Board on the task ID and loosens only the filters that hide it, without granting anything', async () => {
@@ -2811,8 +2877,6 @@ test('a reopened task without an active PIC says why no status button exists', a
     const { panel } = await doneTaskPage({
         'POST /api/tasks/7/reopen': (body) => ({ json: { data: task({ status: 'in_progress', version: body.version + 1, can_reopen: false, pics: [] }) } }),
     });
-    const generic = 'Tidak ada perubahan status yang dapat Anda lakukan pada tahap ini.';
-
     panel.startReopen();
     panel.reopenReason = 'Perlu tambahan.';
     await panel.submitReopen();
@@ -2821,10 +2885,10 @@ test('a reopened task without an active PIC says why no status button exists', a
     assert.match(panel.noTransitionHint, /Tetapkan PIC/);
 
     panel.task = { ...panel.task, pics: [{ id: 4, fullname: 'Bagas Wijaya' }] };
-    assert.equal(panel.noTransitionHint, generic, 'with a PIC the generic text stays');
+    assert.equal(panel.noTransitionHint, '', 'with a PIC there is no next step to explain, so no generic message');
 
     panel.task = { ...panel.task, status: 'backlog', pics: [] };
-    assert.equal(panel.noTransitionHint, generic, 'Back Log has its own PIC hint, so the generic text stays');
+    assert.equal(panel.noTransitionHint, '', 'Back Log has its own PIC hint, so there is no generic message');
 });
 
 test('Reopen keeps the form open on a reason error and reloads on a version conflict', async () => {

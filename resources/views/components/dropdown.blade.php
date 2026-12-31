@@ -1,12 +1,12 @@
 {{-- Animated dropdown (same motion as Create Konten). `model` is the Alpine property to set, `options` an expression returning [{ value, label }]. --}}
-@props(['id', 'model', 'options', 'label'])
+@props(['id', 'model', 'options', 'label', 'mobileUp' => false])
 
 <div {{ $attributes->class('relative') }} x-data="{ ddOpen: false }" @click.outside="ddOpen = false" @keydown.escape="if (ddOpen) { $event.stopPropagation(); ddOpen = false; $refs.ddButton.focus() }" @focusout="if (!$el.contains($event.relatedTarget)) ddOpen = false">
     <button
         type="button"
         id="{{ $id }}"
         x-ref="ddButton"
-        class="flex h-9 w-full items-center justify-between gap-2 rounded-lg border border-line bg-white px-3 text-left text-sm text-ink focus-visible:outline-2 focus-visible:outline-primary active:scale-[0.98] transition-transform duration-150"
+        class="flex h-9 w-full items-center justify-between max-sm:h-11 gap-2 rounded-lg border border-line bg-white px-3 text-left text-sm text-ink focus-visible:outline-2 focus-visible:outline-primary active:scale-[0.98] transition-transform duration-150"
         :class="ddOpen && 'border-primary ring-2 ring-primary/20'"
         aria-haspopup="listbox"
         :aria-expanded="ddOpen.toString()"
@@ -28,7 +28,7 @@
         x-transition:leave="transition ease-in duration-100 origin-top-left"
         x-transition:leave-start="opacity-100 scale-100 translate-y-0"
         x-transition:leave-end="opacity-0 scale-[0.96] -translate-y-1"
-        class="absolute left-0 z-40 mt-1.5 max-h-64 w-max max-w-72 min-w-full overflow-y-auto rounded-xl border border-line bg-white p-1.5 shadow-[0_12px_32px_rgba(23,33,43,0.14)]"
+        class="absolute left-0 z-40 {{ $mobileUp ? 'max-sm:bottom-full max-sm:mb-1.5 sm:mt-1.5' : 'mt-1.5' }} max-h-64 w-max max-w-72 min-w-full overflow-y-auto rounded-xl border border-line bg-white p-1.5 shadow-[0_12px_32px_rgba(23,33,43,0.14)]"
         role="listbox"
         aria-label="{{ $label }}"
     >

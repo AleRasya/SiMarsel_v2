@@ -14,10 +14,7 @@
     <template x-for="user in filteredUsers" :key="user.id">
         <li class="space-y-3 py-4">
             <div class="min-w-0 wrap-anywhere">
-                <div class="flex flex-wrap items-center gap-2">
-                    <span class="font-semibold text-ink" x-text="user.fullname"></span>
-                    <span x-show="isSelf(user)" class="rounded-md bg-primary-soft px-2 py-0.5 text-xs font-semibold text-primary-hover">Anda</span>
-                </div>
+                <span class="font-semibold text-ink" x-text="user.fullname"></span>
                 <p class="mt-1 text-sm text-muted" x-text="'@' + user.username"></p>
             </div>
             <dl class="grid grid-cols-3 gap-4 text-sm">
@@ -52,20 +49,13 @@
                 <template x-for="user in filteredUsers" :key="user.id">
                     <tr class="hover:bg-soft/60">
                         <td class="max-w-sm px-4 py-3 wrap-anywhere">
-                            <div class="flex flex-wrap items-center gap-2">
-                                <span class="font-semibold text-ink" x-text="user.fullname"></span>
-                                <span
-                                    x-show="isSelf(user)"
-                                    class="inline-flex items-center rounded-md bg-primary-soft px-2 py-0.5 text-xs font-semibold text-primary-hover"
-                                >Anda</span>
-                            </div>
+                            <span class="block font-semibold text-ink" x-text="user.fullname"></span>
                             <span class="text-xs text-muted" x-text="'@' + user.username"></span>
                         </td>
-                        <td class="px-4 py-3">
-                            <span x-show="user.division" class="inline-flex items-center rounded-md bg-primary-soft px-2 py-0.5 text-xs font-semibold text-primary-hover" x-text="user.division?.name"></span>
-                            <span x-show="!user.division" class="inline-flex items-center rounded-md bg-soft px-2 py-0.5 text-xs font-semibold text-muted">Tanpa Divisi</span>
+                        <td class="px-4 py-3 text-ink">
+                            <span x-text="user.division?.name ?? 'Tanpa Divisi'"></span>
                         </td>
-                        <td class="px-4 py-3 text-muted" x-text="user.role.name"></td>
+                        <td class="px-4 py-3 text-ink" x-text="user.role.name"></td>
                         <td class="px-4 py-3">@include('pages.settings.components.account-status')</td>
                         @if ($canManage)
                         <td class="px-4 py-3 text-right whitespace-nowrap">

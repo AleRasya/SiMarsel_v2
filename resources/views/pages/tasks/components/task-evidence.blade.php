@@ -1,11 +1,11 @@
 {{-- Evidence / Bukti Pekerjaan pada Detail Tugas (TASK-06, STEAM-264). Dipakai di dalam komponen taskDetail; data dari API evidence. --}}
-<section data-task-evidence aria-labelledby="task-evidence-title">
+<section data-task-evidence aria-labelledby="task-evidence-title" class="{{ $panel }}">
     <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-2">
             <h3 id="task-evidence-title" class="{{ $sectionTitle }}">Evidence</h3>
-            <span x-show="evidences.length" x-cloak class="rounded-full bg-soft px-2 py-0.5 text-xs font-semibold text-muted" x-text="evidences.length" aria-label="Jumlah evidence"></span>
+            <span x-show="evidences.length" x-cloak class="text-xs font-semibold text-muted" x-text="`(${evidences.length})`" aria-label="Jumlah evidence"></span>
         </div>
-        <span x-show="task.evidence_required" class="text-xs font-semibold text-amber-700">
+        <span x-show="task.evidence_required" class="text-xs font-semibold text-muted">
             <span x-show="!evidences.length">Wajib sebelum submission</span>
             <span x-show="evidences.length" x-cloak>Syarat evidence terpenuhi</span>
         </span>

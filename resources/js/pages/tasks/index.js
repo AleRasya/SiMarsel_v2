@@ -236,7 +236,7 @@ Alpine.data('tasklist', () => ({
         { key: 'calendar', label: 'Kalender' },
     ],
     view: 'board',
-    // 'tasks' atau 'categories' (tab Master Kategori).
+    // 'tasks' atau 'categories' (tab Kategori).
     section: 'tasks',
     scopes: [
         { key: 'all_tasks', label: 'Semua Tugas' },
@@ -248,6 +248,13 @@ Alpine.data('tasklist', () => ({
     meta: null,
     divisions: [],
 
+    // Filter divisi Timeline terpisah dari cakupan Tasklist: semua role dapat melihat jadwal lintas divisi.
+    // Default Admin dan Staff: Semua Divisi; Manajer: divisinya, dan dapat memilih Semua Divisi atau divisi lain.
+    division: null,
+    timelineDivisions: [],
+    // Rentang linimasa ('week' | 'biweek') dipilih dari bar filter di atas.
+    mode: 'week',
+
     tasks: [],
     status: null,
     loading: true,
@@ -255,6 +262,8 @@ Alpine.data('tasklist', () => ({
     loadSequence: 0,
 
     monitoring: null,
+    // Tugas yang tergambar di Linimasa (minggu aktif) atau Kalender (bulan yang dibuka), sesuai filter; diisi komponen tampilannya.
+    scopedTasks: [],
     summaryState: 'loading',
     summaryError: '',
     summarySequence: 0,
@@ -312,6 +321,8 @@ Alpine.data('tasklist', () => ({
         this.filters.division = this.defaultDivision();
         this.$watch('filters', () => this.onFiltersChanged());
         this.$watch('showArchived', (archived) => this.switchArchiveTab(archived));
+        // Ringkasan ikut berganti saat pindah tampilan, atau saat divisi Linimasa diubah (tidak lewat filters).
+        this.$watch('view', () => this.loadSummary());
         // Papan, Linimasa, dan Kalender hanya menampilkan tugas aktif: keluar dari mode Arsip bila pindah tampilan.
         this.$watch('view', (view) => {
             if (view !== 'table' && this.showArchived) this.showArchived = false;
@@ -351,6 +362,44 @@ Alpine.data('tasklist', () => ({
         return this.user.role === 'manager' ? (this.user.division ?? '') : '';
     },
 
+    // Default Admin dan Staff: Semua Divisi; Manajer: divisinya sendiri.
+    get timelineDefaultDivision() {
+        return this.user.role === 'manager' ? (this.user.division ?? '') : '';
+    },
+
+    get timelineDivision() {
+        return this.division ?? this.timelineDefaultDivision;
+    },
+
+    set timelineDivision(value) {
+        this.division = value;
+    },
+
+    // Label mengikuti divisi yang benar-benar dikirim ke backend; bila namanya belum dimuat, tampilkan kodenya.
+    get timelineScopeLabel() {
+        if (!this.timelineDivision) return 'Semua Divisi';
+
+        const division = this.timelineDivisionOptions.find((item) => item.code_division === this.timelineDivision);
+
+        return `Divisi ${division?.name ?? this.timelineDivision}`;
+    },
+
+    // Master divisi; bila gagal dimuat, pakai divisi dari meta Tasklist agar filter tetap tersedia.
+    get timelineDivisionOptions() {
+        return this.timelineDivisions.length ? this.timelineDivisions : this.divisions;
+    },
+
+    async loadTimelineDivisions() {
+        if (this.timelineDivisions.length) return;
+
+        try {
+            const { data } = await fetchDivisions();
+            this.timelineDivisions = data.map(({ code_division, name }) => ({ code_division, name }));
+        } catch {
+            this.timelineDivisions = [];
+        }
+    },
+
     get divisionOptions() {
         return this.divisions;
     },
@@ -382,6 +431,7 @@ Alpine.data('tasklist', () => ({
     get hasActiveFilter() {
         return ['search', 'priority', 'status', 'pic'].some((key) => this.filters[key] !== '')
             || this.filters.division !== this.defaultDivision()
+            || (this.view === 'timeline' && this.timelineDivision !== this.timelineDefaultDivision)
             || this.appliedPeriod !== null;
     },
 
@@ -473,6 +523,7 @@ Alpine.data('tasklist', () => ({
 
     resetFilters() {
         this.filters = { search: '', division: this.defaultDivision(), priority: '', status: '', pic: '' };
+        this.division = null;
         this.clearPeriod();
         this.sort = { key: 'deadline', dir: 'asc' };
     },
@@ -486,6 +537,12 @@ Alpine.data('tasklist', () => ({
             pic_id: this.filters.pic,
             ...this.appliedPeriod?.params,
         };
+    },
+
+    // Cakupan Tugas Saya hanya ada di Papan/Tabel. Di Linimasa dan Kalender ringkasan dihitung dari tugas yang tergambar
+    // (lihat syncSummary di komponen masing-masing), jadi tidak ada permintaan monitoring.
+    get summaryMine() {
+        return this.taskScope === 'my_tasks' && (this.view === 'board' || this.view === 'table');
     },
 
     // PIC aktif dari tugas yang boleh dilihat akun ini (meta); kosong bila meta gagal dimuat.
@@ -537,7 +594,7 @@ Alpine.data('tasklist', () => ({
         } finally {
             if (sequence === this.loadSequence) {
                 this.loading = false;
-                if (this.taskScope === 'my_tasks') this.loadSummary();
+                if (this.summaryMine) this.loadSummary();
                 if (this.highlightId) this.$nextTick(() => this.revealHighlight());
             }
         }
@@ -551,8 +608,11 @@ Alpine.data('tasklist', () => ({
         const sequence = ++this.summarySequence;
         this.summaryError = '';
 
+        // Linimasa dan Kalender: angkanya dihitung dari tugas yang tergambar, diisi komponen tampilannya.
+        if (this.view === 'timeline' || this.view === 'calendar') return;
+
         // Tugas Saya: angka mengikuti daftar my_tasks yang sedang dimuat.
-        if (this.taskScope === 'my_tasks') {
+        if (this.summaryMine) {
             this.summaryState = this.loading ? 'loading' : (this.status === 'ready' ? 'ready' : 'error');
             this.summaryError = this.summaryState === 'error' ? this.error : '';
             return;
@@ -605,19 +665,20 @@ Alpine.data('tasklist', () => ({
 
     // Tanpa tugas dalam cakupan, backend mengirim semua angka 0.
     get summary() {
-        if (this.taskScope === 'my_tasks') return myTaskMetrics(this.filteredTasks, this.monitoring?.as_of ?? today());
+        if (this.view === 'timeline' || this.view === 'calendar') return myTaskMetrics(this.scopedTasks, this.monitoring?.as_of ?? today());
+        if (this.summaryMine) return myTaskMetrics(this.filteredTasks, this.monitoring?.as_of ?? today());
 
         return this.monitoring?.metrics ?? {};
     },
 
-    // Angka hanya tampil untuk respons filter yang sedang aktif; selama dimuat atau gagal tampil "—",
+    // Angka hanya tampil untuk respons filter yang sedang aktif; selama dimuat atau gagal tampil "-",
     // agar angka filter sebelumnya tidak terbaca sebagai hasil filter baru.
     metric(key) {
-        return this.summaryState === 'ready' ? (this.summary[key] ?? 0) : '—';
+        return this.summaryState === 'ready' ? (this.summary[key] ?? 0) : '-';
     },
 
     get completionRateText() {
-        return this.summaryState === 'ready' ? `${(this.summary.completion_rate ?? 0).toLocaleString('id-ID')}%` : '—';
+        return this.summaryState === 'ready' ? `${(this.summary.completion_rate ?? 0).toLocaleString('id-ID')}%` : '-';
     },
 
     // Jumlah tiap status di ringkasan, terlihat di semua tampilan (kolom Board tersembunyi di Tabel/Linimasa/Kalender).
@@ -1903,14 +1964,14 @@ Alpine.data('taskDetail', () => ({
 
     // --- Workflow status (TASK-05) ------------------------------------------------------------
 
-    // Penjelasan saat tidak ada tombol status. Tugas hasil Buka Kembali bisa berada di On Process tanpa PIC aktif,
-    // dan backend menolak perpindahan status sampai PIC ditetapkan, jadi sebutkan penyebabnya.
+    // Penjelasan saat tidak ada tombol status, hanya bila ada tindakan lanjutan yang bisa dilakukan. Tugas hasil Buka Kembali
+    // bisa berada di On Process tanpa PIC aktif, dan backend menolak perpindahan status sampai PIC ditetapkan.
     get noTransitionHint() {
         if (this.task && this.task.status !== 'backlog' && !this.task.pics?.length) {
             return 'Tugas ini belum memiliki PIC aktif, jadi belum ada perubahan status yang dapat dilakukan. Tetapkan PIC lebih dulu.';
         }
 
-        return 'Tidak ada perubahan status yang dapat Anda lakukan pada tahap ini.';
+        return '';
     },
 
     // Status tujuan mengikuti next_statuses dari backend. Approve/Revisi tidak pernah lewat endpoint status:
@@ -2147,51 +2208,33 @@ const dayLabel = new Intl.DateTimeFormat('id-ID', { weekday: 'short', day: 'nume
 const monthLabel = new Intl.DateTimeFormat('id-ID', { month: 'long', year: 'numeric' });
 
 Alpine.data('taskTimeline', () => ({
-    mode: 'week',
     start: mondayOf(today()),
     items: [],
     state: 'idle',
     message: '',
     periodSequence: 0,
 
-    // Filter divisi Timeline terpisah dari cakupan Tasklist: semua role dapat melihat jadwal lintas divisi.
-    // Default Admin dan Staff: Semua Divisi; Manajer: divisinya, dan dapat memilih Semua Divisi atau divisi lain.
-    division: null,
-    timelineDivisions: [],
-
     init() {
         this.$watch('view', (view) => view === 'timeline' && this.loadPeriod());
         this.$watch('division', () => this.view === 'timeline' && this.loadPeriod());
+        this.$watch('mode', () => this.view === 'timeline' && this.loadPeriod());
         this.$watch('tasksRevision', () => this.view === 'timeline' && this.loadPeriod());
+        for (const key of ['view', 'state', 'rows']) this.$watch(key, () => this.syncSummary());
         if (this.view === 'timeline') this.loadPeriod();
     },
 
-    get timelineDivision() {
-        return this.division ?? (this.user.role === 'manager' ? (this.user.division ?? '') : '');
-    },
+    // Ringkasan di Linimasa = tugas yang tergambar pada divisi, filter, dan rentang minggu yang aktif, sehingga angkanya
+    // sama dengan yang terlihat. Agenda bukan tugas dan tidak dihitung.
+    syncSummary() {
+        if (this.view !== 'timeline') return;
 
-    // Label mengikuti divisi yang benar-benar dikirim ke backend; bila namanya belum dimuat, tampilkan kodenya.
-    get timelineScopeLabel() {
-        if (!this.timelineDivision) return 'Semua Divisi';
-
-        const division = this.timelineDivisionOptions.find((item) => item.code_division === this.timelineDivision);
-
-        return `Divisi ${division?.name ?? this.timelineDivision}`;
-    },
-
-    // Master divisi; bila gagal dimuat, pakai divisi dari meta Tasklist agar filter tetap tersedia.
-    get timelineDivisionOptions() {
-        return this.timelineDivisions.length ? this.timelineDivisions : this.divisions;
-    },
-
-    async loadTimelineDivisions() {
-        if (this.timelineDivisions.length) return;
-
-        try {
-            const { data } = await fetchDivisions();
-            this.timelineDivisions = data.map(({ code_division, name }) => ({ code_division, name }));
-        } catch {
-            this.timelineDivisions = [];
+        if (this.state === 'ready') {
+            this.scopedTasks = this.rows.filter((item) => item.type === 'task').map((item) => ({ ...item, deadline: item.end_date }));
+            this.summaryError = '';
+            this.summaryState = 'ready';
+        } else {
+            this.summaryState = this.state === 'error' || this.state === 'unavailable' ? 'error' : 'loading';
+            this.summaryError = this.summaryState === 'error' ? this.message : '';
         }
     },
 
@@ -2213,11 +2256,6 @@ Alpine.data('taskTimeline', () => ({
 
     get periodLabel() {
         return `${formatDate(this.start)} – ${formatDate(this.end)}`;
-    },
-
-    setMode(mode) {
-        this.mode = mode;
-        this.loadPeriod();
     },
 
     shift(direction) {
@@ -2321,7 +2359,30 @@ Alpine.data('taskCalendar', () => ({
         this.$watch('view', (view) => view === 'calendar' && this.loadPeriod());
         this.$watch('filters.division', () => this.view === 'calendar' && this.loadPeriod());
         this.$watch('tasksRevision', () => this.view === 'calendar' && this.loadPeriod());
+        for (const key of ['view', 'state', 'monthTasks']) this.$watch(key, () => this.syncSummary());
         if (this.view === 'calendar') this.loadPeriod();
+    },
+
+    // Tugas dengan deadline pada bulan yang dibuka, sesuai filter; satu tugas dihitung sekali walau punya beberapa PIC.
+    // Tugas tanpa deadline atau di bulan lain tidak masuk.
+    get monthTasks() {
+        const seen = new Set();
+
+        return this.deadlines.filter((task) => task.deadline?.slice(0, 7) === this.month && this.matchesFilters(task) && !seen.has(task.id) && seen.add(task.id));
+    },
+
+    // Ringkasan di Kalender = tugas bulan yang dibuka; angkanya diperbarui saat pindah bulan atau filter berubah.
+    syncSummary() {
+        if (this.view !== 'calendar') return;
+
+        if (this.state === 'ready') {
+            this.scopedTasks = this.monthTasks;
+            this.summaryError = '';
+            this.summaryState = 'ready';
+        } else {
+            this.summaryState = this.state === 'error' || this.state === 'unavailable' ? 'error' : 'loading';
+            this.summaryError = this.summaryState === 'error' ? this.message : '';
+        }
     },
 
     // Divisi awal akun tidak dikirim agar agenda bersama lintas divisi tetap tampil; deadline tetap disaring

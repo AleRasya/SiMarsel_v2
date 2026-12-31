@@ -24,6 +24,7 @@ Alpine.data('accountSettings', (roles = [], divisions = [], canManage = false, i
     loading: false,
     loadError: '',
     saving: false,
+    togglingId: null,
 
     filterDivision: '',
     filterStatus: '',
@@ -347,6 +348,23 @@ Alpine.data('accountSettings', (roles = [], divisions = [], canManage = false, i
 
         if (id === this.currentUserId) {
             setTimeout(() => window.location.reload(), 800);
+        }
+    },
+
+    /** Switch Status di tabel: aktifkan atau nonaktifkan akun tanpa membuka form edit. */
+    async toggleActive(user) {
+        if (this.togglingId !== null || !this.canEdit(user) || this.isSelf(user)) return;
+        this.togglingId = user.id;
+
+        try {
+            const { data } = await http(`${ENDPOINT}/${user.id}`, { method: 'PUT', body: { is_active: !user.is_active } });
+            this.users = this.users.map((item) => (item.id === user.id ? data : item));
+            notifyMasterDataChanged('accounts');
+            showToast({ title: 'Status Akun', text: `${data.fullname} sekarang ${data.is_active ? 'aktif' : 'nonaktif'}.` });
+        } catch (error) {
+            showToast({ type: 'error', title: 'Status Akun', text: errorMessage(error), duration: 5000 });
+        } finally {
+            this.togglingId = null;
         }
     },
 

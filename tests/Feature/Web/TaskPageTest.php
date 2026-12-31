@@ -45,19 +45,25 @@ class TaskPageTest extends TestCase
                 ->assertOk()
                 ->assertSee('Tasklist')
                 ->assertSee('x-data="tasklist"', false)
-                ->assertSeeInOrder(['Total Tugas', 'Sedang Berjalan', 'Terlambat', 'Deadline hari ini'])
-                ->assertSeeInOrder(['Selesai', 'Belum Selesai', 'Urgent', 'Selesai (%)'])
+                ->assertSeeInOrder(['Total Tugas', 'On Process', 'Terlambat', 'Deadline hari ini'])
+                ->assertSee('selesai')
                 ->assertSee('data-metric="on_process"', false)
-                ->assertSee('x-for="item in statusSummary"', false)
                 ->assertSee('Lihat Detail')
                 ->assertSee('Cari judul tugas')
                 ->assertSee('Atur Ulang Filter')
-                ->assertSee(':disabled="!hasActiveFilter && !hasPeriodConfiguration" @click="resetFilters()"', false)
+                ->assertSee('x-show="hasActiveFilter || hasPeriodConfiguration"', false)
                 ->assertSee('x-data="taskTimeline"', false)
                 ->assertSee('id="timeline-division"', false)
-                ->assertSee('Agenda internal')
+                ->assertSee('Kegiatan / Tugas')
                 ->assertSee("x-show=\"view === 'board' || view === 'table'\"", false)
-                ->assertSee('id="task-period-year" type="number"', false)
+                ->assertSee('id="task-period-year"', false)
+                ->assertSee('id="task-period-month"', false)
+                ->assertSee('Pilih tahun')
+                ->assertDontSee('type="month"', false)
+                ->assertSee('Kelola tugas berdasarkan status dan deadline.')
+                ->assertDontSee('Pantau dan kelola tugas')
+                ->assertDontSee('Atur / Teruskan PIC')
+                ->assertSee('Atur PIC')
                 ->assertSee('data-applied-period', false)
                 ->assertSee('id="task-pic"', false)
                 ->assertSee('Semua PIC')
@@ -96,17 +102,15 @@ class TaskPageTest extends TestCase
         }
     }
 
-    public function test_status_counts_are_in_the_summary_above_every_view(): void
+    public function test_filter_comes_first_then_summary_above_every_view(): void
     {
-        // The summary sits before the view containers, so it stays visible in Board, Table, Timeline, and Calendar.
+        // Order: filter, summary, then the view containers, so the summary stays visible in Board, Table, Timeline, and Calendar.
         $this->actingAs($this->manager)
             ->get('/tasks')
             ->assertOk()
             ->assertSeeInOrder([
-                'aria-labelledby="task-summary-title"',
-                'data-status-summary',
-                'x-for="item in statusSummary"',
                 'aria-label="Tampilan dan filter tugas"',
+                'aria-labelledby="task-summary-title"',
                 'x-show="view === \'board\'"',
                 'x-show="view === \'table\'"',
                 'x-show="view === \'timeline\'"',
@@ -131,9 +135,7 @@ class TaskPageTest extends TestCase
             ->assertOk()
             ->assertSee('Buat Tugas')
             ->assertSee('x-data="taskCreateForm"', false)
-            ->assertSeeInOrder(['Judul Tugas', 'Deskripsi', 'Kategori Pekerjaan', 'Keterangan Jenis Pekerjaan', 'Platform', 'Prioritas', 'Target Divisi', 'PIC', 'Tanggal Mulai', 'Deadline'])
-            ->assertDontSee('Kewajiban QA')
-            ->assertDontSee('Status Awal')
+            ->assertSeeInOrder(['Judul tugas', 'Deskripsi', 'Kategori pekerjaan', 'Platform', 'Prioritas', 'Keterangan jenis pekerjaan', 'Target divisi', 'PIC', 'Tanggal mulai', 'Deadline'])
             ->assertDontSee('Poin');
     }
 

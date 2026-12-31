@@ -40,29 +40,31 @@
                 <span class="pointer-events-none relative grid size-6 place-items-center rounded-full text-xs font-semibold"
                     :class="cell.today ? 'bg-primary text-white' : (cell.inMonth ? 'text-ink' : 'text-label')" x-text="cell.day"></span>
                 <span class="pointer-events-none relative flex w-full min-w-0 flex-col gap-0.5" x-show="state === 'ready'">
-                    <span x-show="cell.events" class="inline-flex max-w-full items-center gap-1 truncate rounded bg-navy px-1 text-[10px] font-semibold text-white">
-                        <span x-text="cell.events"></span><span class="hidden sm:inline">agenda</span>
+                    <span x-show="cell.events" class="inline-flex max-w-full items-center gap-1 truncate text-[11px] font-medium text-ink">
+                        <span class="size-1.5 shrink-0 rounded-full bg-navy" aria-hidden="true"></span><span x-text="cell.events"></span><span class="hidden sm:inline">agenda</span>
                     </span>
                     {{-- Mobile: jumlah deadline; tugasnya dipilih dari daftar tanggal. --}}
-                    <span x-show="cell.deadlines" class="inline-flex max-w-full items-center truncate rounded px-1 text-[10px] font-semibold text-white sm:hidden!"
-                        :class="cell.overdue ? 'bg-red-600' : 'bg-primary'" x-text="cell.deadlines"></span>
+                    <span x-show="cell.deadlines" class="inline-flex max-w-full items-center gap-1 truncate text-[11px] font-medium text-ink sm:hidden!">
+                        <span class="size-1.5 shrink-0 rounded-full" :class="cell.overdue ? 'bg-red-600' : 'bg-primary'" aria-hidden="true"></span><span x-text="cell.deadlines"></span>
+                    </span>
                     {{-- Desktop: judul tugas dapat diklik langsung; sisanya dipilih dari daftar tanggal. --}}
                     <template x-for="task in cell.tasks.slice(0, 2)" :key="task.id">
                         <button type="button" data-calendar-task aria-haspopup="dialog"
-                            class="pointer-events-auto hidden w-full truncate rounded px-1 text-left text-[10px] font-semibold text-white hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary sm:block"
-                            :class="isOverdue(task) ? 'bg-red-600' : 'bg-primary'"
-                            :aria-label="`Ringkasan tugas ${task.title}`" @click="openPreview(task)" x-text="task.title"></button>
+                            class="pointer-events-auto hidden w-full items-center gap-1.5 truncate rounded text-left text-[11px] font-medium text-ink hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary sm:flex"
+                            :aria-label="`Ringkasan tugas ${task.title}`" @click="openPreview(task)">
+                            <span class="size-1.5 shrink-0 rounded-full" :class="isOverdue(task) ? 'bg-red-600' : 'bg-primary'" aria-hidden="true"></span><span class="truncate" x-text="task.title"></span>
+                        </button>
                     </template>
-                    <span x-show="cell.tasks.length > 2" class="hidden text-[10px] font-semibold text-muted sm:block" x-text="`+${cell.tasks.length - 2} tugas lainnya`"></span>
+                    <span x-show="cell.tasks.length > 2" class="hidden text-[11px] font-semibold text-muted sm:block" x-text="`+${cell.tasks.length - 2} tugas lainnya`"></span>
                 </span>
             </div>
         </template>
     </div>
 
     <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted">
-        <span class="inline-flex items-center gap-1.5"><span class="size-2.5 rounded-sm bg-navy"></span> Agenda (bersama atau internal divisi)</span>
-        <span class="inline-flex items-center gap-1.5"><span class="size-2.5 rounded-sm bg-primary"></span> Deadline tugas</span>
-        <span class="inline-flex items-center gap-1.5"><span class="size-2.5 rounded-sm bg-red-600"></span> Ada deadline terlewat (masih aktif)</span>
+        <span class="inline-flex items-center gap-1.5"><span class="size-2 rounded-full bg-navy"></span> Agenda</span>
+        <span class="inline-flex items-center gap-1.5"><span class="size-2 rounded-full bg-primary"></span> Deadline</span>
+        <span class="inline-flex items-center gap-1.5"><span class="size-2 rounded-full bg-red-600"></span> Terlambat</span>
     </div>
 
     <div x-show="state === 'loading'" class="mt-4 h-24 animate-pulse rounded-lg bg-soft" aria-label="Mengambil kalender"></div>
@@ -105,14 +107,14 @@
                             aria-haspopup="dialog" @click="openPreview(task)">
                             <span class="flex items-start justify-between gap-2">
                                 <span class="text-sm font-semibold break-words text-ink" x-text="task.title"></span>
-                                <span x-show="isOverdue(task)" class="shrink-0 rounded bg-red-50 px-1.5 py-0.5 text-[10px] font-bold text-red-700 uppercase">Terlambat</span>
+                                <span x-show="isOverdue(task)" class="shrink-0 rounded bg-red-50 px-1.5 py-0.5 text-[11px] font-bold text-red-700 uppercase">Terlambat</span>
                             </span>
                             <span class="mt-1 block truncate text-xs text-muted">
                                 <span x-text="task.division?.name ?? '-'"></span> · PIC <span x-text="picNames(task) || '-'"></span>
                             </span>
                             <span class="mt-2 flex flex-wrap gap-1.5">
-                                <span class="{{ $badge }}" :class="priorityOf(task.priority).badge" x-text="priorityOf(task.priority).label"></span>
-                                <span class="{{ $badge }}" :class="statusOf(task.status).badge" x-text="statusOf(task.status).label"></span>
+                                <span class="text-xs font-semibold" :class="priorityOf(task.priority).text" x-text="priorityOf(task.priority).label"></span>
+                                <span class="text-xs font-semibold" :class="statusOf(task.status).text" x-text="statusOf(task.status).label"></span>
                             </span>
                         </button>
                     </li>
@@ -153,79 +155,68 @@
     </div>
 
     {{-- Pop-up ringkasan tugas (TASK-15): hanya-baca, dari GET /api/tasks/{id}/preview. Menutupnya tidak mengubah bulan atau tanggal terpilih. --}}
-    <div x-show="taskPreview" x-cloak class="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4" role="dialog" aria-modal="true"
-        aria-labelledby="task-preview-title" data-task-preview @keydown.escape.window="taskPreview && closePreview()">
-        <div class="absolute inset-0 bg-slate-900/50" @click="closePreview()"></div>
+    <x-popup id="task-preview" show="taskPreview" close="closePreview()" size="md" data-task-preview>
+        <x-slot:title>Ringkasan Tugas</x-slot:title>
 
         <template x-if="taskPreview">
-            <div class="relative max-h-[85vh] w-full overflow-y-auto rounded-t-panel border border-line bg-surface p-5 shadow-lg sm:max-w-md sm:rounded-panel"
-                x-init="$nextTick(() => $el.querySelector('[data-preview-close]')?.focus())">
-                <div class="flex items-start justify-between gap-3">
-                    <div class="min-w-0">
-                        <p class="text-[11px] font-bold tracking-wide text-label uppercase">Ringkasan Tugas</p>
-                        <h2 id="task-preview-title" class="mt-0.5 text-base font-semibold break-words text-ink" x-text="taskPreview.task?.title ?? 'Tugas'"></h2>
+            <div>
+                <p class="mt-1 text-sm font-semibold break-words text-ink" x-text="taskPreview.task?.title ?? 'Tugas'"></p>
+
+            <div x-show="taskPreview.state === 'loading'" class="mt-4 flex flex-col gap-2" role="status">
+                <span class="sr-only">Mengambil ringkasan tugas…</span>
+                <div class="h-4 w-2/3 animate-pulse rounded bg-soft"></div>
+                <div class="h-4 w-1/2 animate-pulse rounded bg-soft"></div>
+                <div class="h-4 w-3/4 animate-pulse rounded bg-soft"></div>
+            </div>
+
+            <div x-show="taskPreview.state === 'error' || taskPreview.state === 'missing'" class="mt-4 rounded-lg border border-red-200 bg-red-50 px-3 py-3 text-sm text-red-700" role="alert">
+                <p x-text="taskPreview.message"></p>
+                <button x-show="taskPreview.state === 'error'" type="button" class="{{ $button }} mt-3" @click="retryPreview()">Coba Lagi</button>
+            </div>
+
+            <template x-if="taskPreview.state === 'ready'">
+                <dl class="mt-4 flex flex-col gap-2">
+                    <div class="{{ $summaryRow }}">
+                        <dt class="{{ $summaryLabel }}">Status</dt>
+                        <dd><span class="font-semibold" :class="statusOf(taskPreview.task.status).text" x-text="statusOf(taskPreview.task.status).label"></span></dd>
                     </div>
-                    <button type="button" data-preview-close class="grid size-8 shrink-0 place-items-center rounded-lg text-muted hover:bg-soft hover:text-ink focus-visible:outline-2 focus-visible:outline-primary"
-                        @click="closePreview()" aria-label="Tutup ringkasan tugas">
-                        <x-icon name="close" class="size-4" />
-                    </button>
-                </div>
+                    <div class="{{ $summaryRow }}">
+                        <dt class="{{ $summaryLabel }}">Tanggal Mulai</dt>
+                        <dd :class="taskPreview.task.start_date ? 'text-ink' : 'italic text-muted'" x-text="previewDate(taskPreview.task.start_date)"></dd>
+                    </div>
+                    <div class="{{ $summaryRow }}">
+                        <dt class="{{ $summaryLabel }}">Deadline</dt>
+                        <dd :class="!taskPreview.task.deadline ? 'italic text-muted' : (taskPreview.task.is_overdue ? 'font-semibold text-red-700' : 'text-ink')">
+                            <span x-text="previewDate(taskPreview.task.deadline)"></span>
+                            <span x-show="taskPreview.task.is_overdue" class="ml-1 rounded bg-red-50 px-1.5 py-0.5 text-[11px] font-bold text-red-700 uppercase">Terlambat</span>
+                        </dd>
+                    </div>
+                    <div class="{{ $summaryRow }}" x-show="!taskPreview.task.is_summary">
+                        <dt class="{{ $summaryLabel }}">PIC</dt>
+                        <dd class="min-w-0">
+                            <ul x-show="taskPreview.task.pics?.length" class="flex flex-col gap-0.5 text-ink" data-preview-pics>
+                                <template x-for="pic in taskPreview.task.pics" :key="pic.id"><li class="break-words" x-text="pic.fullname"></li></template>
+                            </ul>
+                            <span x-show="!taskPreview.task.pics?.length" class="text-muted">-</span>
+                        </dd>
+                    </div>
+                    <div class="{{ $summaryRow }}"><dt class="{{ $summaryLabel }}">Divisi</dt><dd class="text-ink" x-text="taskPreview.task.division?.name ?? '-'"></dd></div>
+                    <div class="{{ $summaryRow }}" x-show="!taskPreview.task.is_summary">
+                        <dt class="{{ $summaryLabel }}">Prioritas</dt>
+                        <dd><span class="font-semibold" :class="priorityOf(taskPreview.task.priority).text" x-text="priorityOf(taskPreview.task.priority).label"></span></dd>
+                    </div>
+                    <div class="{{ $summaryRow }}" x-show="taskPreview.task.description">
+                        <dt class="{{ $summaryLabel }}">Deskripsi</dt><dd class="line-clamp-3 break-words text-ink" x-text="taskPreview.task.description"></dd>
+                    </div>
+                </dl>
+            </template>
 
-                <div x-show="taskPreview.state === 'loading'" class="mt-4 flex flex-col gap-2" role="status">
-                    <span class="sr-only">Mengambil ringkasan tugas…</span>
-                    <div class="h-4 w-2/3 animate-pulse rounded bg-soft"></div>
-                    <div class="h-4 w-1/2 animate-pulse rounded bg-soft"></div>
-                    <div class="h-4 w-3/4 animate-pulse rounded bg-soft"></div>
-                </div>
-
-                <div x-show="taskPreview.state === 'error' || taskPreview.state === 'missing'" class="mt-4 rounded-lg border border-red-200 bg-red-50 px-3 py-3 text-sm text-red-700" role="alert">
-                    <p x-text="taskPreview.message"></p>
-                    <button x-show="taskPreview.state === 'error'" type="button" class="{{ $button }} mt-3" @click="retryPreview()">Coba Lagi</button>
-                </div>
-
-                <template x-if="taskPreview.state === 'ready'">
-                    <dl class="mt-4 flex flex-col gap-2">
-                        <div class="{{ $summaryRow }}">
-                            <dt class="{{ $summaryLabel }}">Status</dt>
-                            <dd><span class="{{ $badge }}" :class="statusOf(taskPreview.task.status).badge" x-text="statusOf(taskPreview.task.status).label"></span></dd>
-                        </div>
-                        <div class="{{ $summaryRow }}">
-                            <dt class="{{ $summaryLabel }}">Tanggal Mulai</dt>
-                            <dd :class="taskPreview.task.start_date ? 'text-ink' : 'italic text-muted'" x-text="previewDate(taskPreview.task.start_date)"></dd>
-                        </div>
-                        <div class="{{ $summaryRow }}">
-                            <dt class="{{ $summaryLabel }}">Deadline</dt>
-                            <dd :class="!taskPreview.task.deadline ? 'italic text-muted' : (taskPreview.task.is_overdue ? 'font-semibold text-red-700' : 'text-ink')">
-                                <span x-text="previewDate(taskPreview.task.deadline)"></span>
-                                <span x-show="taskPreview.task.is_overdue" class="ml-1 rounded bg-red-50 px-1.5 py-0.5 text-[10px] font-bold text-red-700 uppercase">Terlambat</span>
-                            </dd>
-                        </div>
-                        <div class="{{ $summaryRow }}" x-show="!taskPreview.task.is_summary">
-                            <dt class="{{ $summaryLabel }}">PIC</dt>
-                            <dd class="min-w-0">
-                                <ul x-show="taskPreview.task.pics?.length" class="flex flex-col gap-0.5 text-ink" data-preview-pics>
-                                    <template x-for="pic in taskPreview.task.pics" :key="pic.id"><li class="break-words" x-text="pic.fullname"></li></template>
-                                </ul>
-                                <span x-show="!taskPreview.task.pics?.length" class="italic text-muted">Belum ada PIC</span>
-                            </dd>
-                        </div>
-                        <div class="{{ $summaryRow }}"><dt class="{{ $summaryLabel }}">Divisi</dt><dd class="text-ink" x-text="taskPreview.task.division?.name ?? '-'"></dd></div>
-                        <div class="{{ $summaryRow }}" x-show="!taskPreview.task.is_summary">
-                            <dt class="{{ $summaryLabel }}">Prioritas</dt>
-                            <dd><span class="{{ $badge }}" :class="priorityOf(taskPreview.task.priority).badge" x-text="priorityOf(taskPreview.task.priority).label"></span></dd>
-                        </div>
-                        <div class="{{ $summaryRow }}" x-show="taskPreview.task.description">
-                            <dt class="{{ $summaryLabel }}">Deskripsi</dt><dd class="line-clamp-3 break-words text-ink" x-text="taskPreview.task.description"></dd>
-                        </div>
-                    </dl>
-                </template>
-
-                <div class="mt-5 flex flex-wrap items-center justify-end gap-2">
+                <x-popup.footer>
                     <p x-show="taskPreview.state === 'ready' && !canOpen(taskPreview.task)" class="mr-auto text-xs text-muted">Detail tugas ini hanya bisa dibuka oleh akun yang berwenang.</p>
-                    <button type="button" class="{{ $button }}" @click="closePreview()">Tutup</button>
-                    <button x-show="taskPreview.state === 'ready' && canOpen(taskPreview.task)" type="button" class="{{ $primaryButton }}" @click="openPreviewDetail()">Lihat Detail</button>
-                </div>
+                    <x-popup.button data-dialog-initial data-preview-close @click="closePreview()">Tutup</x-popup.button>
+                    <x-popup.button variant="primary" x-show="taskPreview.state === 'ready' && canOpen(taskPreview.task)" @click="openPreviewDetail()">Lihat Detail</x-popup.button>
+                </x-popup.footer>
             </div>
         </template>
-    </div>
+    </x-popup>
 </section>

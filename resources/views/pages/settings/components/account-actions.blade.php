@@ -14,7 +14,7 @@
             @click="openDelete(user)"
         >Hapus</button>
         <span x-show="isSelf(user)" class="inline-flex h-11 lg:h-9 w-full items-center justify-center text-muted" title="Anda tidak bisa menghapus akun sendiri">
-            <span aria-hidden="true">—</span>
+            <span aria-hidden="true">-</span>
             <span class="sr-only">Anda tidak bisa menghapus akun sendiri.</span>
         </span>
     </div>

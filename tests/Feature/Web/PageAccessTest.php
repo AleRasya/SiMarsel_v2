@@ -173,7 +173,7 @@ class PageAccessTest extends TestCase
             ->assertOk()
             ->assertSee('Daftar Akun')
             ->assertSee('Manajemen Organisasi')
-            ->assertSee('Cari akun anggota tim dan saring berdasarkan divisi.')
+            ->assertDontSee('Cari akun anggota tim dan saring berdasarkan divisi.')
             ->assertSee('accountSettings(', false)
             ->assertDontSee('Tambah Akun')
             ->assertDontSee('openCreate()', false)
