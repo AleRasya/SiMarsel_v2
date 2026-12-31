@@ -46,7 +46,7 @@
                     <tbody class="divide-y divide-line">
                         <template x-for="item in filteredItems" :key="item.id">
                             <tr x-show="!loading && !loadError" class="hover:bg-soft/60">
-                                <td class="px-4 py-1 font-semibold break-words text-ink" x-text="item.label"></td>
+                                <td class="h-[52px] px-4 py-1 font-semibold break-words text-ink sm:h-11" x-text="item.label"></td>
                                 <td x-show="canManage" class="px-2 py-1 text-center whitespace-nowrap sm:px-4">
                                     <div class="inline-flex items-center sm:gap-1">
                                         <button type="button" class="inline-flex min-h-11 items-center rounded-md px-2 font-semibold sm:min-h-9 text-primary sm:px-3 hover:bg-primary-soft hover:text-primary-hover focus-visible:outline-2 focus-visible:outline-primary" :aria-label="'Edit ' + item.label" @click="openEdit(item)">Edit</button>

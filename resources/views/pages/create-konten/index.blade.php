@@ -17,7 +17,7 @@
     <div
         x-data="createKonten"
         data-default-scope="{{ auth()->user()->isAdmin() || auth()->user()->isManager() || auth()->user()->isSupervisor() ? 'all' : 'mine' }}"
-        @keydown.escape.window="closeMenus()"
+        @keydown.escape.window="escapeMenus()"
         :data-ck-theme="darkMode ? 'dark' : 'light'"
         class="min-w-0 text-ink transition-colors duration-200"
     >
@@ -29,29 +29,24 @@
             x-transition:enter-end="opacity-100 translate-y-0"
         >
             {{-- Page Header --}}
-            <header data-early-session-notice class="flex items-start justify-between gap-3">
-                <div class="min-w-0">
-                    <div class="flex flex-wrap items-center gap-2.5">
-                        <h1 class="text-xl font-bold tracking-tight text-ink sm:text-2xl">
-                            Manajemen Konten
-                        </h1>
-                    </div>
-                    <p class="mt-1 text-sm text-muted">Kelola konten dan data talent.</p>
-                </div>
+            <header data-early-session-notice class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1">
+                <h1 class="min-w-0 text-xl font-bold tracking-tight text-ink sm:text-2xl">
+                    Manajemen Konten
+                </h1>
 
                 @can('manage', \App\Models\Content::class)
-                    <div class="flex shrink-0 items-center gap-2">
-                        <button
-                            type="button"
-                            x-show="tab === 'konten' && canManage && !$store.failures.sessionMerged($el)"
-                            @click="openCreate('Video')"
-                            class="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-white transition-all duration-150 hover:bg-primary-hover active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                        >
-                            <x-icon name="plus" class="size-4" />
-                            Buat Konten
-                        </button>
-                    </div>
+                    <button
+                        type="button"
+                        x-show="tab === 'konten' && canManage && !$store.failures.sessionMerged($el)"
+                        @click="openCreate('Video')"
+                        class="col-start-2 row-start-1 inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-white transition-all duration-150 hover:bg-primary-hover active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:row-span-2"
+                    >
+                        <x-icon name="plus" class="size-4" />
+                        Buat Konten
+                    </button>
                 @endcan
+
+                <p class="col-span-2 text-sm text-muted sm:col-span-1">Kelola konten dan data talent.</p>
             </header>
 
             @include('pages.promo.components.promo-tabs', ['id' => 'konten', 'label' => 'Manajemen Konten', 'tabs' => ['konten' => 'Daftar Konten', 'talent' => 'Data Talent']])

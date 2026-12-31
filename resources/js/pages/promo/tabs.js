@@ -31,8 +31,20 @@ export default function promoTabs(id, keys, urlParam = null) {
         move(step) {
             const index = (keys.indexOf(this.tab) + step + keys.length) % keys.length;
 
-            this.select(keys[index]);
+            this.focusTab(keys[index]);
+        },
+
+        focusTab(key) {
+            this.select(key);
             this.$nextTick(() => document.getElementById(`tab-${id}-${this.tab}`)?.focus());
+        },
+
+        first() {
+            this.focusTab(keys[0]);
+        },
+
+        last() {
+            this.focusTab(keys[keys.length - 1]);
         },
     };
 }

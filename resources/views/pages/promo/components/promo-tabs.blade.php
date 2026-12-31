@@ -6,6 +6,8 @@
         class="-mb-px flex gap-6 overflow-x-auto"
         @keydown.arrow-right.prevent="move(1)"
         @keydown.arrow-left.prevent="move(-1)"
+        @keydown.home.prevent="first()"
+        @keydown.end.prevent="last()"
     >
         @foreach ($tabs as $key => $tabLabel)
             <button

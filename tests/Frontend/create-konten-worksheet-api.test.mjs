@@ -1013,3 +1013,57 @@ test('changing a filter keeps the open tab in the URL, and the tab is not report
     await flush();
     assert.equal(win.state.search, '?tab=talent');
 });
+
+test("createKonten keeps the chosen scope across a refresh; a Dashboard link still shows every content", async () => {
+    const open = async (search) => {
+        const { state, fetchImpl } = createBackend({ total: 3 });
+        const win = deepLinkWindow(search);
+        const { createKonten } = await loadCreateKontenModule(fetchImpl, win.extra);
+        const page = createKonten();
+        page.$el = { dataset: { defaultScope: "mine" } };
+        await page.start();
+        await flush();
+        return { page, win, state };
+    };
+
+    const first = await open("");
+    assert.equal(first.page.scope, "mine");
+    first.page.setTypeFilter("Video");
+    await flush();
+    const refreshed = await open(first.win.state.search);
+    assert.equal(refreshed.page.scope, "mine");
+    assert.equal(refreshed.page.filters.type, "Video");
+
+    refreshed.page.setScope("all");
+    await flush();
+    assert.equal((await open(refreshed.win.state.search)).page.scope, "all");
+
+    // Back to the default without filters leaves a clean URL.
+    first.page.resetFilters();
+    await flush();
+    assert.equal(first.win.state.search, "");
+
+    assert.equal((await open("?queue_group=qc")).page.scope, "all");
+});
+
+test("Escape closes the open menu and returns focus to its button; Escape with no menu moves nothing", async () => {
+    const { fetchImpl } = createBackend({ total: 1 });
+    const { createKonten } = await loadCreateKontenModule(fetchImpl, deepLinkWindow("").extra);
+    const page = createKonten();
+    let focused = 0;
+    page.menuTrigger = { focus: () => { focused += 1; } };
+    page.openMenu = "app";
+    page.escapeMenus();
+    assert.equal(page.openMenu, null);
+    assert.equal(focused, 1);
+    page.escapeMenus();
+    assert.equal(focused, 1);
+});
+
+test("the list shows deadlines like other dates", async () => {
+    const { fetchImpl } = createBackend({ total: 1 });
+    const { createKonten } = await loadCreateKontenModule(fetchImpl, deepLinkWindow("").extra);
+    const page = createKonten();
+    assert.equal(page.shortDate("2026-12-29"), "29 Des 2026");
+    assert.equal(page.shortDate(null), "-");
+});

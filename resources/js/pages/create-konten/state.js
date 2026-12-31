@@ -399,6 +399,20 @@ export function hasActiveFilters(filters) {
     );
 }
 
+// "29 Des 2026"; a value that is not YYYY-MM-DD is shown as it is.
+export function formatShortDate(isoDate) {
+    if (!isoDate) {
+        return '-';
+    }
+    const parts = String(isoDate).split('-').map(Number);
+    if (parts.length !== 3 || parts.some(Number.isNaN)) {
+        return isoDate;
+    }
+    const [year, month, day] = parts;
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+    return `${day} ${months[month - 1]} ${year}`;
+}
+
 export function formatReadableDate(isoDate) {
     if (!isoDate) {
         return 'Belum ditetapkan';
@@ -407,11 +421,9 @@ export function formatReadableDate(isoDate) {
     if (parts.length !== 3 || parts.some(Number.isNaN)) {
         return isoDate;
     }
-    const [year, month, day] = parts;
-    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
     const days = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
-    const date = new Date(Date.UTC(year, month - 1, day));
-    return `${days[date.getUTCDay()]}, ${day} ${months[month - 1]} ${year}`;
+    const date = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
+    return `${days[date.getUTCDay()]}, ${formatShortDate(isoDate)}`;
 }
 
 export function validateResultLink(url) {
