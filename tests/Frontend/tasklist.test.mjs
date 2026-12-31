@@ -878,9 +878,10 @@ test('The summary follows the active view: no hidden PIC or period outside Papan
     const lastUrl = () => monitoringRequests(requests).at(-1).url;
 
     board.view = 'calendar';
+    const before = monitoringRequests(requests).length;
     await board.loadSummary();
     assert.equal(board.summaryMine, false, 'Tugas Saya only exists in Papan and Tabel');
-    assert.equal(lastUrl(), '/api/tasks/monitoring?scope=tasklist&search=promo&division=MKT&priority=urgent', 'the Calendar uses the Tasklist division; PIC is not sent');
+    assert.equal(monitoringRequests(requests).length, before, 'the Calendar counts the tasks of the open month itself, not the backend monitoring');
 
     board.view = 'table';
     assert.equal(board.summaryMine, true, 'Papan and Tabel keep Tugas Saya');
@@ -1390,8 +1391,8 @@ test('The count of every status is in the summary in every view, zero included',
     await board.load();
 
     const expected = [['Back Log', 0], ['To Do', 2], ['On Process', 3], ['Ready Review', 0], ['On Review', 1], ['Done', 3]];
-    // Linimasa menghitung tugas yang tergambar (tes tersendiri), jadi tidak memakai monitoring.
-    for (const view of ['board', 'table', 'calendar']) {
+    // Linimasa dan Kalender menghitung tugas yang tergambar (tes tersendiri), jadi tidak memakai monitoring.
+    for (const view of ['board', 'table']) {
         board.view = view;
         assert.deepEqual([...board.statusSummary].map(({ label, value }) => [label, value]), expected, `status counts in the ${view} view`);
     }
@@ -1625,6 +1626,31 @@ async function calendarPage(reply, user = ADMIN, extraRoutes = {}) {
     return { ...page, calendar };
 }
 
+test('The Calendar summary counts only the deadlines of the open month and follows the filters and the month shown', async () => {
+    const dl = (overrides) => ({ ...task(overrides), description: null, is_overdue: false });
+    const { board, calendar } = await calendarPage(() => ({ json: { data: {
+        events: [],
+        deadlines: [
+            dl({ id: 1, deadline: '2026-11-17', status: 'todo' }),
+            dl({ id: 2, deadline: '2026-11-20', status: 'done' }),
+            dl({ id: 3, deadline: '2026-12-02', status: 'todo' }),
+            dl({ id: 4, deadline: null, status: 'todo' }),
+            dl({ id: 1, deadline: '2026-11-17', status: 'todo' }),
+        ],
+    } } }));
+    await calendar.loadPeriod();
+    calendar.syncSummary();
+
+    assert.equal(board.summaryState, 'ready');
+    assert.equal(board.metric('total_tasks'), 2, 'other months, tasks without a deadline, and duplicates are not counted');
+    assert.equal(board.metric('completed'), 1);
+    assert.equal(board.metric('todo'), 1);
+
+    board.filters.status = 'todo';
+    calendar.syncSummary();
+    assert.equal(board.metric('total_tasks'), 1, 'the status filter applies');
+});
+
 test('With the default config, the Calendar loads agendas and deadlines of the month as two lists and marks the chosen date', async () => {
     const { calendar, requests } = await calendarPage({
         events: [calendarEvent(), calendarEvent({ id: 4, title: 'Agenda internal Sales', division: { code_division: 'SLS', name: 'Sales' }, target_divisions: [{ code_division: 'SLS', name: 'Sales' }], start_date: '2026-11-20', end_date: null })],
@@ -1829,7 +1855,7 @@ test('The task pop-up shows loading, a retryable error, a deleted task, and igno
     assert.deepEqual([...calendar.deadlines].map(({ id }) => id), [7], 'a deleted task leaves the Calendar');
 });
 
-test('A task deleted after the Calendar loaded also leaves the Board, and the KPIs are reloaded', async () => {
+test('A task deleted after the Calendar loaded also leaves the Board and the Calendar summary', async () => {
     const { board, calendar, requests } = await calendarPage(
         { events: [], deadlines: [deadlineItem()] },
         ADMIN,
@@ -1844,10 +1870,12 @@ test('A task deleted after the Calendar loaded also leaves the Board, and the KP
 
     await calendar.openPreview(calendar.deadlines[0]);
     await new Promise((resolve) => setTimeout(resolve));
+    calendar.syncSummary();
 
     assert.deepEqual([...board.tasks].map(({ id }) => id), [8]);
     assert.equal(calendar.deadlines.length, 0);
-    assert.equal(monitoringRequests(requests).length, before + 1);
+    assert.equal(board.metric('total_tasks'), 0, 'the Calendar counts its own tasks');
+    assert.equal(monitoringRequests(requests).length, before, 'no monitoring request while the Calendar is open');
 });
 
 test('Lihat Detail opens the Board on the task ID and loosens only the filters that hide it, without granting anything', async () => {

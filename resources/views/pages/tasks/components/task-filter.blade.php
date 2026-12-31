@@ -1,7 +1,7 @@
 {{-- Baris 1: navigasi (tampilan dan cakupan, segmented). Baris 2: pencarian dan filter. Filter berlaku di semua tampilan. --}}
 @php
     $seg = 'inline-flex rounded-lg border border-line bg-soft p-1';
-    $segItem = 'h-7 max-sm:h-9 rounded-md px-3 xl:max-[1439px]:px-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-primary';
+    $segItem = 'h-7 max-sm:h-11 rounded-md px-3 xl:max-[1439px]:px-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-primary';
 @endphp
 <div class="flex flex-wrap items-center gap-x-3 gap-y-2 xl:max-[1439px]:gap-x-2">
     <div class="{{ $seg }} order-1 max-sm:w-full max-sm:*:flex-1" role="group" aria-label="Pilih tampilan" id="task-view">
@@ -34,7 +34,7 @@
 
     {{-- Periode aktif: chip tersendiri supaya label panjang tidak memecah pilihan tampilan, cakupan, dan Aktif/Arsip.
          Dari 1280 px chip dan tombol tetap sebaris dengan pilihan tampilan (chip menyusut, teksnya dipotong); di bawah itu chip mengalir ke baris berikutnya. --}}
-    <span x-show="appliedPeriod && (view === 'board' || view === 'table')" x-cloak class="animate-none inline-flex h-9 max-w-full min-w-0 items-center gap-1 rounded-lg border border-line bg-soft pr-1 pl-3 text-sm text-ink max-sm:order-5 max-sm:h-11 max-sm:basis-full sm:max-xl:order-6 xl:order-4 xl:ml-auto xl:max-w-72 xl:min-w-24 xl:flex-1 xl:basis-0">
+    <span x-show="appliedPeriod && (view === 'board' || view === 'table')" x-cloak class="animate-none inline-flex h-[38px] max-w-full min-w-0 items-center gap-1 rounded-lg border border-line bg-soft pr-1 pl-3 text-sm text-ink max-sm:order-5 max-sm:h-11 max-sm:basis-full sm:max-xl:order-6 xl:order-4 xl:ml-auto xl:max-w-72 xl:min-w-24 xl:flex-1 xl:basis-0">
         <span data-applied-period class="min-w-0 truncate max-sm:flex-1" :title="appliedPeriodLabel" x-text="appliedPeriodLabel"></span>
         <button type="button" class="inline-grid size-7 shrink-0 place-items-center rounded-md text-muted hover:bg-white hover:text-ink focus-visible:outline-2 focus-visible:outline-primary max-sm:size-9" aria-label="Hapus filter periode" @click="clearPeriod(); page = 1; load()">
             <x-icon name="close" class="size-3.5" />
@@ -43,7 +43,7 @@
 
     {{-- Filter Periode: tertutup secara default. --}}
     <div x-show="view === 'board' || view === 'table'" x-data="{ periodOpen: false }" class="animate-none relative ml-auto flex items-center gap-2 max-sm:order-4 max-sm:ml-0 max-sm:min-w-0 max-sm:flex-1 sm:order-2 xl:order-5" :class="appliedPeriod && 'xl:ml-0!'" @click.outside="periodOpen = false" @keydown.escape="if (periodOpen) { $event.stopPropagation(); periodOpen = false }">
-        <button type="button" class="{{ $button }} max-sm:flex-1" aria-haspopup="dialog" aria-controls="task-period-popover" :aria-expanded="periodOpen.toString()" @click="periodOpen = !periodOpen">
+        <button type="button" class="{{ $button }} h-[38px]! max-sm:h-[54px]! max-sm:flex-1" aria-haspopup="dialog" aria-controls="task-period-popover" :aria-expanded="periodOpen.toString()" @click="periodOpen = !periodOpen">
             <x-icon name="calendar" class="size-4" />
             Filter Periode
         </button>

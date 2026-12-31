@@ -262,8 +262,8 @@ Alpine.data('tasklist', () => ({
     loadSequence: 0,
 
     monitoring: null,
-    // Tugas yang tergambar di Linimasa (divisi, filter, dan rentang minggu aktif); diisi oleh komponen Linimasa.
-    timelineTasks: [],
+    // Tugas yang tergambar di Linimasa (minggu aktif) atau Kalender (bulan yang dibuka), sesuai filter; diisi komponen tampilannya.
+    scopedTasks: [],
     summaryState: 'loading',
     summaryError: '',
     summarySequence: 0,
@@ -539,20 +539,8 @@ Alpine.data('tasklist', () => ({
         };
     },
 
-    // Ringkasan mengikuti filter yang tampil di tampilan aktif. Papan dan Tabel memakai semua filter; Kalender memakai divisi
-    // Tasklist; Linimasa menghitung tugas yang tergambar (lihat syncSummary). Periode dan PIC hanya ada di Papan/Tabel.
-    get summaryFilters() {
-        if (this.view === 'board' || this.view === 'table') return this.requestFilters;
-
-        return {
-            search: this.filters.search.trim(),
-            division: this.filters.division,
-            priority: this.filters.priority,
-            status: this.filters.status,
-        };
-    },
-
-    // Cakupan Tugas Saya hanya ada di Papan/Tabel; di Linimasa dan Kalender ringkasan menghitung seluruh tugas dalam filter.
+    // Cakupan Tugas Saya hanya ada di Papan/Tabel. Di Linimasa dan Kalender ringkasan dihitung dari tugas yang tergambar
+    // (lihat syncSummary di komponen masing-masing), jadi tidak ada permintaan monitoring.
     get summaryMine() {
         return this.taskScope === 'my_tasks' && (this.view === 'board' || this.view === 'table');
     },
@@ -620,8 +608,8 @@ Alpine.data('tasklist', () => ({
         const sequence = ++this.summarySequence;
         this.summaryError = '';
 
-        // Linimasa: angkanya dihitung dari tugas yang tergambar, diisi komponen Linimasa.
-        if (this.view === 'timeline') return;
+        // Linimasa dan Kalender: angkanya dihitung dari tugas yang tergambar, diisi komponen tampilannya.
+        if (this.view === 'timeline' || this.view === 'calendar') return;
 
         // Tugas Saya: angka mengikuti daftar my_tasks yang sedang dimuat.
         if (this.summaryMine) {
@@ -633,7 +621,7 @@ Alpine.data('tasklist', () => ({
         this.summaryState = 'loading';
 
         try {
-            const { data } = await fetchTaskMonitoring(this.summaryFilters);
+            const { data } = await fetchTaskMonitoring(this.requestFilters);
             if (sequence !== this.summarySequence) return;
             this.monitoring = data;
             this.summaryState = 'ready';
@@ -677,7 +665,7 @@ Alpine.data('tasklist', () => ({
 
     // Tanpa tugas dalam cakupan, backend mengirim semua angka 0.
     get summary() {
-        if (this.view === 'timeline') return myTaskMetrics(this.timelineTasks, this.monitoring?.as_of ?? today());
+        if (this.view === 'timeline' || this.view === 'calendar') return myTaskMetrics(this.scopedTasks, this.monitoring?.as_of ?? today());
         if (this.summaryMine) return myTaskMetrics(this.filteredTasks, this.monitoring?.as_of ?? today());
 
         return this.monitoring?.metrics ?? {};
@@ -2241,7 +2229,7 @@ Alpine.data('taskTimeline', () => ({
         if (this.view !== 'timeline') return;
 
         if (this.state === 'ready') {
-            this.timelineTasks = this.rows.filter((item) => item.type === 'task').map((item) => ({ ...item, deadline: item.end_date }));
+            this.scopedTasks = this.rows.filter((item) => item.type === 'task').map((item) => ({ ...item, deadline: item.end_date }));
             this.summaryError = '';
             this.summaryState = 'ready';
         } else {
@@ -2371,7 +2359,30 @@ Alpine.data('taskCalendar', () => ({
         this.$watch('view', (view) => view === 'calendar' && this.loadPeriod());
         this.$watch('filters.division', () => this.view === 'calendar' && this.loadPeriod());
         this.$watch('tasksRevision', () => this.view === 'calendar' && this.loadPeriod());
+        for (const key of ['view', 'state', 'monthTasks']) this.$watch(key, () => this.syncSummary());
         if (this.view === 'calendar') this.loadPeriod();
+    },
+
+    // Tugas dengan deadline pada bulan yang dibuka, sesuai filter; satu tugas dihitung sekali walau punya beberapa PIC.
+    // Tugas tanpa deadline atau di bulan lain tidak masuk.
+    get monthTasks() {
+        const seen = new Set();
+
+        return this.deadlines.filter((task) => task.deadline?.slice(0, 7) === this.month && this.matchesFilters(task) && !seen.has(task.id) && seen.add(task.id));
+    },
+
+    // Ringkasan di Kalender = tugas bulan yang dibuka; angkanya diperbarui saat pindah bulan atau filter berubah.
+    syncSummary() {
+        if (this.view !== 'calendar') return;
+
+        if (this.state === 'ready') {
+            this.scopedTasks = this.monthTasks;
+            this.summaryError = '';
+            this.summaryState = 'ready';
+        } else {
+            this.summaryState = this.state === 'error' || this.state === 'unavailable' ? 'error' : 'loading';
+            this.summaryError = this.summaryState === 'error' ? this.message : '';
+        }
     },
 
     // Divisi awal akun tidak dikirim agar agenda bersama lintas divisi tetap tampil; deadline tetap disaring

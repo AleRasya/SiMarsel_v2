@@ -54,8 +54,8 @@
                     <template x-for="day in grid.days" :key="day">
                         <button
                             type="button"
-                            class="relative inline-grid size-8 place-items-center rounded-md focus-visible:outline-2 focus-visible:outline-primary max-sm:size-10"
-                            :class="isSelected(day) ? 'bg-primary font-semibold text-white' : (isToday(day) ? 'relative font-semibold text-primary after:absolute after:bottom-[3px] after:left-1/2 after:size-1 after:-translate-x-1/2 after:rounded-full after:bg-current hover:bg-soft' : 'text-ink hover:bg-soft')"
+                            class="relative inline-grid size-[34px] place-items-center rounded-lg focus-visible:outline-2 focus-visible:outline-primary max-sm:size-10"
+                            :class="[isSelected(day) ? 'bg-primary font-bold text-white shadow-sm' : (isToday(day) ? 'font-semibold text-primary hover:bg-soft' : 'text-ink hover:bg-soft'), isToday(day) && 'after:absolute after:bottom-[3px] after:left-1/2 after:size-1 after:-translate-x-1/2 after:rounded-full after:bg-current']"
                             :aria-pressed="isSelected(day).toString()"
                             @click="pick(day)"
                             x-text="day"
@@ -68,8 +68,8 @@
                 <template x-for="(name, index) in monthsShort" :key="name">
                     <button
                         type="button"
-                        class="relative h-9 rounded-md focus-visible:outline-2 focus-visible:outline-primary max-sm:h-11"
-                        :class="isMonthSelected(index) ? 'bg-primary font-semibold text-white' : (isThisMonth(index) ? 'relative font-semibold text-primary after:absolute after:bottom-[3px] after:left-1/2 after:size-1 after:-translate-x-1/2 after:rounded-full after:bg-current hover:bg-soft' : 'text-ink hover:bg-soft')"
+                        class="relative h-9 rounded-lg focus-visible:outline-2 focus-visible:outline-primary max-sm:h-11"
+                        :class="[isMonthSelected(index) ? 'bg-primary font-bold text-white shadow-sm' : (isThisMonth(index) ? 'font-semibold text-primary hover:bg-soft' : 'text-ink hover:bg-soft'), isThisMonth(index) && 'after:absolute after:bottom-[3px] after:left-1/2 after:size-1 after:-translate-x-1/2 after:rounded-full after:bg-current']"
                         :aria-pressed="isMonthSelected(index).toString()"
                         @click="pickMonth(index)"
                         x-text="name"
@@ -81,8 +81,8 @@
                 <template x-for="item in years" :key="item">
                     <button
                         type="button"
-                        class="relative h-9 rounded-md focus-visible:outline-2 focus-visible:outline-primary max-sm:h-11"
-                        :class="isYearSelected(item) ? 'bg-primary font-semibold text-white' : (isThisYear(item) ? 'relative font-semibold text-primary after:absolute after:bottom-[3px] after:left-1/2 after:size-1 after:-translate-x-1/2 after:rounded-full after:bg-current hover:bg-soft' : 'text-ink hover:bg-soft')"
+                        class="relative h-9 rounded-lg focus-visible:outline-2 focus-visible:outline-primary max-sm:h-11"
+                        :class="[isYearSelected(item) ? 'bg-primary font-bold text-white shadow-sm' : (isThisYear(item) ? 'font-semibold text-primary hover:bg-soft' : 'text-ink hover:bg-soft'), isThisYear(item) && 'after:absolute after:bottom-[3px] after:left-1/2 after:size-1 after:-translate-x-1/2 after:rounded-full after:bg-current']"
                         :aria-pressed="isYearSelected(item).toString()"
                         @click="pickYear(item)"
                         x-text="item"
