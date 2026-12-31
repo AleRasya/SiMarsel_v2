@@ -46,7 +46,7 @@
                     </button>
                 @endcan
 
-                <p class="col-span-2 text-sm text-muted sm:col-span-1">Kelola konten dan data talent.</p>
+                <p class="col-span-2 text-sm text-muted sm:col-span-1 sm:col-start-1">Kelola konten dan data talent.</p>
             </header>
 
             @include('pages.promo.components.promo-tabs', ['id' => 'konten', 'label' => 'Manajemen Konten', 'tabs' => ['konten' => 'Daftar Konten', 'talent' => 'Data Talent']])
