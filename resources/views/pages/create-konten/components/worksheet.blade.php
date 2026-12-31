@@ -636,7 +636,7 @@
                 <table class="grid w-full grid-cols-[minmax(200px,2fr)_auto_auto_auto_auto_minmax(120px,1fr)_minmax(120px,1fr)_auto_auto_auto] text-left text-xs">
                     <thead class="col-span-full grid grid-cols-subgrid">
                         <tr
-                            class="col-span-full grid grid-cols-subgrid items-center border-b text-[11px] font-semibold border-line bg-soft text-muted"
+                            class="col-span-full grid grid-cols-subgrid border-b [&>th]:content-center text-[11px] font-semibold border-line bg-soft text-muted"
                         >
                             <th class="py-3 pr-2 pl-4 whitespace-nowrap">Judul Konten</th>
                             <th class="px-1.5 py-3 whitespace-nowrap">Apps</th>
@@ -654,7 +654,7 @@
                         <template x-for="item in paginatedContents" :key="item.id">
                             <tr
                                 @click="openDetail(item.id)"
-                                class="col-span-full grid cursor-pointer grid-cols-subgrid items-center transition-colors hover:bg-soft"
+                                class="col-span-full grid cursor-pointer grid-cols-subgrid items-start transition-colors hover:bg-soft"
                             >
                                 <td class="min-w-0 py-3 pr-2 pl-4">
                                     <button type="button" @click.stop="openDetail(item.id)" :aria-label="`Detail ${item.title}`" class="rounded-sm text-left font-semibold underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" x-text="item.title"></button>
@@ -697,6 +697,18 @@
                                                     ></span>
                                                     <x-icon name="chevron-down" class="size-3 text-tile-sub transition-transform duration-150" ::class="tableStatusMenu.open && tableStatusMenu.contentId === item.id ? 'rotate-180' : ''" />
                                                 </span>
+                                                <span class="mt-1 flex items-center gap-1" aria-hidden="true">
+                                                    <template x-for="dot in 7" :key="dot">
+                                                        <span
+                                                            class="size-1.5 rounded-full"
+                                                            :class="dot <= productionStatusObj(item.production_status).stage
+                                                                ? (productionStatusObj(item.production_status).semantic === 'danger'
+                                                                    ? 'bg-urgent'
+                                                                    : ('bg-primary'))
+                                                                : ('bg-soft')"
+                                                        ></span>
+                                                    </template>
+                                                </span>
                                             </button>
                                         </div>
                                     </template>
@@ -711,6 +723,18 @@
                                                 }"
                                                 x-text="productionStatusObj(item.production_status).label"
                                             ></p>
+                                            <div class="mt-1 flex items-center gap-1" aria-hidden="true">
+                                                <template x-for="dot in 7" :key="dot">
+                                                    <span
+                                                        class="size-1.5 rounded-full"
+                                                        :class="dot <= productionStatusObj(item.production_status).stage
+                                                            ? (productionStatusObj(item.production_status).semantic === 'danger'
+                                                                ? 'bg-urgent'
+                                                                : ('bg-primary'))
+                                                            : ('bg-soft')"
+                                                    ></span>
+                                                </template>
+                                            </div>
                                         </div>
                                     </template>
                                 </td>
@@ -738,7 +762,7 @@
                                     ></span>
                                 </td>
 
-                                <td class="px-1.5 py-3 whitespace-nowrap" x-text="talentLabel(item.talent_name)"></td>
+                                <td class="max-w-22 px-1.5 py-3 break-words" x-text="talentLabel(item.talent_name)"></td>
 
                                 <td class="px-1.5 py-3 text-center whitespace-nowrap" @click.stop>
                                     <template x-if="item.link">
